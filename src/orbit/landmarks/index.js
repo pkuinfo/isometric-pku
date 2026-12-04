@@ -1,0 +1,705 @@
+import * as T from 'three';
+import {shadowGLSL,environmentUniforms} from '../orbit-shadow.js';
+import {qualityFlags,onQualityChange} from '../orbit-quality.js';
+import {warm,OCCLUDERS} from '../orbit-warm.js';
+import {boxOf} from '../geometry-bounds.js';
+import {record,replay} from './recorder.js';
+
+/*
+Landmark framework — hand-modelled replacements for boxy voxel landmarks.
+
+A landmark module lives in src/orbit/landmarks/<campus>/<name>.js and exports default
+  {
+    id:'pku-west-gate',            // unique, stable
+    campus:'pku' | 'thu',
+    replaces:['way/226703926'],    // catalog model ids whose voxel near+far meshes are hidden
+                                   // once the landmark is built (anchor = first id)
+    // Registry-only fields for landmarks without a voxel model: at:[x,z], radius, place:'node/…'
+    // floodlit: 0-1 strength of warm ground floodlights washing up the walls at night (gates that
+    //   are lit in night photos; strength is an estimate). Registry-only.
+    // view:{azimuth, tilt?, extent?}: camera used when the place is opened from search, the place
+    //   list or a #place= hash (azimuth 0 = camera south looking north, -90 = camera west), so
+    //   gates and halls open on their street / front side. Registry-only.
+    // Partial rebuilds keep the voxel model and cut boxes out of it instead:
+    //   clip:{model:'relation/…', boxes:[[x0,y0,z0,x1,y1,z1],…]}  (world x/z, y above the model's
+    //   base = anchor.ground; ≤ 8 boxes in all
+    //   per campus); the clipped model is the anchor and the pick id unless `place` is given.
+    build(ctx) => THREE.Object3D   // synchronous; called once per detail level actually shown
+  }
+and is registered lazily in REGISTRY below (`load:()=>import(...)`), so its code is fetched
+only when the landmark enters the camera frustum.
+
+ctx passed to build():
+  THREE          the three module
+  detail         0 | 1 | 2  — requested level: qualityFlags().landmarkDetail clipped by the
+                 landmark's size on screen (overview → 0). Triangle budget per level:
+                 ctx.budget = 8000 / 20000 / 40000 triangles (a warning is logged if exceeded)
+  anchor         {origin:[x,y,z], bounds:[x0,y0,z0,x1,y1,z1], ground, center:{x,z}, size:{x,y,z}}
+                 from the catalog row of replaces[0]; world metres, +x east, +z south, +y up,
+                 y already includes the terrain offset. ground = bounds[1] = voxel base level.
+  ground(x,z)    terrain height at any world point (same function the trees use)
+  material(opts) ShaderMaterial lit by the scene's sceneLight() (sun, shadows, seasons, snow,
+                 rain, night, haze), so landmarks never look pasted in. opts:
+                 {map?:Texture, color?:hex (multiplies vertex colour), snow?:0-1 (how much snow
+                 settles, default .9), wet?:0-1, alphaTest?:0-1 (discard from map alpha),
+                 side?:THREE side, flat?:bool (derive normals from screen derivatives
+                 instead of the normal attribute), glow?:0-1 (night window light from map alpha)}
+                 Geometry must carry position, normal, color (rgb, display sRGB) and uv.
+  merge(parts,material) → Mesh: parts = [{geometry, color?:hex, matrix?:Matrix4}] merged into a
+                 single draw, shadow-casting (layer 2) and pickable. Dispose with ctx.dispose(obj).
+  canvas(w,h,draw) → CanvasTexture; draw(ctx2d,w,h) paints it (or a list of such steps, in order).
+                 Sized to ctx.textureSize max. Painting runs after build() returns (idle slices of
+                 the build queue): build() must not read the canvas back, and draw must not depend
+                 on state build() changes after the call.
+  textureSize    qualityFlags().textureSize
+
+Overview batching: a landmark smaller than ~140 px on screen is not drawn from its own meshes —
+its detail-0 build is baked once (world positions, per-triangle colour from the material and the
+mean of its texture under that triangle, night glow from texture alpha) into ONE mesh per campus
+with one material, so a campus overview costs one landmark draw (and one in the shadow pass).
+Modules need nothing special for this, but must build everything through ctx.material/ctx.merge.
+
+Hiding the replaced voxels works in both the near and far (overview) meshes through the
+architecture's visibility mask; the pixel map and the model viewer are untouched.
+Add `landmarks=0` to the URL hash to compare against the raw voxels.
+*/
+
+export const REGISTRY=[
+  {id:'pku-west-gate',floodlit:.55,view:{azimuth:-90},campus:'pku',replaces:['way/226703926'],load:()=>import('./pku/west-gate.js')},
+  {id:'pku-office',view:{azimuth:-90},campus:'pku',replaces:['way/240832216'],load:()=>import('./pku/office.js')},
+  {id:'pku-boya',view:{azimuth:-45},campus:'pku',replaces:['way/240825562'],load:()=>import('./pku/boya.js')},
+  {id:'pku-south-gate',floodlit:.55,view:{azimuth:0},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
+  {id:'pku-haidian-road',campus:'pku',replaces:[],at:[74,762],radius:212,load:()=>import('./pku/haidian-road.js')},
+  {id:'pku-east-gate',floodlit:.55,view:{azimuth:90},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  {id:'pku-library',view:{azimuth:90},campus:'pku',replaces:[],at:[20,152.5],radius:36,
+    clip:{model:'relation/3249649',boxes:[[-5,24.9,119.5,36.3,33.5,185.6],[37.45,4.3,137.8,43.5,8.2,167.2]]},load:()=>import('./pku/library.js')},
+  {id:'pku-centennial-hall',view:{azimuth:47},campus:'pku',replaces:['way/188711087'],load:()=>import('./pku/centennial-hall.js')},
+  {id:'pku-huabiao',view:{azimuth:-90},campus:'pku',replaces:['node/4754165059','node/8074560691'],load:()=>import('./pku/huabiao.js')},
+  {id:'pku-qiudeba',view:{azimuth:180},campus:'pku',replaces:[],at:[432.7,515],radius:58,
+    clip:{model:'way/33457546',boxes:[[392.5,21.3,458,473,40,572]]},load:()=>import('./pku/qiudeba.js')},
+  {id:'pku-sanjiao',view:{azimuth:-55},campus:'pku',replaces:['way/240825556'],load:()=>import('./pku/sanjiao.js')},
+  {id:'pku-jingyuan',campus:'pku',replaces:[],at:[-163,180],radius:78,load:()=>import('./pku/jingyuan.js')},
+  {id:'pku-jingyuan-court-0',view:{azimuth:90},campus:'pku',replaces:['way/272364819'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[0]}))},
+  {id:'pku-jingyuan-court-1',view:{azimuth:90},campus:'pku',replaces:['way/272364820'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[1]}))},
+  {id:'pku-jingyuan-court-2',view:{azimuth:90},campus:'pku',replaces:['way/272364821'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[2]}))},
+  {id:'pku-jingyuan-court-3',view:{azimuth:-90},campus:'pku',replaces:['way/272364822'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[3]}))},
+  {id:'pku-jingyuan-court-4',view:{azimuth:-90},campus:'pku',replaces:['way/272364823'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[4]}))},
+  {id:'pku-jingyuan-court-5',view:{azimuth:-90},campus:'pku',replaces:['way/272364824'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[5]}))},
+  {id:'pku-lijiao',view:{azimuth:-90},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
+  {id:'pku-waiwen',view:{azimuth:0},campus:'pku',replaces:['way/240832215'],load:()=>import('./pku/waiwen.js')},
+  {id:'pku-huaxue-north',view:{azimuth:180},campus:'pku',replaces:['way/226704221'],load:()=>import('./pku/huaxue-north.js')},
+  {id:'pku-minzhu',view:{azimuth:-90},campus:'pku',replaces:['way/240832218'],load:()=>import('./pku/minzhu.js')},
+  {id:'pku-eluo',view:{azimuth:-90},campus:'pku',replaces:['way/272361848'],load:()=>import('./pku/eluo.js')},
+  // 德才均备斋: one module file, one landmark per hall.
+  {id:'pku-zhai-0',view:{azimuth:0},campus:'pku',replaces:['way/240832219'],load:()=>import('./pku/zhai.js').then(m=>({default:m.ZHAI[0]}))},
+  {id:'pku-zhai-1',view:{azimuth:0},campus:'pku',replaces:['way/240832220'],load:()=>import('./pku/zhai.js').then(m=>({default:m.ZHAI[1]}))},
+  {id:'pku-zhai-2',view:{azimuth:0},campus:'pku',replaces:['way/240832222'],load:()=>import('./pku/zhai.js').then(m=>({default:m.ZHAI[2]}))},
+  {id:'pku-zhai-3',view:{azimuth:0},campus:'pku',replaces:['way/240832223'],load:()=>import('./pku/zhai.js').then(m=>({default:m.ZHAI[3]}))},
+  {id:'pku-beige',view:{azimuth:0},campus:'pku',replaces:['way/272353673'],load:()=>import('./pku/ge.js').then(m=>({default:m.BEIGE}))},
+  {id:'pku-nange',view:{azimuth:180},campus:'pku',replaces:['way/272353674'],load:()=>import('./pku/ge.js').then(m=>({default:m.NANGE}))},
+  {id:'pku-yiti',view:{azimuth:75},campus:'pku',replaces:['way/240832226'],load:()=>import('./pku/yiti.js')},
+  {id:'pku-yijiao',view:{azimuth:0},campus:'pku',replaces:['way/226702307'],load:()=>import('./pku/yijiao.js')},
+  {id:'pku-zhexue',view:{azimuth:180},campus:'pku',replaces:[],at:[44.2,262.6],radius:36,
+    clip:{model:'way/272362583',boxes:[[11.2,-1,248,79,20,278]]},load:()=>import('./pku/zhexue.js')},
+  {id:'pku-erjiao',view:{azimuth:-90},campus:'pku',replaces:['way/240825557'],load:()=>import('./pku/erjiao.js')},
+  {id:'pku-jiayuan',view:{azimuth:0},campus:'pku',replaces:['way/444894329'],load:()=>import('./pku/jiayuan.js')},
+  {id:'pku-nongyuan',view:{azimuth:90},campus:'pku',replaces:['relation/21822650'],load:()=>import('./pku/nongyuan.js')},
+  {id:'pku-xueyi',view:{azimuth:0},campus:'pku',replaces:['way/372945805'],load:()=>import('./pku/xueyi.js')},
+  {id:'pku-yiyuan',view:{azimuth:90},campus:'pku',replaces:['way/188712163'],load:()=>import('./pku/yiyuan.js')},
+  {id:'pku-dorms45',view:{azimuth:0},campus:'pku',replaces:['way/272303341','way/272303337','way/272303338'],load:()=>import('./pku/dorms45.js')},
+  // Ground slab of the 花神庙山门 voxel model cut back to the gate (it overhung 未名湖); y from the model base.
+  {id:'pku-huashen-shore',campus:'pku',replaces:[],at:[20,-100],radius:26,
+    clip:{model:'heritage/temple-gate',boxes:[[-3.5,-.5,-119,45,2.6,-90.2],[-3.5,-.5,-90.2,19.2,2.6,-79],[30.2,-.5,-90.2,45,2.6,-79]]},load:()=>import('./pku/huashen-shore.js')},
+  {id:'pku-stone-boat',view:{azimuth:-20},campus:'pku',replaces:['way/272349094'],load:()=>import('./pku/stone-boat.js')},
+  {id:'pku-xintaiyang',view:{azimuth:90},campus:'pku',replaces:['way/445016209'],load:()=>import('./pku/xintaiyang.js')},
+  {id:'pku-xuewu',view:{azimuth:0},campus:'pku',replaces:['way/240832243'],load:()=>import('./pku/xuewu.js')},
+  // 燕南园 houses: one module, one landmark per house (HOUSES_SPEC order).
+  {id:'pku-yannan-51',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277593'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[0]}))},
+  {id:'pku-yannan-52',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277594'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[1]}))},
+  {id:'pku-yannan-54',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277599'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[2]}))},
+  {id:'pku-yannan-60',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277595'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[3]}))},
+  {id:'pku-yannan-62',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277604'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[4]}))},
+  {id:'pku-yannan-55',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277606'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[5]}))},
+  {id:'pku-yannan-56',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277600'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[6]}))},
+  {id:'pku-yannan-59',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277597'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[7]}))},
+  {id:'pku-yannan-61',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277605'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[8]}))},
+  {id:'pku-yannan-50',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277607'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[9]}))},
+  // 畅春新园 bars (catalog: 畅春园51–56号楼), one landmark per bar.
+  {id:'pku-changchunxin-51',view:{azimuth:0},campus:'pku',replaces:['way/849765898'],load:()=>import('./pku/changchunxin.js').then(m=>({default:m.BARS_SPEC[0]}))},
+  {id:'pku-changchunxin-52',view:{azimuth:0},campus:'pku',replaces:['way/637244943'],load:()=>import('./pku/changchunxin.js').then(m=>({default:m.BARS_SPEC[1]}))},
+  {id:'pku-changchunxin-53',view:{azimuth:0},campus:'pku',replaces:['way/849765896'],load:()=>import('./pku/changchunxin.js').then(m=>({default:m.BARS_SPEC[2]}))},
+  {id:'pku-changchunxin-54',view:{azimuth:0},campus:'pku',replaces:['way/849765897'],load:()=>import('./pku/changchunxin.js').then(m=>({default:m.BARS_SPEC[3]}))},
+  {id:'pku-changchunxin-55',view:{azimuth:0},campus:'pku',replaces:['way/849765900'],load:()=>import('./pku/changchunxin.js').then(m=>({default:m.BARS_SPEC[4]}))},
+  {id:'pku-changchunxin-56',view:{azimuth:0},campus:'pku',replaces:['way/849765901'],load:()=>import('./pku/changchunxin.js').then(m=>({default:m.BARS_SPEC[5]}))},
+  {id:'pku-shaoyuan-sign',view:{azimuth:90},campus:'pku',replaces:[],place:'way/240832237',at:[-320.6,322.7],radius:5,load:()=>import('./pku/shaoyuan-sign.js')},
+  {id:'thu-second-gate',floodlit:.55,view:{azimuth:0},campus:'thu',replaces:['way/993282841'],load:()=>import('./thu/second-gate.js')},
+  {id:'thu-auditorium',view:{azimuth:0},campus:'thu',replaces:['way/33457842'],load:()=>import('./thu/auditorium.js')},
+  {id:'thu-xuetang',view:{azimuth:-60},campus:'thu',replaces:['way/83805067'],load:()=>import('./thu/xuetang.js')},
+  {id:'thu-gongzi-hall',view:{azimuth:0},campus:'thu',replaces:['way/659826161'],load:()=>import('./thu/gongzi-hall.js')},
+  {id:'thu-gongzi-gate',view:{azimuth:0},campus:'thu',replaces:[],place:'node/9731738269',at:[1104.8,-1002.4],radius:16,load:()=>import('./thu/gongzi-gate.js')},
+  {id:'thu-sundial',view:{azimuth:0},campus:'thu',replaces:[],place:'node/941370303',at:[1231.22,-974.93],radius:3,load:()=>import('./thu/sundial.js')},
+  {id:'thu-west-gate',floodlit:.55,view:{azimuth:-90},campus:'thu',replaces:['way/1369111543'],load:()=>import('./thu/west-gate.js')},
+  {id:'thu-main-building',view:{azimuth:0},campus:'thu',replaces:['way/79699845'],load:()=>import('./thu/main-building.js')},
+  {id:'thu-old-library',campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
+  {id:'thu-new-xuetang',view:{azimuth:-90},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
+  {id:'thu-gongzi-precinct',view:{azimuth:0},campus:'thu',replaces:['way/856849934','way/1059165152','way/1059165153','way/1059165154','way/1059165155','way/1059165156','way/1059165157','way/1059165158','way/1059165159','way/1059165160','way/1059165161','way/1059165162','way/1059165163','way/1059165164','way/1059165165','way/1059165166','way/1059165167'],load:()=>import('./thu/gongzi-precinct.js')},
+  {id:'thu-main-wings',view:{azimuth:0},campus:'thu',replaces:['way/79699846','way/84653294','way/79699857','way/79699868','way/743595593','way/84653292','way/743595592','way/79699858'],load:()=>import('./thu/main-wings.js')},
+  {id:'thu-zijing',view:{azimuth:20},campus:'thu',replaces:['way/79696972','way/79696973','way/79696974','way/79696964','way/79696965','way/79696966','way/79696968','way/79696969','way/79696955','way/79696956','way/79696957','way/79696958','way/79696959'],load:()=>import('./thu/zijing.js')},
+  {id:'thu-guanchou',view:{azimuth:90},campus:'thu',replaces:['way/33432033'],load:()=>import('./thu/guanchou.js')},
+  {id:'thu-science-hall',view:{azimuth:90},campus:'thu',replaces:['way/79701310'],load:()=>import('./thu/science-hall.js')},
+  {id:'thu-tongfang',view:{azimuth:-90},campus:'thu',replaces:['way/226633636'],load:()=>import('./thu/tongfang.js')},
+  {id:'thu-second-teaching',view:{azimuth:90},campus:'thu',replaces:['way/79701309'],load:()=>import('./thu/second-teaching.js')},
+  {id:'thu-west-lecture',view:{azimuth:90},campus:'thu',replaces:['way/80716732'],load:()=>import('./thu/west-lecture.js')},
+  {id:'thu-chemistry',view:{azimuth:0},campus:'thu',replaces:['way/83801034'],load:()=>import('./thu/chemistry.js')},
+  {id:'thu-mechanical',view:{azimuth:0},campus:'thu',replaces:['way/83810378'],load:()=>import('./thu/mechanical.js')},
+  {id:'thu-zijingyuan',view:{azimuth:0},campus:'thu',replaces:['way/79696970'],load:()=>import('./thu/c-zijingyuan.js')},
+  {id:'thu-taoliyuan',view:{azimuth:60},campus:'thu',replaces:['way/79696971'],load:()=>import('./thu/c-taoliyuan.js')},
+  {id:'thu-qingfenyuan',view:{azimuth:-90},campus:'thu',replaces:['way/544328791'],load:()=>import('./thu/c-qingfenyuan.js')},
+  {id:'thu-sixth-teaching',view:{azimuth:0},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
+  {id:'thu-north-library',view:{azimuth:180},campus:'thu',replaces:['way/852646108'],load:()=>import('./thu/north-library.js')},
+  {id:'thu-gymnasium',view:{azimuth:0},campus:'thu',replaces:['way/83799756'],load:()=>import('./thu/gymnasium.js')},
+  {id:'thu-art-academy',view:{azimuth:0},campus:'thu',replaces:['relation/19719020'],load:()=>import('./thu/art-academy.js')},
+  {id:'thu-jinchun-island',view:{azimuth:180},campus:'thu',replaces:['way/1059178271','way/1359847314'],load:()=>import('./thu/jinchun-island.js')},
+  {id:'thu-lotus-hetang',campus:'thu',replaces:[],at:[827,-929],radius:120,load:()=>import('./thu/lotus.js')},
+  {id:'thu-lotus-shuimu',campus:'thu',replaces:[],at:[1064,-1123],radius:66,load:()=>import('./thu/lotus.js')},
+  {id:'thu-ziqing-pavilion',view:{azimuth:0},campus:'thu',replaces:[],place:'node/7988878983',at:[1136.99,-1125.07],radius:5,load:()=>import('./thu/ziqing-pavilion.js')},
+  {id:'thu-south-gate',view:{azimuth:0},campus:'thu',replaces:[],place:'node/7959888855',at:[1436.94,-538.2],radius:14,load:()=>import('./thu/south-gate.js')},
+  {id:'thu-teaching-34',view:{azimuth:0},campus:'thu',replaces:['way/79701125','way/79701097','way/79700261'],load:()=>import('./thu/teaching-34.js')},
+  {id:'thu-west-gym',view:{azimuth:94},campus:'thu',replaces:['way/226623363'],load:()=>import('./thu/west-gym.js')},
+  {id:'thu-wen-pavilion',view:{azimuth:0,tilt:28,extent:40},campus:'thu',replaces:[],place:'node/7988927186',at:[1168.21,-1166.87],radius:10,load:()=>import('./thu/wen-pavilion.js')},
+  {id:'thu-east-gate',floodlit:.55,view:{azimuth:0,tilt:22,extent:62},campus:'thu',replaces:['way/1128051495','way/1128051496'],place:'node/1363454895',at:[1931,-350],radius:30,load:()=>import('./thu/east-gate.js')},
+  {id:'thu-first-teaching',view:{azimuth:40,tilt:24,extent:80},campus:'thu',replaces:['way/79701306'],load:()=>import('./thu/first-teaching.js')},
+  {id:'thu-new-hydraulics',view:{azimuth:0,tilt:28},campus:'thu',replaces:['way/85379557'],load:()=>import('./thu/new-hydraulics.js')},
+  {id:'thu-science-complex',view:{azimuth:180,tilt:30},campus:'thu',replaces:['relation/20710857'],load:()=>import('./thu/science-complex.js')},
+  {id:'thu-moonlight-pavilion',view:{azimuth:-135,tilt:24,extent:34},campus:'thu',replaces:[],place:'node/9756407865',at:[854.44,-1001.08],radius:8,load:()=>import('./thu/moonlight-pavilion.js')},
+  {id:'thu-east-field',view:{azimuth:-90,tilt:26},campus:'thu',replaces:['way/84832395','way/1341534349','way/80716194','way/1341534350'],at:[1890,-1383],radius:95,load:()=>import('./thu/east-field.js')},
+  {id:'thu-dianji',view:{azimuth:-90},campus:'thu',replaces:['way/85379553'],load:()=>import('./thu/dianji.js')},
+  {id:'thu-tumu',view:{azimuth:180},campus:'thu',replaces:['way/83990426'],load:()=>import('./thu/tumu.js')},
+  {id:'thu-zhaolan',view:{azimuth:0},campus:'thu',replaces:['way/1378009826','way/1378009799','way/1378009800','way/1378009813','way/1378009814','way/1378009815','way/1378009823','way/1378009824','way/1378009827','way/1378009828','way/1378009829','way/1378009830'],load:()=>import('./thu/zhaolan.js')},
+];
+
+const BUDGET=[8000,20000,40000];
+
+// Preferred camera for a place id (voxel model, clipped model or place node of a landmark).
+export function landmarkView(id){
+  const spec=REGISTRY.find(r=>r.view && (r.replaces.includes(id) || r.place===id || r.clip?.model===id));
+  return spec?{tilt:25,...spec.view}:null;
+}
+
+export function landmarkMaterial(opts={}){
+  const uniforms={...environmentUniforms,
+    map:{value:opts.map||null},hasMap:{value:opts.map?1:0},tintColor:{value:new T.Vector3(...rgb(opts.color??0xffffff))},
+    snowCover:{value:opts.snow??.9},wetness:{value:opts.wet??.35},alphaCut:{value:opts.alphaTest??0},
+    // Map alpha < 1 is painted glass by convention (lib/facade.js glass()); it glows unless the map is a cut-out.
+    glow:{value:opts.glow??(opts.alphaTest?0:1)},
+    hiddenTex:{value:opts.hidden||null},hiddenCount:{value:opts.hiddenCount||1},
+    flood:{value:new T.Vector2(opts.flood?.strength??0,opts.flood?.base??0)}};
+  const defines={};if(opts.flat)defines.FLAT=1;if(opts.batch)defines.BATCH=1;if(opts.vine)defines.VINE=1;if(opts.lawn)defines.LAWN=1;
+  return new T.ShaderMaterial({uniforms,vertexColors:true,side:opts.side??T.FrontSide,defines,
+    vertexShader:`
+      varying vec3 world,vNormal,vColor;varying vec2 vUv;varying float vGlow;
+      #ifdef BATCH
+      attribute float glowAmount,slot;uniform sampler2D hiddenTex;uniform float hiddenCount;
+      #endif
+      void main(){
+        #ifdef BATCH
+        if(texture2D(hiddenTex,vec2((slot+.5)/hiddenCount,.5)).r>.5){gl_Position=vec4(3.,3.,3.,1.);return;}
+        vGlow=glowAmount;
+        #else
+        vGlow=0.;
+        #endif
+        vec4 w=modelMatrix*vec4(position,1.);world=w.xyz;
+        vNormal=normalize(mat3(modelMatrix)*normal);vColor=color;vUv=uv;
+        gl_Position=projectionMatrix*viewMatrix*w;
+      }`,
+    fragmentShader:`
+      ${shadowGLSL}
+      uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow;uniform vec3 tintColor;uniform vec2 flood;
+      varying vec3 world,vNormal,vColor;varying vec2 vUv;varying float vGlow;
+      void main(){
+        vec3 ink=vColor*tintColor;float lit=0.;
+        #ifndef BATCH
+        // Untextured glass parts (dark blue-grey vertex colour: classical GLASS #394a52, 学堂 #30363a)
+        // light up like painted glass; neutral grey brick and stone never match.
+        float glassy=hasMap<.5?smoothstep(.015,.04,ink.b-ink.r)*(1.-smoothstep(.28,.38,dot(ink,vec3(.3,.59,.11)))):0.;
+        #endif
+        if(hasMap>.5){vec4 t=texture2D(map,vUv);if(alphaCut>0. && t.a<alphaCut)discard;ink*=t.rgb;lit=1.-t.a;}
+        #ifdef LAWN
+        // Turf and earth mounds (opts.lawn): green parts take the campus lawns' seasons
+        // (orbit-geography.js meadow tint): lime in spring, warm in autumn, dry straw in winter.
+        if(envPhysical>.5 && ink.g>ink.r+.04 && ink.g>ink.b+.04){
+          vec3 meadow=ink*mix(vec3(.96,1.03,.99),vec3(1.10,1.07,.94),envPhenology.y);
+          meadow=mix(meadow,ink*vec3(1.19,.99,.79),envPhenology.z);
+          ink=mix(meadow,vec3(.68,.64,.50)*(.82+.20*ink.g),envPhenology.w*.72);
+        }
+        #endif
+        #ifdef VINE
+        // Deciduous climbers (opts.vine): leaf-green parts (g clearly above r and b) and wisteria
+        // purple parts (b above g, r above g) follow the shared phenology. Bloom when the leaf-out
+        // is nearly done while the spring flush is still on: ≈ 20 Apr – 10 May in Beijing.
+        // Leaves May–Oct, yellow in autumn; bare otherwise. Other colours (posts, trellis) stay.
+        {
+          float x=envPhenology.x,bloom=smoothstep(.85,.97,x)*smoothstep(.12,.25,envPhenology.y),leaf=envPhenology.z>.05?smoothstep(.40,.50,x):smoothstep(.93,.99,x);   // autumn: hold until ≈ 1 Nov
+          bool green=ink.g>ink.r+.04 && ink.g>ink.b+.04,purple=ink.b>ink.g+.04 && ink.r>ink.g;
+          if(purple && bloom<.5){
+            if(leaf<.5 || dot(ink,vec3(.3,.59,.11))>.6)discard;   // racemes (pale) go with the bloom
+            ink=vec3(.36,.50,.23);green=true;
+          }
+          if(green){if(leaf<.5)discard;ink=mix(ink,vec3(.60,.55,.29),.85*envPhenology.z);}
+        }
+        #endif
+        #ifdef FLAT
+        vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+        #else
+        vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
+        #endif
+        vec3 c=sceneLight(ink,world+n*.14+envSun*.4,n,snowCover,wetness,.12);   // normal + sunward offset against self-shadow acne
+        #ifndef BATCH
+        // Night: the same rooms-on-a-hash window light as the voxel buildings (orbit-scene.js),
+        // on painted glass (map alpha < 1, scaled by the module's glow) and untextured glass.
+        float pane=max(sqrt(glow)*smoothstep(.04,.30,lit),glassy*(hasMap<.5?1.:0.));
+        if(envDark>0. && pane>.001 && abs(n.y)<.4){
+          vec2 room=floor(vec2(dot(world.xz,vec2(.73,.68))/3.5,world.y/3.2));
+          float occupied=step(.42,fract(sin(dot(room,vec2(17.13,87.31)))*17319.7));
+          float warmth=fract(sin(dot(room,vec2(4.31,29.73)))*1457.);
+          vec3 windowLight=mix(vec3(.63,.39,.19),vec3(.52,.46,.33),warmth);
+          c+=pane*envDark*mix(occupied,.30,smoothstep(180.,850.,envSpan))*windowLight;
+        }
+        // Floodlit gates: warm light from ground lamps washes up the walls and columns.
+        if(flood.x>0. && envDark>0.){
+          float rise=max(0.,world.y-flood.y);
+          c+=flood.x*envDark*ink*vec3(1.,.70,.40)*exp(-rise/5.5)*(abs(n.y)<.5?1.:.35);
+        }
+        #endif
+        c+=vGlow*envDark*vec3(.80,.56,.28);
+        gl_FragColor=vec4(c,1.);
+      }`});
+}
+
+// Overview batching. Far landmarks of a campus are drawn as ONE mesh: each module's detail-0
+// object is baked (world positions, per-triangle colour = vertex colour × tint × the mean of its
+// texture over the triangle's uv footprint, night glow from the texture's alpha) and appended.
+// A per-entry slot in a small mask texture hides an entry's share while it is shown up close.
+const averages=new WeakMap();
+function textureAverager(texture){
+  if(averages.has(texture))return averages.get(texture);
+  const image=texture.image,N=Math.max(8,Math.min(256,image?.width||0,image?.height||0));
+  let fn=()=>[1,1,1,1];
+  try{
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=N;
+    const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(image,0,0,N,N);
+    const px=c.getImageData(0,0,N,N).data,S=new Float64Array((N+1)*(N+1)*4);
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++)for(let k=0;k<4;k++){
+      const i=((y+1)*(N+1)+x+1)*4+k;
+      S[i]=px[(y*N+x)*4+k]/255+S[i-4]+S[i-(N+1)*4]-S[i-(N+1)*4-4];
+    }
+    const box=(x0,y0,x1,y1,out)=>{   // integer pixel rect, half-open
+      const n=(x1-x0)*(y1-y0);
+      for(let k=0;k<4;k++)out[k]+=(S[(y1*(N+1)+x1)*4+k]-S[(y0*(N+1)+x1)*4+k]-S[(y1*(N+1)+x0)*4+k]+S[(y0*(N+1)+x0)*4+k]);
+      return n;
+    };
+    const span=(a,b)=>{   // uv interval → list of pixel ranges inside 0…N (wrapped)
+      if(b-a>=1)return [[0,N]];
+      const fa=a-Math.floor(a),fb=fa+(b-a);
+      const p0=Math.floor(fa*N),p1=Math.max(p0+1,Math.ceil(fb*N));
+      return p1<=N?[[p0,p1]]:[[p0,N],[0,p1-N]];
+    };
+    fn=(u0,v0,u1,v1)=>{
+      const out=[0,0,0,0];let n=0;
+      if(texture.flipY){const t=1-v1;v1=1-v0;v0=t;}
+      for(const [x0,x1] of span(u0,u1))for(const [y0,y1] of span(v0,v1))n+=box(x0,y0,x1,y1,out);
+      return out.map(v=>v/Math.max(1,n));
+    };
+  }catch{/* tainted or missing image: plain white */}
+  averages.set(texture,fn);
+  return fn;
+}
+function bake(object,slot){
+  const pos=[],col=[],glow=[],slots=[];
+  object.updateMatrixWorld(true);
+  const p=new T.Vector3();
+  object.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    const g=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry,u=mesh.material.uniforms||{};
+    const P=g.attributes.position,C=g.attributes.color,UV=g.attributes.uv;
+    const map=u.hasMap?.value>.5?u.map.value:null,avg=map?textureAverager(map):null;
+    const tint=u.tintColor?.value||{x:1,y:1,z:1},gl=u.glow?.value||0;
+    for(let i=0;i+2<P.count;i+=3){
+      let t=[1,1,1,1];
+      if(avg&&UV){
+        const us=[UV.getX(i),UV.getX(i+1),UV.getX(i+2)],vs=[UV.getY(i),UV.getY(i+1),UV.getY(i+2)];
+        t=avg(Math.min(...us),Math.min(...vs),Math.max(...us)+1e-4,Math.max(...vs)+1e-4);
+      }
+      for(let k=i;k<i+3;k++){
+        p.fromBufferAttribute(P,k).applyMatrix4(mesh.matrixWorld);pos.push(p.x,p.y,p.z);
+        const r=C?C.getX(k):1,gg=C?C.getY(k):1,b=C?C.getZ(k):1;
+        col.push(r*tint.x*t[0],gg*tint.y*t[1],b*tint.z*t[2]);glow.push(gl*(1-t[3]));slots.push(slot);
+      }
+    }
+  });
+  return {pos,col,glow,slots};
+}
+
+// Display-sRGB components of a '#rrggbb' string or 0xrrggbb number, without three's colour management.
+export function rgb(value){
+  const n=typeof value==='string'?parseInt(value.slice(1),16):value;
+  return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];
+}
+
+// Merge parts into one draw. Each part may be indexed or not; colours are flat per part.
+// Written straight into typed arrays (no growing JS arrays to copy and collect afterwards).
+export function mergeParts(parts,material){
+  const prepared=[];let total=0;
+  for(const part of parts){
+    let g=part.geometry;
+    if(g.index)g=g.toNonIndexed();
+    if(part.matrix)g=g.clone().applyMatrix4(part.matrix);
+    if(!g.attributes.normal)g.computeVertexNormals();
+    const p=g.attributes.position.array,n=g.attributes.normal.array;
+    let uv=g.attributes.uv?.array;
+    const count=p.length/3;
+    // part.uv = [x,y,w,h] atlas rectangle (0-1, y from the top): the part's 0-1 uvs are remapped into it.
+    if(part.uv){
+      const [ax,ay,aw,ah]=part.uv,mapped=new Float32Array(count*2);
+      for(let i=0;i<count;i++){
+        const s=uv?Math.min(1,Math.max(0,uv[2*i])):.5,t=uv?Math.min(1,Math.max(0,uv[2*i+1])):.5;
+        mapped[2*i]=ax+s*aw;mapped[2*i+1]=ay+(1-t)*ah;
+      }
+      uv=mapped;
+    }
+    prepared.push({part,p,n,uv,count});total+=count;
+  }
+  const positions=new Float32Array(total*3),normals=new Float32Array(total*3),colors=new Float32Array(total*3),uvs=new Float32Array(total*2);
+  let o=0;
+  for(const {part,p,n,uv,count} of prepared){
+    positions.set(p,o*3);normals.set(n.length===p.length?n:n.subarray(0,p.length),o*3);
+    if(part.colors)colors.set(part.colors.length>count*3?part.colors.slice(0,count*3):part.colors,o*3);
+    else{
+      const [r,g,b]=rgb(part.color??0xffffff);
+      for(let i=o*3,end=(o+count)*3;i<end;i+=3){colors[i]=r;colors[i+1]=g;colors[i+2]=b;}
+    }
+    if(uv)uvs.set(uv.length>count*2?uv.subarray(0,count*2):uv,o*2);
+    o+=count;
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.BufferAttribute(positions,3));
+  geometry.setAttribute('normal',new T.BufferAttribute(normals,3));
+  geometry.setAttribute('color',new T.BufferAttribute(colors,3));
+  geometry.setAttribute('uv',new T.BufferAttribute(uvs,2));
+  geometry.computeBoundingSphere();geometry.computeBoundingBox();
+  const mesh=new T.Mesh(geometry,material);
+  mesh.layers.enable(2);
+  return mesh;
+}
+
+function triangles(object){
+  let n=0;
+  object.traverse(o=>{if(o.isMesh){const g=o.geometry;n+=(g.index?g.index.count:g.attributes.position.count)/3;}});
+  return n;
+}
+
+export function disposeObject(object){
+  object.traverse(o=>{
+    if(o.geometry)o.geometry.dispose();
+    const materials=Array.isArray(o.material)?o.material:o.material?[o.material]:[];
+    for(const m of materials){
+      for(const key of Object.keys(m.uniforms||{}))if(key==='map' && m.uniforms.map.value)m.uniforms.map.value.dispose();
+      m.dispose();
+    }
+  });
+}
+
+// regions: [{campus, models (catalog rows, terrain offset applied), architecture}]
+// reshadow(): re-render the sun shadow map (it is cached until the sun moves), called once per
+// frame batch whenever landmarks are built or swap in for voxels.
+export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
+  // Re-render the cached sun shadow map once things settle (one pass, not one per landmark build).
+  let shadowTimer=0;
+  const shadowsChanged=()=>{clearTimeout(shadowTimer);shadowTimer=setTimeout(reshadow,700);};
+  if(new URLSearchParams(location.hash.slice(1)).get('landmarks')==='0')return {update(){},pick(){},top(){return null;},dispose(){}};
+  const group=new T.Group();group.name='landmarks';scene.add(group);
+  const frustum=new T.Frustum(),projection=new T.Matrix4();
+  const entries=[];
+  for(const spec of REGISTRY){
+    const region=regions.find(r=>r.campus===spec.campus);
+    if(!region)continue;
+    const rows=spec.replaces.map(id=>region.models.find(m=>m.id===id)).filter(Boolean);
+    if(spec.replaces.length && !rows.length)continue;
+    const clipRow=spec.clip && region.models.find(m=>m.id===spec.clip.model);
+    if(spec.clip && !clipRow)continue;
+    if(clipRow && !rows.length)rows.push(clipRow);
+    const box=new T.Box3();
+    if(rows.length && !spec.at)for(const row of rows){box.expandByPoint(new T.Vector3(...row.bounds.slice(0,3)));box.expandByPoint(new T.Vector3(...row.bounds.slice(3)));}
+    else{
+      const [x,z]=spec.at,y=ground(x,z),r=spec.radius;
+      box.set(new T.Vector3(x-r,y-1,z-r),new T.Vector3(x+r,y+r*1.5,z+r));
+    }
+    const row=rows[0];
+    const anchor=row?{origin:row.origin,bounds:row.bounds,ground:row.bounds[1],
+      center:{x:(row.bounds[0]+row.bounds[3])/2,z:(row.bounds[2]+row.bounds[5])/2},
+      size:{x:row.bounds[3]-row.bounds[0],y:row.bounds[4]-row.bounds[1],z:row.bounds[5]-row.bounds[2]}}:
+      {origin:[spec.at[0],ground(...spec.at),spec.at[1]],bounds:box.min.toArray().concat(box.max.toArray()),ground:ground(...spec.at),
+        center:{x:spec.at[0],z:spec.at[1]},size:{x:spec.radius*2,y:spec.radius*1.5,z:spec.radius*2}};
+    entries.push({spec,region,anchor,box,size:box.getSize(new T.Vector3()).length(),module:null,loading:false,failed:0,built:new Map(),pending:new Map(),prebuilt:new Map(),shown:null,hidden:false,slot:entries.length,baked:null});
+  }
+  // Overview batch: one mesh per campus holding every baked far landmark (see bake()).
+  const slots=Math.max(1,entries.length),hiddenData=new Uint8Array(slots).fill(255);
+  const hiddenTex=new T.DataTexture(hiddenData,slots,1,T.RedFormat,T.UnsignedByteType);hiddenTex.needsUpdate=true;
+  const batchMaterial=landmarkMaterial({batch:true,flat:true,side:T.DoubleSide,snow:.8,wet:.4,hidden:hiddenTex,hiddenCount:slots});
+  const batches=new Map();   // campus → {mesh, dirty}
+  let batchQueued=false;
+  function setHidden(entry,on){
+    const v=on?255:0;if(hiddenData[entry.slot]===v)return;
+    hiddenData[entry.slot]=v;hiddenTex.needsUpdate=true;
+  }
+  function rebuildBatches(){
+    batchQueued=false;
+    for(const [campus,b] of batches){
+      if(!b.dirty)continue;b.dirty=false;
+      const parts=entries.filter(e=>e.spec.campus===campus && e.baked);
+      const n=parts.reduce((a,e)=>a+e.baked.slots.length,0);
+      const pos=new Float32Array(n*3),col=new Float32Array(n*3),glow=new Float32Array(n),slot=new Float32Array(n);
+      let o=0;
+      for(const e of parts){pos.set(e.baked.pos,o*3);col.set(e.baked.col,o*3);glow.set(e.baked.glow,o);slot.set(e.baked.slots,o);o+=e.baked.slots.length;}
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('color',new T.BufferAttribute(col,3));
+      g.setAttribute('glowAmount',new T.BufferAttribute(glow,1));g.setAttribute('slot',new T.BufferAttribute(slot,1));
+      g.setAttribute('normal',new T.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(n*2),2));
+      // Union of the parts' boxes (each computed once when baked), not a pass over every vertex.
+      const box=new T.Box3();for(const e of parts)box.union(e.baked.box);
+      g.boundingBox=box;g.boundingSphere=box.isEmpty()?new T.Sphere():box.getBoundingSphere(new T.Sphere());
+      if(b.mesh){b.mesh.geometry.dispose();b.mesh.geometry=g;}
+      else{
+        b.mesh=new T.Mesh(g,batchMaterial);b.mesh.renderOrder=OCCLUDERS;b.mesh.layers.enable(2);b.mesh.userData.batch=campus;b.mesh.frustumCulled=true;
+        const mesh=b.mesh;warm(mesh,()=>{group.add(mesh);shadowsChanged();refresh();});   // its program links in the background
+      }
+    }
+    shadowsChanged();refresh();
+  }
+  function addToBatch(entry,object){
+    entry.baked=bake(object,entry.slot);
+    entry.baked.box=boxOf(entry.baked.pos);entry.baked.textureSize=qualityFlags().textureSize;
+    disposeObject(object);   // the batch keeps only the baked arrays
+    const b=batches.get(entry.spec.campus)||{mesh:null,dirty:false};batches.set(entry.spec.campus,b);
+    b.dirty=true;
+    // Landmarks bake one after another while the camera pans: one rebuild covers a burst of them.
+    if(!batchQueued){batchQueued=true;setTimeout(rebuildBatches,120);}
+  }
+  function context(entry,detail,bake=false){
+    const flags=qualityFlags();
+    const size=flags.textureSize,paints=[];
+    return {THREE:T,detail,budget:BUDGET[detail],anchor:entry.anchor,ground,textureSize:size,paints,
+      // Gates lit by ground floodlights at night (registry `floodlit`) get the uplight term.
+      material:entry.spec.floodlit?opts=>landmarkMaterial({flood:{strength:entry.spec.floodlit,base:entry.anchor.ground},...opts}):landmarkMaterial,
+      merge:mergeParts,dispose:disposeObject,
+      canvas(w,h,draw){
+        const scale=Math.min(1,size/Math.max(w,h));
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+        // A bake only reads its textures back (textureAverager): paint those on the CPU. Reading
+        // a GPU-rastered canvas waits for the GPU (40–80 ms per texture while the map renders).
+        const c=canvas.getContext('2d',bake?{willReadFrequently:true}:undefined);c.scale(scale,scale);
+        // Painting is deferred: the build queue runs it in idle slices after build() returns (see
+        // paintSlice). `draw` may be a list of steps painted in order (lib/paint.js atlas cells).
+        // Each step is recorded first and its calls replayed over several slices (recorder.js).
+        for(const step of [draw].flat())paints.push({c,draw:step,args:[w,h]});
+        const texture=new T.CanvasTexture(canvas);paints.textures=[...(paints.textures||[]),texture];
+        texture.flipY=false;texture.anisotropy=4;texture.wrapS=texture.wrapT=T.RepeatWrapping;
+        return texture;
+      }};
+  }
+  // A module build makes its geometry at once but leaves its canvas painting (the bulk of a
+  // 50–400 ms build: brick courses, windows, lettering) to `painting`, which the build queue runs
+  // a few steps per idle slice; a far build also precomputes its bake there, one texture per
+  // slice. The finished object waits in entry.prebuilt until the queue asks for it again, so no
+  // single task builds, paints and bakes a whole landmark. Steps run in their original order with
+  // no other build in between, so the pixels are the same as painting inline.
+  let painting=null;
+  function build(entry,detail,bake=false){
+    const key=bake?'far':detail,size=qualityFlags().textureSize,ready=entry.prebuilt.get(key);
+    if(ready){entry.prebuilt.delete(key);if(ready.textureSize===size)return ready.object;disposeObject(ready.object);}
+    if(painting)return null;
+    try{
+      const ctx=context(entry,detail,bake),object=entry.module.build(ctx);
+      const count=triangles(object);
+      if(count>BUDGET[detail])console.warn('Landmark',entry.spec.id,'detail',detail,'uses',count,'triangles (budget',BUDGET[detail]+')');
+      const steps=[...ctx.paints];
+      if(bake)for(const texture of ctx.paints.textures||[])steps.push(()=>textureAverager(texture));
+      if(!steps.length)return object;
+      painting={entry,key,object,steps,textures:ctx.paints.textures||[],textureSize:size,bake};
+      return null;
+    }catch(error){console.error('Landmark',entry.spec.id,error);entry.failed=Date.now()+60000;return null;}
+  }
+  // Run painting steps for ~8 ms; true once the job is done. A paint step is recorded, then its
+  // calls are replayed until the slice's deadline (a big facade spans several slices).
+  function paintSlice(){
+    const job=painting,start=performance.now(),deadline=start+8;
+    try{
+      do{
+        if(job.ops){
+          job.at=replay(job.ops.c,job.ops.list,job.at,deadline);
+          if(job.at<job.ops.list.length)break;
+          job.ops=null;continue;
+        }
+        // A step's own run (recording a big facade, a bake's texture average) can take 5–15 ms:
+        // start one only early in a slice, so a slice stays near its 8 ms.
+        if(performance.now()>start+3)break;
+        const step=job.steps.shift();
+        if(typeof step==='function'){step();continue;}
+        const list=record(step.c,step.draw,step.args);
+        if(list)job.ops={c:step.c,list},job.at=0;
+        else step.draw(step.c,...step.args);
+      }while((job.steps.length || job.ops) && performance.now()<deadline);
+    }catch(error){console.error('Landmark',job.entry.spec.id,error);job.entry.failed=Date.now()+60000;painting=null;disposeObject(job.object);return true;}
+    if(job.steps.length || job.ops)return false;
+    for(const texture of job.textures)texture.needsUpdate=true;
+    painting=null;
+    job.entry.prebuilt.set(job.key,{object:job.object,textureSize:job.textureSize});
+    return true;
+  }
+  // A build (or bake) is current when it was made at today's texture size; older ones stay on
+  // screen until their rebuild is done (see the build queue below).
+  const fresh=(entry,detail,far)=>{
+    const size=qualityFlags().textureSize;
+    if(far)return entry.baked?.textureSize===size;
+    return (entry.pending.get(detail)||entry.built.get(detail))?.userData.textureSize===size;
+  };
+  // far: the landmark is small on screen → drawn from the campus batch (detail 0, baked).
+  function show(entry,detail,far){
+    const key=far?'far':detail;
+    if(entry.shown===key && fresh(entry,detail,far))return;
+    if(far){
+      if(!fresh(entry,0,true)){const object=build(entry,0,true);if(!object)return;addToBatch(entry,object);}
+      for(const built of entry.built.values())built.visible=false;
+      setHidden(entry,false);
+    }else{
+      if(!fresh(entry,detail,false)){
+        const textureSize=qualityFlags().textureSize,object=build(entry,detail);if(!object)return;
+        object.userData.textureSize=textureSize;
+        object.traverse(o=>{if(o.isMesh){if(!o.userData.noShadow)o.layers.enable(2);o.userData.landmark=entry;if(!o.material.transparent)o.renderOrder=OCCLUDERS;}});   // noShadow: alpha-cut decals
+        // Attached once its shaders are compiled; a build made at another texture size keeps
+        // drawing until then.
+        entry.pending.set(detail,object);
+        warm(object,()=>{
+          if(entry.pending.get(detail)!==object){disposeObject(object);return;}
+          entry.pending.delete(detail);
+          const old=entry.built.get(detail);
+          if(old){group.remove(old);disposeObject(old);}
+          entry.built.set(detail,object);object.visible=entry.shown===detail;
+          group.add(object);shadowsChanged();refresh();
+        });
+      }
+      for(const [level,built] of entry.built)built.visible=level===detail;
+      setHidden(entry,true);
+    }
+    entry.shown=key;
+    if(!entry.hidden){
+      entry.hidden=true;
+      for(const id of entry.spec.replaces)entry.region.architecture.replace(id,true);
+      if(entry.spec.clip){
+        const g=entry.anchor.ground;
+        entry.clipBoxes??=entry.spec.clip.boxes.map(([x0,y0,z0,x1,y1,z1])=>[x0,y0+g,z0,x1,y1+g,z1]);
+        entry.region.architecture.clip(entry.spec.clip.model,entry.clipBoxes,true);
+      }
+      shadowsChanged();
+    }
+    refresh();
+  }
+  // Build queue. A module build (procedural geometry + canvas textures) or an overview bake takes
+  // 20–250 ms of main thread; run inline from update() they froze the drag that brought the
+  // landmark into view. Missing builds are queued instead, largest on screen first, and run one per
+  // idle slice; until then the entry keeps what it showed (its voxels, or its previous build).
+  const queue=new Map();let queued=0;
+  const idle=globalThis.requestIdleCallback?fn=>requestIdleCallback(fn,{timeout:250}):fn=>setTimeout(fn,30);
+  function runQueue(){
+    queued=0;
+    if(painting){
+      // The painted landmark goes back through update(): it swaps in if it is still wanted.
+      if(paintSlice()){if(last)update(...last);}
+      if(painting || queue.size)queued=idle(runQueue);
+      return;
+    }
+    let next=null;
+    for(const [entry,job] of queue)if(!next || job.priority>next[1].priority)next=[entry,job];
+    if(!next)return;
+    queue.delete(next[0]);
+    show(next[0],next[1].detail,next[1].far);
+    if(queue.size || painting)queued=idle(runQueue);
+  }
+  function request(entry,detail,far,priority){
+    // Already built at this level: swapping is cheap, do it now.
+    if(fresh(entry,detail,far)){queue.delete(entry);show(entry,detail,far);return;}
+    queue.set(entry,{detail,far,priority});
+    if(!queued)queued=idle(runQueue);
+  }
+  function hide(entry){
+    if(entry.shown===null)return;
+    for(const built of entry.built.values())built.visible=false;
+    // A culled entry stays in the batch (no extra draw); only its close-up meshes are hidden.
+    if(entry.baked)setHidden(entry,false);
+    entry.shown=null;refresh();
+  }
+  let last=null;
+  function update(camera,view,span){
+    last=[camera,view,span];
+    projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(projection);
+    const flags=qualityFlags();
+    for(const entry of entries){
+      if(!frustum.intersectsBox(entry.box)){queue.delete(entry);hide(entry);continue;}
+      const pixels=entry.size*view.clientHeight/span;
+      const detail=Math.min(flags.landmarkDetail,pixels>520?2:pixels>140?1:0),far=pixels<=140;
+      if(entry.module){request(entry,detail,far,pixels);continue;}
+      if(entry.loading || Date.now()<entry.failed)continue;
+      entry.loading=true;
+      entry.spec.load().then(module=>{
+        entry.module=module.default;entry.loading=false;
+        if(last)update(...last);
+      }).catch(error=>{
+        entry.loading=false;entry.failed=Date.now()+30000;
+        console.warn('Landmark module',entry.spec.id,error);
+      });
+    }
+  }
+  // Builds depend only on the texture size (ctx.textureSize) and their detail level (picked per
+  // update). A quality change used to dispose and rebuild every landmark in one task: a 1–2 s
+  // freeze mid-drag, right when the governor reacted to slow frames. Now levels the tier no
+  // longer shows are freed, and builds made at another texture size are replaced through the
+  // build queue while they keep drawing.
+  onQualityChange(()=>{
+    const flags=qualityFlags();
+    for(const entry of entries){
+      for(const [level,built] of entry.built)if(level>flags.landmarkDetail){
+        group.remove(built);disposeObject(built);entry.built.delete(level);if(entry.shown===level)entry.shown=null;
+      }
+      for(const level of entry.pending.keys())if(level>flags.landmarkDetail)entry.pending.delete(level);
+    }
+    if(last)update(...last);
+  });
+  const tops=new WeakMap();
+  return {
+    update,
+    // Highest point of the landmark shown for place `id` (its close-up build), or null.
+    top(id){
+      const entry=entries.find(e=>e.spec.place===id || e.spec.replaces.includes(id) || e.spec.clip?.model===id);
+      const built=entry && [...entry.built.values()].find(o=>o.visible);
+      if(!built)return null;
+      if(!tops.has(built))tops.set(built,new T.Box3().setFromObject(built).max.y);
+      return tops.get(built);
+    },
+    pick(ray){
+      const hits=ray.intersectObjects(group.children.filter(o=>o.visible),true);
+      for(const hit of hits){
+        let entry=hit.object.userData.landmark;
+        if(hit.object.userData.batch){
+          entry=entries[hit.object.geometry.attributes.slot.getX(hit.face.a)];
+          if(!entry || hiddenData[entry.slot])continue;
+        }
+        if(!entry)continue;
+        const id=entry.spec.place||entry.spec.replaces[0]||entry.spec.clip?.model;
+        if(id)return {id,distance:hit.distance};
+      }
+    },
+    group,
+  };
+}

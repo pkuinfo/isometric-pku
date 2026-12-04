@@ -1,0 +1,90 @@
+#campus-launch{display:none}
+.launching #campus-launch{
+  --leaf:clamp(108px,21vw,170px);
+  --ease:cubic-bezier(.2,.76,.21,1);
+  position:fixed;inset:0;z-index:1000;display:grid;place-items:center;overflow:hidden;
+  color:#163f3d;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:radial-gradient(ellipse at 18% 12%,#d9f1fc 0,transparent 62%),
+    radial-gradient(ellipse at 86% 74%,#deecda 0,transparent 58%),#edf3ef;
+  isolation:isolate;
+}
+.first-visit #campus-launch::before{
+  content:"";position:absolute;inset:-22px;z-index:-1;
+  background:center / cover url("../art/brand/lake-map.webp");opacity:.10;
+  filter:blur(12px) saturate(.65);mask-image:linear-gradient(115deg,#0008,transparent 46%,#000);
+}
+.launch-content{display:grid;justify-items:center;text-align:center;gap:0}
+.launch-map{position:relative;width:calc(2 * var(--leaf));height:calc(1.2 * var(--leaf));perspective:800px;margin-bottom:clamp(34px,5vh,48px)}
+.launch-map::after{
+  content:"";position:absolute;bottom:-12%;height:18%;left:18%;right:5%;border-radius:50%;
+  background:#28584842;filter:blur(12px);transform:rotate(-5deg);z-index:-1;
+}
+.launch-spread{position:absolute;inset:0;transform-style:preserve-3d;transform:translateX(14%) rotateX(18deg) rotateZ(-8deg);
+  transition:transform .65s var(--ease)}
+.launch-leaf,.launch-wing,.launch-cover{position:absolute;inset:0;width:50%}
+.launch-leaf,.launch-cover{
+  overflow:hidden;box-sizing:border-box;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  border:1px solid #ffffffcd;box-shadow:inset 0 0 0 2px #f1fff34a,0 2px 1px #3b615d80,0 7px 14px #3b615d24;
+}
+.launch-leaf{background-image:linear-gradient(132deg,#fff9,#f0ffef12 47%,#0a5b5524),url("../art/brand/lake-map.webp");
+  background-size:200% 100%;background-position:left center;border-radius:15px 2px 2px 15px}
+.launch-wing{left:50%;transform-origin:0 50%;transform-style:preserve-3d;transform:rotateY(-65deg);
+  will-change:transform;animation:fold-wait 2.4s ease-in-out infinite alternate both}
+.launch-wing .launch-leaf,.launch-cover{inset:0;width:100%;border-radius:2px 15px 15px 2px}
+.launch-wing .launch-leaf{background-position:right center;transform:translateZ(.55px)}
+.launch-wing .launch-leaf::before{
+  content:"";position:absolute;inset:0;background:inherit;filter:blur(5px) brightness(.84);
+  mask-image:linear-gradient(to right,transparent,#000 85%);transition:opacity .58s var(--ease);
+}
+.launch-leaf::after,.launch-cover::after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(110deg,#163e4338,transparent 13%,#ffffff03 40%,#fff9 61%,transparent 79%);
+  background-size:185% 100%;background-position:75% 0;transition:background-position .72s var(--ease);
+}
+.launch-cover{
+  display:grid;place-items:center;transform:rotateY(180deg) translateZ(.55px);border-radius:15px 2px 2px 15px;
+  background:linear-gradient(145deg,#cce9dded,#78aaa399 40%,#326f69c7),url("../art/brand/lake-map.webp") right / auto 100%;
+}
+.launch-cover img{position:relative;width:40%;height:auto;filter:drop-shadow(0 3px 5px #173b3b4d)}
+.launch-name{font-size:clamp(27px,4vw,36px);line-height:1.2;font-weight:650;letter-spacing:.045em}
+.launch-meter{width:clamp(12rem,32vw,15rem);margin:18px auto 0;color:#325a55;font:500 12px/1.4 system-ui,sans-serif}
+.launch-meter-caption{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+[data-launch-percent]{font-variant-numeric:tabular-nums;color:#255951}
+.launch-track{height:9px;padding:1px;overflow:hidden;border-radius:99px;background:#b0cfc45c;
+  border:1px solid #ffffffb0;box-shadow:inset 0 1px 3px #264f4433,0 1px 1px #fff9;backdrop-filter:blur(8px) saturate(1.35)}
+.launch-track i{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(180deg,#6dbbaa,#2a8173 65%,#3f9582);
+  box-shadow:inset 0 1px #d0fff1b3;transform-origin:left;transform:scaleX(var(--progress,0));transition:transform .24s ease-out}
+.launching:not(.first-visit) :is(.launch-map,.launch-name){display:none}
+.launching:not(.first-visit) .launch-meter{
+  margin:0;padding:14px 18px;border:1px solid #ffffffe0;border-radius:18px;
+  background:#f5fbf2da;box-shadow:inset 0 1px #fff,0 3px 16px #204d401c;
+  backdrop-filter:blur(12px) saturate(1.3)
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  .launch-track,.launching:not(.first-visit) .launch-meter{backdrop-filter:none;background:#e1eee7}
+  .launch-track{border-color:#60756d}
+}
+#campus-launch[data-phase=open]{pointer-events:none;animation:launch-away .78s linear both}
+[data-phase=open] .launch-wing{animation:none;transform:rotateY(0deg)}
+[data-phase=open] .launch-spread{transform:translateX(0) rotateX(2deg) rotateZ(0)}
+[data-phase=open] .launch-wing .launch-leaf::before{opacity:0}
+[data-phase=open] .launch-leaf::after,[data-phase=open] .launch-cover::after{background-position:0 0}
+@keyframes fold-wait{from{transform:rotateY(-153deg)}to{transform:rotateY(-32deg)}}
+@keyframes launch-away{0%,65%{opacity:1}100%{opacity:0}}
+@keyframes compact-away{to{opacity:0}}
+.launching:not(.first-visit) #campus-launch[data-phase=open]{animation:compact-away .22s ease-in both}
+@media(prefers-reduced-motion:reduce){
+  #campus-launch *,.launch-leaf::after{animation:none!important;transition:none!important}
+  #campus-launch .launch-wing,#campus-launch .launch-spread{transform:none}
+  #campus-launch .launch-wing .launch-leaf::before{opacity:0}
+  #campus-launch[data-phase=open]{animation:launch-away .12s linear both}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  #campus-launch::before,.launch-leaf::after,.launch-cover::after{display:none}
+  .launch-cover{background:#38756c}
+}
+
+.launch-cover::after{
+  -webkit-backdrop-filter:saturate(1.18) blur(.65px);
+  backdrop-filter:saturate(1.18) blur(.65px)
+}

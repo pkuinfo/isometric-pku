@@ -1,0 +1,176 @@
+osm_way,map_coverage,road_type,surface_owner,baked_triangles,mapped_water_overlap_m,independent_lower_motor_ways,source
+way/1010697356,thu,residential,deck,84,7.01,,https://www.openstreetmap.org/way/1010697356
+way/1011412214,thu,residential,deck,138,0.0,,https://www.openstreetmap.org/way/1011412214
+way/1037961722,thu,footway,deck,564,0.0,way/156469345 way/42454101 way/865466544 way/865466545,https://www.openstreetmap.org/way/1037961722
+way/1037961724,thu+pku,footway,overpass,18,0.0,way/143832409 way/163822320 way/170473547,https://www.openstreetmap.org/way/1037961724
+way/1037963656,thu,cycleway,deck,240,0.0,way/865466544 way/865466545,https://www.openstreetmap.org/way/1037963656
+way/1037963658,thu,cycleway,deck,240,0.0,way/865466544 way/865466545,https://www.openstreetmap.org/way/1037963658
+way/1047727740,thu,residential,deck,162,10.19,,https://www.openstreetmap.org/way/1047727740
+way/1059166265,thu,service,deck,42,0.0,,https://www.openstreetmap.org/way/1059166265
+way/1059166266,thu,service,deck,48,0.0,,https://www.openstreetmap.org/way/1059166266
+way/1059166267,thu,footway,deck,60,0.0,,https://www.openstreetmap.org/way/1059166267
+way/1059596763,thu,footway,deck,54,0.0,,https://www.openstreetmap.org/way/1059596763
+way/1059752371,thu,footway,deck,66,0.0,,https://www.openstreetmap.org/way/1059752371
+way/1061667501,thu,footway,deck,96,0.0,,https://www.openstreetmap.org/way/1061667501
+way/1061667502,thu,service,deck,102,0.0,,https://www.openstreetmap.org/way/1061667502
+way/1061965369,thu,cycleway,deck,138,9.47,,https://www.openstreetmap.org/way/1061965369
+way/1061965370,thu,residential,deck,132,10.69,,https://www.openstreetmap.org/way/1061965370
+way/1062021904,thu,residential,deck,96,8.52,,https://www.openstreetmap.org/way/1062021904
+way/1062021906,thu,residential,deck,120,7.87,,https://www.openstreetmap.org/way/1062021906
+way/1098805615,pku,footway,heritage/lake-flat-bridge,162,6.15,,https://www.openstreetmap.org/way/1098805615
+way/1098805618,pku,path,deck,84,4.31,,https://www.openstreetmap.org/way/1098805618
+way/1101010410,pku,service,deck,126,10.46,,https://www.openstreetmap.org/way/1101010410
+way/114108312,pku,footway,overpass,54,0.0,,https://www.openstreetmap.org/way/114108312
+way/1144343542,thu,service,deck,108,9.59,,https://www.openstreetmap.org/way/1144343542
+way/1144343543,thu,service,deck,114,0.0,,https://www.openstreetmap.org/way/1144343543
+way/1150459892,thu,footway,deck,90,6.94,,https://www.openstreetmap.org/way/1150459892
+way/1150469994,thu,footway,deck,114,0.0,,https://www.openstreetmap.org/way/1150469994
+way/1150469997,thu,footway,deck,180,0.0,,https://www.openstreetmap.org/way/1150469997
+way/1151416994,pku,footway,deck,78,0.0,,https://www.openstreetmap.org/way/1151416994
+way/1151416996,pku,footway,deck,48,0.0,,https://www.openstreetmap.org/way/1151416996
+way/1151416998,pku,footway,deck,84,4.93,,https://www.openstreetmap.org/way/1151416998
+way/1151417007,pku,footway,deck,102,0.0,,https://www.openstreetmap.org/way/1151417007
+way/1159153752,pku,footway,deck,30,0.0,,https://www.openstreetmap.org/way/1159153752
+way/1159153756,pku,service,deck,222,35.56,,https://www.openstreetmap.org/way/1159153756
+way/1159153759,pku,service,deck,66,10.6,,https://www.openstreetmap.org/way/1159153759
+way/1166279714,pku,footway,deck,60,0.0,,https://www.openstreetmap.org/way/1166279714
+way/1169804432,pku,footway,deck,132,15.87,,https://www.openstreetmap.org/way/1169804432
+way/1192032393,pku,footway,deck,18,0.0,,https://www.openstreetmap.org/way/1192032393
+way/1192032404,pku,footway,deck,24,0.0,,https://www.openstreetmap.org/way/1192032404
+way/1192032405,pku,footway,deck,144,0.0,,https://www.openstreetmap.org/way/1192032405
+way/1192032408,pku,footway,deck,36,0.0,,https://www.openstreetmap.org/way/1192032408
+way/1202363498,thu,footway,deck,276,16.8,,https://www.openstreetmap.org/way/1202363498
+way/1206332677,pku,footway,deck,288,0.0,way/264247408,https://www.openstreetmap.org/way/1206332677
+way/1206332678,pku,footway,deck,102,0.0,way/1206332673,https://www.openstreetmap.org/way/1206332678
+way/121511480,pku,footway,overpass,6,0.0,,https://www.openstreetmap.org/way/121511480
+way/121511482,pku,footway,overpass,6,0.0,,https://www.openstreetmap.org/way/121511482
+way/121778744,thu+pku,footway,overpass,54,0.0,,https://www.openstreetmap.org/way/121778744
+way/121778745,thu+pku,footway,overpass,6,0.0,way/121778743 way/136867396,https://www.openstreetmap.org/way/121778745
+way/121778747,thu+pku,footway,overpass,12,0.0,,https://www.openstreetmap.org/way/121778747
+way/121778748,thu+pku,footway,overpass,12,0.0,,https://www.openstreetmap.org/way/121778748
+way/121778750,thu,steps,deck,96,0.0,,https://www.openstreetmap.org/way/121778750
+way/121988926,thu+pku,footway,overpass,6,0.0,way/1077130597 way/165628815 way/865466544 way/865466545,https://www.openstreetmap.org/way/121988926
+way/128576333,thu,steps,deck,108,0.0,,https://www.openstreetmap.org/way/128576333
+way/128576341,thu,steps,deck,72,0.0,,https://www.openstreetmap.org/way/128576341
+way/128576342,thu,steps,deck,162,0.0,,https://www.openstreetmap.org/way/128576342
+way/128576344,thu,steps,deck,102,0.0,,https://www.openstreetmap.org/way/128576344
+way/128576346,thu,steps,deck,78,0.0,,https://www.openstreetmap.org/way/128576346
+way/128576347,thu,steps,deck,84,0.0,,https://www.openstreetmap.org/way/128576347
+way/128576353,thu,steps,deck,162,0.0,,https://www.openstreetmap.org/way/128576353
+way/128620763,pku,residential,deck,144,0.0,,https://www.openstreetmap.org/way/128620763
+way/128624226,thu+pku,footway,overpass,12,0.0,,https://www.openstreetmap.org/way/128624226
+way/128624230,thu+pku,footway,overpass,12,0.0,,https://www.openstreetmap.org/way/128624230
+way/128686402,thu,footway,deck,882,0.0,way/127635208 way/128625055 way/128625056 way/138694667 way/26152147,https://www.openstreetmap.org/way/128686402
+way/128686409,thu,footway,deck,120,0.0,,https://www.openstreetmap.org/way/128686409
+way/128686413,thu,footway,deck,108,0.0,,https://www.openstreetmap.org/way/128686413
+way/128753717,pku,footway,overpass,66,0.0,way/237011443 way/240832230 way/33455540,https://www.openstreetmap.org/way/128753717
+way/1340498778,pku,footway,deck,24,0.0,,https://www.openstreetmap.org/way/1340498778
+way/1340498780,pku,cycleway,deck,36,0.0,,https://www.openstreetmap.org/way/1340498780
+way/1340498782,pku,footway,deck,24,0.0,,https://www.openstreetmap.org/way/1340498782
+way/1340498783,pku,footway,deck,36,0.0,,https://www.openstreetmap.org/way/1340498783
+way/1340498785,pku,footway,deck,24,0.0,,https://www.openstreetmap.org/way/1340498785
+way/1340498786,pku,footway,deck,48,0.0,,https://www.openstreetmap.org/way/1340498786
+way/1348018217,thu,footway,deck,48,0.0,,https://www.openstreetmap.org/way/1348018217
+way/1348018219,thu,footway,deck,48,0.0,,https://www.openstreetmap.org/way/1348018219
+way/1348018228,thu,footway,deck,48,0.0,,https://www.openstreetmap.org/way/1348018228
+way/1379133417,thu,footway,deck,192,18.79,,https://www.openstreetmap.org/way/1379133417
+way/143832435,thu,unclassified,deck,240,0.0,way/865466544 way/865466545,https://www.openstreetmap.org/way/143832435
+way/143832436,thu,unclassified,deck,240,0.0,way/865466544 way/865466545,https://www.openstreetmap.org/way/143832436
+way/146747107,pku,tertiary,deck,24,0.0,,https://www.openstreetmap.org/way/146747107
+way/1526557812,thu,steps,deck,144,0.0,,https://www.openstreetmap.org/way/1526557812
+way/1568420011,pku,footway,deck,54,5.79,,https://www.openstreetmap.org/way/1568420011
+way/1568420027,pku,footway,deck,66,6.8,,https://www.openstreetmap.org/way/1568420027
+way/1569631207,pku,footway,deck,66,10.94,,https://www.openstreetmap.org/way/1569631207
+way/165174633,thu,tertiary_link,deck,240,0.0,way/865466544 way/865466545,https://www.openstreetmap.org/way/165174633
+way/165174634,thu,tertiary_link,deck,240,0.0,way/865466544 way/865466545,https://www.openstreetmap.org/way/165174634
+way/169352443,thu,residential,deck,162,0.0,,https://www.openstreetmap.org/way/169352443
+way/170610232,thu,steps,deck,90,0.0,,https://www.openstreetmap.org/way/170610232
+way/178787175,thu,motorway,deck,3906,0.0,way/127635192 way/127635205 way/138694675 way/25686354,https://www.openstreetmap.org/way/178787175
+way/178787178,thu,motorway,deck,3900,0.0,way/127635192 way/127635205 way/138694675 way/25686354,https://www.openstreetmap.org/way/178787178
+way/26152148,thu,primary,deck,240,0.0,way/865466544 way/865466545,https://www.openstreetmap.org/way/26152148
+way/264247413,pku,footway,deck,264,0.0,way/264247410,https://www.openstreetmap.org/way/264247413
+way/26812102,thu,primary,deck,240,0.0,way/865466544 way/865466545,https://www.openstreetmap.org/way/26812102
+way/272351545,pku,footway,deck,96,3.47,,https://www.openstreetmap.org/way/272351545
+way/298030291,thu,residential,deck,216,0.0,,https://www.openstreetmap.org/way/298030291
+way/32954934,pku,footway,overpass,6,0.0,,https://www.openstreetmap.org/way/32954934
+way/32954938,thu+pku,footway,overpass,6,0.0,way/237011435 way/863690577,https://www.openstreetmap.org/way/32954938
+way/32954939,thu,footway,deck,324,0.0,way/128576332 way/128625056 way/138684423 way/235466190,https://www.openstreetmap.org/way/32954939
+way/32954942,thu,footway,deck,342,0.0,way/128625055 way/128625056 way/138684423 way/138693083 way/235466190,https://www.openstreetmap.org/way/32954942
+way/628032102,pku,footway,deck,108,0.0,,https://www.openstreetmap.org/way/628032102
+way/692233331,thu,residential,deck,72,0.0,,https://www.openstreetmap.org/way/692233331
+way/79696975,thu,service,deck,120,0.0,,https://www.openstreetmap.org/way/79696975
+way/835960151,pku,cycleway,heritage/alumni-bridge,0,21.38,,https://www.openstreetmap.org/way/835960151
+way/83799289,thu,service,deck,48,0.0,,https://www.openstreetmap.org/way/83799289
+way/83812274,thu,footway,deck,240,0.0,,https://www.openstreetmap.org/way/83812274
+way/83812275,thu,footway,deck,228,0.0,,https://www.openstreetmap.org/way/83812275
+way/83990868,thu,footway,deck,72,0.0,,https://www.openstreetmap.org/way/83990868
+way/863690578,thu,primary,deck,132,0.0,,https://www.openstreetmap.org/way/863690578
+way/863690580,thu,primary,deck,126,0.0,,https://www.openstreetmap.org/way/863690580
+way/863690582,thu,cycleway,deck,132,11.13,,https://www.openstreetmap.org/way/863690582
+way/863690586,thu,secondary,deck,276,18.26,,https://www.openstreetmap.org/way/863690586
+way/863690587,thu,secondary,deck,282,17.21,,https://www.openstreetmap.org/way/863690587
+way/873446767,pku,footway,deck,72,5.25,,https://www.openstreetmap.org/way/873446767
+way/970687416,pku,footway,deck,108,15.97,,https://www.openstreetmap.org/way/970687416
+way/970687425,thu,cycleway,deck,126,0.0,,https://www.openstreetmap.org/way/970687425
+way/972781941,thu,pedestrian,deck,90,14.98,,https://www.openstreetmap.org/way/972781941
+way/972781950,thu,service,deck,84,7.3,,https://www.openstreetmap.org/way/972781950
+way/972781954,thu,footway,deck,96,12.77,,https://www.openstreetmap.org/way/972781954
+way/972781956,thu,footway,deck,90,11.71,,https://www.openstreetmap.org/way/972781956
+way/972781958,thu,footway,deck,150,11.86,,https://www.openstreetmap.org/way/972781958
+way/972781960,thu,footway,deck,138,16.42,,https://www.openstreetmap.org/way/972781960
+way/972781970,thu,service,deck,102,10.24,,https://www.openstreetmap.org/way/972781970
+way/991043603,pku,footway,overpass,6,0.0,,https://www.openstreetmap.org/way/991043603
+way/991043604,pku,footway,overpass,6,0.0,,https://www.openstreetmap.org/way/991043604
+way/993282843,thu,residential,deck,150,7.64,,https://www.openstreetmap.org/way/993282843
+way/993288485,thu,footway,deck,150,7.34,,https://www.openstreetmap.org/way/993288485
+way/993288487,thu,footway,deck,150,7.92,,https://www.openstreetmap.org/way/993288487
+way/26679357,thu,trunk,context,0,,,https://www.openstreetmap.org/way/26679357
+way/26679371,thu,trunk,context,0,,,https://www.openstreetmap.org/way/26679371
+way/32594353,thu,trunk,context,0,,,https://www.openstreetmap.org/way/32594353
+way/33455857,thu,tertiary,context,0,,,https://www.openstreetmap.org/way/33455857
+way/40724036,thu,residential,context,0,,,https://www.openstreetmap.org/way/40724036
+way/42454165,thu,secondary,context,0,,,https://www.openstreetmap.org/way/42454165
+way/50633425,thu,service,context,0,,,https://www.openstreetmap.org/way/50633425
+way/50633443,thu,tertiary,context,0,,,https://www.openstreetmap.org/way/50633443
+way/121988914,thu,tertiary,context,0,,,https://www.openstreetmap.org/way/121988914
+way/121991159,thu,secondary,context,0,,,https://www.openstreetmap.org/way/121991159
+way/121991160,thu,secondary,context,0,,,https://www.openstreetmap.org/way/121991160
+way/122345924,thu,secondary,context,0,,,https://www.openstreetmap.org/way/122345924
+way/127635198,thu,service,context,0,,,https://www.openstreetmap.org/way/127635198
+way/127635201,thu,primary,context,0,,,https://www.openstreetmap.org/way/127635201
+way/127635204,thu,primary,context,0,,,https://www.openstreetmap.org/way/127635204
+way/128686401,thu,motorway,context,0,,,https://www.openstreetmap.org/way/128686401
+way/165628844,thu,trunk,context,0,,,https://www.openstreetmap.org/way/165628844
+way/234442040,thu,secondary,context,0,,,https://www.openstreetmap.org/way/234442040
+way/241919290,thu,motorway,context,0,,,https://www.openstreetmap.org/way/241919290
+way/241919797,thu,motorway,context,0,,,https://www.openstreetmap.org/way/241919797
+way/241919799,thu,motorway,context,0,,,https://www.openstreetmap.org/way/241919799
+way/241919800,thu,motorway,context,0,,,https://www.openstreetmap.org/way/241919800
+way/313488922,thu,motorway,context,0,,,https://www.openstreetmap.org/way/313488922
+way/352256541,thu,secondary,context,0,,,https://www.openstreetmap.org/way/352256541
+way/847134633,thu,cycleway,context,0,,,https://www.openstreetmap.org/way/847134633
+way/847134634,thu,cycleway,context,0,,,https://www.openstreetmap.org/way/847134634
+way/847134637,thu,cycleway,context,0,,,https://www.openstreetmap.org/way/847134637
+way/856269191,thu,cycleway,context,0,,,https://www.openstreetmap.org/way/856269191
+way/934408589,thu,service,context,0,,,https://www.openstreetmap.org/way/934408589
+way/1369130473,thu,cycleway,context,0,,,https://www.openstreetmap.org/way/1369130473
+way/1535734089,thu,cycleway,context,0,,,https://www.openstreetmap.org/way/1535734089
+way/1535734091,thu,cycleway,context,0,,,https://www.openstreetmap.org/way/1535734091
+way/1557759981,thu,cycleway,context,0,,,https://www.openstreetmap.org/way/1557759981
+way/114108301,thu,trunk,context,0,,,https://www.openstreetmap.org/way/114108301
+way/114108326,thu,tertiary,context,0,,,https://www.openstreetmap.org/way/114108326
+way/114108333,thu,trunk,context,0,,,https://www.openstreetmap.org/way/114108333
+way/128620737,thu,trunk,context,0,,,https://www.openstreetmap.org/way/128620737
+way/128620738,thu,trunk,context,0,,,https://www.openstreetmap.org/way/128620738
+way/128620794,thu,trunk,context,0,,,https://www.openstreetmap.org/way/128620794
+way/128620795,thu,trunk,context,0,,,https://www.openstreetmap.org/way/128620795
+way/154526713,thu,trunk,context,0,,,https://www.openstreetmap.org/way/154526713
+way/154526720,thu,trunk,context,0,,,https://www.openstreetmap.org/way/154526720
+way/164899636,thu,residential,context,0,,,https://www.openstreetmap.org/way/164899636
+way/165628811,thu,trunk,context,0,,,https://www.openstreetmap.org/way/165628811
+way/165628812,thu,trunk,context,0,,,https://www.openstreetmap.org/way/165628812
+way/863690574,thu,tertiary,context,0,,,https://www.openstreetmap.org/way/863690574
+way/863690576,thu,tertiary,context,0,,,https://www.openstreetmap.org/way/863690576
+way/1323738355,thu,service,context,0,,,https://www.openstreetmap.org/way/1323738355
+way/1324028460,thu,service,context,0,,,https://www.openstreetmap.org/way/1324028460
+way/1419539442,thu,cycleway,context,0,,,https://www.openstreetmap.org/way/1419539442

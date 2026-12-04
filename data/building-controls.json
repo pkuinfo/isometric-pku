@@ -1,0 +1,94 @@
+{
+  "way/188711087": {
+    "fact": "建筑最高点 34.8 米，主体地上三层，裙房两层。",
+    "peak_m": 34.8,
+    "url": "https://www.pkuef.org/info/1034/4383.htm"
+  },
+  "way/240825562": {
+    "fact": "八角形塔身，十三级密檐，塔高 37 米。",
+    "peak_m": 37,
+    "url": "https://news.pku.edu.cn/info/2901/817231.htm"
+  },
+  "way/33457546": {
+    "fact": "主馆东西 72 米、南北 93.6 米，檐口 21.9 米。中央球壳跨度 24 米、矢高 7 米。主馆地上四层。附属泳馆檐口 7 米。支承环距基座的高度仍采用模型估计。",
+    "url": "https://zjw.beijing.gov.cn/bjjs/kjcxytg/jzyxjsyysfgc/ysgs/743807816/index.shtml",
+    "dimensions_url": "https://pubs.cstam.org.cn/data/article/kqdlxxb/preview/pdf/090109.pdf"
+  },
+  "relation/15596323": {
+    "fact": "新奥工学大楼地上五层、地下三层。",
+    "url": "https://jjgcb.pku.edu.cn/gcdt/149817.htm"
+  },
+  "relation/3249649": {
+    "fact": "2020 年竣工修缮的东楼地上五层、地下三层。该模型还含西楼及配楼。",
+    "url": "https://jjgcb.pku.edu.cn/docs/20210603163019695286.pdf"
+  },
+  "way/240832216": {
+    "fact": "贝公楼及其主教学楼群面朝西，处在西校门开始的东西轴线上。",
+    "url": "https://fdcb.pku.edu.cn/yyww/wwxx/ff0e65a44821407caf0ef873f57c7163.htm"
+  },
+  "way/240832226": {
+    "fact": "比赛大厅有错落的灰色屋顶、红柱粉墙和彩画。",
+    "url": "https://fdcb.pku.edu.cn/yyww/wwxx/9793e64c44e74f3c8589a7fa573427e5.htm"
+  },
+  "way/628032101": {
+    "fact": "古籍馆和沙特分馆合用一栋建筑，地上三层、地下三层。",
+    "url": "https://news.pku.edu.cn/info/3501/707411.htm"
+  },
+  "way/444894329": {
+    "fact": "餐饮综合楼地上四层为就餐区，约 3.46 万平方米为建筑面积。",
+    "url": "https://news.pku.edu.cn/info/2861/60671.htm"
+  },
+  "way/445016203": {
+    "fact": "勺园食堂地上两层、地下一层，位于原勺园二号楼。",
+    "url": "https://cyzx.pku.edu.cn/cydt/3b134e1ed6e74313a242a7e0b3139abe.htm"
+  },
+  "way/866277616": {
+    "fact": "城环与景观设计学大楼 2021 年竣工，地上五层、地下一层。",
+    "url": "https://jjgcb.pku.edu.cn/docs/20210709165411781514.pdf"
+  },
+  "way/1031892013": {
+    "fact": "国家发展研究院大楼项目地上四层、地下三层，记录涵盖项目整体。",
+    "url": "https://jjgcb.pku.edu.cn/docs/20210709165411781514.pdf"
+  },
+  "relation/11823279": {
+    "fact": "物理学院新楼地上六层。",
+    "url": "https://www.pkuef.org/old/info/1020/2337.htm"
+  },
+  "way/444991872": {
+    "fact": "基金会登记黄廷方楼建筑面积约 19,187 平方米，尚缺檐口标高。",
+    "url": "https://www.pkuef.org/info/1034/4308.htm"
+  },
+  "way/240832249": {
+    "fact": "教育学院（27 楼），2008 年建成。校方说明组群采用围合内院的凹字形平面。",
+    "url": "https://jjgcb.pku.edu.cn/gcjs/jgxmly/1059jjgcb42045.htm"
+  },
+  "way/240832250": {
+    "fact": "对外汉语教育学院（26 楼），2013 年建成。校方说明组群采用围合内院的凹字形平面。",
+    "url": "https://jjgcb.pku.edu.cn/gcjs/jgxmly/1059jjgcb42045.htm"
+  },
+  "way/240832251": {
+    "fact": "新闻与传播学院（25 楼），2013 年建成。校方说明组群采用围合内院的凹字形平面。",
+    "url": "https://jjgcb.pku.edu.cn/gcjs/jgxmly/1059jjgcb42045.htm"
+  },
+  "way/445016209": {
+    "fact": "新太阳学生活动中心（16–18 楼），2014 年建成。校方说明组群采用围合内院的凹字形平面。",
+    "url": "https://jjgcb.pku.edu.cn/gcjs/jgxmly/1059jjgcb42045.htm"
+  },
+  "way/226703926": {
+    "fact": "西校门坐东朝西，三开朱漆宫门。校方介绍其高约七八米，属于概略描述。",
+    "url": "https://www.sce.lb.pku.edu.cn/xyfw/xyfg/27bjdxjxjyxy217370.html"
+  },
+  "way/444991873": {
+    "fact": "阳光大厅由八根柱子支撑的开敞庭院改建，一层为大厅、二层有会议室。现状屋面与原院落存在时相差异。",
+    "url": "https://oec.pku.edu.cn/gywm/fzhg/7jlzx925.htm"
+  },
+  "way/226704254": {
+    "fact": "校史馆有校方扫描的室内三维项目，记录展馆面积约 3,100 平方米。屋顶外轮廓及峰值仍待外测。",
+    "url": "https://3d.pku.edu.cn/"
+  },
+  "way/445012606": {
+    "fact": "校方验收记录给出东西长 76 米、南北长 72 米，主楼四层、高 16.5 米，局部五层最高 20.7 米。模型的整组跨度还包括室外构件。",
+    "peak_m": 20.7,
+    "url": "https://www.pkuef.org/info/1018/5064.htm"
+  }
+}

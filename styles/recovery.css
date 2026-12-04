@@ -1,0 +1,48 @@
+/* The state surface can render before the application or its map engine loads. */
+.map-state {
+  position: fixed; inset: 0; z-index: 30; isolation: isolate;
+  display: grid; place-items: center; overflow: auto; box-sizing: border-box;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  color: #152f2a; background: #e7efe8; text-align: center;
+  font: 400 16px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+.map-state::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(145deg,#eff8f7af,#ecf4e7c9), url("../art/brand/lake-map.webp") center / cover;
+}
+.map-state[hidden], .state-error, .state-slow, html.launching.boot-failed #campus-launch { display: none }
+.state-card {
+  box-sizing: border-box; width: min(100%, 23rem); padding: clamp(22px,5vw,36px); border-radius: 28px;
+  background: linear-gradient(145deg,#ffffffed,#edf6efdb); border: 1px solid #fff;
+  box-shadow: inset 0 -1px 2px #617f7026, 0 8px 36px #244c3e20;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.state-card h1, .state-error h2 { margin: 0; color: inherit; font-weight: 650; line-height: 1.35; font-family: inherit; font-size: clamp(21px,4vw,28px); letter-spacing: -.025em }
+.state-card p { margin: .6em 0 1.25em; color: #405d52; font-size: 15px }
+.state-code { display: block; color: #387763; font-size: 2.1rem; font-weight: 650; letter-spacing: -.04em }
+.state-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap }
+.map-state .state-actions :is(a,button) {
+  display: inline-grid; place-items: center; box-sizing: border-box; min-height: 44px;
+  border: 1px solid #70998780; border-radius: 22px; padding: 8px 16px;
+  background: #f7fffa; color: #175845; font-weight: 600; line-height: 1.3; font-family: inherit; font-size: 14px; text-decoration: none; cursor: pointer;
+}
+.map-state .state-actions :first-child { color: #fff; background: #176853; border-color: #176853 }
+.map-state :focus-visible { outline: 3px solid #087dba; outline-offset: 3px }
+.map-state[data-state="error"] .state-error, .boot-failed .state-error, .map-state[data-state="slow"] .state-slow { display: block }
+.map-state:is([data-state="error"],[data-state="slow"]) .state-loading, .boot-failed .state-loading { display: none }
+.state-loading { color: #315e50; font-size: 14px }
+.state-loading .skeleton-lines { display: grid; gap: 8px; margin: 0 auto 20px; width: 68% }
+.skeleton-lines i { height: 9px; border-radius: 10px; background: #a5c7b8; animation: state-pulse 1.8s ease-in-out infinite alternate }
+.skeleton-lines i:nth-child(2) { width: 74%; animation-delay: -.6s }
+.skeleton-lines i:nth-child(3) { width: 48%; animation-delay: -1.2s }
+@keyframes state-pulse { to { opacity: .4 } }
+@media (prefers-reduced-motion: reduce) { .skeleton-lines i { animation: none } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .state-card { background: #f5faf7; backdrop-filter: none } }
+#map-state[data-state="loading"] .state-actions { display: none }
+html.boot-failed #map-state .state-actions { display: flex }
+/* While the launch meter is visible it owns the loading announcement. */
+html.launching:not(.boot-failed):not(.boot-slow) #map-state[data-state="loading"] { display: none }
+
+html.launching.boot-slow #campus-launch, .boot-slow .state-loading, .boot-failed .state-slow { display: none }
+.boot-slow:not(.boot-failed) .state-slow { display: block }
+html.boot-slow #map-state .state-actions { display: flex }

@@ -1,0 +1,34 @@
+{
+  "extent": {
+    "xmin": 116.289,
+    "xmax": 116.319,
+    "ymin": 39.981,
+    "ymax": 39.999
+  },
+  "source": {
+    "SRC_DATE": 20260111,
+    "SRC_RES": 0.5,
+    "SRC_ACC": 8.47,
+    "NICE_NAME": "Vivid Advanced",
+    "MinMapLevel": 12,
+    "MaxMapLevel": 19
+  },
+  "sha256": {
+    "0-0.jpg": "35960659e2549d203d6c6fbf6a1f9edcae6a48add090fd60fe51b076061bdace",
+    "0-1.jpg": "44ab727bd3df93ee8310d1c0b58b239922f049f26870aab827ad1b6492d40c2e",
+    "0-2.jpg": "57ffb60b75e557c896829adcdad94b7a9a42ae0dee55783f9c9b82f963d4956e",
+    "0-3.jpg": "a83daa893a620054e6d0e0da4fe3c9468a47afeeaefe3ffef639e31014272a75",
+    "0-4.jpg": "0ccd47b79ef6aa6af3ed48731bdb3c861ce349152a2e71ce2aeb82b6afc034e9",
+    "1-0.jpg": "2e64168eca15dd42360bef733b14c4e6d918d23dd09ad85109d6e3d55183a7dc",
+    "1-1.jpg": "0256257c6ce12f5ac390def07f96db6d29e061d4eabf72c28bc482a0c8c1f807",
+    "1-2.jpg": "51ea10148387a6253a851ead6b610c7709059fdac7700f762736983f53af9bfe",
+    "1-3.jpg": "8c04d5d42d3b9e12269f5ea10c31423085d33868df70e8188612edfee5eee94e",
+    "1-4.jpg": "45aada4a05abb25a4d83cb5be513878b3ec88e48136686bdbc879e67e557fb0d",
+    "2-0.jpg": "3dc9cb8fc0998bd107a6903b63f6895a161c2da338b898f385c3a3e8b07cf26c",
+    "2-1.jpg": "f6d19aa15114b490f8a2fac7f8ce4793331790bc827d74e9f6d08e132b7f2c1c",
+    "2-2.jpg": "61e57818ce01ab184051fdb32f4a6a3bb3f2e1c01a3b10472227a46436b8bb63",
+    "2-3.jpg": "036fc9743b25101f0c5bc13f5e2da9b7a79dbc4bb80d926c4d11d9515c47344f",
+    "2-4.jpg": "ded55b8a4709796b4a680ab1590f0dc64b5bbf0a40bb68cede411238c704100a"
+  },
+  "service": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export"
+}

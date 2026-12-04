@@ -1,0 +1,700 @@
+import {detailTexture,wallFinish,materialGLSL,materialUniforms,materialAtlasNames} from './orbit-materials.js';
+import {onQualityChange,quality} from './orbit-quality.js';
+import * as T from 'three';
+import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
+import {buildingSigns} from './orbit-building-signs.js';
+import {buildingParts} from './orbit-building-parts.js';
+import {facadeUniforms,facadeDefines,facadeVertexGLSL,facadeFragmentGLSL,entranceGeometry} from './orbit-facades.js';
+import {qualityFlags} from './orbit-quality.js';
+import {warm as attachWhenCompiled,OCCLUDERS} from './orbit-warm.js';
+import {fastBounds} from './geometry-bounds.js';
+
+// Crisp window outlines on the overview mesh (see the OVERVIEW block): every tier but low,
+// whether or not the governor has shed the other surface detail.
+const crispFacades=()=>quality.tier!=='low';
+import {early,critical,imageTexture,refinements} from './orbit-loading.js';
+import {retry,fetchRetry,backoff} from './orbit-retry.js';
+
+// The atlases and their face layout (tools/detail/appearance_faces.py) change together: one
+// version tag beyond the geometry revision keeps a cached old atlas from meeting a new layout.
+const ATLAS_LAYOUT='2';
+const atlasLayouts=new Map();
+function facadeLayout(folder,revision){
+  if(!atlasLayouts.has(folder))atlasLayouts.set(folder,fetchRetry(folder+'facade-layout.json'+tag(revision),{tries:3})
+    .catch(error=>{atlasLayouts.delete(folder);throw error;}));
+  return atlasLayouts.get(folder);
+}
+const tag=revision=>(revision?revision+'&':'?')+'atlas='+ATLAS_LAYOUT;
+async function facadeTextures(folder,revision,suffix,priority){
+  const [layout,...textures]=await Promise.all([facadeLayout(folder,revision),...['colour','mask'].map(layer=>
+    retry(()=>imageTexture(folder+'facade-'+layer+suffix+'.webp'+tag(revision),{priority}),{tries:3}))]);
+  for(const texture of textures)texture.anisotropy=4;
+  return {textures,layout};
+}
+
+// Start both campus overviews as soon as their catalog revision is known (index.html usually
+// started them already). A Blob can cross the worker boundary without a second JS byte array.
+export async function loadOverview(folder,catalogRequest){
+  const catalog=await catalogRequest;
+  const revision=catalog.geometryRevision?'?v='+encodeURIComponent(catalog.geometryRevision):'';
+  const meshURL=folder+'campus.bin.gz'+revision;
+  // A truncated transfer rejects fetch or blob() with TypeError; retries request a fresh copy
+  // before failing launch. The first attempt claims the download index.html started (early()).
+  const reload=()=>fetchRetry(meshURL,{read:'blob',options:{cache:'reload'},tries:3});
+  const geometry=fetchRetry(meshURL,{read:'blob',fetcher:early}).then(blob=>({blob}),error=>({error}));
+  // The overview draws without its appearance atlases. They download after the first-frame files,
+  // and only once the campus is in view (createArchitecture).
+  const appearance=()=>facadeTextures(folder,revision,'-preview')
+    .then(atlas=>({atlas,full:false}),()=>facadeTextures(folder,revision,'').then(atlas=>({atlas,full:true})))
+    .catch(error=>{console.warn('Building appearance',folder,error);return null;});
+  return {catalog,geometry,appearance,revision,reload};
+}
+
+export function createArchitecture(scene,overview,refresh,onReady,onFailure,thematic,folder,active) {
+  const {catalog,revision}=overview;
+  const models=catalog.models;
+  const updateSigns=buildingSigns(scene,catalog,folder,thematic,refresh);
+  const mask=new Uint8Array(models.length);
+  const visibility=new T.DataTexture(mask,models.length,1,T.RedFormat,T.UnsignedByteType);
+  visibility.needsUpdate=true;
+  const loader=new T.TextureLoader();
+  // Anisotropic taps on the material atlas cost most at the grazing 34° pitch; weak tiers
+  // trade a softer far-wall texture for fill rate.
+  const atlasAnisotropy=()=>(quality.tier==='low'?1:4);
+  const palette=loader.load('art/3d/materials-preview.webp',refresh);
+  palette.anisotropy=atlasAnisotropy();
+  const finishes=new T.DataTexture(Uint8Array.from(models,m=>wallFinish[m.id]||0),models.length,1,T.RedFormat);
+  finishes.needsUpdate=true;
+  let masonryPending=false;
+  const common={...thematic,...materialUniforms,...facadeUniforms(models,folder),finishes:{value:finishes},masonry:{value:palette},masonryReady:{value:0},palette:{value:palette},paletteNormal:{value:palette},paletteDetail:{value:0},visibility:{value:visibility},count:{value:models.length},
+    // Up to 8 world boxes in which one model's voxels are cut away (a landmark rebuilds that part).
+    clipLo:{value:Array.from({length:8},()=>new T.Vector3())},clipHi:{value:Array.from({length:8},()=>new T.Vector3())},
+    clipOwner:{value:new Float32Array(8).fill(-1)},clipCount:{value:0}};
+  const extents=new Float32Array(models.length*8);
+  for(const [i,m] of models.entries()){
+    extents.set(m.bounds.slice(0,3),i*8);
+    extents.set(m.bounds.slice(3).map((v,k)=>Math.max(.01,v-m.bounds[k])),i*8+4);
+  }
+  const boxTexture=new T.DataTexture(extents,2,models.length,T.RGBAFormat,T.FloatType);
+  boxTexture.needsUpdate=true;
+  Object.assign(common,{boxTexture:{value:boxTexture},facadeCrisp:{value:crispFacades()},faceColour:{value:palette},faceMask:{value:palette},
+    faceReady:{value:0},faceRects:{value:palette},faceGutter:{value:2},faceAtlas:{value:new T.Vector2(1,1)}});
+  const textureLevels=new Map();
+  onQualityChange(()=>{common.facadeCrisp.value=crispFacades();textureLevels.clear();palette.anisotropy=atlasAnisotropy();palette.needsUpdate=true;refresh();});
+  function requestTexture(key,url,apply){
+    if(Date.now()<(textureLevels.get(key)||0))return;
+    textureLevels.set(key,Infinity);
+    loader.load(url,texture=>{texture.anisotropy=atlasAnisotropy();apply(texture);refresh();},
+      undefined,()=>textureLevels.set(key,Date.now()+30000));
+  }
+  let fullAtlas=false,atlasRetry=0;
+  function applyFacades({textures:[colour,mask],layout}){
+    if(common.faceReady.value){common.faceColour.value.dispose();common.faceMask.value.dispose();}
+    if(common.faceRects.value===palette){
+      // One texel per face: [x, y, width, height] in atlas texels, row = model index. The layout
+      // lists models by id: the map's model list leaves out search aliases.
+      const row=new Map(layout.ids.map((id,k)=>[id,k])),data=new Float32Array(models.length*20);
+      for(const [i,m] of models.entries()){const k=row.get(m.id);if(k!==undefined)data.set(layout.rects.slice(k*20,k*20+20),i*20);}
+      const rects=new T.DataTexture(data,5,models.length,T.RGBAFormat,T.FloatType);
+      rects.needsUpdate=true;common.faceRects.value=rects;
+      common.faceAtlas.value.set(...layout.size);common.faceGutter.value=layout.gutter;
+    }
+    common.faceColour.value=colour;common.faceMask.value=mask;common.faceReady.value=1;
+  }
+  function material(coarse) {
+    // Tsinghua's near models are the overview plus one glass colour of panes on plain walls
+    // (tools/tsinghua/architecture.py): its overview redraws the atlas panes sharp (PANES below).
+    const defines=coarse?(folder.includes('tsinghua')?{OVERVIEW:1,PANES:1}:{OVERVIEW:1}):{};
+    return new T.ShaderMaterial({side:T.DoubleSide, uniforms:common, defines,
+      vertexShader:`
+        attribute vec4 tint; attribute float owner;
+        uniform sampler2D visibility,finishes,boxTexture; varying float nearWeight; uniform float count; varying float finish,aboveBase;
+        #ifdef OVERVIEW
+        varying vec3 localBox,boxSize;
+        #else
+        attribute vec4 roofNormal;varying vec4 vRoof;
+        #endif
+        varying vec3 world; varying vec4 paint; varying float vOwner;
+        #ifdef FACADES
+        ${facadeVertexGLSL}
+        #endif
+        void main(){
+          world=position; paint=tint; vOwner=owner;
+          #ifdef FACADES
+          facadeFetch(owner,count);
+          #endif
+          nearWeight=texture2D(visibility,vec2((owner+.5)/count,.5)).r;
+          finish=texture2D(finishes,vec2((owner+.5)/count,.5)).r*255.;
+          aboveBase=position.y-texture2D(boxTexture,vec2(.25,(owner+.5)/count)).y;
+          #ifdef OVERVIEW
+            if(nearWeight>=1.){gl_Position=vec4(3.,3.,3.,1.);return;}
+            vec3 low=texture2D(boxTexture,vec2(.25,(owner+.5)/count)).xyz;
+            boxSize=texture2D(boxTexture,vec2(.75,(owner+.5)/count)).xyz;
+            localBox=(position-low)/boxSize;
+          #else
+            vRoof=roofNormal;
+            if(nearWeight<=0.){gl_Position=vec4(3.,3.,3.,1.);return;}
+          #endif
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:`
+        ${shadowGLSL}
+        #ifdef OVERVIEW
+        varying vec3 localBox,boxSize;
+        uniform float facadeCrisp;
+        #else
+        varying vec4 vRoof;
+        #endif
+        ${materialGLSL}
+        #ifdef FACADES
+        ${facadeFragmentGLSL}
+        #endif
+        varying vec3 world; varying vec4 paint;varying float finish,aboveBase; uniform sampler2D districtTex,masonry;uniform float masonryReady;
+        varying float nearWeight,vOwner;
+        uniform vec3 clipLo[8],clipHi[8];uniform float clipOwner[8];uniform int clipCount;
+        #ifdef OVERVIEW
+        uniform sampler2D faceColour,faceMask,faceRects;uniform float faceReady,faceGutter;uniform vec2 faceAtlas;
+        #endif
+        uniform bool districtView;uniform int activeZone;uniform vec4 bounds;uniform vec3 zoneColors[12];
+        void main(){
+          for(int i=0;i<8;i++){
+            if(i>=clipCount)break;
+            if(abs(vOwner-clipOwner[i])<.5 && all(greaterThan(world,clipLo[i])) && all(lessThan(world,clipHi[i])))discard;
+          }
+          vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+          // Shadow lookups on a smoothed roof step off the stairs (10 cm voxel steps otherwise
+          // shadow each other); sceneLight adds the texel-sized normal offset for every surface.
+          float lift=0.,tiled=0.;
+          #ifndef OVERVIEW
+          // Stepped voxel roofs shade and texture by their roof plane, not by tread and riser.
+          if(vRoof.w>.5 && dot(vRoof.xyz,vRoof.xyz)>.25){
+            vec3 plane=normalize(vRoof.xyz);
+            if(plane.y>.25 && n.y>-.5){n=plane;lift=.15;tiled=1.;}
+          }
+          #endif
+          float sw=floor(paint.a*255.+.5);
+          // Tile grooves shadow part of every course (the stepped facets used to darken it); in
+          // sun the smoothed voxel roofs then match the photographed 办公楼 tiles (~#5C5F5A).
+          vec3 rgb=paint.rgb*(1.-.28*tiled);
+          float glass=sw==12.?1.:0.;
+          vec3 a=abs(n);
+          if(nearWeight>0. && nearWeight<1.){
+            float sampleRank=fract(dot(mod(floor(gl_FragCoord.xy),4.),vec2(.3125,.25))+.03125);
+            #ifdef OVERVIEW
+            if(sampleRank<nearWeight)discard;
+            #else
+            if(sampleRank>=nearWeight)discard;
+            #endif
+          }
+          #ifdef OVERVIEW
+          // Tile roofs darken by the groove shade of the smoothed near roofs, so a roof keeps its
+          // tone when the detailed model takes over. The atlas has the near colours baked in
+          // (tools/detail/near_tints.mjs); this is for the voxel paint where it does not match.
+          if(sw>3.5 && sw<6.5 && n.y>.25 && n.y<.95)rgb*=.72;
+          float atlasGlass=0.,atlasMatch=0.;
+          if(faceReady>.5){
+            float side,depth,reach;vec2 coord;
+            if(a.y>max(a.x,a.z)){
+              side=2.;coord=localBox.xz;depth=localBox.y;reach=boxSize.y;
+            }else if(a.x>a.z){
+              side=n.x>0.?0.:1.;coord=localBox.zy;depth=n.x>0.?localBox.x:1.-localBox.x;reach=boxSize.x;
+            }else{
+              side=n.z>0.?3.:4.;coord=localBox.xy;depth=n.z>0.?localBox.z:1.-localBox.z;reach=boxSize.z;
+            }
+            // Texel rectangle of this face in the full-size atlas (facade-layout.json, same layout
+            // for the half-size previews): x, y, width, height, with a gutter of faceGutter texels.
+            vec4 rect=texelFetch(faceRects,ivec2(int(side+.5),int(vOwner+.5)),0);
+            vec2 inner=(rect.zw-2.*faceGutter)/faceAtlas;
+            vec2 sampleUV=(rect.xy+faceGutter)/faceAtlas+inner*clamp(coord,0.,1.);
+            // Derive gradients before the tile offset; adjacent buildings occupy unrelated atlas cells.
+            vec2 dx=dFdx(coord)*inner,dy=dFdy(coord)*inner;
+            // Close up, one atlas texel (≈ 0.8 m of wall) spans several pixels and bilinear filtering
+            // smears the model's windows into blobs. Sample it 'sharp-bilinear' instead: nearest texel
+            // inside, a one-pixel blend across texel borders. Windows, mullions and glass then keep the
+            // detailed model's rectangles, and the swap to it is no longer a jump from blur to crisp.
+            // Same fetch count; every tier but low (the lean switch keeps it).
+            #ifndef PANES
+            if(facadeCrisp>.5 && envSpan<260.){
+              vec2 texSize=vec2(textureSize(faceColour,0)),texel=sampleUV*texSize-.5;
+              float crisp=1.-smoothstep(.30,.65,max(length(dx*texSize),length(dy*texSize)));
+              vec2 cell=floor(texel),f=clamp((texel-cell-.5)/max((abs(dx)+abs(dy))*texSize,vec2(1e-3))+.5,0.,1.);
+              sampleUV=mix(sampleUV,(cell+f+.5)/texSize,crisp);
+            }
+            #endif
+            vec3 mask=textureGrad(faceMask,sampleUV,dx,dy).rgb;
+            float gap=(mask.r-depth)*reach,tolerance=max(gap>0.?3.5:1.6,reach*.07);
+            float match=mask.b*(1.-smoothstep(tolerance,tolerance*2.,abs(gap)))*step(.5,rect.z);
+            vec3 face=textureGrad(faceColour,sampleUV,dx,dy).rgb;
+            float pane=mask.g;
+            #ifdef PANES
+            // The atlas (≈ 0.85 m a texel) blurs the 2.2 × 1.9 m panes into grey-brown smudges.
+            // Its glass coverage is box-filtered, so its ½ level traces the pane edges: threshold it
+            // (antialiased) while a pane (2–3 texels) spans ≥ 2 px, and split the texel colour back
+            // into plain wall and pane glass (#677A80). Farther out the filtered blend stays.
+            if(facadeCrisp>.5){
+              vec2 texSize=vec2(textureSize(faceMask,0));
+              float sharp=1.-smoothstep(.8,1.4,max(length(dx*texSize),length(dy*texSize)));
+              vec3 paneColour=vec3(103.,122.,128.)/255.;
+              vec3 wall=mask.g<.85?clamp((face-mask.g*paneColour)/(1.-mask.g),0.,1.):paint.rgb;
+              pane=mix(mask.g,clamp((mask.g-.5)/max(fwidth(mask.g),1e-3)+.5,0.,1.),sharp);
+              face=mix(wall,paneColour,pane);
+            }
+            #endif
+            rgb=mix(rgb,face,match);
+            glass=mix(glass,pane,match);atlasGlass=pane;atlasMatch=match;
+            // The atlas already carries the wall's own pattern; the material grid must not fight it.
+            materialDamp=1.-.8*match;
+          }
+          #endif
+          vec3 baseColour=rgb;
+          vec2 uv=a.y>max(a.x,a.z)?world.xz:(a.x>a.z?vec2(world.z,-world.y):vec2(world.x,-world.y));
+          float footprint=max(length(dFdx(uv)),length(dFdy(uv)));
+          // Atlas albedo keeps the voxel colour as its base; the normal map adds brick, tile
+          // and panel relief to the lighting at close range (see orbit-materials.js).
+          MaterialSample m=sampleMaterial(sw,world,n,rgb);
+          rgb=m.albedo;
+          #ifdef OVERVIEW
+          // The decimated overview labels whole wall strips as glass (material 12, mirror-like);
+          // where the atlas matches, its window mask decides how glossy the wall is instead.
+          // Otherwise sky sheen turns those walls into pale translucent-looking shells.
+          m.rough=mix(m.rough,mix(.76,materialInfo[12].y,atlasGlass),atlasMatch);
+          m.f0=mix(m.f0,mix(.02,materialInfo[12].z,atlasGlass),atlasMatch);
+          #endif
+          if(masonryReady>.5 && finish>.5 && a.y<.35 && (sw==2. || sw==15.)){
+            bool brick=finish<1.5 ? paint.r>paint.g*1.14 :
+              (max(max(paint.r,paint.g),paint.b)<.70 && abs(paint.r-paint.b)<.15);
+            if(brick){
+              vec2 plane=vec2(dot(world.xz,normalize(vec2(n.z,-n.x))),world.y)/vec2(.92,.82);
+              vec2 tileUV=fract(plane)*.992+.004;
+              vec2 atlas=vec2((tileUV.x+step(1.5,finish))*.5,tileUV.y);
+              vec3 grain=textureGrad(masonry,atlas,dFdx(plane)*vec2(.496,.992),dFdy(plane)*vec2(.496,.992)).rgb;
+              float value=dot(grain,vec3(.299,.587,.114));
+              float centre=finish<1.5?.30:.36;
+              rgb=mix(rgb,baseColour+clamp(value-centre,-.20,.20)*.45,1.-smoothstep(.065,.20,footprint));
+            }
+          }
+          if(districtView){
+            int zone=int(texture2D(districtTex,(world.xz-bounds.xy)/bounds.zw).r*255.+.5);
+            if(zone>0)rgb=mix(rgb,zoneColors[zone-1],activeZone==0 || zone==activeZone?.55:.13);
+          }
+          #ifdef FACADES
+          Facade fac=facadeShade(baseColour,rgb,world,n,sw,footprint);
+          rgb=fac.rgb;glass=max(glass,fac.glass);
+          #endif
+          // Contact shade along the base of walls stands buildings on the ground.
+          float contact=1.-.30*(1.-a.y)*exp(-max(0.,aboveBase)/2.4);
+          vec3 outColor=surfaceLight(rgb*contact,world+n*lift,m.normal,.82,.55,.12,m.rough,m.f0);
+          #ifdef FACADES
+          outColor=facadeGlass(outColor,world,n,fac,envSky,envBeam,envSun,envDark,envPhysical);
+          if(fac.lit>=0.)glass=0.;
+          #endif
+          if(envPhysical>.5 && envDark>.0 && glass>.001 && abs(n.y)<.4){
+            vec2 room=floor(vec2(dot(world.xz,vec2(.73,.68))/3.5,world.y/3.2));
+            float occupied=step(.49,fract(sin(dot(room,vec2(17.13,87.31)))*17319.7));
+            float distant=smoothstep(180.,850.,envSpan);
+            float warmth=fract(sin(dot(room,vec2(4.31,29.73)))*1457.);
+            vec3 windowLight=mix(vec3(.63,.39,.19),vec3(.52,.46,.33),warmth);
+            outColor+=glass*envDark*mix(occupied,.30,distant)*windowLight;
+          }
+          gl_FragColor=vec4(outColor,1.);
+        }`});
+  }
+  const farMat=material(true), nearMat=material(false);
+  facadeDefines(nearMat);
+  // A degenerate stand-in lets orbit.js compile the overview shader while the meshes decode.
+  const warmGeometry=new T.BufferGeometry();
+  warmGeometry.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(9),3));
+  warmGeometry.setAttribute('tint',new T.Uint8BufferAttribute(new Uint8Array(12),4,true));
+  warmGeometry.setAttribute('owner',new T.Float32BufferAttribute(new Float32Array(3),1));
+  const warm=new T.Mesh(warmGeometry,farMat);warm.frustumCulled=false;scene.add(warm);
+  let worker,baseTask=null,baseTries=0;
+  const farMeshes=[],near=new Map(), groups=new Map();
+  const screen=new T.Vector3(), projection=new T.Matrix4(), frustum=new T.Frustum(), wide=new T.Frustum(), widen=new T.Matrix4(), lastEye=new T.Vector3(), lead=new T.Vector2();
+  const boxes=models.map(m=>new T.Box3(new T.Vector3(...m.bounds.slice(0,3)),new T.Vector3(...m.bounds.slice(3))));
+  const sizes=boxes.map(b=>b.getSize(new T.Vector3()).length());
+  const attempts=new Map();
+  // Detailed models stream through the worker a few at a time (one fetch per round trip made
+  // panning show the coarse overview for seconds). `ahead` lists models just outside the view,
+  // fetched into the resident cache once everything in view is there; `used` is the last time a
+  // model was wanted on screen (least recently used ones leave the cache first).
+  const IN_FLIGHT=3;
+  // `&lod=far` (debug A/B): overview mesh only, to compare it with the detailed models.
+  const overviewOnly=/(?:^|[#&?])lod=far\b/.test(globalThis.location?.hash||'');
+  let pending=new Set(), desired=[], ahead=[], failed=new Set(), disposed=false, overviewReady=false;
+  const used=new Float64Array(models.length);
+  // Models replaced by a hand-built landmark: never streamed, clipped from the overview.
+  const replaced=new Set();let clips=[];
+  for(let i=0;i<models.length;i++){
+    const m=models[i],key=Math.floor(m.origin[0]/180)+','+Math.floor(m.origin[2]/180);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push({index:i,origin:m.origin,count:m.count,offset:m.offset,retint:m.retint,bounds:m.bounds});
+  }
+  function mesh(batch,mat){
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.BufferAttribute(batch.position,3));
+    g.setAttribute('tint',new T.BufferAttribute(batch.tint,4,true));
+    g.setAttribute('owner',new T.BufferAttribute(batch.owner,1));
+    // Near meshes carry smoothed roof-plane normals (orbit-worker.js roofNormals).
+    // Without it (low tier, building parts) WebGL's constant (0,0,0,1) keeps the facet normals.
+    if(batch.roof)g.setAttribute('roofNormal',new T.BufferAttribute(batch.roof,4,true));
+    if(batch.box && batch.box[0]<=batch.box[3]){
+      const b=batch.box;g.boundingBox=new T.Box3(new T.Vector3(b[0],b[1],b[2]),new T.Vector3(b[3],b[4],b[5]));
+      g.boundingSphere=g.boundingBox.getBoundingSphere(new T.Sphere());
+    }else fastBounds(g,batch.position);
+    const m=new T.Mesh(g,mat);m.renderOrder=OCCLUDERS;if(mat===farMat){m.layers.enable(2);scene.add(m);}
+    // Detailed meshes stream in while the camera moves: attach once their shaders are compiled.
+    else attachWhenCompiled(m,()=>{if(!m.userData.gone){scene.add(m);refresh();}});
+    return m;
+  }
+  // The overview arrives as one buffer set; 180 m tiles are draw ranges of it so close
+  // views cull per tile while wide views draw everything in one call (setWide).
+  let wholeFar=null,wideView=false;
+  function overviewChunks(batch,ranges,boxes){
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.BufferAttribute(batch.position,3));
+    g.setAttribute('tint',new T.BufferAttribute(batch.tint,4,true));
+    g.setAttribute('owner',new T.BufferAttribute(batch.owner,1));
+    const p=batch.position;
+    for(const [r,[start,count]] of ranges.entries()){
+      const part=new T.BufferGeometry();
+      for(const name of ['position','tint','owner'])part.setAttribute(name,g.getAttribute(name));
+      part.setDrawRange(start,count);
+      const box=part.boundingBox=new T.Box3();
+      if(boxes && count)box.min.fromArray(boxes,r*6),box.max.fromArray(boxes,r*6+3);
+      else for(let v=start;v<start+count;v++)box.expandByPoint(screen.set(p[v*3],p[v*3+1],p[v*3+2]));
+      part.boundingSphere=box.getBoundingSphere(new T.Sphere());
+      const m=new T.Mesh(part,farMat);m.renderOrder=OCCLUDERS;m.layers.enable(2);scene.add(m);farMeshes.push(m);
+    }
+    if(boxes){
+      g.boundingBox=new T.Box3();
+      for(const m of farMeshes)g.boundingBox.union(m.geometry.boundingBox);
+      g.boundingSphere=g.boundingBox.getBoundingSphere(new T.Sphere());
+    }else{g.computeBoundingBox();g.computeBoundingSphere();}
+    wholeFar=new T.Mesh(g,farMat);wholeFar.renderOrder=OCCLUDERS;wholeFar.visible=false;scene.add(wholeFar);
+    for(const i of replaced)collapse(i,true);
+    for(const i of new Set(clips.map(c=>c.owner)))clipCollapse(i);
+  }
+  // The visibility mask hides a replaced model in the colour pass, but the shadow pass draws the
+  // overview with one override depth material that cannot read it: collapse the model's overview
+  // triangles to a point instead (kept for restoring), so the voxels stop casting shadows onto the
+  // landmark that replaced them.
+  const collapsed=new Map();
+  // Each model's overview vertices are one contiguous run of the merged buffer (rows in group order,
+  // as orbit-worker.js lays them out): [first vertex, count] per model, so collapsing one for a
+  // landmark touches only its own vertices instead of scanning all ~1.8 M owners (≈ 20 ms each).
+  const runs=new Map();{let first=0;for(const rows of groups.values())for(const row of rows){runs.set(row.index,[first,row.count*3]);first+=row.count*3;}}
+  // Only the model's run is re-uploaded (a whole-buffer upload is ~20 MB).
+  function upload(attr,i){const [first,count]=runs.get(i);attr.addUpdateRange(first*3,count*3);attr.needsUpdate=true;}
+  function collapse(i,on){
+    if(!wholeFar)return;
+    const attr=wholeFar.geometry.getAttribute('position'),p=attr.array,[first,count]=runs.get(i);
+    if(on && !collapsed.has(i)){
+      if(!count)return;
+      collapsed.set(i,p.slice(first*3,(first+count)*3));
+      for(let v=first+1;v<first+count;v++)p.copyWithin(v*3,first*3,first*3+3);
+      upload(attr,i);
+    }else if(!on && collapsed.has(i)){
+      p.set(collapsed.get(i),first*3);collapsed.delete(i);upload(attr,i);
+    }
+  }
+  // Same for clip boxes: the overview triangles of a clipped model whose centre lies in one of its
+  // boxes collapse to a point, so cut-away voxels stop casting shadows too (re-run on every change).
+  const clipCollapsed=new Map();
+  function clipCollapse(i){
+    if(!wholeFar)return;
+    const attr=wholeFar.geometry.getAttribute('position'),p=attr.array;
+    const prev=clipCollapsed.get(i);
+    if(prev){prev.idx.forEach((v,k)=>p.set(prev.keep.subarray(k*3,k*3+3),v*3));clipCollapsed.delete(i);}
+    const boxes=clips.filter(c=>c.owner===i).map(c=>c.box),idx=[],[first,count]=runs.get(i);
+    if(boxes.length)for(let v=first;v<first+count;v+=3){
+      const x=(p[v*3]+p[v*3+3]+p[v*3+6])/3,y=(p[v*3+1]+p[v*3+4]+p[v*3+7])/3,z=(p[v*3+2]+p[v*3+5]+p[v*3+8])/3;
+      if(boxes.some(b=>x>b[0]&&x<b[3]&&y>b[1]&&y<b[4]&&z>b[2]&&z<b[5]))idx.push(v,v+1,v+2);
+    }
+    if(idx.length){
+      const keep=new Float32Array(idx.length*3);
+      idx.forEach((v,k)=>keep.set(p.subarray(v*3,v*3+3),k*3));
+      for(let k=0;k<idx.length;k+=3){const a=idx[k]*3;for(const v of [idx[k+1],idx[k+2]])p.set(p.subarray(a,a+3),v*3);}
+      clipCollapsed.set(i,{idx,keep});
+    }
+    upload(attr,i);
+  }
+  let visibleNear=new Set(), fadeFrame=0;
+  const blends=new Map();
+  function blendStep(now){
+    fadeFrame=0;
+    for(const [i,b] of blends){
+      const t=Math.min(1,(now-b.start)/200);
+      mask[i]=Math.round(b.from+(b.to-b.from)*t);
+      if(t===1){blends.delete(i);if(!b.to && near.has(i))near.get(i).visible=false;}
+    }
+    visibility.needsUpdate=true;refresh();
+    if(blends.size)fadeFrame=requestAnimationFrame(blendStep);
+  }
+  function setLevel(i,on){
+    const to=on?255:0;
+    if(blends.get(i)?.to===to || (!blends.has(i)&&mask[i]===to))return;
+    blends.set(i,{from:mask[i],to,start:performance.now()});
+    if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);
+  }
+  function syncParts(){
+    for(const i of visibleNear){
+      const m=near.get(i);
+      if(m)m.visible=!parts.showing(i);
+      const flag=m || parts.showing(i)?255:0;
+      setLevel(i,flag!==0);
+    }
+    refresh();
+  }
+  const parts=buildingParts(models,revision,batch=>mesh(batch,nearMat),m=>{m.userData.gone=true;scene.remove(m);m.geometry.dispose();},syncParts);
+  function remove(i){
+    const m=near.get(i);
+    if(!m)return;
+    m.userData.gone=true;scene.remove(m);m.geometry.dispose();for(const child of m.children)child.geometry.dispose();
+    near.delete(i);mask[i]=0;visibility.needsUpdate=true;
+  }
+  function pump(){
+    if(!active() || !overviewReady || disposed)return;
+    while(pending.size<IN_FLIGHT){
+      const free=i=>!near.has(i) && !failed.has(i) && !pending.has(i);
+      const i=desired.find(free)??ahead.find(free);
+      if(i===undefined)return;
+      pending.add(i);const row=models[i];
+      worker.postMessage({key:i,url:folder+'models/'+row.file+'.bin.gz'+revision,roofs:true,groups:[[{index:i,origin:row.origin,offset:0,count:row.detail,retint:row.retint}]]});
+    }
+  }
+  // The overview decode retries with a freshly downloaded copy; a worker that fails to start
+  // (dropped script request) is replaced. Only repeated failures reach the recovery card.
+  function retryBase(reason){
+    if(disposed || overviewReady)return;
+    if(++baseTries>=3){console.error(folder+'campus.bin.gz',reason);onFailure();return;}
+    console.warn('Retrying overview',folder,reason);
+    setTimeout(()=>{
+      if(disposed)return;
+      overview.reload().then(blob=>{baseTask={...baseTask,compressed:blob};worker.postMessage(baseTask);},
+        error=>{console.error(folder+'campus.bin.gz',error);onFailure();});
+    },backoff(baseTries));
+  }
+  function startWorker(){
+    worker=new Worker('orbit-worker.js?v=overview9');
+    worker.onmessage=received;
+    worker.onerror=e=>{
+      e.preventDefault?.();worker.terminate();
+      if(disposed)return;
+      if(++workerTries>=3){console.error('Geometry worker',folder,e.message);onFailure();return;}
+      setTimeout(()=>{
+        if(disposed)return;
+        startWorker();pending.clear();
+        if(!overviewReady && baseTask)worker.postMessage(baseTask);else pump();
+      },backoff(workerTries));
+    };
+  }
+  let workerTries=0;
+  function received({data}){
+    if(disposed)return;
+    if(data.error){
+      if(data.key==='base'){retryBase(data.error);return;}
+      const i=data.key,tries=(attempts.get(i)||0)+1;
+      attempts.set(i,tries);failed.add(i);pending.delete(i);
+      if(tries<3)setTimeout(()=>{failed.delete(i);pump();},tries*1200);
+      pump();return;
+    }
+    if(data.batch){
+      if(data.key==='base'){scene.remove(warm);warmGeometry.dispose();}
+      if(data.key==='base' && data.ranges)overviewChunks(data.batch,data.ranges,data.boxes);
+      else if(data.key==='base'){const m=mesh(data.batch,farMat);farMeshes.push(m);}
+      else if(desired.includes(data.key) || ahead.includes(data.key)){
+        // A prefetched model (ahead of the view) stays hidden in the cache until it is wanted.
+        const want=desired.includes(data.key),m=mesh(data.batch,nearMat);near.set(data.key,m);
+        m.visible=want && !parts.showing(data.key);if(want)setLevel(data.key,true);
+        const props=entranceGeometry(models[data.key],data.key,folder);
+        if(props){const p=new T.Mesh(props,nearMat);p.renderOrder=OCCLUDERS;m.add(p);}
+      }
+      refresh();
+    }
+    if(data.done){
+      if(data.key==='base'){if(!overviewReady){overviewReady=true;onReady();}}
+      else pending.delete(data.key);
+      pump();
+    }
+  }
+  startWorker();
+  overview.geometry.then(({blob,error})=>{
+    if(error){console.error('Overview geometry',folder,error);onFailure();return;}
+    baseTask={key:'base',compressed:blob,groups:[...groups.values()],merged:true};
+    worker.postMessage(baseTask);
+  });
+  const campusBox=boxes.reduce((all,box)=>all.union(box),new T.Box3());
+  let appearance=null;
+  function requestAppearance(){
+    appearance??=overview.appearance().then(result=>{
+      if(!result || disposed)return;
+      // The full atlases may already have replaced the previews (close-up start on a fast link).
+      if(fullAtlas){for(const t of result.atlas.textures)t.dispose();return;}
+      applyFacades(result.atlas);fullAtlas=result.full;refresh();
+    });
+    return appearance;
+  }
+  overview.geometry=null;
+  return {
+    // Appearance atlases of a campus the camera sees (orbit.js starts them after the first-frame files).
+    inView(camera){
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      return frustum.intersectsBox(campusBox);
+    },
+    requestAppearance,
+    // Overview triangles (world positions + owner model index) for the search camera's occlusion test.
+    surfaces(){return wholeFar?{position:wholeFar.geometry.getAttribute('position').array,owner:wholeFar.geometry.getAttribute('owner').array,models}:null;},
+    setWide(on){
+      wideView=on;
+      if(!wholeFar || wholeFar.visible===on)return;
+      wholeFar.visible=on;for(const m of farMeshes)m.visible=!on;
+    },
+    // From mid zoom the shadow camera covers most of the campus (~210 overview tiles at extent
+    // 600): those views draw the shared buffer in one call for the shadow pass. Same triangles, so
+    // the same depth map; close views keep per-tile culling, wide views their colour-only whole mesh.
+    shadowPass(on){
+      if(!wholeFar || wideView)return;
+      wholeFar.visible=on;for(const m of farMeshes)m.visible=!on;
+      if(on)wholeFar.layers.enable(2);else wholeFar.layers.disable(2);
+    },
+    update(camera,view,span,selected){
+      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(projection);
+      if(!appearance && frustum.intersectsBox(campusBox))critical.then(requestAppearance);
+      const scale=span/Math.max(1,view.clientHeight);
+      if(overviewReady && scale<1.5)updateSigns(frustum);
+      // Prefetch ring: the view widened 1.8× and shifted towards where the camera is heading
+      // (screen direction of its last move), so models are resident before they scroll in.
+      screen.copy(lastEye).project(camera);lastEye.copy(camera.position);
+      if(Math.hypot(screen.x,screen.y)<2)lead.set(-screen.x,-screen.y);else lead.set(0,0);
+      if(lead.lengthSq()>1e-6)lead.normalize();
+      widen.makeScale(1/1.8,1/1.8,1);widen.elements[12]=-lead.x*.35;widen.elements[13]=-lead.y*.35;
+      wide.setFromProjectionMatrix(widen.multiply(projection));
+      const ranked=[],nearby=[];
+      for(let i=0;i<models.length;i++){
+        const row=models[i];
+        if(replaced.has(i) || !wide.intersectsBox(boxes[i]))continue;
+        const pixels=sizes[i]*view.clientHeight/span;
+        const resident=visibleNear.has(i), chosen=row.id===selected;
+        if(pixels<(resident?41:62) && !chosen)continue;
+        screen.fromArray(row.origin).project(camera);
+        const off=Math.hypot(screen.x,screen.y);
+        if(!frustum.intersectsBox(boxes[i])){
+          // Ahead of the camera ranks above the trailing edge.
+          nearby.push([pixels/(1+.8*off)*(1+.6*Math.max(0,(screen.x*lead.x+screen.y*lead.y)/Math.max(off,1e-3))),i]);
+          continue;
+        }
+        const priority=pixels*(resident?1.32:1)/(1+.8*off);
+        ranked.push([chosen?Infinity:priority,i]);
+      }
+      ranked.sort((a,b)=>b[0]-a[0]);nearby.sort((a,b)=>b[0]-a[0]);
+      // Near-model streaming follows the device tier (see orbit-quality.js).
+      const {triangleBudget,nearModels,textureSize}=qualityFlags();
+      // The low tier stays on the ~1k preview atlases: full atlases cost ~150 MB of GPU memory.
+      const fullTextures=textureSize>=1024;
+      desired=[];let total=0;
+      if(overviewOnly)ranked.length=nearby.length=0;
+      for(const [,i] of ranked){
+        if(desired.length && (total+models[i].detail>triangleBudget || desired.length>=nearModels))continue;
+        desired.push(i);total+=models[i].detail;
+      }
+      ahead=[];let extra=0;
+      for(const [,i] of nearby){
+        if(ahead.length>=nearModels/2 || extra+models[i].detail>triangleBudget*.5)break;
+        ahead.push(i);extra+=models[i].detail;
+      }
+      const wanted=new Set(desired);
+      visibleNear=wanted;
+      if(fullTextures && overviewReady && (desired.length||overviewOnly) && scale<2 && !fullAtlas && Date.now()>=atlasRetry){
+        // Full-resolution atlases are a close-range refinement: after the first frame, at low priority.
+        atlasRetry=Infinity;
+        refinements.then(()=>facadeTextures(folder,revision,'','low')).then(atlas=>{
+          if(disposed)return;
+          applyFacades(atlas);fullAtlas=true;refresh();
+        }).catch(()=>{atlasRetry=Date.now()+30000;});
+      }
+      // Close-up material atlases are refinements: after the rest of the launch downloads.
+      if(scale<.50 && desired.length)refinements.then(()=>{
+        const names=materialAtlasNames();
+        if(names.albedo!=='materials-preview')requestTexture(names.albedo,'art/3d/'+names.albedo+'.webp',t=>{common.palette.value=t;});
+        if(names.normal)requestTexture(names.normal,'art/3d/'+names.normal+'.webp',t=>{common.paletteNormal.value=t;common.paletteDetail.value=1;});
+      });
+      const closeSurface=scale<.20 && desired.some(i=>{
+        screen.fromArray(models[i].origin).project(camera);
+        return sizes[i]/scale>140 && (models[i].id===selected || Math.hypot(screen.x,screen.y)<1.0);
+      });
+      if(closeSurface && !common.masonryReady.value && !masonryPending && desired.some(i=>wallFinish[models[i].id])){
+        masonryPending=true;
+        detailTexture('campus-masonry').then(texture=>{
+          common.masonry.value=texture;common.masonryReady.value=1;refresh();
+        }).catch(()=>{}).finally(()=>{masonryPending=false;});
+      }
+      let focus=null,best=Infinity;
+      if(scale<.125)for(const i of desired){
+        if(!models[i].parts)continue;
+        screen.fromArray(models[i].origin).project(camera);
+        const dist=models[i].id===selected?0:Math.hypot(screen.x,screen.y)*(parts.showing(i)?.8:1);
+        if(dist<.9 && dist<best){best=dist;focus=i;}
+      }
+      parts.update(focus);
+      // Resident cache: models off screen stay uploaded (hidden, so they cost no draws) up to about
+      // one more triangle budget of GPU memory; models just ahead first, then the most recently
+      // wanted. Pans back and forth and reversals then swap instantly instead of refetching.
+      const now=performance.now(),soon=new Set(ahead);
+      for(const i of desired)used[i]=now;
+      const idle=[...near.keys()].filter(i=>!wanted.has(i) && !blends.has(i))
+        .sort((a,b)=>(soon.has(b)-soon.has(a)) || used[b]-used[a]);
+      let cached=0;const limit=triangleBudget*(quality.tier==='low'?.6:1);
+      for(const i of idle)if((cached+=models[i].detail)>limit)remove(i);
+      for(const [i,m] of near){
+        setLevel(i,wanted.has(i));
+        m.visible=(wanted.has(i)||mask[i]>0) && !parts.showing(i);
+      }
+      pump();
+    },
+    // Diagnostics for headless checks (window.__iso when the hash has debug=1).
+    inspect(id){
+      const i=models.findIndex(m=>m.id===id);
+      return {index:i,replaced:replaced.has(i),mask:mask[i],near:near.has(i),nearVisible:near.get(i)?.visible,parts:parts.showing(i),partMeshes:parts.meshes().length,desired:desired.includes(i),ahead:ahead.includes(i),pending:[...pending]};
+    },
+    replace(id,on){
+      const i=models.findIndex(m=>m.id===id);
+      if(i<0)return false;
+      if(on){
+        replaced.add(i);blends.delete(i);desired=desired.filter(j=>j!==i);visibleNear.delete(i);
+        remove(i);mask[i]=255;
+        if(parts.showing(i) || parts.requested()===i)parts.update(null);
+        collapse(i,true);
+      }
+      else{replaced.delete(i);mask[i]=0;collapse(i,false);}
+      visibility.needsUpdate=true;refresh();return true;
+    },
+    // Cut world boxes [[x0,y0,z0,x1,y1,z1],…] out of model `id` (on=false restores). Max 8 boxes in all.
+    clip(id,list,on){
+      const i=models.findIndex(m=>m.id===id);
+      if(i<0)return false;
+      clips=clips.filter(c=>c.owner!==i||!list.includes(c.box));
+      if(on)for(const box of list)clips.push({owner:i,box});
+      if(clips.length>8)console.warn('Too many clip boxes',clips.length);
+      clips.slice(0,8).forEach((c,k)=>{common.clipLo.value[k].fromArray(c.box,0);common.clipHi.value[k].fromArray(c.box,3);common.clipOwner.value[k]=c.owner;});
+      common.clipCount.value=Math.min(8,clips.length);clipCollapse(i);refresh();return true;
+    },
+    pick(ray){
+      const hits=ray.intersectObjects([...near.values()].filter(m=>m.visible).concat(parts.meshes(),farMeshes),false);
+      for(const hit of hits){
+        const i=hit.object.geometry.getAttribute('owner').getX(hit.face.a);
+        if(hit.object.material===farMat && mask[i])continue;
+        return {id:models[i].id,distance:hit.distance};
+      }
+    }
+  };
+}
+
+export function addGround(scene,span,refresh){
+  const tex=new T.TextureLoader().load('art/3d/ground.webp',refresh);
+  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+  const mesh=new T.Mesh(new T.PlaneGeometry(span,span),new T.MeshBasicMaterial({map:tex,alphaTest:.45}));
+  mesh.rotation.x=-Math.PI/2;mesh.position.y=-.28;scene.add(mesh);
+}
+export {addTrees} from './orbit-trees.js';

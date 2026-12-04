@@ -1,0 +1,263 @@
+// Time and sky hero for the 日照与天气 sheet: a live Beijing clock, the day's solar
+// arc, current conditions and the campus-grid hourly outlook (Open-Meteo). The
+// simulation state is read from the controls the environment controller already
+// writes (#env-date, #env-time-value, #env-live, #env-weather); this card never
+// drives the scene itself.
+import {useEffect,useMemo,useRef,useState} from 'preact/hooks';
+import {sunPosition,solarEvents,clockText,civilNow} from '../shared/solar-position.js';
+import {weatherTypes,observedWeather} from '../shared/weather.js';
+
+// Campus centre. The controller recomputes sun events for the map centre; across
+// the two campuses the times differ by well under a minute.
+const LAT=39.992,LON=116.304;
+const cacheKey='campus-sky-outlook-v1';
+const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const weekdays='日一二三四五六';
+const seasonOf=month=>month>=3&&month<=5?'春':month>=6&&month<=8?'夏':month>=9&&month<=11?'秋':'冬';
+
+// WMO code → icon family. Simulation presets map through their weatherTypes key.
+function iconFor(code,day=true){
+  if(code===0||code===1)return day?'sun':'moon';
+  if(code===2)return day?'partly':'partlyNight';
+  if(code===3)return 'cloud';
+  if(code===45||code===48)return 'fog';
+  if(code>=95)return 'storm';
+  if((code>=71&&code<=77)||code===85||code===86)return 'snow';
+  if(code>=51)return 'rain';
+  return day?'sun':'moon';
+}
+const presetIcons={clear:0,fair:1,cloud:2,overcast:3,fog:45,rime:48,drizzle:51,lightRain:61,rain:63,heavyRain:65,freezingRain:66,shower:80,sleet:66,snow:71,moderateSnow:73,heavySnow:75,snowGrains:77,snowShower:85,storm:95,hail:96,unknown:3};
+
+// Procedural condition art. Motion lives in CSS so hidden sheets cost nothing.
+export function SkyIcon({kind,size=44,animate=false}){
+  const cls='sky-icon sky-'+kind+(animate?' sky-live':'');
+  const sun=(cx,cy,r)=><g class="sky-sun" style={{transformOrigin:cx+'px '+cy+'px'}}>
+    <circle cx={cx} cy={cy} r={r} fill="url(#sky-sun-fill)"/>
+    <g class="sky-rays" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style={{transformOrigin:cx+'px '+cy+'px'}}>
+      {Array.from({length:8},(_,i)=>{const a=i*Math.PI/4,r1=r+2.6,r2=r+5.6;
+        return <line key={i} x1={cx+Math.cos(a)*r1} y1={cy+Math.sin(a)*r1} x2={cx+Math.cos(a)*r2} y2={cy+Math.sin(a)*r2}/>;})}
+    </g></g>;
+  const moon=(cx,cy,r)=><path class="sky-moon" d={`M${cx+r*.2} ${cy-r}a${r} ${r} 0 1 0 ${r*.9} ${r*1.55}a${r*.78} ${r*.78} 0 0 1 -${r*.9} -${r*1.55}z`} fill="url(#sky-moon-fill)"/>;
+  const cloud=(x,y,s,cls2='sky-cloud')=><path class={cls2} transform={`translate(${x} ${y}) scale(${s})`}
+    d="M8 20a6 6 0 0 1-.6-11.97A8 8 0 0 1 22.6 6.5 5.5 5.5 0 0 1 24 20z" fill="url(#sky-cloud-fill)"/>;
+  const drops=(kind2)=><g class={'sky-'+kind2+'s'} stroke="currentColor" stroke-linecap="round">
+    {[7,13,19,25].map((x,i)=>kind2==='drop'
+      ?<line key={i} x1={x} y1={22} x2={x-1.6} y2={27} stroke-width="1.7" style={{animationDelay:(i*.23)+'s'}}/>
+      :<circle key={i} cx={x} cy={25} r="1.4" fill="currentColor" stroke="none" style={{animationDelay:(i*.31)+'s'}}/>)}
+  </g>;
+  return <svg class={cls} viewBox="0 0 32 32" width={size} height={size} aria-hidden="true">
+    <defs>
+      <radialGradient id="sky-sun-fill" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#fff7d6"/><stop offset=".55" stop-color="#ffd166"/><stop offset="1" stop-color="#f59e2c"/></radialGradient>
+      <radialGradient id="sky-moon-fill" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d3e3"/></radialGradient>
+      <linearGradient id="sky-cloud-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd9e4"/></linearGradient>
+    </defs>
+    {kind==='sun'&&sun(16,16,6.2)}
+    {kind==='moon'&&moon(16,16,8)}
+    {kind==='partly'&&<>{sun(12,11,5)}{cloud(6,8,.85)}</>}
+    {kind==='partlyNight'&&<>{moon(11,11,5.5)}{cloud(6,8,.85)}</>}
+    {kind==='cloud'&&<>{cloud(10,4,.6,'sky-cloud sky-cloud-back')}{cloud(2,9,.95)}</>}
+    {(kind==='rain'||kind==='storm')&&<>{cloud(2,4,.95)}{drops('drop')}
+      {kind==='storm'&&<path class="sky-bolt" d="M17 19l-4 6h3l-1.5 5 5-7h-3z" fill="#ffd166"/>}</>}
+    {kind==='snow'&&<>{cloud(2,4,.95)}{drops('flake')}</>}
+    {kind==='fog'&&<>{cloud(2,2,.9)}<g class="sky-fog" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <line x1="5" y1="22" x2="25" y2="22"/><line x1="9" y1="26.5" x2="27" y2="26.5" style={{animationDelay:'.7s'}}/></g></>}
+  </svg>;
+}
+
+// The altitude curve for one date, sampled every 20 minutes and cached per date.
+const arcCache=new Map();
+function dayArc(date){
+  let arc=arcCache.get(date);
+  if(arc)return arc;
+  const samples=[];
+  for(let m=0;m<=1440;m+=20)samples.push(sunPosition(date,m,LAT,LON).apparent);
+  const events=solarEvents(date,LAT,LON);
+  arc={samples,events,peak:sunPosition(date,events[2],LAT,LON).apparent};
+  if(arcCache.size>40)arcCache.clear();
+  arcCache.set(date,arc);
+  return arc;
+}
+const W=320,H=112,HORIZON=80,SCALE=.8;
+const px=m=>m/1440*W, py=alt=>HORIZON-Math.max(-24,Math.min(78,alt))*SCALE;
+
+function SunArc({date,minutes,night}){
+  const {samples,events,peak}=dayArc(date);
+  const path=useMemo(()=>samples.map((alt,i)=>(i?'L':'M')+px(i*20).toFixed(1)+' '+py(alt).toFixed(1)).join(''),[date]);
+  const sun=sunPosition(date,minutes,LAT,LON);
+  const up=sun.apparent>-.833;
+  const [rise,set,noon]=events;
+  const sx=px(minutes),sy=py(sun.apparent);
+  const gradient='sky-arc-'+date.replace(/-/g,'');
+  return <svg class="sun-arc" viewBox={`0 0 ${W} ${H}`} role="img"
+    aria-label={`日出 ${clockText(rise)}，日落 ${clockText(set)}，太阳正午 ${clockText(noon)} 高度 ${peak.toFixed(1)}°`}>
+    <defs>
+      <linearGradient id={gradient} x1="0" x2="1"><stop offset={rise/1440} stop-color="#ffb35c"/><stop offset={noon/1440} stop-color="#ffe9a8"/><stop offset={set/1440} stop-color="#ff9a62"/></linearGradient>
+      <clipPath id="sun-arc-day"><rect x="0" y="0" width={W} height={HORIZON}/></clipPath>
+      <clipPath id="sun-arc-night"><rect x="0" y={HORIZON} width={W} height={H-HORIZON}/></clipPath>
+      <radialGradient id="sun-arc-glow"><stop offset="0" stop-color="#fff2c4" stop-opacity=".95"/><stop offset=".45" stop-color="#ffd37a" stop-opacity=".45"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient>
+    </defs>
+    <line class="arc-horizon" x1="0" x2={W} y1={HORIZON} y2={HORIZON}/>
+    <path class="arc-night" d={path} clip-path="url(#sun-arc-night)"/>
+    <path class="arc-day" d={path} stroke={`url(#${gradient})`} clip-path="url(#sun-arc-day)"/>
+    <line class="arc-noon" x1={px(noon)} x2={px(noon)} y1={py(peak)-6} y2={py(peak)-1}/>
+    {[rise,set].map((m,i)=><g key={i} class="arc-event" transform={`translate(${px(m)} ${HORIZON})`}>
+      <circle r="2.4"/><text y={17} text-anchor={m<W*.1?'start':m>1440*.9?'end':'middle'}>{clockText(m)}</text>
+      <text y={28} text-anchor={m<W*.1?'start':m>1440*.9?'end':'middle'} class="arc-caption">{i?'日落':'日出'}</text>
+    </g>)}
+    <g class={'arc-sun'+(up?'':' arc-sun-under')} transform={`translate(${sx.toFixed(1)} ${sy.toFixed(1)})`}>
+      {up&&<circle r="15" fill="url(#sun-arc-glow)"/>}
+      <circle class="arc-disc" r={up?5:4}/>
+      {night&&!up&&<circle class="arc-moon-shade" r="3.2" cx="-2" cy="-1.3"/>}
+    </g>
+  </svg>;
+}
+
+// Open-Meteo campus grid: current conditions, 26 forecast hours and the day's extremes.
+async function fetchOutlook(){
+  const params=new URLSearchParams({latitude:'40.00',longitude:'116.31',timezone:'Asia/Shanghai',wind_speed_unit:'ms',forecast_days:'2',
+    current:'temperature_2m,apparent_temperature,weather_code,cloud_cover,rain,showers,snowfall,relative_humidity_2m,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,is_day,uv_index',
+    hourly:'temperature_2m,weather_code,precipitation_probability,cloud_cover,is_day',
+    daily:'temperature_2m_max,temperature_2m_min,uv_index_max,sunrise,sunset'});
+  const response=await fetch('https://api.open-meteo.com/v1/forecast?'+params,{signal:AbortSignal.timeout(9000)});
+  if(!response.ok)throw Error('outlook');
+  const data=await response.json();
+  if(!Array.isArray(data?.hourly?.time)||!data.current)throw Error('outlook');
+  return {fetched:Date.now(),current:data.current,hourly:data.hourly,daily:data.daily};
+}
+function cachedOutlook(){
+  try{const raw=JSON.parse(localStorage.getItem(cacheKey));if(raw&&Date.now()-raw.fetched<6*3600000)return raw;}catch{}
+  return null;
+}
+// Hours from the current hour onwards, with sunrise and sunset slotted in like a timeline.
+function hourlyItems(outlook,now){
+  const {hourly,daily}=outlook;
+  const start=hourly.time.findIndex(t=>Date.parse(t+':00+08:00')+3600000>now);
+  if(start<0)return [];
+  const items=[];
+  for(let i=start;i<Math.min(hourly.time.length,start+25);i++){
+    items.push({at:Date.parse(hourly.time[i]+':00+08:00'),label:i===start?'现在':hourly.time[i].slice(11,13)+'时',
+      icon:iconFor(hourly.weather_code[i],hourly.is_day?.[i]!==0),temp:hourly.temperature_2m[i],pop:hourly.precipitation_probability?.[i]});
+  }
+  for(const [key,label] of [['sunrise','日出'],['sunset','日落']])for(const t of daily?.[key]||[]){
+    const at=Date.parse(t+':00+08:00');
+    if(at>now&&at<items.at(-1)?.at)items.push({at,label:t.slice(11,16),icon:key,text:label,event:true});
+  }
+  return items.sort((a,b)=>a.at-b.at);
+}
+
+function readState(root){
+  const date=root.querySelector('#env-date')?.value||'',time=root.querySelector('#env-time')?.value||'00:00';
+  return {date,minutes:Number(time.slice(0,2))*60+Number(time.slice(3,5)),
+    live:root.querySelector('#env-live')?.getAttribute('aria-pressed')==='true',
+    weather:root.querySelector('#env-weather')?.value||'auto'};
+}
+
+export function SkyCard(){
+  const card=useRef(null);
+  const [state,setState]=useState({date:'',minutes:0,live:true,weather:'auto'});
+  const [outlook,setOutlook]=useState(cachedOutlook);
+  const [status,setStatus]=useState('');
+  const [tick,setTick]=useState(0);
+  const outlookRef=useRef(outlook);outlookRef.current=outlook;
+  useEffect(()=>{
+    const panel=card.current.closest('#env-panel'),root=panel.closest('.view-root');
+    const sync=()=>setState(readState(root));
+    sync();
+    // The controller rewrites these spans in every apply(); mirror them instead of polling.
+    const watch=new MutationObserver(sync);
+    for(const id of ['env-time-value','env-date-value'])watch.observe(root.querySelector('#'+id),{childList:true,characterData:true,subtree:true});
+    watch.observe(root.querySelector('#env-live'),{attributes:true,attributeFilter:['aria-pressed']});
+    root.querySelector('#env-weather').addEventListener('change',sync);
+    let timer=0,pending=false;
+    const visible=()=>!panel.hidden&&!document.hidden;
+    async function refresh(force){
+      if(pending||!visible())return;
+      const stale=!outlookRef.current||Date.now()-outlookRef.current.fetched>30*60000;
+      if(!stale&&!force)return;
+      pending=true;setStatus(outlookRef.current?'更新中…':'正在读取校园网格预报…');
+      try{
+        const next=await fetchOutlook();
+        outlookRef.current=next;setOutlook(next);setStatus('');
+        try{localStorage.setItem(cacheKey,JSON.stringify(next));}catch{}
+      }catch{setStatus(outlookRef.current?'预报更新失败，显示上次数据':'预报暂不可用，稍后重试');}
+      finally{pending=false;}
+    }
+    function schedule(){
+      clearInterval(timer);timer=0;
+      if(!visible())return;
+      refresh();setTick(t=>t+1);
+      timer=setInterval(()=>{setTick(t=>t+1);if(Date.now()%600000<1000)refresh();},1000);
+    }
+    const shown=new MutationObserver(schedule);
+    shown.observe(panel,{attributes:true,attributeFilter:['hidden']});
+    document.addEventListener('visibilitychange',schedule);
+    schedule();
+    return ()=>{watch.disconnect();shown.disconnect();clearInterval(timer);document.removeEventListener('visibilitychange',schedule);root.querySelector('#env-weather')?.removeEventListener('change',sync);};
+  },[]);
+
+  const {date,minutes,live,weather}=state;
+  if(!date)return <section class="sky-card" ref={card}/>;
+  const now=Date.now();
+  const sun=sunPosition(date,minutes,LAT,LON),alt=sun.apparent;
+  const night=alt<-3,dusk=alt<8;
+  const current=useMemo(()=>{try{return outlook&&observedWeather(outlook.current,now);}catch{return null;}},[outlook,Math.floor(now/60000)]);
+  // Live readings belong to the live clock only. A simulated date/time shows the
+  // simulated condition (the #env-weather choice, or the campus condition type when it
+  // follows the grid) with computed solar data; today's observation sits in its own row.
+  const simWeather=weather!=='auto';
+  const preset=simWeather?weatherTypes[weather]:null;
+  const conditionCode=simWeather?(presetIcons[weather]??3):current?outlook.current.weather_code:null;
+  const kind=conditionCode===null?(night?'moon':'sun'):iconFor(conditionCode,!night);
+  const conditionLabel=simWeather?preset.label:current?current.label:null;
+  const cloud=simWeather?Math.round(preset.cloud*100):current?Math.round(current.cloud*100):null;
+  const seconds=live?new Date(now+8*3600000).getUTCSeconds():null;
+  const d=new Date(date+'T12:00:00Z'); // civil date fields via UTC getters, independent of the viewer's zone
+  const items=live&&outlook?hourlyItems(outlook,now):[];
+  const today=outlook?.daily;
+  const tone=night?'night':dusk?'dusk':cloud>60?'cloud':'day';
+  const measure=(label)=>current?.measurements.find(([l])=>l===label)?.[1];
+  const {events:dayEvents}=dayArc(date);
+  const daylight=dayEvents[1]-dayEvents[0];
+  const beijingNow=civilNow(now);
+  return <section class="sky-card" ref={card} data-tone={tone} aria-label="当前时间与天气">
+    <div class="sky-hero">
+      <div class="sky-clock">
+        <span class="sky-label">{live?'北京时间':'模拟时间'}{!live&&<em>模拟</em>}</span>
+        <time class="sky-time" datetime={date+'T'+clockText(minutes)}>{clockText(minutes)}{seconds!==null&&<small>:{String(seconds).padStart(2,'0')}</small>}</time>
+        <span class="sky-date">{d.getUTCFullYear()} 年 {d.getUTCMonth()+1} 月 {d.getUTCDate()} 日 · 周{weekdays[d.getUTCDay()]} · {seasonOf(d.getUTCMonth()+1)}季</span>
+      </div>
+      <div class="sky-now">
+        <SkyIcon kind={kind} size={54} animate={!reducedMotion()}/>
+        {live&&current?<b class="sky-temp">{Math.round(current.temperature)}<i>°</i></b>
+          :<b class="sky-temp sky-temp-sim">{conditionLabel||'—'}</b>}
+        <span class="sky-condition">{live
+          ?(current?current.label+(today?' · '+Math.round(today.temperature_2m_max[0])+'° / '+Math.round(today.temperature_2m_min[0])+'°':''):status||'天气读取中')
+          :simWeather?'模拟天气':conditionLabel?'跟随校园天气':'模拟'}</span>
+      </div>
+    </div>
+    <SunArc date={date} minutes={minutes} night={night}/>
+    <div class="sky-facts">
+      <span><small>太阳高度</small><b>{alt.toFixed(1)}°</b></span>
+      <span><small>方位</small><b>{sun.azimuth.toFixed(0)}°</b></span>
+      <span><small>云量</small><b>{cloud===null?'—':cloud+'%'}</b></span>
+      {live&&current?<>
+        <span><small>体感</small><b>{Number.isFinite(outlook.current.apparent_temperature)?Math.round(outlook.current.apparent_temperature)+'°':'—'}</b></span>
+        <span><small>湿度</small><b>{measure('相对湿度')??'—'}%</b></span>
+        <span><small>风</small><b>{current.wind} m/s</b></span>
+      </>:<span><small>昼长</small><b>{Math.floor(daylight/60)} 时 {daylight%60} 分</b></span>}
+    </div>
+    {items.length>0&&<div class="sky-hourly" role="list" aria-label="逐小时预报">
+      {items.map(item=><div class={'sky-hour'+(item.event?' sky-hour-event':'')} role="listitem" key={item.at+item.label}>
+        <small>{item.label}</small>
+        <SkyIcon kind={item.event?(item.icon==='sunrise'?'sun':'moon'):item.icon} size={24}/>
+        {item.event?<b class="sky-hour-text">{item.text}</b>:<b>{Math.round(item.temp)}°</b>}
+        <em>{!item.event&&item.pop>=20?item.pop+'%':''}</em>
+      </div>)}
+    </div>}
+    {!live&&current&&<p class="sky-live-row" aria-label="此刻实况">
+      <SkyIcon kind={iconFor(outlook.current.weather_code,outlook.current.is_day!==0)} size={18}/>
+      <span>此刻实况 · 北京 {clockText(beijingNow.minutes)} · {current.label} {Math.round(current.temperature)}°</span>
+    </p>}
+    <p class="sky-source">{live?status||(outlook?'校园网格 · Open-Meteo · '+(outlook.current.time||'').replace('T',' '):''):''}</p>
+  </section>;
+}

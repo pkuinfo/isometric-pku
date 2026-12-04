@@ -1,0 +1,107 @@
+// Keep the shell at its largest size. Moving between stops only translates its
+// glass surface; the refractive edge map is not rebuilt on every drag frame.
+const controllers=new WeakMap();
+const portrait='(max-width:730px) and ((min-height:501px) or (orientation:portrait))';
+export const persistentMapPanel=()=>matchMedia('(max-width: 1024px), (pointer: coarse)').matches;
+
+export function compactSheet(panel) {
+  return matchMedia(portrait).matches && controllers.get(panel);
+}
+
+export function mountCompactSheet(panel) {
+  const grip=panel.querySelector('.sheet-grip');
+  const button=panel.closest('.view-root').querySelector('[aria-controls="'+panel.id+'"]');
+  const media=matchMedia(portrait);
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  let stop='middle', pos=0, velocity=0, frame=0, drag, suppressClick=false;
+
+  function y(which) {
+    const h=panel.offsetHeight;
+    if(which==='closed')return h+20;
+    if(which==='full')return 0;
+    return Math.max(0,h-Math.min(h,Math.max(252,Math.round(panel.parentElement.clientHeight*.46))));
+  }
+  function draw(){panel.style.transform='translate3d(0,'+pos+'px,0)';}
+  function settle(which,instant=false) {
+    stop=which;
+    const target=y(which);
+    const full=which==='full';
+    grip.setAttribute('aria-expanded',String(full));
+    grip.setAttribute('aria-label',full?'收至半屏':'展开面板');
+    if(which!=='closed')panel.style.setProperty('--sheet-rest',target+'px');
+    cancelAnimationFrame(frame);
+    let last=performance.now();
+    function tick(now){
+      const t=Math.max(0,(now-last)/1000),omega=20;
+      const delta=pos-target, k=velocity+omega*delta, decay=Math.exp(-omega*t);
+      pos=target+(delta+k*t)*decay;velocity=(velocity-omega*k*t)*decay;last=now;
+      if(instant || motion.matches || (Math.abs(pos-target)<.45 && Math.abs(velocity)<5)){
+        pos=target;velocity=0;frame=0;draw();
+        if(which==='closed'){panel.hidden=true;panel.style.removeProperty('transform');}
+      }else{draw();frame=requestAnimationFrame(tick);}
+    }
+    tick(last);
+  }
+  function show(open){
+    drag=null;
+    if(open && panel.hidden){
+      panel.hidden=false;pos=y('closed');velocity=0;
+      panel.querySelector('.sheet-body').scrollTop=0;
+    }
+    if(!open && panel.hidden)return;
+    settle(open?'middle':'closed',!panel.isConnected);
+    if(open && document.activeElement===button)grip.focus({preventScroll:true});
+  }
+  function down(e){
+    if(!media.matches || !e.isPrimary || e.button!==0)return;
+    cancelAnimationFrame(frame);velocity=0;suppressClick=false;
+    drag={id:e.pointerId,start:e.clientY,pos,last:e.clientY,time:e.timeStamp};
+    grip.setPointerCapture(e.pointerId);
+  }
+  function move(e){
+    if(drag?.id!==e.pointerId)return;
+    const delta=e.clientY-drag.start;
+    if(Math.abs(delta)>4)suppressClick=true;
+    const raw=drag.pos+delta;
+    pos=raw<0?-.17*Math.min(75,-raw):Math.min(y('closed'),raw);
+    const dt=e.timeStamp-drag.time;
+    if(dt>0)velocity=.55*velocity+.45*(e.clientY-drag.last)*1000/dt;
+    drag.last=e.clientY;drag.time=e.timeStamp;draw();
+  }
+  function end(e){
+    if(drag?.id!==e.pointerId)return;
+    const moved=suppressClick;
+    if(e.timeStamp-drag.time>90)velocity=0;
+    drag=null;
+    if(e.type!=='pointerup'|| !moved){settle(stop);return;}
+    const projected=pos+Math.max(-220,Math.min(220,velocity*.15));
+    const next=['full','middle','closed'].reduce((a,b)=>Math.abs(projected-y(a))<Math.abs(projected-y(b))?a:b);
+    if(next==='closed'){button.click();button.focus({preventScroll:true});}
+    else settle(next);
+  }
+  function toggle(e){
+    if(suppressClick && e.detail){suppressClick=false;return;}
+    settle(stop==='full'?'middle':'full');
+  }
+  function adapt(){
+    cancelAnimationFrame(frame);drag=null;velocity=0;
+    const open=button.getAttribute('aria-expanded')==='true';
+    panel.getAnimations().forEach(a=>a.finish());
+    panel.hidden=!open;panel.inert=!open;
+    if(media.matches && open)settle(stop==='full'?'full':'middle',true);
+    else{panel.style.removeProperty('transform');panel.style.removeProperty('--sheet-rest');}
+  }
+  const events={pointerdown:down,pointermove:move,pointerup:end,pointercancel:end,lostpointercapture:end,click:toggle};
+  for(const [type,fn] of Object.entries(events))grip.addEventListener(type,fn);
+  // ResizeObserver isn't used here: hiding a panel or setting its stops would
+  // feed back into the gesture. Viewport changes are enough to resolve detents.
+  const resize=()=>{if(media.matches && !panel.hidden)adapt();};
+  window.addEventListener('resize',resize);
+  media.addEventListener('change',adapt);
+  controllers.set(panel,{show});
+  return ()=>{
+    cancelAnimationFrame(frame);controllers.delete(panel);
+    window.removeEventListener('resize',resize);media.removeEventListener('change',adapt);
+    for(const [type,fn] of Object.entries(events))grip.removeEventListener(type,fn);
+  };
+}

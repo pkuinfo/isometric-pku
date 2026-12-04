@@ -1,0 +1,57 @@
+import * as T from 'three';
+import {box,cylinder,lathe,part,pose,loft,surface} from '../lib/geometry.js';
+import {walls,cap,coping,rect} from '../lib/massing.js';
+
+// 综合体育馆 (清华大学体育中心, 2001; 12 000 m², cast-in-place RC; 48.25 m to the arch top per the
+// project board in gym_side.jpg). From gym_arch.jpg, gym_front.jpg, gym_side.jpg (Baidu, reference
+// only), 清華大學綜合體育館.jpg and 從主樓看….jpg (葉又嘉, CC BY-SA 4.0) and the ESRI aerial: a
+// square podium clad in silver standing-seam metal with two broad flights of granite steps on the
+// south front either side of a central entrance block; on it a round drum ringed by ≈ 40 slender
+// white piers in front of a continuous glazed clerestory; a low silver dome; and the huge white
+// concrete double arch spanning east–west over the dome, its two ribs ≈ 8 m apart, linked by
+// cross-members and glazing. Dome rise (to the 29 m published crown) and drum heights are estimates.
+const SILVER=0xc4c8cb,WHITE=0xefeee9,GLASS=0x4d6676;
+
+export default {
+  id:'thu-gymnasium',campus:'thu',replaces:['way/83799756'],
+  build(ctx){
+    const {detail,anchor}=ctx,g=new T.Group(),plain=[];
+    const seg=detail>1?64:detail?40:24,PH=6,R=36;
+    // Podium with standing-seam roof terraces and a white upper band.
+    const pod=rect(-51,-46.5,51,46.5);
+    plain.push(walls(pod,0,PH,{color:0xd9d9d5}),cap(pod,PH,SILVER),...coping(pod,PH,.5,WHITE,.1));
+    if(detail>1)for(let x=-50;x<=50;x+=2.5)plain.push(box(.08,.08,92,0xaeb3b6,x,PH,0));
+    // South front: central entrance block, two broad flights rising to the podium deck.
+    plain.push(box(14,PH,8,0xe2e1dc,0,0,50.5),box(15,.5,9,WHITE,0,PH,50.5),box(10,3.2,.1,GLASS,0,0,54.56));
+    for(const s of [-1,1]){
+      for(let i=0;i<20;i++)plain.push(box(16,.3,.42*(20-i),0xa9a69f,s*16,i*.3,46.5+.42*(20-i)/2));
+      plain.push(box(.5,PH+1,8.6,0xd9d9d5,s*24.2,0,50.8),box(.5,PH+1,8.6,0xd9d9d5,s*7.8,0,50.8));
+    }
+    // Drum: glazed clerestory behind a ring of white piers, white ring beam.
+    plain.push(cylinder(R-1.2,R-1.2,8,GLASS,0,PH,0,seg));
+    if(detail>0){const n=40;for(let i=0;i<n;i++){const a=i/n*Math.PI*2;plain.push(box(.6,8.6,1.2,WHITE,Math.cos(a)*(R-.2),PH,Math.sin(a)*(R-.2),-a));}}
+    plain.push(cylinder(R+.6,R+.6,1.6,WHITE,0,PH+8.4,0,seg));
+    // Low silver dome to the 29 m crown, with standing seams at detail 2.
+    const prof=[];for(let i=0;i<=12;i++){const t=i/12;prof.push([R*Math.cos(t*Math.PI/2)**.85,13*Math.sin(t*Math.PI/2)]);}
+    plain.push(lathe(prof,SILVER,0,PH+10,0,seg));
+    if(detail>1)for(let i=0;i<48;i++){
+      const a=i/48*Math.PI*2,path=prof.slice(0,11).map(([r,y])=>new T.Vector3(Math.cos(a)*(r+.05),PH+10+y+.05,Math.sin(a)*(r+.05)));
+      plain.push(loft([[-.07,0],[.07,0],[.07,.12],[-.07,.12]],path,0xd6d9db));
+    }
+    // The double arch: parabolic white ribs from the ground outside the podium to 48.25 m.
+    const span=58,top=48.25,steps=detail>1?28:detail?16:10;
+    const arch=z=>{const p=[];for(let i=0;i<=steps;i++){const x=-span+2*span*i/steps;p.push(new T.Vector3(x,top*(1-(x/span)**2),z));}return p;};
+    const sec=[[-1.3,-1.3],[1.3,-1.3],[1.3,1.3],[-1.3,1.3]];
+    for(const z of [-12,-4])plain.push(loft(sec,arch(z),WHITE));
+    if(detail>0){
+      for(let i=2;i<steps-1;i+=2){const x=-span+2*span*i/steps,y=top*(1-(x/span)**2);plain.push(box(.5,.6,8,WHITE,x,y-.3,-8));}
+      // Glazing between the ribs over the dome.
+      plain.push(surface(steps,1,(u,v)=>{const x=-span*.55+u*span*1.1;return [x,top*(1-(x/span)**2)-.6,-11+v*6];},0x9fb9c6));
+      const s=plain[plain.length-1].geometry;s.computeVertexNormals();
+    }
+    g.add(ctx.merge(plain,ctx.material({snow:.9,flat:true,side:T.DoubleSide})));
+    g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
+    g.rotation.y=1.96*Math.PI/180;
+    return g;
+  }
+};

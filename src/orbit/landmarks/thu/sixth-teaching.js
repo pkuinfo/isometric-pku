@@ -1,0 +1,58 @@
+import * as T from 'three';
+import {box,cylinder,part,pose} from '../lib/geometry.js';
+import {walls,cap,coping,offset,bayTexture,glass} from '../lib/massing.js';
+
+// 第六教学楼 (裕元楼, zones A/B/C), the busiest teaching building. From 6jiao.jpg, 6jiao_bridge.jpg
+// (Baidu, reference only) and No.6_Teaching_Building_of_Tsinghua_University.jpg (そらみみ, CC BY-SA
+// 4.0): smooth terracotta panel cladding (winter sun #BD8768, overcast #A4553F–#B37364, shade #53302B;
+// painted darker because the scene light brightens sunlit walls ≈ 1.4×) wrapped round angular
+// wedge volumes; long horizontal window bands set in deep projecting frames with aluminium
+// sun-shade blades; a recessed glazed ground floor on slim white round columns; glass sky-bridges.
+// ESRI aerial: A is the big triangle with a curved glass atrium roof, B the northern wedge, C the
+// half-drum with a light roof. Storey 3.9 m, band and fin sizes are photo estimates.
+const A=[[-41.7,45.5],[25.6,43.7],[41.7,25.6],[39.4,-45.5],[23.1,-28.1],[15.7,-19.2],[-16.2,16.1],[-22.8,23.9]];
+const B=[[-48.3,-39.9],[22.6,-43.8],[15.1,-35.6],[7.3,-26.6],[-10.9,-6.2],[-23.5,-17.4]];
+const C=[[-36.0,22.0],[-30.6,16.0],[-24.4,9.1],[-14.2,-2.0],[-27.2,-13.5],[-38.8,-24.4],[-46.1,-15.7],[-49.8,-5.7],[-48.8,4.4],[-43.1,15.6]];
+const ST=3.9,GROUND=4.2;
+
+export default {
+  id:'thu-sixth-teaching',campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],
+  build(ctx){
+    const {detail,anchor}=ctx,g=new T.Group(),wall=[],plain=[];
+    const map=bayTexture(ctx,{bay:3.6,storey:ST,px:detail>1?40:20,draw(c,bw,bh){
+      c.fillStyle='#8c5a4c';c.fillRect(0,0,bw,bh);
+      c.fillStyle='rgba(0,0,0,.06)';c.fillRect(0,1.0,bw,.03);c.fillRect(1.8,0,.03,bh);   // panel joints
+      glass(c,0,1.25,bw,1.85,{cols:3,rows:1,frame:'#aeb4b6',bar:.06,color:'rgba(56,76,90,.55)'});
+      c.fillStyle='#74412f';c.fillRect(0,1.1,bw,.15);c.fillRect(0,3.1,bw,.12);
+    }});
+    for(const [pts,h,light] of [[A,21.4,false],[B,24.0,false],[C,22.1,true]]){
+      // Recessed glazed ground floor with white columns, terracotta bands above.
+      const inner=offset(pts,-1.2);
+      plain.push(walls(inner,0,GROUND,{color:0x3d4a52}),cap(pts,GROUND,0x8c5a4c,true));
+      wall.push(walls(pts,GROUND,h,{bay:3.6,storey:ST,v0:GROUND}));
+      // Roof colours from the ESRI aerial (winter sun): C's drum roof #C7C0AA is a warm light beige
+      // ≈ 1.5× the brightness of B's #7F7865, not white; the scene light lifts flat roofs ≈ 1.3×,
+      // so 0xd3d0c8 rendered as a clipped #F3F3F1 slab (critique 4).
+      plain.push(cap(pts,h,light?0xa9a596:0x8a867e),...coping(pts,h,.5,0x7f4a3a,.1));
+      if(detail>0)for(let i=0;i<pts.length;i++){
+        const a=pts[i],b=pts[(i+1)%pts.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.floor(len/7.2);
+        for(let k=1;k<n;k++){const t=k/n;plain.push(cylinder(.32,.32,GROUND,0xeeece6,a[0]+(b[0]-a[0])*t,0,a[1]+(b[1]-a[1])*t,detail>1?10:6));}
+      }
+      // Projecting window frames / sun-shade blades at each floor head.
+      if(detail>1)for(let y=GROUND+ST;y<h-.5;y+=ST)plain.push(...coping(pts,y-.82,.14,0xa9aeb0,.75,.02));
+    }
+    // Curved glass atrium roof over zone A (aerial).
+    const ring=new T.RingGeometry(18,28,detail>1?32:16,1,0,Math.PI);ring.rotateX(Math.PI/2);ring.translate(5.5,21.6,1.4);
+    const n=ring.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);
+    {const idx=ring.index.array;for(let i=0;i<idx.length;i+=3){const t=idx[i];idx[i]=idx[i+2];idx[i+2]=t;}}
+    // Dull grey-green glass (#7D8F83 in the aerial), not sky blue; steel ribs every 9°.
+    plain.push(part(ring,0x6f7f78));
+    if(detail>0)for(let k=1;k<20;k++){const a=k*Math.PI/20;
+      plain.push(box(.18,.12,10,0x9aa19c,5.5+Math.cos(a)*23,21.62,1.4+Math.sin(a)*23,Math.PI/2-a));}
+    // Glass sky-bridge between B and A at the second and third floors.
+    if(detail>0)plain.push(box(4,7.4,12,0x7d98a8,9,GROUND+ST,-22,-.72),box(4.3,.3,12.2,0x8c5a4c,9,GROUND+ST+7.4,-22,-.72));
+    g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})));
+    g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
+    return g;
+  }
+};

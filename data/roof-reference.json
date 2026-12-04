@@ -1,0 +1,1176 @@
+{
+ "source": "https://github.com/sldyns/PKU-3D/blob/47c73dbf6d1028c61475022d5e3c387650f4cf8d/app/data/campus.json",
+ "source_sha256": "d6e87ca242c30b6a4a0852f91845dd0a12cc516d831adf1f97a4f48604e572c5",
+ "version": "46",
+ "license": "ODbL-1.0",
+ "fields": [
+  "roofTreatment",
+  "architecture.style"
+ ],
+ "buildings": {
+  "relation/3249649": [
+   "hip",
+   "modern"
+  ],
+  "relation/3249764": [
+   "annular-pitched-eight-faces-open-courtyard",
+   "grey-science5-photo-led"
+  ],
+  "relation/11823277": [
+   "hip",
+   "science"
+  ],
+  "relation/11823278": [
+   "flat",
+   "heritage"
+  ],
+  "relation/11975583": [
+   "flat",
+   "silver-glass"
+  ],
+  "relation/11975584": [
+   "flat",
+   "modern"
+  ],
+  "relation/11975585": [
+   "flat",
+   "science"
+  ],
+  "relation/12815350": [
+   "gable",
+   "heritage"
+  ],
+  "relation/12815351": [
+   "gable",
+   "heritage"
+  ],
+  "relation/12815352": [
+   "hard-gable",
+   "1950年代三层青砖硬山楼"
+  ],
+  "relation/12815353": [
+   "hard-gable",
+   "1950年代三层青砖硬山楼"
+  ],
+  "relation/12815354": [
+   "gable",
+   "heritage"
+  ],
+  "relation/12815355": [
+   "hard-gable",
+   "1950年代三层青砖硬山楼"
+  ],
+  "relation/13059307": [
+   "flat",
+   "science"
+  ],
+  "relation/13059308": [
+   "segmented-pitched-and-flat",
+   "graybrick"
+  ],
+  "relation/13059309": [
+   "flat",
+   "dorm"
+  ],
+  "relation/13068022": [
+   "mixed-photo-fitted",
+   "modern"
+  ],
+  "relation/13259482": [
+   "two-parallel-hip-roofs",
+   "graybrick"
+  ],
+  "relation/13259483": [
+   "gable",
+   "modern"
+  ],
+  "relation/13281267": [
+   "gable",
+   "heritage"
+  ],
+  "relation/14320161": [
+   "rolled-courtyard",
+   "courtyard"
+  ],
+  "relation/14962080": [
+   "flat",
+   "modern"
+  ],
+  "relation/14962081": [
+   "flat",
+   "science"
+  ],
+  "way/33457546": [
+   "barrel",
+   "modern"
+  ],
+  "way/104345641": [
+   "mixed-flat-shallow",
+   "modern"
+  ],
+  "way/163926083": [
+   "flat",
+   "olive-stone"
+  ],
+  "way/188711087": [
+   "flat",
+   "modern"
+  ],
+  "way/188712163": [
+   "flat",
+   "modern"
+  ],
+  "way/226702307": [
+   "xieshan",
+   "grey-brick-xieshan"
+  ],
+  "way/226703041": [
+   "hip",
+   "heritage"
+  ],
+  "way/226703926": [
+   "hipgable",
+   "heritage"
+  ],
+  "way/226704221": [
+   "hip",
+   "white-red-hipped"
+  ],
+  "way/226704234": [
+   "hip",
+   "white-red-hipped"
+  ],
+  "way/226704254": [
+   "hip",
+   "modern"
+  ],
+  "way/226704412": [
+   "hip-and-gable-photo-fitted",
+   "archive-white-red-pitched"
+  ],
+  "way/240825539": [
+   "three-hipped-bars",
+   "grey-dorm-plan-led"
+  ],
+  "way/240825542": [
+   "five-independent-hipped-bars",
+   "grey-dorm-plan-led"
+  ],
+  "way/240825543": [
+   "three-hipped-bars-open-east-U",
+   "grey-dorm-plan-led"
+  ],
+  "way/240825544": [
+   "three-flat-decks-satellite-observed",
+   "dorm-flat-plan-led"
+  ],
+  "way/240825545": [
+   "three-separate-hip-bars-and-low-daylight-strip",
+   "yuanpei35-plan-led"
+  ],
+  "way/240825546": [
+   "three-source-clipped-hip-bars",
+   "dorm32-plan-led"
+  ],
+  "way/240825551": [
+   "continuous-L-hip-roof",
+   "dorm44-plan-led"
+  ],
+  "way/240825554": [
+   "special",
+   "modern"
+  ],
+  "way/240825555": [
+   "hip",
+   "graybrick"
+  ],
+  "way/240825556": [
+   "hip",
+   "graybrick"
+  ],
+  "way/240825557": [
+   "mixed-photo-fitted",
+   "graybrick"
+  ],
+  "way/240825562": [
+   "flat",
+   "modern"
+  ],
+  "way/240825566": [
+   "flat",
+   "stoneglass"
+  ],
+  "way/240825567": [
+   "satellite-subdivided-flat",
+   "guanghua-west-wing-roof-evidence"
+  ],
+  "way/240825568": [
+   "flat",
+   "stoneglass"
+  ],
+  "way/240825569": [
+   "flat",
+   "stoneglass"
+  ],
+  "way/240832215": [
+   "hip",
+   "heritage"
+  ],
+  "way/240832216": [
+   "hip",
+   "heritage"
+  ],
+  "way/240832218": [
+   "wudian",
+   "democracy-wudian"
+  ],
+  "way/240832219": [
+   "gable",
+   "redgallery"
+  ],
+  "way/240832220": [
+   "gable",
+   "redgallery"
+  ],
+  "way/240832221": [
+   "wudian",
+   "north-crossbar-repair-photo"
+  ],
+  "way/240832222": [
+   "hip-and-gable",
+   "redgallery"
+  ],
+  "way/240832223": [
+   "hip-and-gable",
+   "redgallery"
+  ],
+  "way/240832224": [
+   "wudian",
+   "red6-art-photo"
+  ],
+  "way/240832226": [
+   "hip",
+   "heritage"
+  ],
+  "way/240832229": [
+   "two-source-clipped-hip-roofs",
+   "shaoyuan4-plan-led"
+  ],
+  "way/240832231": [
+   "hip",
+   "dorm"
+  ],
+  "way/240832232": [
+   "hip",
+   "modern"
+  ],
+  "way/240832236": [
+   "offset-two-part-hip",
+   "shaoyuan6-redbrick-setback"
+  ],
+  "way/240832237": [
+   "flat",
+   "dorm"
+  ],
+  "way/240832238": [
+   "flat-west-step",
+   "shaoyuan8-flat-evidence"
+  ],
+  "way/240832239": [
+   "flat",
+   "shaoyuan9-red-gray-flat"
+  ],
+  "way/240832243": [
+   "flat-high-low",
+   "xuewu-evidence"
+  ],
+  "way/240832244": [
+   "three-hip",
+   "dorm31-court-balconies"
+  ],
+  "way/240832245": [
+   "independent-long-hip",
+   "dorm29-south-balconies"
+  ],
+  "way/240832246": [
+   "independent-long-hip",
+   "dorm30-own-plan"
+  ],
+  "way/240832247": [
+   "three-independent-hip-sections",
+   "dorm"
+  ],
+  "way/240832249": [
+   "hip-with-short-high-core-and-flat-end-decks",
+   "graybrick"
+  ],
+  "way/240832250": [
+   "inset-ns-hip-three-storey-ends-west-glass-slope",
+   "fang-graybrick-portico"
+  ],
+  "way/240832251": [
+   "main-hip-inset-ends-west-lean-to",
+   "meng-graybrick-portico"
+  ],
+  "way/240832252": [
+   "segmented-flat",
+   "resources-group-flat"
+  ],
+  "way/240832253": [
+   "three-flat-levels-east-stands",
+   "white-green-flat-sports"
+  ],
+  "way/272303337": [
+   "flat-source-L",
+   "neutral-dorm-flat-L"
+  ],
+  "way/272303338": [
+   "flat-source-L",
+   "neutral-dorm-flat-L"
+  ],
+  "way/272303341": [
+   "flat-source-L-low-southwest-hall",
+   "neutral-dorm-flat-L"
+  ],
+  "way/272349096": [
+   "flat",
+   "modern"
+  ],
+  "way/272353673": [
+   "double-eave-square-pointed",
+   "north-pavilion-double-eave"
+  ],
+  "way/272353674": [
+   "double-eave-four-sided-point",
+   "sister-pavilion-pointed"
+  ],
+  "way/272353675": [
+   "stepped-cross-gables",
+   "hillside-courtyard"
+  ],
+  "way/272361848": [
+   "gable",
+   "heritage"
+  ],
+  "way/272362583": [
+   "two-separate-hipped-roofs",
+   "brick-roofed-academic"
+  ],
+  "way/272364819": [
+   "gable",
+   "heritage"
+  ],
+  "way/272364820": [
+   "gable",
+   "heritage"
+  ],
+  "way/272364821": [
+   "gable",
+   "heritage"
+  ],
+  "way/272364822": [
+   "gable",
+   "heritage"
+  ],
+  "way/272364823": [
+   "gable",
+   "heritage"
+  ],
+  "way/272364824": [
+   "gable",
+   "heritage"
+  ],
+  "way/372944573": [
+   "own-xieshan-white-gables",
+   "gray-brick-xieshan-academic"
+  ],
+  "way/372945805": [
+   "own-low-flat-panels",
+   "low-brick-dining-hall"
+  ],
+  "way/444894328": [
+   "own-low-shop-with-blue-dining-shelters",
+   "red-brick-shop-and-outdoor-dining"
+  ],
+  "way/444894329": [
+   "hip",
+   "graybrick"
+  ],
+  "way/444894330": [
+   "own-rectangular-hip-with-small-vents",
+   "grey-brick-logistics-residence"
+  ],
+  "way/444991872": [
+   "hip",
+   "graybrick"
+  ],
+  "way/444991873": [
+   "flat",
+   "modern"
+  ],
+  "way/445012603": [
+   "own-xieshan-two-distinct-entries",
+   "gray-brick-xieshan-academic"
+  ],
+  "way/445012604": [
+   "own-three-xieshan-roofs",
+   "gray-brick-north-open-academic"
+  ],
+  "way/445012606": [
+   "flat",
+   "modern"
+  ],
+  "way/445012607": [
+   "own-three-xieshan-roofs",
+   "gray-brick-south-open-biology"
+  ],
+  "way/445014559": [
+   "flat",
+   "heritage"
+  ],
+  "way/445016203": [
+   "flat-segmented",
+   "dorm"
+  ],
+  "way/445016204": [
+   "own-grey-cornice-low-roof-provisional",
+   "white-plaster-grey-tiled-eaves"
+  ],
+  "way/445016205": [
+   "individual-low-hip-roof",
+   "shaoyuan-courtyard-wing"
+  ],
+  "way/445016206": [
+   "individual-low-hip-roof",
+   "shaoyuan-courtyard-wing"
+  ],
+  "way/445016207": [
+   "flat",
+   "dorm"
+  ],
+  "way/445016209": [
+   "hip",
+   "graybrick"
+  ],
+  "way/446944417": [
+   "flat-skylight",
+   "renovated-dining-atrium"
+  ],
+  "way/568727714": [
+   "gable",
+   "courtyard"
+  ],
+  "way/568832327": [
+   "gable",
+   "redgallery"
+  ],
+  "way/628032100": [
+   "gable",
+   "modern"
+  ],
+  "way/628032101": [
+   "hip",
+   "contemporary-chinese-library"
+  ],
+  "way/628032103": [
+   "mixed",
+   "modern-museum-annex"
+  ],
+  "way/656386276": [
+   "xieshan",
+   "heritage-brick-tower"
+  ],
+  "way/679485570": [
+   "compound-xieshan",
+   "painted-heritage-laboratory"
+  ],
+  "way/679485572": [
+   "compound-hip-fitted",
+   "painted-conservation-laboratory"
+  ],
+  "way/679485574": [
+   "hip-with-projecting-entry-fitted",
+   "white-red-eaves-biotechnology"
+  ],
+  "way/680594294": [
+   "flat",
+   "modern"
+  ],
+  "way/783033431": [
+   "flat",
+   "stoneglass"
+  ],
+  "way/866277585": [
+   "two-hipped-masses-with-service-terrace-and-low-glass-atrium",
+   "grey-brick-science-centre"
+  ],
+  "way/866277589": [
+   "central-hip-with-two-west-dormers-and-low-flat-wings",
+   "grey-brick-nmr-laboratory"
+  ],
+  "way/866277593": [
+   "gable",
+   "redvilla"
+  ],
+  "way/866277594": [
+   "gable",
+   "redvilla"
+  ],
+  "way/866277595": [
+   "hip",
+   "heritage"
+  ],
+  "way/866277596": [
+   "gable",
+   "redvilla"
+  ],
+  "way/866277597": [
+   "flat",
+   "heritage"
+  ],
+  "way/866277598": [
+   "flat",
+   "heritage"
+  ],
+  "way/866277599": [
+   "hip",
+   "redvilla"
+  ],
+  "way/866277600": [
+   "flat",
+   "heritage"
+  ],
+  "way/866277604": [
+   "flat",
+   "heritage"
+  ],
+  "way/866277606": [
+   "flat",
+   "heritage"
+  ],
+  "way/866277607": [
+   "hip",
+   "heritage"
+  ],
+  "way/873446760": [
+   "hip",
+   "dorm"
+  ],
+  "way/873446761": [
+   "hip",
+   "dorm"
+  ],
+  "way/873446762": [
+   "hip",
+   "dorm"
+  ],
+  "way/873446763": [
+   "hip",
+   "dorm"
+  ],
+  "way/873446764": [
+   "hip",
+   "dorm"
+  ],
+  "way/873446769": [
+   "hip",
+   "dorm"
+  ],
+  "way/876428136": [
+   "hip",
+   "modern"
+  ],
+  "way/880624074": [
+   "flat",
+   "dorm"
+  ],
+  "way/880624095": [
+   "gable",
+   "traditional"
+  ],
+  "way/880624096": [
+   "gable",
+   "traditional"
+  ],
+  "way/880624097": [
+   "gable",
+   "traditional"
+  ],
+  "way/939378516": [
+   "curved-gable-with-east-double-ridge-porch",
+   "grey-brick-red-gallery"
+  ],
+  "way/939378517": [
+   "curved-gable-with-west-porch",
+   "grey-brick-red-column-gallery"
+  ],
+  "way/939378518": [
+   "curved-gable-east-west",
+   "grey-brick-red-window-wing"
+  ],
+  "way/939378519": [
+   "curved-gable-with-west-porch",
+   "grey-brick-red-column-gallery"
+  ],
+  "way/986745060": [
+   "three-intersecting-curved-gables",
+   "grey-brick-red-window-wing"
+  ],
+  "way/986745061": [
+   "low-west-gable-and-narrow-east-link",
+   "traditional-low-grey-wing"
+  ],
+  "way/986745062": [
+   "main-gable-and-two-transverse-wings",
+   "history-east-gallery-court"
+  ],
+  "way/986745063": [
+   "two-offset-curved-gable-ranges",
+   "south-court-red-window-wing"
+  ],
+  "way/986745064": [
+   "four-stepped-gable-spans",
+   "central-court-stepped-range"
+  ],
+  "way/986745065": [
+   "three-longitudinal-two-cross-gables",
+   "central-court-three-fingers"
+  ],
+  "way/986745066": [
+   "raised-central-hall-two-low-wings-west-return",
+   "central-court-south-entry"
+  ],
+  "way/986745067": [
+   "paired-north-south-gables",
+   "southwest-paired-gables"
+  ],
+  "way/986745068": [
+   "curved-east-west-gable",
+   "southwest-roadside-range"
+  ],
+  "way/986745069": [
+   "flat-source-offset-west-ground-only-hall",
+   "neutral-six-storey-dorm"
+  ],
+  "way/986745070": [
+   "flat-offset-west-low-hall-south-balconies",
+   "neutral-six-storey-dorm"
+  ],
+  "way/986745071": [
+   "flat-offset-west-low-hall-south-balconies",
+   "neutral-six-storey-dorm"
+  ],
+  "way/988601892": [
+   "hip",
+   "dorm"
+  ],
+  "way/988601893": [
+   "flat",
+   "modern"
+  ],
+  "way/1009051995": [
+   "flat",
+   "modern"
+  ],
+  "way/1009051996": [
+   "flat",
+   "modern"
+  ],
+  "way/1009051997": [
+   "gable",
+   "traditional"
+  ],
+  "way/1009051998": [
+   "intersecting-north-south-east-west-xieshan",
+   "white-two-storey-chinese-revival"
+  ],
+  "way/1009051999": [
+   "gable",
+   "traditional"
+  ],
+  "way/1009052000": [
+   "curved-east-west-hip-and-gable",
+   "honghu-north-hall"
+  ],
+  "way/1009052001": [
+   "flat",
+   "animal-centre-stepped-flat"
+  ],
+  "way/1009052005": [
+   "stepped-low-flat-ranges",
+   "mixed-low-grey-and-white-annex"
+  ],
+  "way/1009052006": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052008": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052009": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052010": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052012": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052013": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052014": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052029": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052034": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052035": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052036": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052039": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052040": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052041": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052043": [
+   "coiled",
+   "courtyard"
+  ],
+  "way/1009052052": [
+   "flat",
+   "modern"
+  ],
+  "way/1056350630": [
+   "flat",
+   "modern"
+  ],
+  "way/1063568534": [
+   "flat",
+   "modern"
+  ],
+  "way/1075644736": [
+   "barrel",
+   "greenhouse"
+  ],
+  "way/1075644738": [
+   "barrel",
+   "greenhouse"
+  ],
+  "way/1075644751": [
+   "gable",
+   "humanities-south-plaza-west-hall"
+  ],
+  "way/1075644753": [
+   "curved-gable",
+   "grey-brick-gable"
+  ],
+  "way/1075644754": [
+   "flat",
+   "heritage"
+  ],
+  "way/1075644756": [
+   "pitched",
+   "heritage"
+  ],
+  "way/1075644757": [
+   "gable",
+   "heritage"
+  ],
+  "way/1075644758": [
+   "flat",
+   "modern"
+  ],
+  "way/1075644759": [
+   "hip",
+   "heritage"
+  ],
+  "way/1075644760": [
+   "flat",
+   "dorm"
+  ],
+  "way/1075644761": [
+   "flat",
+   "dorm"
+  ],
+  "way/1086578215": [
+   "hip",
+   "modern"
+  ],
+  "way/1086578216": [
+   "flat",
+   "modern"
+  ],
+  "way/1086578217": [
+   "hip",
+   "modern"
+  ],
+  "way/1086578218": [
+   "hip",
+   "modern"
+  ],
+  "way/1086578219": [
+   "gable",
+   "courtyard"
+  ],
+  "way/1086578220": [
+   "gable",
+   "modern"
+  ],
+  "way/1086578221": [
+   "gable",
+   "courtyard"
+  ],
+  "way/1091239428": [
+   "flat",
+   "unverified"
+  ],
+  "way/1092504034": [
+   "barrel",
+   "modern"
+  ],
+  "way/1101754967": [
+   "barrel",
+   "canopy"
+  ],
+  "way/1101754968": [
+   "barrel",
+   "canopy"
+  ],
+  "way/1101754969": [
+   "barrel",
+   "canopy"
+  ],
+  "way/1101754970": [
+   "barrel",
+   "canopy"
+  ],
+  "way/1101754971": [
+   "paired-north-south-barrels",
+   "paired-blue-canopy"
+  ],
+  "way/1157945330": [
+   "flat",
+   "modern"
+  ],
+  "way/866277605": [
+   "pier",
+   "heritage"
+  ],
+  "way/849765886": [
+   "flat",
+   "dorm"
+  ],
+  "way/849765887": [
+   "flat",
+   "modern"
+  ],
+  "way/849765888": [
+   "flat",
+   "dorm"
+  ],
+  "way/849765889": [
+   "flat-stepped-outline",
+   "dorm"
+  ],
+  "way/849765890": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533978": [
+   "flat",
+   "scan-fitted"
+  ],
+  "way/876533979": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533980": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533981": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533982": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533983": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533984": [
+   "flat",
+   "dorm"
+  ],
+  "way/637244943": [
+   "flat",
+   "dorm"
+  ],
+  "way/849765885": [
+   "flat",
+   "dorm"
+  ],
+  "way/849765891": [
+   "gable",
+   "dorm"
+  ],
+  "way/849765892": [
+   "stepped-slab-setback-sixth-floor-north-terraces-red-pitch",
+   "changchunyuan62-red-white-setback-dormitory"
+  ],
+  "way/849765893": [
+   "flat",
+   "dorm"
+  ],
+  "way/849765894": [
+   "flat",
+   "dorm"
+  ],
+  "way/849765896": [
+   "flat",
+   "dorm"
+  ],
+  "way/849765897": [
+   "flat",
+   "dorm"
+  ],
+  "way/849765898": [
+   "flat",
+   "dorm"
+  ],
+  "way/849765899": [
+   "flat",
+   "modern"
+  ],
+  "way/849765900": [
+   "flat",
+   "dorm"
+  ],
+  "way/849765901": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533970": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533971": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533972": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533973": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533974": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533975": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533976": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533977": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533985": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533986": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533987": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533988": [
+   "flat",
+   "dorm"
+  ],
+  "way/876533989": [
+   "hip",
+   "dorm"
+  ],
+  "way/876533990": [
+   "flat",
+   "dorm"
+  ],
+  "way/916931881": [
+   "flat",
+   "modern"
+  ],
+  "way/916931882": [
+   "hip",
+   "modern"
+  ],
+  "way/916931883": [
+   "flat",
+   "modern"
+  ],
+  "way/916931884": [
+   "flat",
+   "modern"
+  ],
+  "way/916931885": [
+   "flat",
+   "modern"
+  ],
+  "way/916931886": [
+   "flat-with-short-red-perimeter-slope",
+   "modern"
+  ],
+  "way/916931887": [
+   "flat",
+   "modern"
+  ],
+  "way/916931888": [
+   "flat",
+   "modern"
+  ],
+  "way/916931889": [
+   "flat",
+   "modern"
+  ],
+  "way/916931890": [
+   "flat",
+   "modern"
+  ],
+  "way/916931891": [
+   "flat",
+   "modern"
+  ],
+  "way/916931892": [
+   "hip",
+   "modern"
+  ],
+  "way/916931893": [
+   "flat",
+   "modern"
+  ],
+  "way/916931894": [
+   "flat",
+   "modern"
+  ],
+  "way/916931895": [
+   "flat",
+   "modern"
+  ],
+  "way/916931896": [
+   "flat",
+   "modern"
+  ],
+  "way/916931897": [
+   "flat",
+   "modern"
+  ],
+  "way/916931898": [
+   "flat",
+   "modern"
+  ],
+  "way/916931899": [
+   "flat",
+   "modern"
+  ],
+  "way/916931900": [
+   "flat",
+   "modern"
+  ],
+  "way/876428130": [
+   "flat",
+   "modern"
+  ],
+  "way/1031892007": [
+   "hip",
+   "modern"
+  ],
+  "way/1031892008": [
+   "hip",
+   "modern"
+  ],
+  "way/1031892009": [
+   "gable",
+   "modern"
+  ],
+  "way/1031892010": [
+   "hip",
+   "modern"
+  ],
+  "way/1031892011": [
+   "gable",
+   "modern"
+  ],
+  "way/1031892012": [
+   "special",
+   "modern"
+  ],
+  "way/1031892013": [
+   "hip",
+   "modern"
+  ],
+  "way/1031892014": [
+   "hip",
+   "modern"
+  ],
+  "way/1031892015": [
+   "hip",
+   "modern"
+  ],
+  "way/1031892016": [
+   "hip",
+   "modern"
+  ],
+  "way/1031892017": [
+   "hip",
+   "modern"
+  ],
+  "way/1031892018": [
+   "hip",
+   "modern"
+  ],
+  "way/1122569396": [
+   "hip",
+   "modern"
+  ],
+  "way/240825484": [
+   "",
+   ""
+  ]
+ }
+}

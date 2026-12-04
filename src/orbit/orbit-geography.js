@@ -1,0 +1,373 @@
+import {detailTexture} from './orbit-materials.js';
+import {retry,fetchRetry} from './orbit-retry.js';
+import * as T from 'three';
+import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
+import {early,imageTexture} from './orbit-loading.js';
+
+export async function loadGeography(folder='art/3d/'){
+  // First-frame files: claimed from the downloads index.html started (early()), then retried.
+  const get=(path,method)=>fetchRetry(folder+path,{read:method,fetcher:early});
+  const loader=new T.TextureLoader();
+  const [info,buffer,cover,sino,evidence,sceneClass,sportCover]=await Promise.all([
+    get('geography.json','json'),get('terrain.dat','arrayBuffer'),
+    ...['geography.webp','sinolc.webp','water-evidence.webp','sentinel-scl.png','sports-cover.png'].map(file=>retry(attempt=>imageTexture(folder+file,attempt?{cache:'reload'}:undefined)))]);
+  const empty=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
+  empty.needsUpdate=true;
+  let invalidate=()=>{};
+  const requested=new Set();
+  function loadLayer(key,file,red=false){
+    if(requested.has(key))return;
+    requested.add(key);
+    loader.load(folder+file,texture=>{
+      texture.flipY=false;texture.generateMipmaps=false;
+      texture.minFilter=T.NearestFilter;texture.magFilter=T.NearestFilter;
+      if(red)texture.format=T.RedFormat;
+      texture.needsUpdate=true;uniforms[key].value=texture;invalidate();
+    },undefined,()=>requested.delete(key));
+  }
+  const h=new Int16Array(buffer);
+  if(h.length!==info.cols*info.rows)throw Error('Terrain dimensions');
+  const [west,north,east,south]=info.bounds,step=info.step;
+  function height(x,z){
+    const u=T.MathUtils.clamp((x-west)/step,0,info.cols-1.00001),v=T.MathUtils.clamp((z-north)/step,0,info.rows-1.00001);
+    const i=Math.floor(u),j=Math.floor(v),p=j*info.cols+i,a=u-i,b=v-j;
+    // Match the diagonal in the rendered grid exactly for roots and annotations.
+    if(a+b<=1)return (h[p]+(h[p+1]-h[p])*a+(h[p+info.cols]-h[p])*b)/100;
+    const k=p+info.cols+1;
+    return (h[k]+(h[k-1]-h[k])*(1-a)+(h[k-info.cols]-h[k])*(1-b))/100;
+  }
+  const coords=new Float32Array(h.length*3);
+  for(let j=0;j<info.rows;j++)for(let i=0;i<info.cols;i++){
+    const k=j*info.cols+i;
+    coords[3*k]=west+step*i;coords[3*k+1]=h[k]/100;coords[3*k+2]=north+step*j;
+  }
+  const position=new T.BufferAttribute(coords,3);
+  for(const tex of [sino,evidence,sceneClass,sportCover])tex.format=T.RedFormat;
+  for(const texture of [cover,sino,evidence,sceneClass,sportCover]){
+    texture.flipY=false;texture.generateMipmaps=false;texture.minFilter=T.NearestFilter;texture.magFilter=T.NearestFilter;
+    texture.needsUpdate=true;
+  }
+  let sportPending=false;
+  const uniforms={...environmentUniforms,sportCover:{value:sportCover},sportGrain:{value:empty},sportReady:{value:0},waterMask:{value:false},districtTex:{value:empty},districtView:{value:false},activeZone:{value:0},
+    zoneColors:{value:Array.from({length:12},()=>new T.Vector3(1,1,1))},sceneClass:{value:sceneClass},sino:{value:sino},evidence:{value:evidence},compareWater:{value:false},satellite:{value:empty},baseline:{value:0},outlines:{value:true},cover:{value:cover},chm:{value:empty},bounds:{value:new T.Vector4(west,north,east-west,south-north)},
+    base:{value:info.datum},roads:{value:true},water:{value:true},green:{value:true},canopyHeights:{value:false},
+    contours:{value:false},interval:{value:1}};
+  const mat=new T.ShaderMaterial({uniforms,defines:folder==='art/tsinghua/'?{REGIONAL:1}:{},vertexShader:`
+    uniform vec4 bounds;varying vec3 ground;varying vec2 mapUV;
+    void main(){ground=position;mapUV=(position.xz-bounds.xy)/bounds.zw;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+  `,fragmentShader:`
+    ${shadowGLSL}
+    uniform float sportReady;uniform sampler2D sportCover,sportGrain;uniform vec4 bounds;uniform sampler2D cover,chm,satellite,sino,evidence,sceneClass;uniform bool compareWater;uniform float base,interval;uniform int baseline;uniform bool outlines;
+    uniform float envIce;uniform bool roads,water,green,canopyHeights,contours,waterMask;
+    varying vec3 ground;varying vec2 mapUV;
+    uniform bool districtView;uniform int activeZone;uniform vec3 zoneColors[12];uniform sampler2D districtTex;
+    float noise(vec2 xy){vec3 q=fract(vec3(xy.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+    void main(){
+      vec4 layers=floor(texture2D(cover,mapUV)*255.+.5);
+      if(layers.a<1.)discard;
+      // Close up, the 1 m class grid reads as stair-steps along lawn, path and shore edges.
+      // Re-pick the class from the four surrounding cells, each weighted by a smoothed
+      // bilinear share and grouped by kind (water, lawn, other). Linear shares put the
+      // boundary on the iso-line of the bilinear class indicator: a 1 m staircase becomes a
+      // straight diagonal, isolated 1 m cells shrink to small diamonds. Medium/high tier,
+      // views up to ~0.9 m per pixel, edge pixels only (four extra fetches).
+      vec2 cells=vec2(textureSize(cover,0)),c=mapUV*cells-.5,i0=floor(c),f=fract(c);
+      // The own cell keeps a share of at least 1/2 over most of its area (towards its
+      // centre); only there can a neighbour win, so most pixels skip the extra fetches.
+      vec2 own=max(f,1.-f);
+      if(envTier>.5 && baseline==0 && !contours && own.x*own.y<.5 && length(fwidth(ground.xz))<.9){
+        vec4 k0=floor(texture2D(cover,(i0+vec2(.5,.5))/cells)*255.+.5),k1=floor(texture2D(cover,(i0+vec2(1.5,.5))/cells)*255.+.5),
+             k2=floor(texture2D(cover,(i0+vec2(.5,1.5))/cells)*255.+.5),k3=floor(texture2D(cover,(i0+vec2(1.5,1.5))/cells)*255.+.5);
+        // Kinds: water 2, lawn 1, sports grounds 3 (their outlines were 1 m stair-steps), other 0.
+        #define KIND(k) (k.g>0.?2.:k.r==0.&&k.b>=4.?3.:k.b>0.&&k.b<4.&&k.r==0.?1.:0.)
+        vec4 kind=vec4(KIND(k0),KIND(k1),KIND(k2),KIND(k3));
+        vec4 weight=vec4((1.-f.x)*(1.-f.y),f.x*(1.-f.y),(1.-f.x)*f.y,f.x*f.y);
+        vec4 share=vec4(dot(weight,vec4(equal(kind,vec4(kind.x)))),dot(weight,vec4(equal(kind,vec4(kind.y)))),
+                        dot(weight,vec4(equal(kind,vec4(kind.z)))),dot(weight,vec4(equal(kind,vec4(kind.w)))));
+        // Straight edges stay on the cell boundary (shares cross 0.5 there); only corners round off.
+        float best=max(max(share.x,share.y),max(share.z,share.w));
+        vec4 pick=share.x>=best?k0:share.y>=best?k1:share.z>=best?k2:k3;
+        if(pick.a>=1.)layers=pick;
+      }
+      float r=layers.r,w=layers.g,g=layers.b;
+      float lc=floor(texture2D(sino,mapUV).r*255.+.5);
+      float scl=floor(texture2D(sceneClass,mapUV).r*255.+.5);
+      float hydro=floor(texture2D(evidence,mapUV).r*255.+.5);
+      // Unclassified campus ground is hard landscaping (granite, brick, compacted paths). Sun and
+      // sky lift a horizontal swatch ~1.33×: this one lights to ≈ #A29E96, the photographed
+      // granite/brick paving (#9C9A94), not the former cream (#E8DEC1).
+      float near=groundNear();
+      vec3 tint=mix(vec3(.77,.75,.67),vec3(.475,.47,.455),near);
+      // Lawn evidence from the 4 m Sentinel scene classes: close up, threshold its bilinear
+      // indicator at 1/2 instead of taking the nearest cell, so lawn edges run as smooth
+      // diagonals rather than 4 m stair-steps (medium/high tier, candidate pixels only).
+      float pixelSize=max(length(dFdx(ground.xz)),length(dFdy(ground.xz)));
+      bool lawnScl=scl==4.;
+      if(envTier>.5 && envSpan<400. && pixelSize<.9 && green && g==0. && w==0. && r==0. && (lc==2. || lc==3. || lc==4.)){
+        vec2 sc=vec2(textureSize(sceneClass,0)),q=mapUV*sc-.5,b=floor(q),t=q-b;
+        ivec2 i0=ivec2(b);
+        vec4 v=vec4(texelFetch(sceneClass,i0,0).r,texelFetch(sceneClass,i0+ivec2(1,0),0).r,
+                    texelFetch(sceneClass,i0+ivec2(0,1),0).r,texelFetch(sceneClass,i0+ivec2(1,1),0).r);
+        v=vec4(equal(floor(v*255.+.5),vec4(4.)));
+        lawnScl=mix(mix(v.x,v.y,t.x),mix(v.z,v.w,t.x),t.y)>.5;
+      }
+      if(g==4.)tint=vec3(.46,.58,.41);
+      if(g==5.)tint=vec3(.55,.27,.21);
+      if(g==6.)tint=vec3(.42,.56,.49);
+      if(g==7.)tint=vec3(.60,.54,.44);
+      if(green && g>0. && g<4.) tint=g==2.?vec3(.46,.56,.37):g==3.?vec3(.61,.67,.48):vec3(.65,.70,.49);
+      // Map new vegetation only where independent land-cover products agree.
+      if(green && g==0. && w==0. && r==0. && lawnScl){
+        if(lc==2.)tint=vec3(.49,.59,.39);
+        if(lc==3. || lc==4.)tint=vec3(.62,.70,.49);
+      }
+      float pattern=sin(ground.x*.28+ground.z*.19)*sin(ground.z*.21)*.009;
+      float pixel=max(length(dFdx(ground.xz)),length(dFdy(ground.xz)));
+      bool naturalPitch=false;
+      if(baseline==0 && w==0. && r==0. && g>=4.){
+        int sport=int(texture2D(sportCover,mapUV).r*255.+.5);
+        if(envTier>.5 && pixel<.9){
+          // 2 m class cells: pick the class with the largest quadratic B-spline share over the
+          // 3 × 3 cells around the pixel. Its 1/2 iso-line runs smoothly along court and track
+          // edges (the 2 × 2 bilinear share still left 2 m scallops on curves and diagonals).
+          ivec2 size=textureSize(sportCover,0);
+          vec2 q=mapUV*vec2(size)-.5,c0=floor(q+.5),t=q-c0;
+          vec3 wx=vec3(.5*(.5-t.x)*(.5-t.x),.75-t.x*t.x,.5*(.5+t.x)*(.5+t.x)),
+               wy=vec3(.5*(.5-t.y)*(.5-t.y),.75-t.y*t.y,.5*(.5+t.y)*(.5+t.y));
+          float cls[9],wt[9];bool mixed=false;
+          for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+            ivec2 at=clamp(ivec2(c0)+ivec2(i-1,j-1),ivec2(0),size-1);
+            cls[j*3+i]=floor(texelFetch(sportCover,at,0).r*255.+.5);wt[j*3+i]=wx[i]*wy[j];
+            mixed=mixed || cls[j*3+i]!=cls[0];
+          }
+          if(mixed){
+            float top=-1.;
+            for(int a=0;a<9;a++){
+              float share=0.;
+              for(int b=0;b<9;b++)share+=cls[b]==cls[a]?wt[b]:0.;
+              if(share>top){top=share;sport=int(cls[a]);}
+            }
+          }else sport=int(cls[0]);
+        }
+        // Surfaces as photographed in sun ÷ ~1.33 (the light lifts a flat swatch): tracks are a
+        // brick-red polyurethane (~#8C4234 in shade, #A9473A lit); acrylic courts are worn green
+        // (#3E7A5A) or blue (#3D6A8C) with white lines; the imagery's 'pink' class is faded red
+        // acrylic. Former swatches were up to 30 % more saturated (pink #EDB2CB, blue #68A5CC).
+        // Critique 4 (2026-12): still the loudest colours on the map. Recalibrated (lit ≈ 1.33 ×
+        // these) between the ESRI winter aerial (THU 东大操场 track #B68B6C, 紫荆 turf #578346,
+        // basketball blue #516E8D, dusty pink court #AB878E, tennis olive-khaki #78765D–#A3A486)
+        // and low-sun photos of 五四操场 (track #814B30, court #85876A): browner tracks,
+        // greyer green courts, pink not salmon, pools less cyan.
+        const vec3 colors[10]=vec3[10](vec3(124,82,62),vec3(72,94,122),vec3(76,108,64),
+          vec3(82,98,80),vec3(116,78,66),vec3(64,88,112),vec3(126,98,100),
+          vec3(150,137,110),vec3(74,128,138),vec3(176,164,136));
+        if(sport>0 && sport<=10)tint=colors[sport-1]/255.;
+        // Green sports land with no painted surface (school grounds, 紫荆学生区 between the
+        // courts) is grass and lawn in the aerial: it takes the lawns' seasons below.
+        naturalPitch=sport==0 && (g==4. || g==6.);
+        if(envPhysical>.5){
+          // Artificial turf does not go straw, but dust and the low sun dull it in winter.
+          if(sport==3)tint=mix(tint,vec3(.42,.45,.36),envPhenology.w*.40);
+          // Outdoor pools are open about June–August (here: leaves out, spring flush over, autumn
+          // not begun ≈ 15 May – 2 Sep); otherwise drained: a pale, dusty painted basin.
+          float open=step(.99,envPhenology.x)*step(envPhenology.y,.05)*step(envPhenology.z,.05);
+          if(sport==9)tint=mix(vec3(.49,.53,.54),tint,open);
+        }
+        if(sportReady>.5 && sport>=1 && sport<=3 && pixel<.15){
+          bool turf=sport==3;
+          vec2 q=ground.xz/(turf?.62:.32);
+          vec2 atlas=vec2((fract(q.x)*.99+.005+float(turf))*.5,fract(q.y)*.99+.005);
+          vec3 grain=textureGrad(sportGrain,atlas,dFdx(q)*vec2(.495,.99),dFdy(q)*vec2(.495,.99)).rgb;
+          float luma=dot(grain,vec3(.299,.587,.114));
+          pattern+=(luma-(turf?.33:.36))*.70*(1.-smoothstep(.04,.15,pixel));
+        }
+      }
+      if(water && (w>0. || hydro==4.)){
+        tint=w==2.?vec3(.38,.54,.51):vec3(.32,.51,.50);
+        pattern=.032*pow(max(0.,sin(ground.z*6.+sin(ground.x*.6))),5.)*(1.-smoothstep(.1,.9,pixel));
+      }
+      bool drawRoads=roads;
+      #ifdef REGIONAL
+      // Pavement in the core is drawn as metre-coordinate vector geometry.
+      if(layers.a>=254. && baseline==0 && !contours)drawRoads=false;
+      #endif
+      if(drawRoads && r>0. && (w==0. || !water || r==5.)){
+        tint=mix(r==1.?vec3(.48,.49,.46):r==4.?vec3(.76,.73,.66):vec3(.69,.66,.58),
+                 r==1.?vec3(.42,.43,.41):r==4.?vec3(.61,.60,.57):vec3(.595,.59,.57),near);
+        tint=r==1.?asphaltDetail(tint,ground.xz,pixel):slabDetail(tint,ground.xz,vec2(.60,.30),.012,pixel,.5);
+      }
+      if(canopyHeights){
+        float m=texture2D(chm,mapUV).r*255.;
+        if(m>=2.)tint=mix(tint,mix(vec3(.68,.82,.35),vec3(.04,.31,.23),smoothstep(2.,24.,m)),.82);
+      }
+      if(green && (g>0. && g<4. || (lc==2. || lc==3.) && lawnScl) && w==0. && r==0.)tint=grassDetail(tint,ground.xz,pixel);
+      tint+=pattern;
+      vec3 n=normalize(cross(dFdx(ground),dFdy(ground)));
+      n*=n.y<0.?-1.:1.;
+      if(envPhysical>.5 && green && (g>0. && g<4. || naturalPitch || (lc==2. || lc==3.) && lawnScl) && r==0. && w==0.){
+        vec3 meadow=tint*mix(vec3(.96,1.03,.99),vec3(1.10,1.07,.94),envPhenology.y);
+        meadow=mix(meadow,tint*vec3(1.19,.99,.79),envPhenology.z);
+        tint=mix(meadow,vec3(.68,.64,.50)*(.82+.20*tint.g),envPhenology.w*.72);
+      }
+      if(baseline==1)tint=texture2D(satellite,mapUV).rgb;
+      if(baseline==2){
+        tint=vec3(.77,.75,.68);
+        if(lc==1.)tint=vec3(.65,.35,.28);
+        if(lc==2.)tint=vec3(.21,.43,.29);
+        if(lc==3.)tint=vec3(.53,.64,.32);
+        if(lc==4. || lc==5.)tint=vec3(.71,.78,.51);
+        if(lc==6.)tint=vec3(.67,.65,.60);
+        if(lc==9.)tint=vec3(.28,.54,.67);
+        if(lc==10.)tint=vec3(.33,.67,.61);
+      }
+      if(baseline==3){
+        tint=scl==4.?vec3(.26,.54,.32):scl==6.?vec3(.25,.51,.68):
+             scl==5.?vec3(.75,.64,.49):vec3(.64,.64,.64);
+      }
+      if(compareWater){
+        if(hydro==1.)tint=mix(tint,vec3(.12,.55,.62),.73);
+        if(hydro==2.)tint=mix(tint,vec3(.98,.64,.21),.86);
+        if(hydro>=3.)tint=mix(tint,vec3(.58,.37,.79),.82);
+      }
+      if(baseline!=0 && outlines){
+        vec2 d=max(fwidth(mapUV)*.9,vec2(.00028,.00042));
+        vec2 a=texture2D(cover,mapUV+vec2(d.x,0.)).rg;
+        vec2 b=texture2D(cover,mapUV-vec2(d.x,0.)).rg;
+        vec2 c=texture2D(cover,mapUV+vec2(0.,d.y)).rg;
+        vec2 e=texture2D(cover,mapUV-vec2(0.,d.y)).rg;
+        vec2 edges=(max(max(a,b),max(c,e))-min(min(a,b),min(c,e)))*255.;
+        if(roads && edges.x>.5)tint=mix(tint,vec3(.96,.78,.41),.78);
+        if(water && edges.y>.5)tint=vec3(.38,.87,.98);
+      }
+      if(contours && w==0.){
+        float elev=ground.y+base,d=abs(elev-interval*floor(elev/interval+.5));
+        float aa=fwidth(elev);
+        float major=1.-step(.1,abs(mod(interval*floor(elev/interval+.5)+2.5,5.)-2.5));
+        float t=clamp((floor(elev/interval)*interval-42.)/12.,0.,1.);
+        vec3 band=t<.5?mix(vec3(.40,.66,.60),vec3(.91,.85,.53),t*2.):mix(vec3(.91,.85,.53),vec3(.68,.34,.25),(t-.5)*2.);
+        tint=mix(tint,band,.83);
+        float building=texture2D(districtTex,mapUV).b;
+        tint=mix(tint,vec3(.43,.40,.33),building*.24);
+        float line=aa>.00005?1.-smoothstep(aa*.45,aa*(1.55+.85*major),d):0.;
+        tint=mix(tint,mix(vec3(.40,.32,.24),vec3(.21,.15,.11),major),line*.96);
+      }
+      if(districtView){
+        vec2 zone=texture2D(districtTex,mapUV).rg;int id=int(zone.r*255.+.5);
+        if(id>0){
+          float alpha=activeZone==0 || activeZone==id?.71:.22;
+          tint=mix(tint,zoneColors[id-1],alpha*(w>0.?.35:1.));
+          if(zone.g>.5)tint=mix(tint,vec3(.24,.22,.19),.82);
+        }
+      }
+      if(baseline==0 && !contours && !districtView && !canopyHeights && !compareWater){
+        vec3 city=citySample(ground);
+        float detail=smoothstep(.05,.98,city.g)*smoothstep(0.,.85,layers.a/255.);
+        vec3 ink=mix(cityInk(city,roads),campusInk(city,roads),smoothstep(.35,.95,layers.a/255.));
+        tint=mix(ink,tint,detail);
+      }
+      bool openWater=water && r!=5. && (w>0. || (hydro==4. && r==0.));
+      bool frozen=openWater && envPhysical>.5 && envIce>.5;
+      if(frozen){
+        vec2 stepUV=vec2(2.8)/bounds.zw;
+        float edge=min(min(texture2D(cover,mapUV+vec2(stepUV.x,0.)).g,texture2D(cover,mapUV-vec2(stepUV.x,0.)).g),
+                       min(texture2D(cover,mapUV+vec2(0.,stepUV.y)).g,texture2D(cover,mapUV-vec2(0.,stepUV.y)).g));
+        float frost=snowPatch(ground.xz*.105)+.35*snowPatch(ground.xz*.027);
+        float vein=abs(sin(ground.x*.19+ground.z*.33+4.*snowPatch(ground.xz*.17)));
+        float seam=(1.-smoothstep(.008,.035+pixel*.18,vein))*(1.-smoothstep(.15,1.,pixel));
+        tint=mix(vec3(.65,.77,.79),vec3(.86,.90,.91),smoothstep(.15,1.25,frost+(edge<.001?.25:0.)));
+        tint-=vec3(.10,.09,.07)*seam;
+      }
+      vec3 lit=surfaceLight(tint,ground,n,openWater?0.:r>0.?.2:.78,openWater?1.:.65,1.,openWater?.92:r==1.?.90:.80,openWater?0.:.02);
+      if(openWater && !frozen && envPhysical>.5){
+        // Still, slightly turbid lake water: a dark olive body colour seen through the
+        // surface plus the sky dome it mirrors. Wind ripples tilt facets toward grazing
+        // angles, so the mean reflectance sits well above flat-water Fresnel (~6 % at the
+        // usual 34° pitch). Clear skies turn the lake blue, overcast grey-green (#757775).
+        // The orthographic view would spread a mirrored sun over the whole lake, so the
+        // diffuse call above carries no specular; the wave pass adds the rippled glitter.
+        float facing=clamp(-envEye.y,0.,1.);
+        float reflectance=.30+.62*pow(1.-facing,5.);
+        vec3 dome=envSky*vec3(.86,1.02,1.30);
+        dome=mix(dome,vec3(dot(dome,vec3(.3,.59,.11))),.35*envWeather.x);
+        vec3 body=lit*vec3(.50,.57,.53);
+        vec3 lake=mix(body,dome,reflectance);
+        lit=mix(lit,lake,1.-envDark);
+      }
+      if(openWater && !frozen && envPhysical>.5 && envDark>.01){
+        // Sample the existing shore-light map along the view direction. Reflections
+        // break up across world-space ripples and fade away from mapped lamps.
+        vec2 look=envEye.xz/max(length(envEye.xz),.01);
+        float shore=0.;
+        for(int i=1;i<=5;i++){
+          float distance=float(i)*3.4;
+          shore+=lampPool(ground+vec3(look.x,0.,look.y)*distance)*(1.-float(i)*.12);
+        }
+        float phase=ground.z*2.8+ground.x*.33+sin(ground.x*.51);
+        float ripple=.55+.45*sin(phase)*(1.-smoothstep(.4,2.8,fwidth(phase)));
+        float chop=(ripple-.55)*.11+.038*sin(ground.x*.18+ground.z*.31+sin(ground.z*.07));
+        float horizon=pow(clamp(1.+envEye.y+chop,0.,1.),2.);
+        vec3 skyReflection=mix(vec3(.12,.22,.31),vec3(.30,.44,.54),horizon);
+        vec3 lake=mix(lit,skyReflection,.52);
+        lake+=vec3(.40,.26,.12)*min(1.,shore*.55)*ripple;
+        lit=mix(lit,lake,envDark);
+      }
+      // The cached frame uses alpha to identify visible water after depth testing, and marks
+      // dry ground .97 so the water pass mirrors only upright things (trees, buildings).
+      float mask=!waterMask?1.:openWater && !frozen ? .16+clamp(ground.y,-12.,20.)*.002+(w==2.?.40:0.) : .97;
+      gl_FragColor=vec4(lit,mask);
+    }`});
+  // Chunk the shared height grid so a close camera only draws the intersecting terrain.
+  // Chunks are contiguous ranges of one index buffer, so a wide view can draw the
+  // whole grid in a single call instead of hundreds (see merge()).
+  const mesh=new T.Group(),tile=72,chunks=[];
+  const indices=new Uint32Array((info.cols-1)*(info.rows-1)*6);let p=0;
+  const index=new T.BufferAttribute(indices,1);
+  for(let j=0;j<info.rows-1;j+=tile)for(let i=0;i<info.cols-1;i+=tile){
+    const endI=Math.min(i+tile,info.cols-1),endJ=Math.min(j+tile,info.rows-1),start=p;let min=Infinity,max=-Infinity;
+    for(let z=j;z<=endJ;z++)for(let x=i;x<=endI;x++){
+      const k=z*info.cols+x;min=Math.min(min,h[k]);max=Math.max(max,h[k]);
+      if(z===endJ || x===endI)continue;
+      indices[p++]=k;indices[p++]=k+info.cols;indices[p++]=k+1;
+      indices[p++]=k+info.cols;indices[p++]=k+info.cols+1;indices[p++]=k+1;
+    }
+    const geometry=new T.BufferGeometry();geometry.setAttribute('position',position);geometry.setIndex(index);geometry.setDrawRange(start,p-start);
+    geometry.boundingBox=new T.Box3(new T.Vector3(west+i*step,min/100,north+j*step),new T.Vector3(west+endI*step,max/100,north+endJ*step));
+    geometry.boundingSphere=geometry.boundingBox.getBoundingSphere(new T.Sphere());
+    const chunk=new T.Mesh(geometry,mat);chunks.push(chunk);mesh.add(chunk);
+  }
+  const wholeGeometry=new T.BufferGeometry();wholeGeometry.setAttribute('position',position);wholeGeometry.setIndex(index);
+  wholeGeometry.boundingBox=chunks.reduce((box,c)=>box.union(c.geometry.boundingBox),new T.Box3());
+  wholeGeometry.boundingSphere=wholeGeometry.boundingBox.getBoundingSphere(new T.Sphere());
+  const whole=new T.Mesh(wholeGeometry,mat);whole.visible=false;mesh.add(whole);
+  // Every second (or fourth) grid line, for far views on lower quality tiers (a quarter or a
+  // sixteenth of the triangles).
+  const coarseIndex=new Map();
+  function coarse(step){
+    if(coarseIndex.has(step))return coarseIndex.get(step);
+    const cols=Math.ceil((info.cols-1)/step),rows=Math.ceil((info.rows-1)/step),list=new Uint32Array(cols*rows*6);let q=0;
+    for(let z=0;z<info.rows-1;z+=step)for(let x=0;x<info.cols-1;x+=step){
+      const x1=Math.min(x+step,info.cols-1),z1=Math.min(z+step,info.rows-1),k=z*info.cols+x,right=z*info.cols+x1,down=z1*info.cols+x,diag=z1*info.cols+x1;
+      list[q++]=k;list[q++]=down;list[q++]=right;list[q++]=down;list[q++]=diag;list[q++]=right;
+    }
+    const attribute=new T.BufferAttribute(list.subarray(0,q),1);coarseIndex.set(step,attribute);return attribute;
+  }
+  return {mesh,height,info,thematic:uniforms,
+    // lod: 1 = every grid line, 2 or 4 = every second or fourth (true counts as 2).
+    merge(on,lod=1){
+      const step=lod===true?2:lod||1,wanted=step>1?coarse(step):index;
+      if(wholeGeometry.index!==wanted)wholeGeometry.setIndex(wanted);
+      if(whole.visible===on)return;whole.visible=on;for(const c of chunks)c.visible=!on;
+    },
+    detail(scale,target,radius){
+      if(scale>=.16||uniforms.sportReady.value||sportPending)return;
+      if(!info.sportsBounds?.some(([w,n,e,s])=>target.x+radius>=w&&target.x-radius<=e&&target.z+radius>=n&&target.z-radius<=s))return;
+      sportPending=true;
+      detailTexture('athletics-grain').then(t=>{uniforms.sportGrain.value=t;uniforms.sportReady.value=1;invalidate();})
+        .catch(()=>{}).finally(()=>{sportPending=false;});
+    },onChange(fn){invalidate=fn;},set(key,value){
+    if(key==='baseline' && value===1)loadLayer('satellite','sentinel-rgb.webp');
+    if(key==='canopyHeights' && value)loadLayer('chm','canopy.png',true);
+    if((key==='contours'||key==='districtView') && value)loadLayer('districtTex','districts.png');
+    uniforms[key].value=value;
+  }};
+}
