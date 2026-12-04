@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="jade" x1="10" y1="2" x2="50" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#38897e"/><stop offset=".52" stop-color="#12675f"/><stop offset="1" stop-color="#124b4a"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="19" fill="url(#jade)"/>
+  <rect x="2" y="2" width="60" height="60" rx="18" stroke="#c9f2da" stroke-opacity=".34"/>
+  <!-- A low cloud breaks just above the upward sweep of the pavilion eave. -->
+  <path d="M14 33a7 7 0 0 1 5.7-11.1h1.7a11.1 11.1 0 0 1 21-2.4 8.6 8.6 0 0 1 9.8 10.7" stroke="#f6fcf1" stroke-width="4.3" stroke-linecap="round"/>
+  <path d="M10.5 35.8c7.8.7 15-3.8 21.5-10.1 6.5 6.3 13.7 10.8 21.5 10.1-4.4 3.9-11.9 4.2-21.5-3.3-9.6 7.5-17.1 7.2-21.5 3.3Z" fill="#f6fcf1"/>
+  <path d="M20.7 41.5v5.9m11.3-9.3v9.3m11.3-5.9v5.9" stroke="#dbf2dd" stroke-width="3.3" stroke-linecap="round"/>
+  <path d="M17 50.2h30" stroke="#bee6d2" stroke-width="3.4" stroke-linecap="round"/>
+</svg>

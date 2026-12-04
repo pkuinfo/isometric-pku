@@ -1,0 +1,62 @@
+import {box,prism,lathe,part,pose,planarUV} from '../lib/classical.js';
+import {sovietBay} from './main-wings.js';
+
+// 中央主楼 (1959–66, Soviet-classical, 55.2 m to the mast): symmetrical cream-render block on the
+// OSM footprint — a 108 m south front, a 39 m wide central tower running back to an apsidal rear
+// hall, 9-storey flanks and an 11-storey centre crowned by a set-back attic and the flag mast.
+// Windows (1.8 × 2.2 m in a 2.6 × 3.6 m grid) are a repeating facade tile; the ground-floor
+// arcade of square piers is real geometry. Bay pitch and floor height are photo estimates.
+// Massing from the lawn photo (Main_building_of_Tsinghua_University.jpg): the tower's full 39 m
+// front rises to the cornice; the links either side are a storey lower than the end blocks; a
+// two-storey colonnade of 13 piers spans only the centre, over a broad flight of steps.
+const TOWER=[[-19.7,38.9],[19.3,38.9],[19.3,-16.0],[19.3,-28.5],[15.0,-35.0],[9.3,-38.7],[2.3,-40.4],[-4.3,-40.0],[-10.6,-37.5],[-15.1,-34.0],[-19.7,-28.8],[-19.7,-18.7]];
+const ENDS=[[[35.0,38.9],[53.7,38.9],[53.9,23.6],[53.8,15.5],[53.6,2.3],[40.8,2.3],[35.0,2.3]],
+  [[-54.8,39.0],[-36.1,39.0],[-36.1,1.7],[-46.2,1.7],[-54.8,1.7],[-54.9,17.0],[-54.7,25.6]]];
+const CREAM=0xffffff,TRIM=0xece5d3,ROOF=0x8a8d86;
+const P=[[-54.8,39.0],[-1.1,38.9],[53.7,38.9],[53.9,23.6],[53.8,15.5],[53.6,2.3],[40.8,2.3],[35.0,2.3],[35.0,11.9],[19.1,12.0],[19.3,-16.0],[19.3,-28.5],[15.0,-35.0],[9.3,-38.7],[2.3,-40.4],[-4.3,-40.0],[-10.6,-37.5],[-15.1,-34.0],[-19.7,-28.8],[-19.7,-18.7],[-19.7,11.8],[-36.1,11.8],[-36.1,1.7],[-46.2,1.7],[-54.8,1.7],[-54.9,17.0],[-54.7,25.6]];
+
+export default {
+  id:'thu-main-building',campus:'thu',replaces:['way/79699845'],
+  build(ctx){
+    const {THREE:T,detail,anchor}=ctx;
+    const group=new T.Group(),walls=[],plain=[];
+    const floor=3.6,base=1.4,linkH=base+8*floor,flankH=base+9*floor,centreH=base+11*floor;
+    // Links: the full footprint to 8 storeys; end blocks to 9; the 39 m tower to 11.
+    walls.push(prism(P,linkH,CREAM,0,0,0));
+    for(const E of ENDS)walls.push(prism(E,flankH-linkH,CREAM,0,linkH,0));
+    walls.push(prism(TOWER,centreH-linkH,CREAM,0,linkH,0));
+    walls.push(box(28,2*floor,44,CREAM,0,centreH,0));
+    plain.push(box(29,.6,45,TRIM,0,centreH-.6,0),box(16,floor,24,0xc9bea8,0,centreH+2*floor,0),box(17,.5,25,TRIM,0,centreH+2*floor-.5,0));
+    plain.push(box(110,.5,.8,TRIM,0,linkH-.5,39.3),box(40,.5,.8,TRIM,0,centreH-.5,39.3));
+    for(const s of [1,-1])plain.push(box(19.4,.6,1.0,TRIM,s*45,flankH-.6,39.4));
+    plain.push(prism(P.map(([x,z])=>[x*.985,z*.985]),.4,ROOF,0,linkH,0));
+    for(const E of ENDS)plain.push(prism(E.map(([x,z])=>[x+(x>0?-.2:.2),z]),.4,ROOF,0,flankH,0));
+    // Tower roofs: dark grey membrane (ESRI aerial), not the cream render; white radar domes on the
+    // tower attic and on each end block (lawn photo and aerial; positions and Ø 3.5 m estimated).
+    plain.push(prism(TOWER.map(([x,z])=>[x*.985,z*.985]),.3,ROOF,0,centreH,0));
+    plain.push(box(27.6,.3,43.6,ROOF,0,centreH+2*floor,0),box(15.6,.3,23.6,ROOF,0,centreH+3*floor,0));
+    if(detail>0){
+      const dome=[[1.75,0],[1.75,.5],[1.68,.95],[1.45,1.45],[1.05,1.85],[.55,2.1],[0,2.2]];
+      for(const [x,y,z] of [[4,centreH+3*floor+.3,2],[-45,flankH+.4,22],[45,flankH+.4,22]])plain.push(lathe(dome,0xeeeeea,x,y,z,detail>1?14:8));
+    }
+    // Ground-floor arcade on the south front: square piers with a continuous lintel.
+    const colH=base+2*floor-.7;
+    for(let i=0;i<13;i++)plain.push(box(1.0,colH-base,1.0,TRIM,-31.2+i*5.2,base,41.2));
+    plain.push(box(64,.7,3.4,TRIM,0,colH,40.4),box(64,base,4.2,0x9a9892,0,0,40.8));
+    for(let i=0;i<7;i++)plain.push(box(44,.2,.45,0x9a9892,0,i*.2,42.9+3.15-i*.45));
+    if(detail>0){
+      plain.push(lathe([[.1,0],[.08,10],[.12,10.2]],0xd8d8d8,0,centreH+3*floor,0,6));
+      const flag=new T.PlaneGeometry(2.4,1.6);flag.translate(1.3,0,0);
+      plain.push(part(flag,0xc8201c,pose(0,centreH+3*floor+9.2,0)));
+    }
+    // Same bay as the wings (critique #6: the old 2.6 m grid read dark and dense): pilaster strips,
+    // one pale-framed window per 3.6 m bay.
+    const map=sovietBay(ctx,detail);
+    const mesh=ctx.merge(walls,ctx.material({map,snow:.5,flat:true}));
+    planarUV(mesh.geometry,[3.6,floor],[1.8,-base]);
+    group.add(mesh,ctx.merge(plain,ctx.material({snow:.8,flat:true})));
+    group.position.set(anchor.center.x,anchor.ground,anchor.center.z);
+    group.rotation.y=1.6*Math.PI/180;
+    return group;
+  }
+};

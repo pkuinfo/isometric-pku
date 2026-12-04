@@ -1,0 +1,804 @@
+﻿编号,名称,模型峰值（米）,依据,地图占地（平方米）,原始层数,原始高度（米）,CNBH 估高（米）,CNBH 有效像元,来源
+relation/3227098,东南商业区,6.6,地图层数 × 3.3 米估算,1354.8,2.0,,18.5,15,https://www.openstreetmap.org/relation/3227098
+relation/10327870,李兆基科技大楼,44.45,设计院公布局部女儿墙标高,9573.6,,,25.1,95,https://www.sohu.com/a/200484596_654296
+relation/13333242,液晶大楼,18.2,CNBH 2020 屋面中位估高,4334.3,,,18.2,45,https://zenodo.org/records/7923866
+relation/15536989,Future Internet Technology (FIT),19.8,地图层数 × 3.3 米估算,6692.0,6.0,,24.1,70,https://www.openstreetmap.org/relation/15536989
+relation/15774593,苏世民书院,22.6,招标文件公布分区屋脊标高,3055.8,,,21.8,27,https://qccdata.qichacha.com/tenderV2Attach/4973fefc645955d65b502e790154d97b.pdf
+relation/18860429,未命名建筑 18860429,13.3,CNBH 2020 屋面中位估高,4706.1,,,13.3,44,https://zenodo.org/records/7923866
+relation/18997426,未命名建筑 18997426,19.2,CNBH 2020 屋面中位估高,1684.6,,,19.2,10,https://zenodo.org/records/7923866
+relation/19719008,未命名建筑 19719008,20.2,CNBH 2020 屋面中位估高,1647.1,,,20.2,19,https://zenodo.org/records/7923866
+relation/19719020,美术学院大楼,26.9,CNBH 2020 屋面中位估高,14964.5,,,26.9,152,https://zenodo.org/records/7923866
+relation/20710857,理科楼,17.8,CNBH 2020 屋面中位估高,5463.5,,,17.8,59,https://zenodo.org/records/7923866
+relation/20779764,清华图书馆西馆（逸夫馆）,22.0,按设计者与礼堂圆顶的约 5 米高差推算,4406.4,,,17.7,47,https://libmonth.lib.tsinghua.edu.cn/bngq/info/1023/1024.htm
+relation/20779765,清华图书馆老馆,15.7,CNBH 2020 屋面中位估高,5227.1,,,15.7,56,https://zenodo.org/records/7923866
+relation/20823205,清华大学物理楼,18.0,设计者公布建筑高度,5595.7,4.0,,11.0,53,https://www.tsinghua.edu.cn/newspdf/101qi.pdf
+way/33432033,观畴园餐厅（万人大食堂）,12.7,按校方地上楼层估算，层高及女儿墙待测,3747.9,,,14.3,37,https://www.tsinghua.edu.cn/ysfwzx/info/1004/1008.htm
+way/33457774,搜狐网络大厦,29.0,CNBH 2020 屋面中位估高,2581.0,,,29.0,27,https://zenodo.org/records/7923866
+way/33457842,大礼堂,27.0,修缮项目公布建筑高度,1101.8,,,18.5,10,https://www.thad.com.cn/front/page/roll_info?id=160578
+way/79696955,紫荆学生公寓9号楼,23.1,地图层数 × 3.3 米估算,1743.0,7.0,,19.7,18,https://www.openstreetmap.org/way/79696955
+way/79696956,紫荆学生公寓10号楼,23.1,地图层数 × 3.3 米估算,1141.4,7.0,,24.6,12,https://www.openstreetmap.org/way/79696956
+way/79696957,紫荆学生公寓11号楼,23.1,地图层数 × 3.3 米估算,2291.2,7.0,,18.4,21,https://www.openstreetmap.org/way/79696957
+way/79696958,紫荆学生公寓12号楼,23.1,地图层数 × 3.3 米估算,1618.6,7.0,,22.2,19,https://www.openstreetmap.org/way/79696958
+way/79696959,紫荆学生公寓13号楼,23.1,地图层数 × 3.3 米估算,902.3,7.0,,24.5,9,https://www.openstreetmap.org/way/79696959
+way/79696964,紫荆学生公寓4号楼,23.1,地图层数 × 3.3 米估算,3000.6,7.0,,20.5,29,https://www.openstreetmap.org/way/79696964
+way/79696965,紫荆学生公寓5号楼,23.1,地图层数 × 3.3 米估算,3140.5,7.0,,21.8,28,https://www.openstreetmap.org/way/79696965
+way/79696966,紫荆学生公寓6号楼,23.1,地图层数 × 3.3 米估算,3065.6,7.0,,23.6,29,https://www.openstreetmap.org/way/79696966
+way/79696968,紫荆学生公寓7号楼,23.1,地图层数 × 3.3 米估算,1019.3,7.0,,25.6,10,https://www.openstreetmap.org/way/79696968
+way/79696969,紫荆学生公寓8号楼,23.1,地图层数 × 3.3 米估算,2395.1,7.0,,18.0,27,https://www.openstreetmap.org/way/79696969
+way/79696970,紫荆园餐厅,16.7,按校方地上楼层估算，层高及女儿墙待测,2582.9,,,21.1,27,https://www.tsinghua.edu.cn/ysfwzx/info/1004/1007.htm
+way/79696971,桃李园餐厅,12.7,按校方地上楼层估算，层高及女儿墙待测,2618.8,,,21.1,25,https://www.tsinghua.edu.cn/ysfwzx/info/1004/1007.htm
+way/79696972,紫荆学生公寓1号楼,23.1,地图层数 × 3.3 米估算,3682.9,7.0,,19.7,35,https://www.openstreetmap.org/way/79696972
+way/79696973,紫荆学生公寓2号楼,23.1,地图层数 × 3.3 米估算,2771.3,7.0,,21.0,21,https://www.openstreetmap.org/way/79696973
+way/79696974,紫荆学生公寓3号楼,23.1,地图层数 × 3.3 米估算,1457.6,7.0,,21.8,9,https://www.openstreetmap.org/way/79696974
+way/79697037,C楼 - 学生服务中心,13.2,地图层数 × 3.3 米估算,2085.7,4.0,,17.6,21,https://www.openstreetmap.org/way/79697037
+way/79698948,紫荆学生公寓19号楼,36.3,地图层数 × 3.3 米估算,1281.2,11.0,,27.9,14,https://www.openstreetmap.org/way/79698948
+way/79698950,紫荆学生公寓20号楼,36.3,地图层数 × 3.3 米估算,1204.6,11.0,,27.4,9,https://www.openstreetmap.org/way/79698950
+way/79698952,紫荆学生公寓21号楼,36.3,地图层数 × 3.3 米估算,1297.5,11.0,,27.7,15,https://www.openstreetmap.org/way/79698952
+way/79698956,紫荆学生公寓22号楼,36.3,地图层数 × 3.3 米估算,1534.5,11.0,,26.3,13,https://www.openstreetmap.org/way/79698956
+way/79698958,紫荆学生公寓23号楼,36.3,地图层数 × 3.3 米估算,1608.6,11.0,,25.4,18,https://www.openstreetmap.org/way/79698958
+way/79698971,紫荆学生公寓15号楼,29.4,CNBH 2020 屋面中位估高,2048.9,,,29.4,20,https://zenodo.org/records/7923866
+way/79698988,紫荆学生公寓18号楼,28.7,CNBH 2020 屋面中位估高,1274.1,,,28.7,13,https://zenodo.org/records/7923866
+way/79699801,陈明游泳馆,17.9,CNBH 2020 屋面中位估高,6379.6,,,17.9,62,https://zenodo.org/records/7923866
+way/79699802,工物馆,20.5,CNBH 2020 屋面中位估高,4940.4,,,20.5,53,https://zenodo.org/records/7923866
+way/79699845,中央主楼,55.22,改造项目公布局部最高点,5233.8,11.0,,25.1,56,https://jzgc.cug.edu.cn/__local/1/7A/CB/4CC74B9D3937D180DE4E98083D8_8522433B_2CCCB4.pdf
+way/79699846,西主楼,25.2,CNBH 2020 屋面中位估高,3618.9,,,25.2,37,https://zenodo.org/records/7923866
+way/79699857,未命名建筑 79699857,9.0,类型默认估高，待核,197.7,,,25.3,1,https://www.openstreetmap.org/way/79699857
+way/79699858,未命名建筑 79699858,19.2,CNBH 2020 屋面中位估高,368.0,,,19.2,4,https://zenodo.org/records/7923866
+way/79699868,未命名建筑 79699868,9.0,类型默认估高，待核,154.7,,,21.9,2,https://www.openstreetmap.org/way/79699868
+way/79700258,文南楼,17.2,CNBH 2020 屋面中位估高,1063.2,,,17.2,12,https://zenodo.org/records/7923866
+way/79700261,第四教学楼,15.3,CNBH 2020 屋面中位估高,1046.8,,,15.3,8,https://zenodo.org/records/7923866
+way/79701097,第三教学楼三段,9.9,地图层数 × 3.3 米估算,1382.3,3.0,,16.7,10,https://www.openstreetmap.org/way/79701097
+way/79701105,第五教学楼,15.3,CNBH 2020 屋面中位估高,1495.8,,,15.3,13,https://zenodo.org/records/7923866
+way/79701106,第六教学楼A区,21.4,CNBH 2020 屋面中位估高,3619.8,,,21.4,30,https://zenodo.org/records/7923866
+way/79701107,第六教学楼C区,22.1,CNBH 2020 屋面中位估高,911.6,,,22.1,8,https://zenodo.org/records/7923866
+way/79701125,第三教学楼一、二段,15.9,CNBH 2020 屋面中位估高,2062.8,,,15.9,19,https://zenodo.org/records/7923866
+way/79701306,第一教学楼,9.9,地图层数 × 3.3 米估算,953.8,3.0,,19.4,11,https://www.openstreetmap.org/way/79701306
+way/79701309,第二教学楼,16.7,CNBH 2020 屋面中位估高,742.5,,,16.7,10,https://zenodo.org/records/7923866
+way/79701310,科学馆,15.5,CNBH 2020 屋面中位估高,1319.5,,,15.5,15,https://zenodo.org/records/7923866
+way/79793748,33-34号楼,21.4,CNBH 2020 屋面中位估高,1663.9,,,21.4,19,https://zenodo.org/records/7923866
+way/79793749,31-32号楼,21.0,CNBH 2020 屋面中位估高,1803.8,,,21.0,16,https://zenodo.org/records/7923866
+way/79793750,37号楼,19.6,CNBH 2020 屋面中位估高,640.4,,,19.6,6,https://zenodo.org/records/7923866
+way/79793751,35-36号楼,21.0,CNBH 2020 屋面中位估高,1605.1,,,21.0,16,https://zenodo.org/records/7923866
+way/80320310,9003大楼,16.5,地图层数 × 3.3 米估算,3773.6,5.0,,20.8,39,https://www.openstreetmap.org/way/80320310
+way/80341564,清西文化购物长廊,6.6,地图层数 × 3.3 米估算,732.0,2.0,,19.2,4,https://www.openstreetmap.org/way/80341564
+way/80341746,学生文化活动中心（蒙民伟楼）,15.93,CMAB 2023 匹配楼栋估高,2003.4,,,14.5,17,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/80341870,泥沙实验室,15.29,CMAB 2023 匹配楼栋估高,4728.8,,,12.9,46,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/80341905,15号楼,22.6,CNBH 2020 屋面中位估高,1136.0,,,22.6,11,https://zenodo.org/records/7923866
+way/80341983,明理楼 （法学院）,20.2,CNBH 2020 屋面中位估高,2293.9,,,20.2,21,https://zenodo.org/records/7923866
+way/80342012,学研大厦,23.6,CNBH 2020 屋面中位估高,4028.2,,,23.6,36,https://zenodo.org/records/7923866
+way/80342017,建筑馆,16.5,地图层数 × 3.3 米估算,5048.8,5.0,,25.6,51,https://www.openstreetmap.org/way/80342017
+way/80342046,听涛园餐厅,16.4,CNBH 2020 屋面中位估高,3120.2,,,16.4,30,https://zenodo.org/records/7923866
+way/80342091,丁香园餐厅,16.5,CNBH 2020 屋面中位估高,2008.4,,,16.5,15,https://zenodo.org/records/7923866
+way/80342199,节水科研教育基地,25.0,CNBH 2020 屋面中位估高,757.7,,,25.0,6,https://zenodo.org/records/7923866
+way/80716194,射击馆,10.1,CNBH 2020 屋面中位估高,4151.9,,,10.1,41,https://zenodo.org/records/7923866
+way/80716195,12号楼,16.7,CNBH 2020 屋面中位估高,855.7,,,16.7,5,https://zenodo.org/records/7923866
+way/80716519,清华大学校医院,15.4,CNBH 2020 屋面中位估高,3687.6,,,15.4,34,https://zenodo.org/records/7923866
+way/80716523,近春园宾馆,14.9,CNBH 2020 屋面中位估高,2246.8,,,14.9,24,https://zenodo.org/records/7923866
+way/80716732,西阶梯教室,16.8,CNBH 2020 屋面中位估高,462.4,,,16.8,4,https://zenodo.org/records/7923866
+way/80716744,清华-苏伊士环境 环境科学与工程实验实践教学中心,15.9,CNBH 2020 屋面中位估高,1798.0,,,15.9,21,https://zenodo.org/records/7923866
+way/80716851,未命名建筑 80716851,17.7,CNBH 2020 屋面中位估高,1656.9,,,17.7,15,https://zenodo.org/records/7923866
+way/80716852,未命名建筑 80716852,18.9,CMAB 2023 匹配楼栋估高,1539.5,,,16.9,16,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/80716853,未命名建筑 80716853,15.6,CNBH 2020 屋面中位估高,3520.4,,,15.6,33,https://zenodo.org/records/7923866
+way/80717723,蒙民伟人文楼,18.0,CNBH 2020 屋面中位估高,2903.2,,,18.0,25,https://zenodo.org/records/7923866
+way/80813584,机北楼（老环境楼）,17.1,CNBH 2020 屋面中位估高,952.0,,,17.1,13,https://zenodo.org/records/7923866
+way/80916524,纳米科技楼,19.2,CNBH 2020 屋面中位估高,2579.5,,,19.2,25,https://zenodo.org/records/7923866
+way/80916617,服务楼,18.3,CNBH 2020 屋面中位估高,640.7,,,18.3,7,https://zenodo.org/records/7923866
+way/80917040,档案馆,18.3,CNBH 2020 屋面中位估高,690.6,,,18.3,5,https://zenodo.org/records/7923866
+way/81140527,6号楼,19.8,CNBH 2020 屋面中位估高,1199.6,,,19.8,16,https://zenodo.org/records/7923866
+way/81140528,7号楼,21.3,CNBH 2020 屋面中位估高,1150.8,,,21.3,14,https://zenodo.org/records/7923866
+way/81151484,技术科学楼,25.0,CNBH 2020 屋面中位估高,5786.8,,,25.0,56,https://zenodo.org/records/7923866
+way/82714382,11号楼,16.1,CNBH 2020 屋面中位估高,868.4,,,16.1,6,https://zenodo.org/records/7923866
+way/82714383,30号楼,19.9,CNBH 2020 屋面中位估高,1036.7,,,19.9,14,https://zenodo.org/records/7923866
+way/82714858,10号楼北楼,19.8,地图层数 × 3.3 米估算,1198.1,6.0,,16.4,15,https://www.openstreetmap.org/way/82714858
+way/83689879,未命名建筑 83689879,9.0,类型默认估高，待核,129.7,,,25.0,1,https://www.openstreetmap.org/way/83689879
+way/83689880,未命名建筑 83689880,9.0,类型默认估高，待核,91.0,,,,0,https://www.openstreetmap.org/way/83689880
+way/83689881,未命名建筑 83689881,9.0,类型默认估高，待核,106.5,,,21.4,1,https://www.openstreetmap.org/way/83689881
+way/83690464,第六教学楼B区,24.0,CNBH 2020 屋面中位估高,1270.6,,,24.0,10,https://zenodo.org/records/7923866
+way/83785990,能科楼BC,20.3,CNBH 2020 屋面中位估高,1092.8,,,20.3,10,https://zenodo.org/records/7923866
+way/83799497,何善衡馆 （土木馆）,20.2,CNBH 2020 屋面中位估高,2190.3,,,20.2,21,https://zenodo.org/records/7923866
+way/83799756,综合体育馆,29.0,施工文件公布双拱顶标高,9420.9,,,14.1,95,https://shigongdaquan.max.book118.com/02.房建工程施工组织设计/体育中心施工组织设计.pdf
+way/83801034,化学馆,14.3,CNBH 2020 屋面中位估高,1495.5,,,14.3,16,https://zenodo.org/records/7923866
+way/83805067,清华学堂,14.5,CNBH 2020 屋面中位估高,2203.5,,,14.5,20,https://zenodo.org/records/7923866
+way/83805169,焊接馆,17.7,CNBH 2020 屋面中位估高,1937.3,,,17.7,18,https://zenodo.org/records/7923866
+way/83805170,8号楼,20.6,CNBH 2020 屋面中位估高,1268.2,,,20.6,15,https://zenodo.org/records/7923866
+way/83805171,9号楼,19.8,地图层数 × 3.3 米估算,964.1,6.0,,18.2,12,https://www.openstreetmap.org/way/83805171
+way/83805172,10号楼,19.8,地图层数 × 3.3 米估算,941.1,6.0,,17.7,12,https://www.openstreetmap.org/way/83805172
+way/83805221,5号楼,19.0,CNBH 2020 屋面中位估高,1188.5,,,19.0,11,https://zenodo.org/records/7923866
+way/83810378,机械工程馆,17.0,CNBH 2020 屋面中位估高,1998.4,,,17.0,18,https://zenodo.org/records/7923866
+way/83810434,善斋,6.6,地图层数 × 3.3 米估算,768.6,2.0,,13.3,7,https://www.openstreetmap.org/way/83810434
+way/83810503,明斋,8.89,CMAB 2023 匹配楼栋估高,1419.9,,,15.5,17,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/83810686,新斋,19.7,CNBH 2020 屋面中位估高,1404.2,,,19.7,13,https://zenodo.org/records/7923866
+way/83811670,未命名建筑 83811670,25.0,CNBH 2020 屋面中位估高,287.3,,,25.0,3,https://zenodo.org/records/7923866
+way/83811713,26号楼,22.6,CNBH 2020 屋面中位估高,810.4,,,22.6,7,https://zenodo.org/records/7923866
+way/83811714,27号楼,25.9,CNBH 2020 屋面中位估高,532.0,,,25.9,5,https://zenodo.org/records/7923866
+way/83892406,建筑管理中心,22.2,CNBH 2020 屋面中位估高,404.0,,,22.2,4,https://zenodo.org/records/7923866
+way/83892621,14号楼西,17.8,CNBH 2020 屋面中位估高,808.9,,,17.8,7,https://zenodo.org/records/7923866
+way/83892622,14号楼东,18.1,CNBH 2020 屋面中位估高,751.5,,,18.1,8,https://zenodo.org/records/7923866
+way/83892638,食品加工中心,10.01,CMAB 2023 匹配楼栋估高,829.3,,,16.5,8,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/83892658,气膜体育馆,27.1,CNBH 2020 屋面中位估高,1434.1,,,27.1,12,https://zenodo.org/records/7923866
+way/83892807,汽车研究所,15.7,CNBH 2020 屋面中位估高,2898.4,,,15.7,33,https://zenodo.org/records/7923866
+way/83990425,旧水利馆,16.5,CNBH 2020 屋面中位估高,1135.6,,,16.5,10,https://zenodo.org/records/7923866
+way/83990426,旧土木馆,13.73,CMAB 2023 匹配楼栋估高,1128.0,,,17.8,11,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/84100756,16号楼,19.8,CNBH 2020 屋面中位估高,566.7,,,19.8,6,https://zenodo.org/records/7923866
+way/84100851,未来新媒体实验室,18.7,CNBH 2020 屋面中位估高,996.5,,,18.7,6,https://zenodo.org/records/7923866
+way/84106845,生物学馆,9.9,地图层数 × 3.3 米估算,1342.0,3.0,,19.0,11,https://www.openstreetmap.org/way/84106845
+way/84110336,4号楼,21.0,CNBH 2020 屋面中位估高,954.4,,,21.0,14,https://zenodo.org/records/7923866
+way/84112040,3号楼,20.1,CNBH 2020 屋面中位估高,938.1,,,20.1,10,https://zenodo.org/records/7923866
+way/84112055,2号楼,21.6,CNBH 2020 屋面中位估高,2744.6,,,21.6,24,https://zenodo.org/records/7923866
+way/84112067,1号楼,20.9,CNBH 2020 屋面中位估高,2380.6,,,20.9,20,https://zenodo.org/records/7923866
+way/84273994,静斋,10.32,CMAB 2023 匹配楼栋估高,635.9,,,24.1,7,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/84273995,熙春园餐厅,7.2,根据校方约 500 平方米建筑面积、地图基底与徽派低层体量估算；檐脊待测,623.1,,,27.4,7,https://www.tsinghua.edu.cn/ysfwzx/info/1004/1009.htm
+way/84273996,强斋,25.3,CNBH 2020 屋面中位估高,337.2,,,25.3,3,https://zenodo.org/records/7923866
+way/84273997,荷园教工餐厅,8.7,按校方地上楼层估算，层高及女儿墙待测,1108.1,,,20.7,9,https://www.tsinghua.edu.cn/ysfwzx/info/1004/1008.htm
+way/84274080,荷二楼,20.5,CNBH 2020 屋面中位估高,625.8,,,20.5,7,https://zenodo.org/records/7923866
+way/84644273,紫荆学生公寓17号楼,30.7,CNBH 2020 屋面中位估高,1640.2,,,30.7,16,https://zenodo.org/records/7923866
+way/84644276,紫荆学生公寓16号楼,31.0,CNBH 2020 屋面中位估高,1840.5,,,31.0,18,https://zenodo.org/records/7923866
+way/84644281,紫荆学生公寓14号楼,29.7,CNBH 2020 屋面中位估高,2081.0,,,29.7,21,https://zenodo.org/records/7923866
+way/84652038,17号楼,20.7,CNBH 2020 屋面中位估高,630.7,,,20.7,5,https://zenodo.org/records/7923866
+way/84652150,闻馨园餐厅,19.5,CNBH 2020 屋面中位估高,1855.3,,,19.5,18,https://zenodo.org/records/7923866
+way/84653292,东配楼,19.8,CNBH 2020 屋面中位估高,1777.7,,,19.8,15,https://zenodo.org/records/7923866
+way/84653293,经济管理学院,19.8,地图层数 × 3.3 米估算,7216.5,6.0,,23.8,69,https://www.openstreetmap.org/way/84653293
+way/84653294,东主楼,18.5,CNBH 2020 屋面中位估高,3285.2,,,18.5,34,https://zenodo.org/records/7923866
+way/84720750,未命名建筑 84720750,4.0,类型默认估高，待核,56.4,,,,0,https://www.openstreetmap.org/way/84720750
+way/84720894,能科楼A,21.4,CNBH 2020 屋面中位估高,906.1,,,21.4,12,https://zenodo.org/records/7923866
+way/84727245,邮局,20.7,CNBH 2020 屋面中位估高,663.7,,,20.7,5,https://zenodo.org/records/7923866
+way/84727246,文北楼,15.8,CNBH 2020 屋面中位估高,817.4,,,15.8,9,https://zenodo.org/records/7923866
+way/84729855,科技大厦C座,33.7,CNBH 2020 屋面中位估高,1395.3,,,33.7,12,https://zenodo.org/records/7923866
+way/84733862,科建大厦,34.5,CNBH 2020 屋面中位估高,1350.2,,,34.5,16,https://zenodo.org/records/7923866
+way/84832395,东区体育馆,9.6,CNBH 2020 屋面中位估高,3726.3,,,9.6,34,https://zenodo.org/records/7923866
+way/85379553,文西楼（新闻与传播学院）,13.6,CNBH 2020 屋面中位估高,1195.8,,,13.6,12,https://zenodo.org/records/7923866
+way/85379557,新水利馆,17.2,CNBH 2020 屋面中位估高,4520.4,,,17.2,38,https://zenodo.org/records/7923866
+way/85480382,未命名建筑 85480382,9.0,类型默认估高，待核,90.3,,,14.1,1,https://www.openstreetmap.org/way/85480382
+way/85480383,化学馆新馆（何添楼）,13.9,CNBH 2020 屋面中位估高,1605.7,,,13.9,19,https://zenodo.org/records/7923866
+way/85553379,微电子所（集成电路学院）,18.4,CNBH 2020 屋面中位估高,2969.0,,,18.4,26,https://zenodo.org/records/7923866
+way/85553747,未命名建筑 85553747,19.7,CNBH 2020 屋面中位估高,1235.9,,,19.7,13,https://zenodo.org/records/7923866
+way/85632228,19号楼,21.4,CNBH 2020 屋面中位估高,360.2,,,21.4,6,https://zenodo.org/records/7923866
+way/85632230,29号楼,23.6,CNBH 2020 屋面中位估高,522.0,,,23.6,5,https://zenodo.org/records/7923866
+way/85632231,20号楼,20.1,CNBH 2020 屋面中位估高,373.2,,,20.1,4,https://zenodo.org/records/7923866
+way/85632232,22号楼,22.3,CNBH 2020 屋面中位估高,384.9,,,22.3,6,https://zenodo.org/records/7923866
+way/85632233,21号楼,21.0,CNBH 2020 屋面中位估高,372.6,,,21.0,5,https://zenodo.org/records/7923866
+way/105276039,威盛,33.1,CNBH 2020 屋面中位估高,1617.4,,,33.1,15,https://zenodo.org/records/7923866
+way/105276040,创新大厦,31.0,CNBH 2020 屋面中位估高,6632.6,,,31.0,68,https://zenodo.org/records/7923866
+way/155287911,电子工程馆,27.7,CNBH 2020 屋面中位估高,2301.3,,,27.7,21,https://zenodo.org/records/7923866
+way/158112141,新清华学堂,32.6,校方公布局部台塔标高,5549.8,,,17.3,59,https://www.tsinghua.org.cn/info/1954/15001.htm
+way/158134858,环境节能楼（环境工程系）,28.0,CNBH 2020 屋面中位估高,2200.1,,,28.0,21,https://zenodo.org/records/7923866
+way/158134860,立业大厦,33.8,CNBH 2020 屋面中位估高,1449.8,,,33.8,14,https://zenodo.org/records/7923866
+way/162966746,未命名建筑 162966746,30.2,CNBH 2020 屋面中位估高,5797.8,,,30.2,52,https://zenodo.org/records/7923866
+way/162966747,未命名建筑 162966747,27.6,CNBH 2020 屋面中位估高,12816.6,,,27.6,123,https://zenodo.org/records/7923866
+way/164902852,创业大厦,32.4,CNBH 2020 屋面中位估高,1502.9,,,32.4,14,https://zenodo.org/records/7923866
+way/207410357,阳光厅,28.7,CNBH 2020 屋面中位估高,622.4,,,28.7,6,https://zenodo.org/records/7923866
+way/207890263,科技大厦A座,35.5,CNBH 2020 屋面中位估高,1135.3,,,35.5,12,https://zenodo.org/records/7923866
+way/207890265,启迪科技大厦D座,32.0,CNBH 2020 屋面中位估高,1212.0,,,32.0,12,https://zenodo.org/records/7923866
+way/207890269,科技大厦B座,33.5,CNBH 2020 屋面中位估高,1039.1,,,33.5,12,https://zenodo.org/records/7923866
+way/219072643,24号楼,18.3,CNBH 2020 屋面中位估高,597.5,,,18.3,5,https://zenodo.org/records/7923866
+way/219072644,25号楼,18.2,CNBH 2020 屋面中位估高,602.3,,,18.2,5,https://zenodo.org/records/7923866
+way/219072645,28号楼,22.6,CNBH 2020 屋面中位估高,1807.3,,,22.6,22,https://zenodo.org/records/7923866
+way/226623363,西体育馆,12.6,CNBH 2020 屋面中位估高,3886.6,,,12.6,35,https://zenodo.org/records/7923866
+way/226623627,13号楼,18.1,CNBH 2020 屋面中位估高,1621.4,,,18.1,20,https://zenodo.org/records/7923866
+way/226623631,23号楼,18.8,CNBH 2020 屋面中位估高,962.2,,,18.8,8,https://zenodo.org/records/7923866
+way/226625357,太平间,15.3,CNBH 2020 屋面中位估高,334.0,,,15.3,4,https://zenodo.org/records/7923866
+way/226625358,近春园西楼,14.8,CNBH 2020 屋面中位估高,1339.8,,,14.8,12,https://zenodo.org/records/7923866
+way/226629272,南园教工食堂,8.7,按校方地上楼层估算，层高及女儿墙待测,1068.5,,,17.0,9,https://www.tsinghua.edu.cn/ysfwzx/info/1004/1008.htm
+way/226632802,熊知行楼,13.7,CNBH 2020 屋面中位估高,2349.7,,,13.7,21,https://zenodo.org/records/7923866
+way/226633636,同方部,14.8,CNBH 2020 屋面中位估高,439.3,,,14.8,3,https://zenodo.org/records/7923866
+way/226666778,18号楼,20.6,CNBH 2020 屋面中位估高,630.0,,,20.6,8,https://zenodo.org/records/7923866
+way/226666792,校团委广播台,14.7,CNBH 2020 屋面中位估高,520.4,,,14.7,5,https://zenodo.org/records/7923866
+way/226666846,生命科学馆,17.4,CNBH 2020 屋面中位估高,2509.8,,,17.4,27,https://zenodo.org/records/7923866
+way/226666911,工会俱乐部,7.4,CMAB 2023 匹配楼栋估高,636.7,,,22.0,8,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/226667023,平斋,6.6,地图层数 × 3.3 米估算,994.1,2.0,,13.6,10,https://www.openstreetmap.org/way/226667023
+way/226667035,医学科学楼,14.8,CNBH 2020 屋面中位估高,8748.9,,,14.8,88,https://zenodo.org/records/7923866
+way/226667897,建筑设计中心,25.9,CNBH 2020 屋面中位估高,2377.4,,,25.9,24,https://zenodo.org/records/7923866
+way/226667976,公共管理学院,18.1,CNBH 2020 屋面中位估高,1772.2,,,18.1,17,https://zenodo.org/records/7923866
+way/226668635,西44楼,19.7,CNBH 2020 屋面中位估高,614.8,,,19.7,5,https://zenodo.org/records/7923866
+way/226668636,16公寓,22.0,CNBH 2020 屋面中位估高,657.4,,,22.0,8,https://zenodo.org/records/7923866
+way/226668637,19公寓,17.9,CNBH 2020 屋面中位估高,596.6,,,17.9,5,https://zenodo.org/records/7923866
+way/226668638,15公寓,25.6,CNBH 2020 屋面中位估高,652.9,,,25.6,6,https://zenodo.org/records/7923866
+way/226668639,17公寓,23.4,CNBH 2020 屋面中位估高,601.7,,,23.4,5,https://zenodo.org/records/7923866
+way/226668640,18公寓,20.4,CNBH 2020 屋面中位估高,540.2,,,20.4,5,https://zenodo.org/records/7923866
+way/226668641,西43楼,21.2,CNBH 2020 屋面中位估高,578.0,,,21.2,7,https://zenodo.org/records/7923866
+way/226668642,西8楼,18.8,CNBH 2020 屋面中位估高,546.1,,,18.8,5,https://zenodo.org/records/7923866
+way/226668644,西42楼,23.3,CNBH 2020 屋面中位估高,882.6,,,23.3,7,https://zenodo.org/records/7923866
+way/226668645,西41楼,24.7,CNBH 2020 屋面中位估高,882.5,,,24.7,8,https://zenodo.org/records/7923866
+way/226668646,西2楼,27.1,CNBH 2020 屋面中位估高,669.6,,,27.1,7,https://zenodo.org/records/7923866
+way/226668647,西1楼,25.1,CNBH 2020 屋面中位估高,749.4,,,25.1,9,https://zenodo.org/records/7923866
+way/226668655,中6楼,23.9,CNBH 2020 屋面中位估高,519.2,,,23.9,6,https://zenodo.org/records/7923866
+way/226668656,中5楼,21.3,CNBH 2020 屋面中位估高,529.1,,,21.3,5,https://zenodo.org/records/7923866
+way/226668657,中4楼,28.5,CNBH 2020 屋面中位估高,517.3,,,28.5,5,https://zenodo.org/records/7923866
+way/226668658,中2楼,31.0,CNBH 2020 屋面中位估高,541.9,,,31.0,5,https://zenodo.org/records/7923866
+way/226668659,中1楼,28.1,CNBH 2020 屋面中位估高,530.1,,,28.1,6,https://zenodo.org/records/7923866
+way/226668660,中3楼,26.5,CNBH 2020 屋面中位估高,529.7,,,26.5,4,https://zenodo.org/records/7923866
+way/226668674,西9楼,25.7,CNBH 2020 屋面中位估高,529.5,,,25.7,7,https://zenodo.org/records/7923866
+way/226668675,西11楼,27.5,CNBH 2020 屋面中位估高,682.6,,,27.5,8,https://zenodo.org/records/7923866
+way/226668676,西12楼,20.5,CNBH 2020 屋面中位估高,591.0,,,20.5,5,https://zenodo.org/records/7923866
+way/226668677,西14楼,24.8,CNBH 2020 屋面中位估高,678.4,,,24.8,6,https://zenodo.org/records/7923866
+way/226668678,西10楼,25.4,CNBH 2020 屋面中位估高,717.0,,,25.4,7,https://zenodo.org/records/7923866
+way/226668679,西13楼,10.57,CMAB 2023 匹配楼栋估高,654.2,,,17.1,8,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/226668695,8公寓,15.1,CNBH 2020 屋面中位估高,833.1,,,15.1,10,https://zenodo.org/records/7923866
+way/226668696,4公寓,14.2,CNBH 2020 屋面中位估高,908.5,,,14.2,8,https://zenodo.org/records/7923866
+way/226668697,7公寓,16.0,CNBH 2020 屋面中位估高,874.7,,,16.0,5,https://zenodo.org/records/7923866
+way/226668698,3公寓,17.4,CNBH 2020 屋面中位估高,975.3,,,17.4,11,https://zenodo.org/records/7923866
+way/226668699,5公寓,15.6,CNBH 2020 屋面中位估高,934.8,,,15.6,10,https://zenodo.org/records/7923866
+way/226668700,6公寓,13.9,CNBH 2020 屋面中位估高,936.3,,,13.9,8,https://zenodo.org/records/7923866
+way/226668703,西南19,20.5,CNBH 2020 屋面中位估高,784.2,,,20.5,7,https://zenodo.org/records/7923866
+way/226668704,西南17,19.6,CNBH 2020 屋面中位估高,835.1,,,19.6,7,https://zenodo.org/records/7923866
+way/226668705,西南18,20.5,CNBH 2020 屋面中位估高,756.6,,,20.5,8,https://zenodo.org/records/7923866
+way/226668706,11公寓,16.6,CNBH 2020 屋面中位估高,332.2,,,16.6,3,https://zenodo.org/records/7923866
+way/226668707,西南16,17.8,CNBH 2020 屋面中位估高,750.0,,,17.8,7,https://zenodo.org/records/7923866
+way/226668708,12公寓,5.74,CMAB 2023 匹配楼栋估高,320.2,,,14.6,3,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/226668709,10公寓,6.74,CMAB 2023 匹配楼栋估高,308.1,,,17.1,3,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/226668710,西南15,16.9,CNBH 2020 屋面中位估高,738.8,,,16.9,8,https://zenodo.org/records/7923866
+way/226668711,西南20,18.6,CNBH 2020 屋面中位估高,599.4,,,18.6,8,https://zenodo.org/records/7923866
+way/226668723,未命名建筑 226668723,12.6,CNBH 2020 屋面中位估高,376.3,,,12.6,3,https://zenodo.org/records/7923866
+way/226668724,未命名建筑 226668724,11.4,CNBH 2020 屋面中位估高,351.2,,,11.4,3,https://zenodo.org/records/7923866
+way/226668725,未命名建筑 226668725,11.7,CNBH 2020 屋面中位估高,367.3,,,11.7,5,https://zenodo.org/records/7923866
+way/226668726,未命名建筑 226668726,12.4,CNBH 2020 屋面中位估高,396.3,,,12.4,4,https://zenodo.org/records/7923866
+way/226668727,未命名建筑 226668727,12.4,CNBH 2020 屋面中位估高,341.0,,,12.4,4,https://zenodo.org/records/7923866
+way/226668728,未命名建筑 226668728,12.1,CNBH 2020 屋面中位估高,369.6,,,12.1,3,https://zenodo.org/records/7923866
+way/226668729,未命名建筑 226668729,10.9,CNBH 2020 屋面中位估高,324.8,,,10.9,4,https://zenodo.org/records/7923866
+way/226668731,南2楼,21.2,CNBH 2020 屋面中位估高,709.1,,,21.2,8,https://zenodo.org/records/7923866
+way/226668732,南3楼,20.9,CNBH 2020 屋面中位估高,700.5,,,20.9,6,https://zenodo.org/records/7923866
+way/226668733,南1楼,20.5,CNBH 2020 屋面中位估高,717.5,,,20.5,6,https://zenodo.org/records/7923866
+way/226668734,南0楼,22.9,CNBH 2020 屋面中位估高,753.4,,,22.9,7,https://zenodo.org/records/7923866
+way/226668735,南4楼,18.9,CNBH 2020 屋面中位估高,688.3,,,18.9,7,https://zenodo.org/records/7923866
+way/226668897,南12楼,19.7,CNBH 2020 屋面中位估高,812.3,,,19.7,7,https://zenodo.org/records/7923866
+way/226668898,南11楼,22.5,CNBH 2020 屋面中位估高,813.9,,,22.5,10,https://zenodo.org/records/7923866
+way/226668899,南13楼,17.0,CNBH 2020 屋面中位估高,758.6,,,17.0,6,https://zenodo.org/records/7923866
+way/226669002,科技服务楼（清华大学出版社）,18.8,CNBH 2020 屋面中位估高,647.6,,,18.8,4,https://zenodo.org/records/7923866
+way/226669003,南6楼,17.7,CNBH 2020 屋面中位估高,919.4,,,17.7,9,https://zenodo.org/records/7923866
+way/226669004,南7楼,17.8,CNBH 2020 屋面中位估高,991.7,,,17.8,12,https://zenodo.org/records/7923866
+way/226669005,南10楼,16.5,CNBH 2020 屋面中位估高,435.4,,,16.5,4,https://zenodo.org/records/7923866
+way/226669006,南5楼,18.1,CNBH 2020 屋面中位估高,991.2,,,18.1,7,https://zenodo.org/records/7923866
+way/226669007,南9楼,19.3,CNBH 2020 屋面中位估高,701.1,,,19.3,6,https://zenodo.org/records/7923866
+way/226669008,南8楼,17.7,CNBH 2020 屋面中位估高,722.8,,,17.7,6,https://zenodo.org/records/7923866
+way/226669016,东6楼,17.2,CNBH 2020 屋面中位估高,805.1,,,17.2,7,https://zenodo.org/records/7923866
+way/226669017,东7楼,20.1,CNBH 2020 屋面中位估高,900.5,,,20.1,7,https://zenodo.org/records/7923866
+way/226669018,东11楼,19.6,CNBH 2020 屋面中位估高,941.8,,,19.6,8,https://zenodo.org/records/7923866
+way/226669019,东15楼,20.1,CNBH 2020 屋面中位估高,986.7,,,20.1,8,https://zenodo.org/records/7923866
+way/226669020,东16楼,20.0,CNBH 2020 屋面中位估高,1090.8,,,20.0,8,https://zenodo.org/records/7923866
+way/226669021,东13楼,19.9,CNBH 2020 屋面中位估高,941.4,,,19.9,9,https://zenodo.org/records/7923866
+way/226669057,东2楼,18.3,CNBH 2020 屋面中位估高,396.5,,,18.3,3,https://zenodo.org/records/7923866
+way/226669058,东5楼,16.9,CNBH 2020 屋面中位估高,371.0,,,16.9,5,https://zenodo.org/records/7923866
+way/226669059,东8楼,21.3,CNBH 2020 屋面中位估高,932.9,,,21.3,8,https://zenodo.org/records/7923866
+way/226669060,东3楼,20.0,CNBH 2020 屋面中位估高,371.2,,,20.0,4,https://zenodo.org/records/7923866
+way/226669061,东9楼,19.0,CNBH 2020 屋面中位估高,749.5,,,19.0,8,https://zenodo.org/records/7923866
+way/226669062,东1楼,17.1,CNBH 2020 屋面中位估高,396.9,,,17.1,6,https://zenodo.org/records/7923866
+way/226669063,东4楼,19.1,CNBH 2020 屋面中位估高,330.6,,,19.1,3,https://zenodo.org/records/7923866
+way/226669348,西南3,9.0,类型默认估高，待核,333.0,,,18.5,2,https://www.openstreetmap.org/way/226669348
+way/226669349,西南5,9.0,类型默认估高，待核,333.0,,,18.5,2,https://www.openstreetmap.org/way/226669349
+way/226669350,西南6,9.0,类型默认估高，待核,333.0,,,17.2,2,https://www.openstreetmap.org/way/226669350
+way/226669351,西南4,18.6,CNBH 2020 屋面中位估高,333.1,,,18.6,5,https://zenodo.org/records/7923866
+way/226669354,西南7,18.7,CNBH 2020 屋面中位估高,1088.0,,,18.7,8,https://zenodo.org/records/7923866
+way/226669356,西南9,18.8,CNBH 2020 屋面中位估高,427.1,,,18.8,6,https://zenodo.org/records/7923866
+way/226669358,西南13,25.5,CNBH 2020 屋面中位估高,969.9,,,25.5,11,https://zenodo.org/records/7923866
+way/226669359,西南10,17.8,CNBH 2020 屋面中位估高,522.4,,,17.8,7,https://zenodo.org/records/7923866
+way/226669361,西南11,17.0,CNBH 2020 屋面中位估高,521.2,,,17.0,4,https://zenodo.org/records/7923866
+way/226669362,西南14,22.8,CNBH 2020 屋面中位估高,1088.5,,,22.8,12,https://zenodo.org/records/7923866
+way/226669363,西南8,18.6,CNBH 2020 屋面中位估高,1086.2,,,18.6,9,https://zenodo.org/records/7923866
+way/226669364,普吉1号楼,21.7,CNBH 2020 屋面中位估高,1052.4,,,21.7,8,https://zenodo.org/records/7923866
+way/226669472,高2楼,29.4,CNBH 2020 屋面中位估高,454.2,,,29.4,4,https://zenodo.org/records/7923866
+way/226669497,西45楼,18.6,CNBH 2020 屋面中位估高,260.4,,,18.6,4,https://zenodo.org/records/7923866
+way/226669858,十五宿舍,11.5,CNBH 2020 屋面中位估高,1515.8,,,11.5,16,https://zenodo.org/records/7923866
+way/226669863,十六宿舍,15.1,CNBH 2020 屋面中位估高,1342.4,,,15.1,13,https://zenodo.org/records/7923866
+way/226670893,保卫处派出所,9.7,CMAB 2023 匹配楼栋估高,1062.3,,,17.9,9,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/226671389,校史馆,17.5,CNBH 2020 屋面中位估高,2341.0,,,17.5,22,https://zenodo.org/records/7923866
+way/226671400,蒙民伟音乐厅,15.4,CNBH 2020 屋面中位估高,1327.0,,,15.4,12,https://zenodo.org/records/7923866
+way/226671429,人文社科图书馆（凯风楼）,19.0,CNBH 2020 屋面中位估高,3735.9,,,19.0,36,https://zenodo.org/records/7923866
+way/226753088,紫光大厦,29.7,地图层数 × 3.3 米估算,2610.5,9.0,,27.5,25,https://www.openstreetmap.org/way/226753088
+way/226753170,未命名建筑 226753170,27.8,CNBH 2020 屋面中位估高,1609.4,,,27.8,14,https://zenodo.org/records/7923866
+way/226753503,蓝旗营10号楼,26.6,CNBH 2020 屋面中位估高,1387.4,,,26.6,9,https://zenodo.org/records/7923866
+way/226753504,蓝旗营12号楼,25.2,CNBH 2020 屋面中位估高,1306.0,,,25.2,14,https://zenodo.org/records/7923866
+way/226936293,未命名建筑 226936293,15.2,CNBH 2020 屋面中位估高,1557.4,,,15.2,15,https://zenodo.org/records/7923866
+way/226936358,十七宿舍,18.4,CNBH 2020 屋面中位估高,500.1,,,18.4,4,https://zenodo.org/records/7923866
+way/226936383,低碳能源实验室,9.0,类型默认估高，待核,274.1,,,17.9,2,https://www.openstreetmap.org/way/226936383
+way/226936388,未命名建筑 226936388,15.9,CNBH 2020 屋面中位估高,498.8,,,15.9,6,https://zenodo.org/records/7923866
+way/226936439,19宿舍,15.3,CNBH 2020 屋面中位估高,868.7,,,15.3,8,https://zenodo.org/records/7923866
+way/226936504,20宿舍,17.4,CNBH 2020 屋面中位估高,885.1,,,17.4,10,https://zenodo.org/records/7923866
+way/226936505,21宿舍,17.3,CNBH 2020 屋面中位估高,960.4,,,17.3,8,https://zenodo.org/records/7923866
+way/226936506,22宿舍,16.6,CNBH 2020 屋面中位估高,1107.3,,,16.6,12,https://zenodo.org/records/7923866
+way/226936599,芝兰园餐厅,8.7,按校方地上楼层估算，层高及女儿墙待测,1523.2,,,27.2,14,https://www.tsinghua.edu.cn/ysfwzx/info/1004/1008.htm
+way/226936600,玉树园餐厅,6.6,地图层数 × 3.3 米估算,1582.7,2.0,,27.7,13,https://www.openstreetmap.org/way/226936600
+way/239265786,东南4楼,9.0,类型默认估高，待核,309.5,,,21.7,2,https://www.openstreetmap.org/way/239265786
+way/239265787,东南3楼,17.29,CMAB 2023 匹配楼栋估高,301.9,,,24.1,3,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/239265788,东南2楼,30.16,CMAB 2023 匹配楼栋估高,304.4,,,23.4,3,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/239265789,东南1楼,27.98,CMAB 2023 匹配楼栋估高,330.0,,,21.7,4,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/239267013,东南5楼,24.7,CNBH 2020 屋面中位估高,902.1,,,24.7,9,https://zenodo.org/records/7923866
+way/239267014,东南6楼,24.0,CNBH 2020 屋面中位估高,728.1,,,24.0,7,https://zenodo.org/records/7923866
+way/239267015,东南7楼,21.2,CNBH 2020 屋面中位估高,820.0,,,21.2,8,https://zenodo.org/records/7923866
+way/239267016,未命名建筑 239267016,18.9,CNBH 2020 屋面中位估高,951.1,,,18.9,12,https://zenodo.org/records/7923866
+way/239267018,未命名建筑 239267018,16.8,CNBH 2020 屋面中位估高,774.5,,,16.8,6,https://zenodo.org/records/7923866
+way/239267020,未命名建筑 239267020,16.6,CNBH 2020 屋面中位估高,670.7,,,16.6,6,https://zenodo.org/records/7923866
+way/239267022,未命名建筑 239267022,21.8,CMAB 2023 匹配楼栋估高,764.5,,,15.9,7,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/239267024,未命名建筑 239267024,14.7,CNBH 2020 屋面中位估高,560.5,,,14.7,5,https://zenodo.org/records/7923866
+way/239267029,未命名建筑 239267029,17.9,CMAB 2023 匹配楼栋估高,869.2,,,18.3,8,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6203.json
+way/239267031,未命名建筑 239267031,21.35,CMAB 2023 匹配楼栋估高,961.4,,,17.6,8,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/239267032,未命名建筑 239267032,26.48,CMAB 2023 匹配楼栋估高,874.8,,,17.7,8,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/239267034,未命名建筑 239267034,24.09,CMAB 2023 匹配楼栋估高,836.0,,,17.4,8,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/239267037,未命名建筑 239267037,17.5,CNBH 2020 屋面中位估高,840.9,,,17.5,8,https://zenodo.org/records/7923866
+way/239267039,东南9楼,17.5,CNBH 2020 屋面中位估高,518.2,,,17.5,4,https://zenodo.org/records/7923866
+way/239267040,东南8楼,19.4,CNBH 2020 屋面中位估高,464.7,,,19.4,7,https://zenodo.org/records/7923866
+way/255748953,老留学生楼（生物技术馆）,11.2,CNBH 2020 屋面中位估高,4883.1,,,11.2,42,https://zenodo.org/records/7923866
+way/298030519,西北16,18.8,CNBH 2020 屋面中位估高,833.2,,,18.8,9,https://zenodo.org/records/7923866
+way/298030520,西北14,17.8,CNBH 2020 屋面中位估高,332.4,,,17.8,3,https://zenodo.org/records/7923866
+way/298030521,西北10,18.5,CNBH 2020 屋面中位估高,1154.4,,,18.5,11,https://zenodo.org/records/7923866
+way/298030522,西北7,18.0,CNBH 2020 屋面中位估高,1081.4,,,18.0,10,https://zenodo.org/records/7923866
+way/298030523,西北4,11.14,CMAB 2023 匹配楼栋估高,484.2,,,17.1,4,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/298030524,西北3,17.3,CNBH 2020 屋面中位估高,732.0,,,17.3,6,https://zenodo.org/records/7923866
+way/298030528,西北13,11.75,CMAB 2023 匹配楼栋估高,431.5,,,18.6,4,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/298030529,西北15,19.2,CNBH 2020 屋面中位估高,821.6,,,19.2,8,https://zenodo.org/records/7923866
+way/298030530,西北2,14.2,CNBH 2020 屋面中位估高,691.6,,,14.2,7,https://zenodo.org/records/7923866
+way/298030531,西北1,17.4,CNBH 2020 屋面中位估高,617.9,,,17.4,6,https://zenodo.org/records/7923866
+way/298030533,西北6,17.8,CNBH 2020 屋面中位估高,701.1,,,17.8,8,https://zenodo.org/records/7923866
+way/298030535,西北8,18.6,CNBH 2020 屋面中位估高,249.3,,,18.6,3,https://zenodo.org/records/7923866
+way/298030539,西北9,18.2,CNBH 2020 屋面中位估高,638.0,,,18.2,6,https://zenodo.org/records/7923866
+way/298030540,西北12,18.5,CNBH 2020 屋面中位估高,528.2,,,18.5,5,https://zenodo.org/records/7923866
+way/354312341,学生区快递服务站,28.4,CNBH 2020 屋面中位估高,361.1,,,28.4,4,https://zenodo.org/records/7923866
+way/408816988,资产管理处,14.2,CNBH 2020 屋面中位估高,394.1,,,14.2,6,https://zenodo.org/records/7923866
+way/408817713,清华大学电话局,13.8,CNBH 2020 屋面中位估高,534.9,,,13.8,6,https://zenodo.org/records/7923866
+way/409376796,西南2,9.0,类型默认估高，待核,278.1,,,18.3,2,https://www.openstreetmap.org/way/409376796
+way/409376797,西南1,9.0,类型默认估高，待核,310.6,,,18.8,2,https://www.openstreetmap.org/way/409376797
+way/409380285,9公寓,17.8,CNBH 2020 屋面中位估高,732.6,,,17.8,3,https://zenodo.org/records/7923866
+way/409381512,教工活动中心,15.2,CNBH 2020 屋面中位估高,1121.2,,,15.2,12,https://zenodo.org/records/7923866
+way/409381513,2公寓,14.5,CNBH 2020 屋面中位估高,469.4,,,14.5,5,https://zenodo.org/records/7923866
+way/409381514,1公寓,18.2,CNBH 2020 屋面中位估高,485.2,,,18.2,4,https://zenodo.org/records/7923866
+way/451304710,北园教工食堂,17.4,CNBH 2020 屋面中位估高,478.3,,,17.4,7,https://zenodo.org/records/7923866
+way/451306291,7号楼,17.08,CMAB 2023 匹配楼栋估高,1173.4,,,21.2,8,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6201.json
+way/451306292,2号楼,19.6,CNBH 2020 屋面中位估高,1847.0,,,19.6,19,https://zenodo.org/records/7923866
+way/451306293,4号楼,23.1,CNBH 2020 屋面中位估高,1117.9,,,23.1,10,https://zenodo.org/records/7923866
+way/451306294,5号楼,22.6,CNBH 2020 屋面中位估高,1018.0,,,22.6,16,https://zenodo.org/records/7923866
+way/451306295,10号楼,21.9,CNBH 2020 屋面中位估高,1461.9,,,21.9,16,https://zenodo.org/records/7923866
+way/451306296,12号楼,25.1,CNBH 2020 屋面中位估高,1746.9,,,25.1,20,https://zenodo.org/records/7923866
+way/451306297,11号楼,22.13,CMAB 2023 匹配楼栋估高,1297.6,,,23.8,9,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6201.json
+way/451306298,14号楼,22.5,CNBH 2020 屋面中位估高,1731.8,,,22.5,16,https://zenodo.org/records/7923866
+way/451306299,1号楼,20.8,CNBH 2020 屋面中位估高,1430.6,,,20.8,12,https://zenodo.org/records/7923866
+way/451306300,3号楼,21.1,CNBH 2020 屋面中位估高,643.0,,,21.1,4,https://zenodo.org/records/7923866
+way/451306302,13号楼,19.77,CMAB 2023 匹配楼栋估高,1303.4,,,22.6,14,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6201.json
+way/451306307,9号楼,16.85,CMAB 2023 匹配楼栋估高,1128.6,,,22.8,14,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6201.json
+way/451306308,6号楼,22.3,CNBH 2020 屋面中位估高,913.4,,,22.3,11,https://zenodo.org/records/7923866
+way/451306309,8号楼,22.7,CNBH 2020 屋面中位估高,1608.2,,,22.7,17,https://zenodo.org/records/7923866
+way/451318334,高电压及绝缘技术研究所,13.5,CNBH 2020 屋面中位估高,808.6,,,13.5,5,https://zenodo.org/records/7923866
+way/451335313,清华大学艺术博物馆,21.68,CMAB 2023 匹配楼栋估高,8649.5,,,20.0,85,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/451335314,蒙民伟科技大楼（综合科研1号楼）,27.7,CNBH 2020 屋面中位估高,3776.0,,,27.7,36,https://zenodo.org/records/7923866
+way/451335315,印刷厂,18.2,CNBH 2020 屋面中位估高,1585.1,,,18.2,18,https://zenodo.org/records/7923866
+way/451335316,人环楼（生物医学馆B座）,13.6,CNBH 2020 屋面中位估高,1723.8,,,13.6,18,https://zenodo.org/records/7923866
+way/451335317,大五金库,20.2,CNBH 2020 屋面中位估高,1945.8,,,20.2,14,https://zenodo.org/records/7923866
+way/451335318,编教中心,17.2,CNBH 2020 屋面中位估高,2083.5,,,17.2,18,https://zenodo.org/records/7923866
+way/451338305,未命名建筑 451338305,16.4,CNBH 2020 屋面中位估高,672.6,,,16.4,6,https://zenodo.org/records/7923866
+way/453690523,A座(高中楼/华辰楼),17.5,CNBH 2020 屋面中位估高,1727.0,,,17.5,16,https://zenodo.org/records/7923866
+way/453690524,D座(实验楼/华实楼),19.1,CNBH 2020 屋面中位估高,2179.3,,,19.1,18,https://zenodo.org/records/7923866
+way/453690525,C座(初中楼/华远楼),19.8,地图层数 × 3.3 米估算,2358.0,6.0,,16.9,24,https://www.openstreetmap.org/way/453690525
+way/453690527,未命名建筑 453690527,13.7,CNBH 2020 屋面中位估高,737.5,,,13.7,6,https://zenodo.org/records/7923866
+way/453690528,未命名建筑 453690528,12.0,CNBH 2020 屋面中位估高,706.1,,,12.0,8,https://zenodo.org/records/7923866
+way/453690529,实验电厂,14.2,CNBH 2020 屋面中位估高,327.7,,,14.2,3,https://zenodo.org/records/7923866
+way/453690530,未命名建筑 453690530,11.6,CNBH 2020 屋面中位估高,567.7,,,11.6,6,https://zenodo.org/records/7923866
+way/453690531,清华北区便民果蔬超市,10.3,CNBH 2020 屋面中位估高,605.1,,,10.3,5,https://zenodo.org/records/7923866
+way/453690532,篮球馆,15.5,CNBH 2020 屋面中位估高,1201.3,,,15.5,11,https://zenodo.org/records/7923866
+way/453690533,未命名建筑 453690533,12.3,CNBH 2020 屋面中位估高,639.6,,,12.3,6,https://zenodo.org/records/7923866
+way/453690534,未命名建筑 453690534,12.22,CMAB 2023 匹配楼栋估高,1882.9,,,12.0,19,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/453690535,未命名建筑 453690535,9.0,类型默认估高，待核,83.6,,,13.5,1,https://www.openstreetmap.org/way/453690535
+way/453690536,未命名建筑 453690536,13.6,CNBH 2020 屋面中位估高,362.2,,,13.6,3,https://zenodo.org/records/7923866
+way/453690537,未命名建筑 453690537,12.8,CNBH 2020 屋面中位估高,258.9,,,12.8,3,https://zenodo.org/records/7923866
+way/453690538,未命名建筑 453690538,16.1,CNBH 2020 屋面中位估高,435.6,,,16.1,5,https://zenodo.org/records/7923866
+way/453690539,西北小区底商,23.48,CMAB 2023 匹配楼栋估高,1768.2,,,15.8,18,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/453690540,未命名建筑 453690540,20.1,CNBH 2020 屋面中位估高,544.4,,,20.1,9,https://zenodo.org/records/7923866
+way/453690543,23宿舍,16.2,CNBH 2020 屋面中位估高,826.6,,,16.2,9,https://zenodo.org/records/7923866
+way/453690544,未命名建筑 453690544,16.8,CNBH 2020 屋面中位估高,585.0,,,16.8,7,https://zenodo.org/records/7923866
+way/544328791,清芬园餐厅,17.2,2012 年报审方案建筑高度，竣工标高待核,2965.2,,,22.1,32,https://wwj.beijing.gov.cn/bjww/362679/362680/482911/xxgkgzdt/1783597/index.html
+way/638130168,未命名建筑 638130168,21.0,地图标注高度,808.5,7.0,21.0,25.4,8,https://www.openstreetmap.org/way/638130168
+way/638130169,未命名建筑 638130169,10.0,地图标注高度,585.0,3.0,10.0,25.9,6,https://www.openstreetmap.org/way/638130169
+way/638130170,未命名建筑 638130170,10.0,地图标注高度,1096.1,3.0,10.0,24.7,8,https://www.openstreetmap.org/way/638130170
+way/638130171,未命名建筑 638130171,10.0,地图标注高度,391.9,3.0,10.0,22.6,2,https://www.openstreetmap.org/way/638130171
+way/659826161,工字厅,6.26,单层古建，按同心 CMAB 候选轮廓估高,626.3,1.0,,23.3,5,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/662609741,刘卿楼（工物系新馆）,36.3,地图层数 × 3.3 米估算,1987.5,11.0,,25.5,20,https://www.openstreetmap.org/way/662609741
+way/743191144,未命名建筑 743191144,9.0,类型默认估高，待核,67.1,,,20.8,1,https://www.openstreetmap.org/way/743191144
+way/743595592,未命名建筑 743595592,24.3,CNBH 2020 屋面中位估高,255.7,,,24.3,3,https://zenodo.org/records/7923866
+way/743595593,西配楼,24.1,CNBH 2020 屋面中位估高,1512.0,,,24.1,11,https://zenodo.org/records/7923866
+way/743595594,建筑馆新馆,27.1,CNBH 2020 屋面中位估高,715.2,,,27.1,6,https://zenodo.org/records/7923866
+way/757329007,生物医学馆,14.3,CNBH 2020 屋面中位估高,4745.4,,,14.3,46,https://zenodo.org/records/7923866
+way/757329008,郑裕彤医学楼,11.16,CMAB 2023 匹配楼栋估高,2857.9,,,14.7,32,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/757329010,英士楼,26.1,CNBH 2020 屋面中位估高,851.8,,,26.1,12,https://zenodo.org/records/7923866
+way/757329011,伟清楼,24.2,CNBH 2020 屋面中位估高,878.6,,,24.2,9,https://zenodo.org/records/7923866
+way/757477174,修缮校园管理中心（供热中心）,19.1,CNBH 2020 屋面中位估高,3114.3,,,19.1,36,https://zenodo.org/records/7923866
+way/757866056,同方大厦,24.3,CNBH 2020 屋面中位估高,3006.0,,,24.3,27,https://zenodo.org/records/7923866
+way/817157928,法律图书馆,21.5,CNBH 2020 屋面中位估高,2537.0,,,21.5,30,https://zenodo.org/records/7923866
+way/817157929,东阶梯教室,17.4,CNBH 2020 屋面中位估高,522.6,,,17.4,4,https://zenodo.org/records/7923866
+way/847134627,清华大学双清公寓,28.8,CNBH 2020 屋面中位估高,4347.7,,,28.8,42,https://zenodo.org/records/7923866
+way/852490437,10号楼,27.2,CNBH 2020 屋面中位估高,1416.6,,,27.2,9,https://zenodo.org/records/7923866
+way/852490438,9号楼,28.7,CNBH 2020 屋面中位估高,1323.6,,,28.7,8,https://zenodo.org/records/7923866
+way/852490440,16号楼,27.4,CNBH 2020 屋面中位估高,1321.5,,,27.4,13,https://zenodo.org/records/7923866
+way/852490441,17号楼,28.1,CNBH 2020 屋面中位估高,1171.6,,,28.1,12,https://zenodo.org/records/7923866
+way/852638433,8号楼,29.1,CNBH 2020 屋面中位估高,964.9,,,29.1,10,https://zenodo.org/records/7923866
+way/852638434,7号楼,24.3,CNBH 2020 屋面中位估高,897.1,,,24.3,8,https://zenodo.org/records/7923866
+way/852638435,3号楼,27.8,CNBH 2020 屋面中位估高,800.8,,,27.8,12,https://zenodo.org/records/7923866
+way/852638436,11号楼,28.9,CNBH 2020 屋面中位估高,1001.6,,,28.9,8,https://zenodo.org/records/7923866
+way/852638437,12号楼,29.0,CNBH 2020 屋面中位估高,838.7,,,29.0,10,https://zenodo.org/records/7923866
+way/852638438,13号楼,29.7,CNBH 2020 屋面中位估高,993.7,,,29.7,10,https://zenodo.org/records/7923866
+way/852638439,14号楼,29.4,CNBH 2020 屋面中位估高,898.4,,,29.4,10,https://zenodo.org/records/7923866
+way/852638440,15号楼,28.2,CNBH 2020 屋面中位估高,588.1,,,28.2,8,https://zenodo.org/records/7923866
+way/852638441,22号楼,25.0,CNBH 2020 屋面中位估高,1184.2,,,25.0,14,https://zenodo.org/records/7923866
+way/852638442,21号楼,20.8,CNBH 2020 屋面中位估高,1464.6,,,20.8,9,https://zenodo.org/records/7923866
+way/852638443,23号楼,19.8,CNBH 2020 屋面中位估高,1014.2,,,19.8,8,https://zenodo.org/records/7923866
+way/852638448,4号楼,29.5,CNBH 2020 屋面中位估高,968.0,,,29.5,12,https://zenodo.org/records/7923866
+way/852638450,5号楼,30.9,CNBH 2020 屋面中位估高,850.7,,,30.9,6,https://zenodo.org/records/7923866
+way/852638452,6号楼,29.8,CNBH 2020 屋面中位估高,843.2,,,29.8,6,https://zenodo.org/records/7923866
+way/852638454,18号楼,23.1,地图层数 × 3.3 米估算,757.9,7.0,,25.7,8,https://www.openstreetmap.org/way/852638454
+way/852638455,19号楼,27.1,CNBH 2020 屋面中位估高,1010.3,,,27.1,8,https://zenodo.org/records/7923866
+way/852638456,20号楼,23.1,地图层数 × 3.3 米估算,755.0,7.0,,20.2,7,https://www.openstreetmap.org/way/852638456
+way/852646108,清华图书馆北馆（李文正馆）,22.3,设计院公布建筑高度,3244.0,,,20.6,31,https://www.thad.com.cn/front/page/roll_info?id=160571
+way/856849934,古月堂,23.3,CNBH 2020 屋面中位估高,1456.5,,,23.3,12,https://zenodo.org/records/7923866
+way/887556857,荷清大厦,27.7,CNBH 2020 屋面中位估高,4605.1,,,27.7,47,https://zenodo.org/records/7923866
+way/915703010,汽车碰撞实验室,11.7,CNBH 2020 屋面中位估高,2204.9,,,11.7,25,https://zenodo.org/records/7923866
+way/915703011,未命名建筑 915703011,11.9,CNBH 2020 屋面中位估高,1199.0,,,11.9,13,https://zenodo.org/records/7923866
+way/915703012,化学工程实验楼,12.9,CNBH 2020 屋面中位估高,408.3,,,12.9,7,https://zenodo.org/records/7923866
+way/915703013,工程力学系,16.5,CNBH 2020 屋面中位估高,402.0,,,16.5,3,https://zenodo.org/records/7923866
+way/915703014,流体力学实验室,14.8,CNBH 2020 屋面中位估高,378.1,,,14.8,3,https://zenodo.org/records/7923866
+way/915703015,加速器实验室,11.74,CMAB 2023 匹配楼栋估高,2210.9,,,17.6,21,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/915703016,余维薇楼,7.18,CMAB 2023 匹配楼栋估高,1229.2,,,17.2,9,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/915703017,未命名建筑 915703017,16.4,CNBH 2020 屋面中位估高,785.0,,,16.4,9,https://zenodo.org/records/7923866
+way/915703018,未命名建筑 915703018,9.0,类型默认估高，待核,253.3,,,17.7,2,https://www.openstreetmap.org/way/915703018
+way/915703019,面包坊,13.6,CNBH 2020 屋面中位估高,742.5,,,13.6,4,https://zenodo.org/records/7923866
+way/915703020,西46楼,9.0,类型默认估高，待核,257.9,,,19.3,2,https://www.openstreetmap.org/way/915703020
+way/915703021,西47楼,9.0,类型默认估高，待核,240.2,,,19.5,2,https://www.openstreetmap.org/way/915703021
+way/915707510,十四宿舍,5.32,CMAB 2023 匹配楼栋估高,308.1,,,11.3,4,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/915707511,十八宿舍,14.9,CNBH 2020 屋面中位估高,362.4,,,14.9,3,https://zenodo.org/records/7923866
+way/915707512,清华附中国际部,13.2,CNBH 2020 屋面中位估高,2234.0,,,13.2,20,https://zenodo.org/records/7923866
+way/915707513,北区浴室,14.3,CNBH 2020 屋面中位估高,1526.6,,,14.3,16,https://zenodo.org/records/7923866
+way/916062407,家园,16.5,CNBH 2020 屋面中位估高,923.9,,,16.5,8,https://zenodo.org/records/7923866
+way/937482182,建华楼（清华经管新楼）,30.0,学校基金会公布建筑高度,8284.6,,,23.0,78,https://www.tuef.tsinghua.edu.cn/info/1072/2664.htm
+way/937833947,甲所餐厅,21.0,CNBH 2020 屋面中位估高,1938.6,,,21.0,12,https://zenodo.org/records/7923866
+way/937833948,丙所,26.9,CNBH 2020 屋面中位估高,1097.1,,,26.9,9,https://zenodo.org/records/7923866
+way/937833949,后勤综合服务平台,9.0,类型默认估高，待核,322.0,,,18.9,2,https://www.openstreetmap.org/way/937833949
+way/937833950,清华大学教育工会,25.6,CNBH 2020 屋面中位估高,426.1,,,25.6,5,https://zenodo.org/records/7923866
+way/937833951,本科招生办公室,5,单层院落平房：2026-01-11 World Imagery 中两楼北侧未见长于约 8 米的阴影（同图二校门 7.3 米投影约 11 米），2019 年二校门照片门后仅见雪松下的低矮灰色房屋；CNBH 读到的是雪松树冠。高度为估算,595.5,,,23.7,3,https://commons.wikimedia.org/wiki/File:2019年二校門.jpg
+way/937833952,研究生招生办公室,5,单层院落平房：2026-01-11 World Imagery 中两楼北侧未见长于约 8 米的阴影（同图二校门 7.3 米投影约 11 米），2019 年二校门照片门后仅见雪松下的低矮灰色房屋；CNBH 读到的是雪松树冠。高度为估算,568.5,,,21.1,3,https://commons.wikimedia.org/wiki/File:2019年二校門.jpg
+way/937833953,动力机械与工程研究所,16.2,CNBH 2020 屋面中位估高,2137.8,,,16.2,14,https://zenodo.org/records/7923866
+way/937833954,未命名建筑 937833954,14.3,CNBH 2020 屋面中位估高,303.8,,,14.3,4,https://zenodo.org/records/7923866
+way/937833955,地下粮库,8.65,CMAB 2023 匹配楼栋估高,1486.6,,,12.3,15,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/937969592,食品加工中心,16.7,CNBH 2020 屋面中位估高,1130.9,,,16.7,12,https://zenodo.org/records/7923866
+way/945068569,西南12,24.4,CNBH 2020 屋面中位估高,885.2,,,24.4,9,https://zenodo.org/records/7923866
+way/979545181,清华大学双清综合楼,24.2,CNBH 2020 屋面中位估高,4382.0,,,24.2,48,https://zenodo.org/records/7923866
+way/993282841,二校门,7.3,按校史馆照片拟合,43.0,,,,0,https://xsg.tsinghua.edu.cn/info/1003/3153.htm
+way/1004858383,2号楼,29.1,CNBH 2020 屋面中位估高,585.4,,,29.1,5,https://zenodo.org/records/7923866
+way/1031396019,知行楼,13.2,地图层数 × 3.3 米估算,708.2,4.0,,11.5,7,https://www.openstreetmap.org/way/1031396019
+way/1056034695,延寿寺,9.0,类型默认估高，待核,285.7,,,17.0,2,https://www.openstreetmap.org/way/1056034695
+way/1058893168,未命名建筑 1058893168,11.3,CNBH 2020 屋面中位估高,1399.2,,,11.3,16,https://zenodo.org/records/7923866
+way/1058893169,未命名建筑 1058893169,9.0,类型默认估高，待核,455.9,,,,0,https://www.openstreetmap.org/way/1058893169
+way/1058893171,未命名建筑 1058893171,12.0,CNBH 2020 屋面中位估高,793.6,,,12.0,4,https://zenodo.org/records/7923866
+way/1059162680,清晏楼(食堂/报告厅),12.5,CNBH 2020 屋面中位估高,2356.5,,,12.5,24,https://zenodo.org/records/7923866
+way/1059162681,未命名建筑 1059162681,11.7,CNBH 2020 屋面中位估高,1081.9,,,11.7,10,https://zenodo.org/records/7923866
+way/1059165152,未命名建筑 1059165152,9.0,类型默认估高，待核,163.9,,,,0,https://www.openstreetmap.org/way/1059165152
+way/1059165153,未命名建筑 1059165153,9.0,类型默认估高，待核,88.6,,,,0,https://www.openstreetmap.org/way/1059165153
+way/1059165154,未命名建筑 1059165154,9.0,类型默认估高，待核,499.4,,,,0,https://www.openstreetmap.org/way/1059165154
+way/1059165155,未命名建筑 1059165155,19.4,CNBH 2020 屋面中位估高,280.0,,,19.4,4,https://zenodo.org/records/7923866
+way/1059165156,未命名建筑 1059165156,18.2,CNBH 2020 屋面中位估高,466.7,,,18.2,4,https://zenodo.org/records/7923866
+way/1059165157,未命名建筑 1059165157,9.0,类型默认估高，待核,118.8,,,,0,https://www.openstreetmap.org/way/1059165157
+way/1059165158,未命名建筑 1059165158,9.0,类型默认估高，待核,130.8,,,23.7,2,https://www.openstreetmap.org/way/1059165158
+way/1059165159,未命名建筑 1059165159,20.4,CNBH 2020 屋面中位估高,498.2,,,20.4,5,https://zenodo.org/records/7923866
+way/1059165160,未命名建筑 1059165160,9.0,类型默认估高，待核,142.6,,,23.9,2,https://www.openstreetmap.org/way/1059165160
+way/1059165161,未命名建筑 1059165161,9.0,类型默认估高，待核,142.6,,,,0,https://www.openstreetmap.org/way/1059165161
+way/1059165162,未命名建筑 1059165162,9.0,类型默认估高，待核,150.4,,,,0,https://www.openstreetmap.org/way/1059165162
+way/1059165163,未命名建筑 1059165163,9.0,类型默认估高，待核,140.7,,,24.3,2,https://www.openstreetmap.org/way/1059165163
+way/1059165164,未命名建筑 1059165164,9.0,类型默认估高，待核,187.2,,,22.0,2,https://www.openstreetmap.org/way/1059165164
+way/1059165165,未命名建筑 1059165165,9.0,类型默认估高，待核,118.3,,,22.9,2,https://www.openstreetmap.org/way/1059165165
+way/1059165166,未命名建筑 1059165166,9.0,类型默认估高，待核,128.0,,,,0,https://www.openstreetmap.org/way/1059165166
+way/1059165167,未命名建筑 1059165167,9.0,类型默认估高，待核,283.6,,,25.0,2,https://www.openstreetmap.org/way/1059165167
+way/1059178271,临漪榭,9.0,类型默认估高，待核,193.7,,,,0,https://www.openstreetmap.org/way/1059178271
+way/1059201723,启程楼,6.6,地图层数 × 3.3 米估算,684.5,2.0,,14.2,6,https://www.openstreetmap.org/way/1059201723
+way/1059201724,修远楼,15.6,CNBH 2020 屋面中位估高,1094.7,,,15.6,9,https://zenodo.org/records/7923866
+way/1059201725,华韵楼,10.0,CNBH 2020 屋面中位估高,661.4,,,10.0,6,https://zenodo.org/records/7923866
+way/1059201726,联盛馆,10.6,CNBH 2020 屋面中位估高,701.6,,,10.6,9,https://zenodo.org/records/7923866
+way/1059201727,丁香书苑,6.6,地图层数 × 3.3 米估算,926.6,2.0,,14.0,11,https://www.openstreetmap.org/way/1059201727
+way/1059610163,蓝旗营11号楼,32.9,CNBH 2020 屋面中位估高,740.8,,,32.9,7,https://zenodo.org/records/7923866
+way/1059610164,蓝旗营6号楼,32.6,CNBH 2020 屋面中位估高,741.0,,,32.6,7,https://zenodo.org/records/7923866
+way/1059610165,蓝旗营7号楼,30.8,CNBH 2020 屋面中位估高,740.9,,,30.8,7,https://zenodo.org/records/7923866
+way/1059610166,蓝旗营9号楼,28.8,CNBH 2020 屋面中位估高,740.8,,,28.8,8,https://zenodo.org/records/7923866
+way/1059610167,未命名建筑 1059610167,28.6,CNBH 2020 屋面中位估高,230.9,,,28.6,3,https://zenodo.org/records/7923866
+way/1059610168,蓝旗营8号楼,29.8,CNBH 2020 屋面中位估高,740.8,,,29.8,7,https://zenodo.org/records/7923866
+way/1059610169,未命名建筑 1059610169,27.6,CNBH 2020 屋面中位估高,747.1,,,27.6,8,https://zenodo.org/records/7923866
+way/1059610170,未命名建筑 1059610170,26.7,CNBH 2020 屋面中位估高,1325.3,,,26.7,14,https://zenodo.org/records/7923866
+way/1059610172,未命名建筑 1059610172,9.0,类型默认估高，待核,246.5,,,,0,https://www.openstreetmap.org/way/1059610172
+way/1059885283,高1楼,32.9,CNBH 2020 屋面中位估高,434.8,,,32.9,5,https://zenodo.org/records/7923866
+way/1059885284,博雅楼,6.6,地图层数 × 3.3 米估算,365.6,2.0,,17.9,4,https://www.openstreetmap.org/way/1059885284
+way/1060190344,未命名建筑 1060190344,13.6,CNBH 2020 屋面中位估高,864.5,,,13.6,7,https://zenodo.org/records/7923866
+way/1060190345,未命名建筑 1060190345,13.8,CNBH 2020 屋面中位估高,2581.0,,,13.8,24,https://zenodo.org/records/7923866
+way/1060190346,未命名建筑 1060190346,15.8,CNBH 2020 屋面中位估高,684.9,,,15.8,6,https://zenodo.org/records/7923866
+way/1060190347,未命名建筑 1060190347,14.2,CNBH 2020 屋面中位估高,1408.2,,,14.2,15,https://zenodo.org/records/7923866
+way/1060190348,办公楼,6.6,地图层数 × 3.3 米估算,418.4,2.0,,15.1,4,https://www.openstreetmap.org/way/1060190348
+way/1060192245,能科楼D,19.5,CNBH 2020 屋面中位估高,388.6,,,19.5,4,https://zenodo.org/records/7923866
+way/1060943344,未命名建筑 1060943344,22.9,CNBH 2020 屋面中位估高,1533.2,,,22.9,12,https://zenodo.org/records/7923866
+way/1060943345,未命名建筑 1060943345,9.0,类型默认估高，待核,214.7,,,19.4,2,https://www.openstreetmap.org/way/1060943345
+way/1060943346,未命名建筑 1060943346,18.3,CNBH 2020 屋面中位估高,245.5,,,18.3,3,https://zenodo.org/records/7923866
+way/1060946454,未命名建筑 1060946454,9.0,类型默认估高，待核,142.5,,,,0,https://www.openstreetmap.org/way/1060946454
+way/1060946455,未命名建筑 1060946455,9.0,类型默认估高，待核,121.2,,,,0,https://www.openstreetmap.org/way/1060946455
+way/1060946456,未命名建筑 1060946456,9.0,类型默认估高，待核,198.6,,,15.6,2,https://www.openstreetmap.org/way/1060946456
+way/1060959370,报账大厅（大财务）,18.6,CNBH 2020 屋面中位估高,379.6,,,18.6,3,https://zenodo.org/records/7923866
+way/1061382587,福寿之园,15.1,CNBH 2020 屋面中位估高,487.7,,,15.1,5,https://zenodo.org/records/7923866
+way/1061664025,未命名建筑 1061664025,15.8,CNBH 2020 屋面中位估高,435.8,,,15.8,3,https://zenodo.org/records/7923866
+way/1065783252,洗车房,9.0,类型默认估高，待核,178.8,,,13.2,2,https://www.openstreetmap.org/way/1065783252
+way/1065783253,未命名建筑 1065783253,9.0,类型默认估高，待核,233.4,,,12.4,2,https://www.openstreetmap.org/way/1065783253
+way/1065783254,接待服务中心,14.1,CNBH 2020 屋面中位估高,467.4,,,14.1,4,https://zenodo.org/records/7923866
+way/1065783255,未命名建筑 1065783255,9.0,类型默认估高，待核,175.1,,,9.7,1,https://www.openstreetmap.org/way/1065783255
+way/1065783256,未命名建筑 1065783256,9.0,类型默认估高，待核,124.8,,,,0,https://www.openstreetmap.org/way/1065783256
+way/1065783257,未命名建筑 1065783257,10.8,CNBH 2020 屋面中位估高,755.2,,,10.8,10,https://zenodo.org/records/7923866
+way/1066880985,未命名建筑 1066880985,20.3,CNBH 2020 屋面中位估高,941.7,,,20.3,7,https://zenodo.org/records/7923866
+way/1067508253,旧经管报告厅,9.0,类型默认估高，待核,170.6,,,18.4,1,https://www.openstreetmap.org/way/1067508253
+way/1070554922,清华天文台,9.0,类型默认估高，待核,83.8,,,21.3,1,https://www.openstreetmap.org/way/1070554922
+way/1070554929,零零阁,9.0,类型默认估高，待核,85.4,,,,0,https://www.openstreetmap.org/way/1070554929
+way/1070554930,未命名建筑 1070554930,9.0,类型默认估高，待核,79.8,,,,0,https://www.openstreetmap.org/way/1070554930
+way/1070554931,未命名建筑 1070554931,23.5,CNBH 2020 屋面中位估高,402.7,,,23.5,5,https://zenodo.org/records/7923866
+way/1086339221,B座(图书馆楼/华茂楼),16.5,地图层数 × 3.3 米估算,1155.0,5.0,,15.8,11,https://www.openstreetmap.org/way/1086339221
+way/1112656615,未命名建筑 1112656615,26.2,CNBH 2020 屋面中位估高,400.7,,,26.2,4,https://zenodo.org/records/7923866
+way/1112656617,清华大学后勤保障基地骨干职工宿舍,10.64,CMAB 2023 匹配楼栋估高,686.5,,,17.0,7,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6201.json
+way/1113711563,建筑馆报告厅,28.56,CMAB 2023 匹配楼栋估高,759.1,,,25.0,9,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/1113711571,水力枢纽,9.0,类型默认估高，待核,115.8,,,13.4,1,https://www.openstreetmap.org/way/1113711571
+way/1113711577,未命名建筑 1113711577,24.1,CNBH 2020 屋面中位估高,228.8,,,24.1,3,https://zenodo.org/records/7923866
+way/1113711587,未命名建筑 1113711587,4.0,类型默认估高，待核,45.7,,,23.5,1,https://www.openstreetmap.org/way/1113711587
+way/1113711597,未命名建筑 1113711597,20.3,CNBH 2020 屋面中位估高,425.2,,,20.3,3,https://zenodo.org/records/7923866
+way/1113711599,未命名建筑 1113711599,9.0,类型默认估高，待核,115.6,,,19.2,1,https://www.openstreetmap.org/way/1113711599
+way/1115143047,未命名建筑 1115143047,15.3,CNBH 2020 屋面中位估高,489.6,,,15.3,6,https://zenodo.org/records/7923866
+way/1123293329,小桥修车店,4.0,类型默认估高，待核,48.5,,,,0,https://www.openstreetmap.org/way/1123293329
+way/1128051495,未命名建筑 1128051495,3.3,地图层数 × 3.3 米估算,166.4,1.0,,21.6,1,https://www.openstreetmap.org/way/1128051495
+way/1128051496,未命名建筑 1128051496,3.3,地图层数 × 3.3 米估算,166.3,1.0,,16.4,2,https://www.openstreetmap.org/way/1128051496
+way/1128216279,北体育馆,17.75,校方公布建筑高度,10321.0,,,13.2,51,https://www.tsinghua.org.cn/__local/4/7F/DB/08342DE525951C126CEC697A74B_E599FA3D_3C87CA.pdf
+way/1149696623,未命名建筑 1149696623,27.1,CNBH 2020 屋面中位估高,1304.6,,,27.1,10,https://zenodo.org/records/7923866
+way/1150459878,无障碍服务亭,4.0,类型默认估高，待核,58.7,,,,0,https://www.openstreetmap.org/way/1150459878
+way/1150459899,未命名建筑 1150459899,9.0,类型默认估高，待核,165.2,,,17.4,1,https://www.openstreetmap.org/way/1150459899
+way/1150459900,未命名建筑 1150459900,9.0,类型默认估高，待核,124.1,,,,0,https://www.openstreetmap.org/way/1150459900
+way/1150469990,未命名建筑 1150469990,7.93,CMAB 2023 匹配楼栋估高,259.1,,,27.8,4,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/1177716099,未命名建筑 1177716099,19.5,CNBH 2020 屋面中位估高,1372.6,,,19.5,17,https://zenodo.org/records/7923866
+way/1177716100,未命名建筑 1177716100,19.2,CNBH 2020 屋面中位估高,680.5,,,19.2,7,https://zenodo.org/records/7923866
+way/1177716101,未命名建筑 1177716101,22.2,CNBH 2020 屋面中位估高,332.2,,,22.2,5,https://zenodo.org/records/7923866
+way/1177716102,未命名建筑 1177716102,12.6,CNBH 2020 屋面中位估高,231.9,,,12.6,3,https://zenodo.org/records/7923866
+way/1177716103,未命名建筑 1177716103,17.0,CNBH 2020 屋面中位估高,257.0,,,17.0,3,https://zenodo.org/records/7923866
+way/1177716104,未命名建筑 1177716104,7.07,CMAB 2023 匹配楼栋估高,264.0,,,15.7,2,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/1177716105,未命名建筑 1177716105,9.0,类型默认估高，待核,203.9,,,16.0,1,https://www.openstreetmap.org/way/1177716105
+way/1177716106,未命名建筑 1177716106,6.63,CMAB 2023 匹配楼栋估高,157.9,,,17.8,2,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/1177716107,未命名建筑 1177716107,10.5,CNBH 2020 屋面中位估高,917.4,,,10.5,10,https://zenodo.org/records/7923866
+way/1177716108,未命名建筑 1177716108,17.0,CNBH 2020 屋面中位估高,851.5,,,17.0,10,https://zenodo.org/records/7923866
+way/1177717915,未命名建筑 1177717915,9.0,类型默认估高，待核,190.2,,,,0,https://www.openstreetmap.org/way/1177717915
+way/1178099039,新土木馆,18.2,CNBH 2020 屋面中位估高,5917.2,,,18.2,58,https://zenodo.org/records/7923866
+way/1178227002,未命名建筑 1178227002,9.0,类型默认估高，待核,179.0,,,,0,https://www.openstreetmap.org/way/1178227002
+way/1178227011,未命名建筑 1178227011,9.0,类型默认估高，待核,283.9,,,13.0,2,https://www.openstreetmap.org/way/1178227011
+way/1178530410,未命名建筑 1178530410,9.0,类型默认估高，待核,137.4,,,14.1,1,https://www.openstreetmap.org/way/1178530410
+way/1190946803,未命名建筑 1190946803,22.5,CNBH 2020 屋面中位估高,482.7,,,22.5,5,https://zenodo.org/records/7923866
+way/1196722208,未命名建筑 1196722208,9.0,类型默认估高，待核,231.8,,,16.9,2,https://www.openstreetmap.org/way/1196722208
+way/1202363493,未命名建筑 1202363493,16.9,CNBH 2020 屋面中位估高,189.6,,,16.9,3,https://zenodo.org/records/7923866
+way/1202363495,未命名建筑 1202363495,9.0,类型默认估高，待核,74.8,,,11.1,1,https://www.openstreetmap.org/way/1202363495
+way/1211983171,百川楼,20.7,CNBH 2020 屋面中位估高,1637.0,,,20.7,18,https://zenodo.org/records/7923866
+way/1316676220,未命名建筑 1316676220,11.9,CNBH 2020 屋面中位估高,2092.0,,,11.9,19,https://zenodo.org/records/7923866
+way/1316676221,未命名建筑 1316676221,14.01,CMAB 2023 匹配楼栋估高,545.7,,,10.0,5,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6202.json
+way/1316676222,未命名建筑 1316676222,9.7,CNBH 2020 屋面中位估高,965.8,,,9.7,9,https://zenodo.org/records/7923866
+way/1316676225,未命名建筑 1316676225,14.2,CNBH 2020 屋面中位估高,1269.3,,,14.2,14,https://zenodo.org/records/7923866
+way/1316676231,未命名建筑 1316676231,5.31,CMAB 2023 匹配楼栋估高,70.6,,,25.6,1,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6201.json
+way/1316676232,未命名建筑 1316676232,9.0,类型默认估高，待核,99.8,,,26.3,2,https://www.openstreetmap.org/way/1316676232
+way/1316676233,未命名建筑 1316676233,9.0,类型默认估高，待核,82.7,,,,0,https://www.openstreetmap.org/way/1316676233
+way/1316676234,未命名建筑 1316676234,17.38,CMAB 2023 匹配楼栋估高,700.5,,,26.3,8,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6201.json
+way/1316676239,未命名建筑 1316676239,31.4,CNBH 2020 屋面中位估高,359.2,,,31.4,5,https://zenodo.org/records/7923866
+way/1316676240,未命名建筑 1316676240,9.0,类型默认估高，待核,76.8,,,,0,https://www.openstreetmap.org/way/1316676240
+way/1316676244,未命名建筑 1316676244,4.0,类型默认估高，待核,61.5,,,28.1,1,https://www.openstreetmap.org/way/1316676244
+way/1316676253,未命名建筑 1316676253,29.7,CNBH 2020 屋面中位估高,253.2,,,29.7,3,https://zenodo.org/records/7923866
+way/1316676265,未命名建筑 1316676265,4.0,类型默认估高，待核,30.0,,,15.5,1,https://www.openstreetmap.org/way/1316676265
+way/1316676266,未命名建筑 1316676266,9.0,类型默认估高，待核,271.9,,,31.1,2,https://www.openstreetmap.org/way/1316676266
+way/1316677652,未命名建筑 1316677652,9.0,类型默认估高，待核,150.9,,,28.9,1,https://www.openstreetmap.org/way/1316677652
+way/1316908296,未命名建筑 1316908296,18.6,CMAB 2023 匹配楼栋估高,738.6,,,28.5,7,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13486/6201.json
+way/1316908297,未命名建筑 1316908297,9.0,类型默认估高，待核,93.4,,,28.0,1,https://www.openstreetmap.org/way/1316908297
+way/1316908298,未命名建筑 1316908298,4.0,类型默认估高，待核,57.1,,,,0,https://www.openstreetmap.org/way/1316908298
+way/1316913386,清华附中体育馆,9.39,CMAB 2023 匹配楼栋估高,3374.0,,,12.9,36,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/1316913387,未命名建筑 1316913387,15.5,CNBH 2020 屋面中位估高,1128.2,,,15.5,8,https://zenodo.org/records/7923866
+way/1316913393,未命名建筑 1316913393,9.9,CMAB 2023 匹配楼栋估高,508.2,,,13.2,4,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/1316913394,G座(行政楼/成志楼),16.1,CNBH 2020 屋面中位估高,245.5,,,16.1,3,https://zenodo.org/records/7923866
+way/1316913395,华韵楼（音乐楼）,13.3,CNBH 2020 屋面中位估高,578.6,,,13.3,3,https://zenodo.org/records/7923866
+way/1316917843,S座(新楼/华阳楼/实验楼-初中楼连廊),16.6,CNBH 2020 屋面中位估高,1030.1,,,16.6,12,https://zenodo.org/records/7923866
+way/1316917845,未命名建筑 1316917845,10.2,CMAB 2023 匹配楼栋估高,363.2,,,13.2,4,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/1316917846,未命名建筑 1316917846,13.1,CNBH 2020 屋面中位估高,290.4,,,13.1,4,https://zenodo.org/records/7923866
+way/1316917847,未命名建筑 1316917847,15.2,CNBH 2020 屋面中位估高,316.7,,,15.2,4,https://zenodo.org/records/7923866
+way/1316917848,未命名建筑 1316917848,13.7,CNBH 2020 屋面中位估高,256.6,,,13.7,3,https://zenodo.org/records/7923866
+way/1317315310,清华大学双清公寓南楼,17.2,CNBH 2020 屋面中位估高,3411.2,,,17.2,34,https://zenodo.org/records/7923866
+way/1337324769,新化学馆,13.2,地图层数 × 3.3 米估算,1477.4,4.0,,13.8,13,https://www.openstreetmap.org/way/1337324769
+way/1337326785,西北5,18.6,CNBH 2020 屋面中位估高,257.0,,,18.6,4,https://zenodo.org/records/7923866
+way/1337326786,西北11,9.0,类型默认估高，待核,282.9,,,18.2,1,https://www.openstreetmap.org/way/1337326786
+way/1337329588,动振小楼,15.2,CNBH 2020 屋面中位估高,729.6,,,15.2,6,https://zenodo.org/records/7923866
+way/1337334013,未命名建筑 1337334013,9.0,类型默认估高，待核,170.5,,,12.5,2,https://www.openstreetmap.org/way/1337334013
+way/1337334014,未命名建筑 1337334014,9.0,类型默认估高，待核,171.4,,,,0,https://www.openstreetmap.org/way/1337334014
+way/1337334015,未命名建筑 1337334015,9.0,类型默认估高，待核,136.6,,,13.7,1,https://www.openstreetmap.org/way/1337334015
+way/1337334016,未命名建筑 1337334016,11.8,CNBH 2020 屋面中位估高,432.6,,,11.8,5,https://zenodo.org/records/7923866
+way/1337334017,未命名建筑 1337334017,12.5,CNBH 2020 屋面中位估高,432.5,,,12.5,3,https://zenodo.org/records/7923866
+way/1337334018,未命名建筑 1337334018,12.0,CNBH 2020 屋面中位估高,432.6,,,12.0,4,https://zenodo.org/records/7923866
+way/1337334019,未命名建筑 1337334019,11.9,CNBH 2020 屋面中位估高,432.5,,,11.9,4,https://zenodo.org/records/7923866
+way/1337334020,未命名建筑 1337334020,12.2,CNBH 2020 屋面中位估高,432.5,,,12.2,4,https://zenodo.org/records/7923866
+way/1337334021,未命名建筑 1337334021,11.7,CNBH 2020 屋面中位估高,432.6,,,11.7,3,https://zenodo.org/records/7923866
+way/1337334022,未命名建筑 1337334022,11.5,CNBH 2020 屋面中位估高,432.5,,,11.5,5,https://zenodo.org/records/7923866
+way/1337334023,未命名建筑 1337334023,12.0,CNBH 2020 屋面中位估高,432.5,,,12.0,4,https://zenodo.org/records/7923866
+way/1337334024,未命名建筑 1337334024,9.0,类型默认估高，待核,432.5,,,10.6,2,https://www.openstreetmap.org/way/1337334024
+way/1337334025,未命名建筑 1337334025,10.7,CNBH 2020 屋面中位估高,432.6,,,10.7,5,https://zenodo.org/records/7923866
+way/1337334026,未命名建筑 1337334026,11.6,CNBH 2020 屋面中位估高,432.6,,,11.6,3,https://zenodo.org/records/7923866
+way/1340312394,1号楼（双清苑小区北侧底商）,29.6,CNBH 2020 屋面中位估高,3715.2,,,29.6,28,https://zenodo.org/records/7923866
+way/1340312396,2号楼,29.0,CNBH 2020 屋面中位估高,499.8,,,29.0,4,https://zenodo.org/records/7923866
+way/1340312397,4号楼,28.8,CNBH 2020 屋面中位估高,489.5,,,28.8,4,https://zenodo.org/records/7923866
+way/1340312398,5号楼,32.1,CNBH 2020 屋面中位估高,457.1,,,32.1,4,https://zenodo.org/records/7923866
+way/1340312399,6号楼,23.9,CNBH 2020 屋面中位估高,472.1,,,23.9,3,https://zenodo.org/records/7923866
+way/1341534349,未命名建筑 1341534349,9.6,CNBH 2020 屋面中位估高,3726.3,,,9.6,34,https://zenodo.org/records/7923866
+way/1341534350,未命名建筑 1341534350,10.1,CNBH 2020 屋面中位估高,4151.9,,,10.1,41,https://zenodo.org/records/7923866
+way/1341538877,未命名建筑 1341538877,4.0,类型默认估高，待核,46.3,,,,0,https://www.openstreetmap.org/way/1341538877
+way/1341538878,未命名建筑 1341538878,4.0,类型默认估高，待核,56.2,,,,0,https://www.openstreetmap.org/way/1341538878
+way/1341538879,未命名建筑 1341538879,6.6,地图层数 × 3.3 米估算,322.1,2.0,,18.1,1,https://www.openstreetmap.org/way/1341538879
+way/1341538889,鸣鼓亭,4.0,类型默认估高，待核,31.0,,,,0,https://www.openstreetmap.org/way/1341538889
+way/1341538892,未命名建筑 1341538892,4.0,类型默认估高，待核,57.8,,,9.4,1,https://www.openstreetmap.org/way/1341538892
+way/1344805316,金帆民乐队排练室,9.0,类型默认估高，待核,125.3,,,16.6,1,https://www.openstreetmap.org/way/1344805316
+way/1344805317,体育器材室,9.0,类型默认估高，待核,132.6,,,12.8,2,https://www.openstreetmap.org/way/1344805317
+way/1344805319,七叶树大道,9.0,类型默认估高，待核,118.2,,,,0,https://www.openstreetmap.org/way/1344805319
+way/1348018221,未命名建筑 1348018221,9.0,类型默认估高，待核,190.1,,,10.2,2,https://www.openstreetmap.org/way/1348018221
+way/1348018222,未命名建筑 1348018222,11.1,CNBH 2020 屋面中位估高,190.1,,,11.1,3,https://zenodo.org/records/7923866
+way/1348018223,未命名建筑 1348018223,9.0,类型默认估高，待核,190.1,,,9.8,2,https://www.openstreetmap.org/way/1348018223
+way/1348018224,未命名建筑 1348018224,9.0,类型默认估高，待核,190.1,,,15.2,2,https://www.openstreetmap.org/way/1348018224
+way/1348056238,中8楼,17.6,CNBH 2020 屋面中位估高,289.0,,,17.6,3,https://zenodo.org/records/7923866
+way/1349017263,未命名建筑 1349017263,9.0,类型默认估高，待核,71.3,,,,0,https://www.openstreetmap.org/way/1349017263
+way/1349546996,未命名建筑 1349546996,4.0,类型默认估高，待核,49.9,,,,0,https://www.openstreetmap.org/way/1349546996
+way/1349970447,未命名建筑 1349970447,10.2,CNBH 2020 屋面中位估高,311.5,,,10.2,3,https://zenodo.org/records/7923866
+way/1349970448,未命名建筑 1349970448,4.0,类型默认估高，待核,18.0,,,,0,https://www.openstreetmap.org/way/1349970448
+way/1349970449,未命名建筑 1349970449,4.0,类型默认估高，待核,17.6,,,,0,https://www.openstreetmap.org/way/1349970449
+way/1349970450,未命名建筑 1349970450,9.0,类型默认估高，待核,207.3,,,9.4,2,https://www.openstreetmap.org/way/1349970450
+way/1352093409,未命名建筑 1352093409,4.0,类型默认估高，待核,44.0,,,29.4,1,https://www.openstreetmap.org/way/1352093409
+way/1352093414,未命名建筑 1352093414,4.0,类型默认估高，待核,23.6,,,28.2,1,https://www.openstreetmap.org/way/1352093414
+way/1352733185,未命名建筑 1352733185,9.0,类型默认估高，待核,68.0,,,24.6,1,https://www.openstreetmap.org/way/1352733185
+way/1352733194,未命名建筑 1352733194,4.0,类型默认估高，待核,20.6,,,,0,https://www.openstreetmap.org/way/1352733194
+way/1352733197,未命名建筑 1352733197,4.0,类型默认估高，待核,38.5,,,,0,https://www.openstreetmap.org/way/1352733197
+way/1359847314,未命名建筑 1359847314,9.0,类型默认估高，待核,133.7,,,27.0,1,https://www.openstreetmap.org/way/1359847314
+way/1369111541,未命名建筑 1369111541,10.4,CNBH 2020 屋面中位估高,394.5,,,10.4,4,https://zenodo.org/records/7923866
+way/1369111543,西校门,4.0,类型默认估高，待核,45.1,,,,0,https://www.openstreetmap.org/way/1369111543
+way/1371214608,未命名建筑 1371214608,9.0,类型默认估高，待核,242.4,,,,0,https://www.openstreetmap.org/way/1371214608
+way/1371214609,未命名建筑 1371214609,9.0,类型默认估高，待核,242.3,,,,0,https://www.openstreetmap.org/way/1371214609
+way/1371214611,未命名建筑 1371214611,9.0,类型默认估高，待核,2933.3,,,,0,https://www.openstreetmap.org/way/1371214611
+way/1376099626,未命名建筑 1376099626,9.0,类型默认估高，待核,203.5,,,14.8,2,https://www.openstreetmap.org/way/1376099626
+way/1376099627,未命名建筑 1376099627,9.0,类型默认估高，待核,187.2,,,13.4,1,https://www.openstreetmap.org/way/1376099627
+way/1376099628,未命名建筑 1376099628,9.0,类型默认估高，待核,187.1,,,12.5,2,https://www.openstreetmap.org/way/1376099628
+way/1376099629,未命名建筑 1376099629,9.0,类型默认估高，待核,187.3,,,12.7,2,https://www.openstreetmap.org/way/1376099629
+way/1376099630,未命名建筑 1376099630,9.0,类型默认估高，待核,174.0,,,13.5,1,https://www.openstreetmap.org/way/1376099630
+way/1376099631,未命名建筑 1376099631,9.0,类型默认估高，待核,173.9,,,12.4,2,https://www.openstreetmap.org/way/1376099631
+way/1376099632,未命名建筑 1376099632,9.0,类型默认估高，待核,173.9,,,12.0,2,https://www.openstreetmap.org/way/1376099632
+way/1376099633,未命名建筑 1376099633,9.0,类型默认估高，待核,173.9,,,12.1,2,https://www.openstreetmap.org/way/1376099633
+way/1377419078,未命名建筑 1377419078,18.6,CNBH 2020 屋面中位估高,324.8,,,18.6,3,https://zenodo.org/records/7923866
+way/1377419079,未命名建筑 1377419079,9.0,类型默认估高，待核,128.8,,,17.9,1,https://www.openstreetmap.org/way/1377419079
+way/1377419080,未命名建筑 1377419080,9.0,类型默认估高，待核,128.8,,,17.5,1,https://www.openstreetmap.org/way/1377419080
+way/1377419081,未命名建筑 1377419081,9.0,类型默认估高，待核,128.8,,,,0,https://www.openstreetmap.org/way/1377419081
+way/1377419082,未命名建筑 1377419082,9.0,类型默认估高，待核,128.8,,,,0,https://www.openstreetmap.org/way/1377419082
+way/1377419083,未命名建筑 1377419083,9.0,类型默认估高，待核,128.7,,,15.6,1,https://www.openstreetmap.org/way/1377419083
+way/1377419084,未命名建筑 1377419084,9.0,类型默认估高，待核,128.8,,,16.8,2,https://www.openstreetmap.org/way/1377419084
+way/1377419085,未命名建筑 1377419085,9.0,类型默认估高，待核,128.8,,,,0,https://www.openstreetmap.org/way/1377419085
+way/1377419086,未命名建筑 1377419086,9.0,类型默认估高，待核,128.8,,,,0,https://www.openstreetmap.org/way/1377419086
+way/1377419087,未命名建筑 1377419087,17.4,CNBH 2020 屋面中位估高,419.6,,,17.4,3,https://zenodo.org/records/7923866
+way/1377419088,未命名建筑 1377419088,18.7,CNBH 2020 屋面中位估高,419.6,,,18.7,6,https://zenodo.org/records/7923866
+way/1377419089,未命名建筑 1377419089,19.5,CNBH 2020 屋面中位估高,324.9,,,19.5,3,https://zenodo.org/records/7923866
+way/1377419090,未命名建筑 1377419090,9.62,CMAB 2023 匹配楼栋估高,289.0,,,18.1,4,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/1377419091,未命名建筑 1377419091,20.4,CNBH 2020 屋面中位估高,648.1,,,20.4,6,https://zenodo.org/records/7923866
+way/1377419092,未命名建筑 1377419092,9.0,类型默认估高，待核,119.2,,,21.6,1,https://www.openstreetmap.org/way/1377419092
+way/1377421106,未命名建筑 1377421106,4.2,单层平房类型估高，待核,228.9,,,9.4,3,https://www.openstreetmap.org/way/1377421106
+way/1377421107,未命名建筑 1377421107,4.2,单层平房类型估高，待核,228.9,,,9.7,2,https://www.openstreetmap.org/way/1377421107
+way/1377421108,未命名建筑 1377421108,4.2,单层平房类型估高，待核,228.8,,,,0,https://www.openstreetmap.org/way/1377421108
+way/1377421109,未命名建筑 1377421109,4.2,单层平房类型估高，待核,229.0,,,12.9,3,https://www.openstreetmap.org/way/1377421109
+way/1377421110,未命名建筑 1377421110,4.2,单层平房类型估高，待核,228.9,,,13.4,4,https://www.openstreetmap.org/way/1377421110
+way/1377421111,未命名建筑 1377421111,4.2,单层平房类型估高，待核,228.9,,,8.8,1,https://www.openstreetmap.org/way/1377421111
+way/1377421112,未命名建筑 1377421112,4.2,单层平房类型估高，待核,229.0,,,9.4,2,https://www.openstreetmap.org/way/1377421112
+way/1377421113,未命名建筑 1377421113,4.2,单层平房类型估高，待核,228.9,,,8.8,4,https://www.openstreetmap.org/way/1377421113
+way/1377421114,未命名建筑 1377421114,4.2,单层平房类型估高，待核,228.9,,,9.5,1,https://www.openstreetmap.org/way/1377421114
+way/1377421115,未命名建筑 1377421115,4.2,单层平房类型估高，待核,159.8,,,13.9,3,https://www.openstreetmap.org/way/1377421115
+way/1377421116,未命名建筑 1377421116,4.2,单层平房类型估高，待核,158.4,,,,0,https://www.openstreetmap.org/way/1377421116
+way/1377421117,未命名建筑 1377421117,4.2,单层平房类型估高，待核,158.5,,,13.4,1,https://www.openstreetmap.org/way/1377421117
+way/1377421118,未命名建筑 1377421118,4.2,单层平房类型估高，待核,158.4,,,14.7,2,https://www.openstreetmap.org/way/1377421118
+way/1377421119,未命名建筑 1377421119,4.2,单层平房类型估高，待核,158.4,,,12.5,1,https://www.openstreetmap.org/way/1377421119
+way/1377421120,未命名建筑 1377421120,4.2,单层平房类型估高，待核,158.3,,,,0,https://www.openstreetmap.org/way/1377421120
+way/1377421121,未命名建筑 1377421121,4.2,单层平房类型估高，待核,158.2,,,16.4,2,https://www.openstreetmap.org/way/1377421121
+way/1377421122,未命名建筑 1377421122,4.2,单层平房类型估高，待核,189.3,,,9.3,1,https://www.openstreetmap.org/way/1377421122
+way/1377421123,未命名建筑 1377421123,4.2,单层平房类型估高，待核,189.2,,,,0,https://www.openstreetmap.org/way/1377421123
+way/1377421124,未命名建筑 1377421124,4.2,单层平房类型估高，待核,287.9,,,17.7,4,https://www.openstreetmap.org/way/1377421124
+way/1377421125,未命名建筑 1377421125,4.2,单层平房类型估高，待核,183.4,,,,0,https://www.openstreetmap.org/way/1377421125
+way/1377421126,未命名建筑 1377421126,4.2,单层平房类型估高，待核,145.1,,,9.1,3,https://www.openstreetmap.org/way/1377421126
+way/1377421127,未命名建筑 1377421127,4.2,单层平房类型估高，待核,145.2,,,9.0,3,https://www.openstreetmap.org/way/1377421127
+way/1377421128,未命名建筑 1377421128,4.2,单层平房类型估高，待核,145.0,,,10.0,1,https://www.openstreetmap.org/way/1377421128
+way/1377421129,未命名建筑 1377421129,4.2,单层平房类型估高，待核,145.0,,,,0,https://www.openstreetmap.org/way/1377421129
+way/1377421131,未命名建筑 1377421131,4.2,单层平房类型估高，待核,162.4,,,10.6,2,https://www.openstreetmap.org/way/1377421131
+way/1377421132,未命名建筑 1377421132,4.2,单层平房类型估高，待核,162.3,,,11.8,2,https://www.openstreetmap.org/way/1377421132
+way/1377421133,未命名建筑 1377421133,9.0,类型默认估高，待核,190.1,,,13.5,2,https://www.openstreetmap.org/way/1377421133
+way/1377421134,未命名建筑 1377421134,4.2,单层平房类型估高，待核,208.5,,,13.6,1,https://www.openstreetmap.org/way/1377421134
+way/1377421135,未命名建筑 1377421135,4.2,单层平房类型估高，待核,183.6,,,,0,https://www.openstreetmap.org/way/1377421135
+way/1377421136,未命名建筑 1377421136,4.2,单层平房类型估高，待核,183.4,,,17.9,3,https://www.openstreetmap.org/way/1377421136
+way/1377421137,未命名建筑 1377421137,4.2,单层平房类型估高，待核,183.6,,,16.8,3,https://www.openstreetmap.org/way/1377421137
+way/1377421138,未命名建筑 1377421138,4.2,单层平房类型估高，待核,144.0,,,14.7,1,https://www.openstreetmap.org/way/1377421138
+way/1377426184,未命名建筑 1377426184,9.0,类型默认估高，待核,107.4,,,16.3,1,https://www.openstreetmap.org/way/1377426184
+way/1377427393,未命名建筑 1377427393,16.4,CNBH 2020 屋面中位估高,192.7,,,16.4,3,https://zenodo.org/records/7923866
+way/1377427394,未命名建筑 1377427394,17.1,CNBH 2020 屋面中位估高,216.2,,,17.1,3,https://zenodo.org/records/7923866
+way/1377427395,未命名建筑 1377427395,9.0,类型默认估高，待核,216.1,,,15.6,2,https://www.openstreetmap.org/way/1377427395
+way/1377428496,未命名建筑 1377428496,15.7,CNBH 2020 屋面中位估高,4382.4,,,15.7,32,https://zenodo.org/records/7923866
+way/1378009799,未命名建筑 1378009799,9.0,类型默认估高，待核,328.3,,,22.5,2,https://www.openstreetmap.org/way/1378009799
+way/1378009800,未命名建筑 1378009800,8.23,CMAB 2023 匹配楼栋估高,447.2,,,15.7,4,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/1378009801,未命名建筑 1378009801,9.0,类型默认估高，待核,233.5,,,14.6,2,https://www.openstreetmap.org/way/1378009801
+way/1378009802,未命名建筑 1378009802,14.4,CNBH 2020 屋面中位估高,233.4,,,14.4,3,https://zenodo.org/records/7923866
+way/1378009803,未命名建筑 1378009803,9.0,类型默认估高，待核,233.3,,,13.9,1,https://www.openstreetmap.org/way/1378009803
+way/1378009804,未命名建筑 1378009804,12.4,CNBH 2020 屋面中位估高,233.3,,,12.4,3,https://zenodo.org/records/7923866
+way/1378009805,未命名建筑 1378009805,13.8,CNBH 2020 屋面中位估高,233.4,,,13.8,3,https://zenodo.org/records/7923866
+way/1378009806,未命名建筑 1378009806,9.0,类型默认估高，待核,233.3,,,,0,https://www.openstreetmap.org/way/1378009806
+way/1378009807,未命名建筑 1378009807,9.0,类型默认估高，待核,181.6,,,15.9,2,https://www.openstreetmap.org/way/1378009807
+way/1378009808,未命名建筑 1378009808,9.0,类型默认估高，待核,173.0,,,16.2,1,https://www.openstreetmap.org/way/1378009808
+way/1378009809,未命名建筑 1378009809,9.1,CMAB 2023 匹配楼栋估高,207.8,,,15.7,2,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/1378009810,未命名建筑 1378009810,9.0,类型默认估高，待核,176.2,,,,0,https://www.openstreetmap.org/way/1378009810
+way/1378009811,未命名建筑 1378009811,15.3,CNBH 2020 屋面中位估高,233.3,,,15.3,3,https://zenodo.org/records/7923866
+way/1378009812,未命名建筑 1378009812,9.0,类型默认估高，待核,176.2,,,,0,https://www.openstreetmap.org/way/1378009812
+way/1378009813,未命名建筑 1378009813,7.68,CMAB 2023 匹配楼栋估高,424.4,,,12.8,6,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+way/1378009814,未命名建筑 1378009814,14.1,CNBH 2020 屋面中位估高,329.4,,,14.1,4,https://zenodo.org/records/7923866
+way/1378009815,未命名建筑 1378009815,17.9,CNBH 2020 屋面中位估高,316.4,,,17.9,3,https://zenodo.org/records/7923866
+way/1378009823,未命名建筑 1378009823,17.5,CNBH 2020 屋面中位估高,394.6,,,17.5,3,https://zenodo.org/records/7923866
+way/1378009824,未命名建筑 1378009824,9.0,类型默认估高，待核,129.7,,,14.0,1,https://www.openstreetmap.org/way/1378009824
+way/1378009826,未命名建筑 1378009826,12.4,CNBH 2020 屋面中位估高,163.4,,,12.4,3,https://zenodo.org/records/7923866
+way/1378009827,未命名建筑 1378009827,9.0,类型默认估高，待核,163.6,,,13.1,2,https://www.openstreetmap.org/way/1378009827
+way/1378009828,未命名建筑 1378009828,9.0,类型默认估高，待核,163.6,,,13.7,1,https://www.openstreetmap.org/way/1378009828
+way/1378009829,未命名建筑 1378009829,9.0,类型默认估高，待核,163.5,,,,0,https://www.openstreetmap.org/way/1378009829
+way/1378009830,未命名建筑 1378009830,9.0,类型默认估高，待核,217.9,,,14.0,1,https://www.openstreetmap.org/way/1378009830
+way/1379298789,未命名建筑 1379298789,4.2,单层平房类型估高，待核,153.0,,,22.2,2,https://www.openstreetmap.org/way/1379298789
+way/1379298790,未命名建筑 1379298790,4.2,单层平房类型估高，待核,162.4,,,,0,https://www.openstreetmap.org/way/1379298790
+way/1379298791,未命名建筑 1379298791,4.2,单层平房类型估高，待核,274.4,,,25.0,3,https://www.openstreetmap.org/way/1379298791
+way/1379298792,未命名建筑 1379298792,4.2,单层平房类型估高，待核,175.0,,,21.3,3,https://www.openstreetmap.org/way/1379298792
+way/1379298793,未命名建筑 1379298793,4.2,单层平房类型估高，待核,162.4,,,23.7,2,https://www.openstreetmap.org/way/1379298793
+way/1379298794,未命名建筑 1379298794,4.2,单层平房类型估高，待核,307.0,,,20.3,3,https://www.openstreetmap.org/way/1379298794
+way/1379298796,未命名建筑 1379298796,4.2,单层平房类型估高，待核,42.9,,,,0,https://www.openstreetmap.org/way/1379298796
+way/1379298797,未命名建筑 1379298797,4.2,单层平房类型估高，待核,86.7,,,,0,https://www.openstreetmap.org/way/1379298797
+way/1379298798,未命名建筑 1379298798,4.2,单层平房类型估高，待核,263.1,,,18.4,3,https://www.openstreetmap.org/way/1379298798
+way/1379298799,未命名建筑 1379298799,4.2,单层平房类型估高，待核,132.4,,,22.3,1,https://www.openstreetmap.org/way/1379298799
+way/1379298800,未命名建筑 1379298800,4.2,单层平房类型估高，待核,341.9,,,19.3,4,https://www.openstreetmap.org/way/1379298800
+way/1379298802,未命名建筑 1379298802,4.2,单层平房类型估高，待核,534.2,,,11.8,5,https://www.openstreetmap.org/way/1379298802
+way/1472764075,未命名建筑 1472764075,20.2,CNBH 2020 屋面中位估高,654.4,,,20.2,5,https://zenodo.org/records/7923866
+way/1478832598,自强科技楼2号楼,20.8,CNBH 2020 屋面中位估高,1639.9,,,20.8,16,https://zenodo.org/records/7923866
+way/1478832599,吕大龙楼,23.2,CNBH 2020 屋面中位估高,1559.6,,,23.2,17,https://zenodo.org/records/7923866
+way/1478832600,自强科技楼3号楼,21.6,CNBH 2020 屋面中位估高,1505.4,,,21.6,17,https://zenodo.org/records/7923866
+way/1478832601,自强科技楼5号楼,21.1,CNBH 2020 屋面中位估高,2138.9,,,21.1,22,https://zenodo.org/records/7923866
+way/1522361249,未命名建筑 1522361249,9.0,类型默认估高，待核,197.5,,,23.2,2,https://www.openstreetmap.org/way/1522361249
+way/1522361254,未命名建筑 1522361254,9.0,类型默认估高，待核,164.3,,,24.7,2,https://www.openstreetmap.org/way/1522361254
+way/1524720746,未命名建筑 1524720746,9.0,类型默认估高，待核,172.8,,,15.0,2,https://www.openstreetmap.org/way/1524720746
+way/1524720747,未命名建筑 1524720747,9.0,类型默认估高，待核,172.7,,,15.3,2,https://www.openstreetmap.org/way/1524720747
+way/1524720748,未命名建筑 1524720748,9.0,类型默认估高，待核,172.9,,,,0,https://www.openstreetmap.org/way/1524720748
+way/1524720749,未命名建筑 1524720749,9.0,类型默认估高，待核,172.8,,,,0,https://www.openstreetmap.org/way/1524720749
+way/1524720750,未命名建筑 1524720750,9.0,类型默认估高，待核,172.8,,,11.2,2,https://www.openstreetmap.org/way/1524720750
+way/1524720751,未命名建筑 1524720751,9.0,类型默认估高，待核,172.8,,,11.6,2,https://www.openstreetmap.org/way/1524720751
+way/1524720752,未命名建筑 1524720752,9.0,类型默认估高，待核,172.8,,,12.5,2,https://www.openstreetmap.org/way/1524720752
+way/1524720753,未命名建筑 1524720753,13.0,CNBH 2020 屋面中位估高,172.9,,,13.0,3,https://zenodo.org/records/7923866
+way/1524720754,未命名建筑 1524720754,9.0,类型默认估高，待核,105.0,,,10.0,1,https://www.openstreetmap.org/way/1524720754
+way/1524720755,未命名建筑 1524720755,9.0,类型默认估高，待核,105.0,,,9.8,1,https://www.openstreetmap.org/way/1524720755
+way/1524720756,未命名建筑 1524720756,9.0,类型默认估高，待核,105.1,,,10.3,2,https://www.openstreetmap.org/way/1524720756
+way/1524720757,未命名建筑 1524720757,9.0,类型默认估高，待核,105.1,,,10.6,1,https://www.openstreetmap.org/way/1524720757
+way/1524720758,未命名建筑 1524720758,9.0,类型默认估高，待核,105.0,,,,0,https://www.openstreetmap.org/way/1524720758
+way/1524720759,未命名建筑 1524720759,9.0,类型默认估高，待核,105.0,,,13.1,1,https://www.openstreetmap.org/way/1524720759
+way/1524720760,未命名建筑 1524720760,4.0,类型默认估高，待核,52.7,,,10.6,1,https://www.openstreetmap.org/way/1524720760
+way/1524720761,未命名建筑 1524720761,9.0,类型默认估高，待核,183.8,,,12.3,1,https://www.openstreetmap.org/way/1524720761
+way/1524720762,未命名建筑 1524720762,9.0,类型默认估高，待核,105.1,,,10.2,2,https://www.openstreetmap.org/way/1524720762
+way/1524720763,未命名建筑 1524720763,9.0,类型默认估高，待核,179.8,,,10.8,1,https://www.openstreetmap.org/way/1524720763
+way/1524720764,未命名建筑 1524720764,9.0,类型默认估高，待核,116.8,,,,0,https://www.openstreetmap.org/way/1524720764
+way/1524720765,未命名建筑 1524720765,9.0,类型默认估高，待核,106.8,,,,0,https://www.openstreetmap.org/way/1524720765
+way/1524720766,未命名建筑 1524720766,9.0,类型默认估高，待核,136.2,,,12.7,2,https://www.openstreetmap.org/way/1524720766
+way/1524720767,未命名建筑 1524720767,9.0,类型默认估高，待核,106.7,,,,0,https://www.openstreetmap.org/way/1524720767
+way/1524720768,未命名建筑 1524720768,9.0,类型默认估高，待核,106.7,,,9.9,1,https://www.openstreetmap.org/way/1524720768
+way/1524720769,未命名建筑 1524720769,9.0,类型默认估高，待核,136.2,,,10.7,1,https://www.openstreetmap.org/way/1524720769
+way/1524720770,未命名建筑 1524720770,9.0,类型默认估高，待核,106.7,,,,0,https://www.openstreetmap.org/way/1524720770
+way/1524720771,未命名建筑 1524720771,9.0,类型默认估高，待核,136.2,,,11.9,1,https://www.openstreetmap.org/way/1524720771
+way/1524720772,未命名建筑 1524720772,9.0,类型默认估高，待核,136.2,,,11.6,1,https://www.openstreetmap.org/way/1524720772
+way/1524720773,未命名建筑 1524720773,9.0,类型默认估高，待核,152.5,,,,0,https://www.openstreetmap.org/way/1524720773
+way/1526557805,未命名建筑 1526557805,9.0,类型默认估高，待核,81.9,,,,0,https://www.openstreetmap.org/way/1526557805
+way/1526557810,未命名建筑 1526557810,14.1,CNBH 2020 屋面中位估高,317.7,,,14.1,4,https://zenodo.org/records/7923866
+way/1526559604,未命名建筑 1526559604,22.6,CNBH 2020 屋面中位估高,518.9,,,22.6,4,https://zenodo.org/records/7923866
+way/1526559605,未命名建筑 1526559605,14.5,CNBH 2020 屋面中位估高,370.9,,,14.5,3,https://zenodo.org/records/7923866
+way/1526559606,未命名建筑 1526559606,9.0,类型默认估高，待核,111.9,,,14.6,2,https://www.openstreetmap.org/way/1526559606
+way/1526559607,未命名建筑 1526559607,13.9,CNBH 2020 屋面中位估高,294.8,,,13.9,3,https://zenodo.org/records/7923866
+way/1526559608,未命名建筑 1526559608,9.0,类型默认估高，待核,120.0,,,12.7,1,https://www.openstreetmap.org/way/1526559608
+way/1527971829,未命名建筑 1527971829,21.3,CNBH 2020 屋面中位估高,205.9,,,21.3,3,https://zenodo.org/records/7923866
+way/1527971830,未命名建筑 1527971830,19.6,CNBH 2020 屋面中位估高,212.5,,,19.6,4,https://zenodo.org/records/7923866
+way/1527971831,未命名建筑 1527971831,20.8,CNBH 2020 屋面中位估高,285.7,,,20.8,3,https://zenodo.org/records/7923866
+way/1527971832,未命名建筑 1527971832,20.5,CNBH 2020 屋面中位估高,237.4,,,20.5,3,https://zenodo.org/records/7923866
+way/1527971833,未命名建筑 1527971833,18.3,CNBH 2020 屋面中位估高,271.7,,,18.3,3,https://zenodo.org/records/7923866
+way/1527971834,未命名建筑 1527971834,9.0,类型默认估高，待核,224.9,,,,0,https://www.openstreetmap.org/way/1527971834
+way/1527971835,未命名建筑 1527971835,9.0,类型默认估高，待核,151.9,,,,0,https://www.openstreetmap.org/way/1527971835
+way/1527971836,未命名建筑 1527971836,9.0,类型默认估高，待核,137.9,,,17.6,2,https://www.openstreetmap.org/way/1527971836
+way/1527971837,未命名建筑 1527971837,9.0,类型默认估高，待核,146.5,,,18.7,2,https://www.openstreetmap.org/way/1527971837
+way/1527971838,未命名建筑 1527971838,9.0,类型默认估高，待核,203.7,,,18.5,1,https://www.openstreetmap.org/way/1527971838
+way/1527971839,未命名建筑 1527971839,9.0,类型默认估高，待核,194.1,,,,0,https://www.openstreetmap.org/way/1527971839
+way/1527971841,未命名建筑 1527971841,19.6,CNBH 2020 屋面中位估高,279.6,,,19.6,4,https://zenodo.org/records/7923866
+way/1527971842,未命名建筑 1527971842,9.0,类型默认估高，待核,220.9,,,,0,https://www.openstreetmap.org/way/1527971842
+way/1557580910,院前急救工作站,15.5,CNBH 2020 屋面中位估高,504.2,,,15.5,5,https://zenodo.org/records/7923866
+cmab/328631,未命名建筑 328631,6.95,CMAB 2023 补充轮廓与估高,93.6,,,18.1,1,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json
+cmab/372718,未命名建筑 372718,16.05,CMAB 2023 补充轮廓与估高,180.0,,,31.1,2,https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6203.json

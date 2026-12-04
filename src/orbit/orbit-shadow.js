@@ -1,0 +1,327 @@
+import {bounds as cityBounds} from '../../art/environment/city-extent.json';
+import * as T from 'three';
+
+// Reference textures and colour maps are in display RGB, as are the campus face swatches.
+export const environmentUniforms={
+  envSun:{value:new T.Vector3(0,1,0)},envBeam:{value:new T.Vector3(1,1,1)},envSky:{value:new T.Vector3(.7,.7,.7)},
+  envGround:{value:new T.Vector3(.45,.43,.38)},
+  envShadow:{value:null},envShadowMatrix:{value:new T.Matrix4()},envMapSize:{value:2048},
+  envCityMap:{value:null},envLampMap:{value:null},envLampBounds:{value:new T.Vector4(-1704,-3168,5124,4512)},
+  envWind:{value:new T.Vector3(.86,.51,2.5)},envIce:{value:0},envWeather:{value:new T.Vector4()},envPhenology:{value:new T.Vector4(1,0,0,0)},envDark:{value:0},
+  envHaze:{value:new T.Vector3()},envFocus:{value:new T.Vector3()},envEye:{value:new T.Vector3(0,0,1)},
+  envSpan:{value:320},envShadowOn:{value:0},envPhysical:{value:1},
+  // World size of one shadow-map texel (orbit-environment.js), for the normal offset.
+  envShadowTexel:{value:1},
+  // Device tier (0 low, 1 medium, 2 high) and the cached top-down height map for ambient occlusion.
+  envTier:{value:2},envAO:{value:0},envTop:{value:null},envTopMatrix:{value:new T.Matrix4()},envTopInfo:{value:new T.Vector4(640,200,0,0)}
+};
+
+// Sunlight and skylight in display RGB for a solar altitude (degrees) and sky state.
+// Beam colour follows a Rayleigh + Mie transmittance ratio against a 60° reference sun
+// (Kasten–Young air mass), so dawn and winter noons warm up smoothly; the reference noon
+// values match the calibrated campus swatches. Turbidity rises in Beijing summers.
+const RAYLEIGH=[.085,.16,.33], MIE=[.05,.06,.07];
+function transmittance(alt,turbidity){
+  const a=Math.max(alt,-3), m=1/(Math.sin(a*Math.PI/180)+.15*Math.pow(a+3.885,-1.253));
+  return RAYLEIGH.map((r,i)=>Math.exp(-(r+MIE[i]*(1+4*turbidity))*m));
+}
+export function daylightColours({alt,cloud,rain,snow,haze,day,twilight,daylight}){
+  const bell=(centre,width)=>Math.exp(-(((day-centre)/width)**2));
+  const summer=bell(205,60), winter=bell(15,50)+bell(365,50);
+  const turbidity=.08+.10*summer-.03*winter+.6*haze+.15*rain;
+  const noon=transmittance(60,turbidity), now=transmittance(alt,turbidity);
+  const ratio=now.map((t,i)=>t/noon[i]);
+  const rise=Math.min(1,Math.max(0,(alt+.25)/4.25)), direct=rise*rise*(3-2*rise);
+  // A clear Beijing sky delivers roughly a quarter of the sun's irradiance on a horizontal
+  // surface, so shade reads clearly darker than sunlit faces; overcast restores a bright,
+  // even skylight. Sunlit horizontal surfaces keep the calibrated swatch brightness.
+  const beamBase=[.92+.06*daylight,.89+.06*daylight,.84+.06*daylight];
+  const beam=beamBase.map((b,i)=>b*ratio[i]**.6*direct*(1-cloud*.94));
+  const diffuse=cloud*twilight*(.30+.08*daylight-.07*rain+.06*snow);
+  const open=(.72-.14*daylight*(1-cloud))*(1-cloud)+cloud;
+  let sky=[(.46+.23*twilight+.17*daylight)*open+diffuse,(.55+.14*twilight+.205*daylight)*open+diffuse*.97,(.69+.25*daylight)*open+diffuse*.90];
+  const luma=sky[0]*.3+sky[1]*.59+sky[2]*.11, milk=Math.min(1,turbidity*.9+haze*.6);
+  sky=sky.map((c,i)=>c*(1-milk)+luma*[1.03,1.,.96][i]*milk);
+  // Ground bounce: sunlit paving and lawns scatter warm light back onto walls.
+  const ground=sky.map((c,i)=>c*[.70,.66,.56][i]+beam[i]*.16*[1,.96,.88][i]);
+  return {beam,sky,ground};
+}
+
+// Cached orthographic height map looking straight down. Surfaces compare their height with
+// nearby columns to approximate sky occlusion — eaves, courtyards and tree shade — without a
+// screen-space pass. Rendered only on high tier and only when the sun shadow re-renders.
+export function createHeightOcclusion(renderer,uniforms,depthMaterial){
+  let target=null,size=0;
+  const camera=new T.OrthographicCamera();camera.layers.set(2);
+  const white=new T.Color(0xffffff);
+  return {
+    render(scene,corners,mapSize){
+      if(size!==mapSize){target?.dispose();target=new T.WebGLRenderTarget(mapSize,mapSize,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false});size=mapSize;}
+      const box=new T.Box3().setFromPoints(corners);
+      const centre=box.getCenter(new T.Vector3());
+      camera.position.set(centre.x,box.max.y+10,centre.z);camera.up.set(0,0,-1);camera.lookAt(centre.x,box.min.y,centre.z);camera.updateMatrixWorld();
+      const span=Math.max(box.max.x-box.min.x,box.max.z-box.min.z);
+      Object.assign(camera,{left:-span/2,right:span/2,top:span/2,bottom:-span/2,near:1,far:box.max.y-box.min.y+20});
+      camera.updateProjectionMatrix();
+      uniforms.envTopMatrix.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      uniforms.envTopInfo.value.set(span,camera.far-camera.near,0,0);
+      const bg=scene.background,override=scene.overrideMaterial,previous=renderer.getRenderTarget();
+      scene.background=white;scene.overrideMaterial=depthMaterial;
+      renderer.setRenderTarget(target);renderer.render(scene,camera);
+      renderer.setRenderTarget(previous);scene.overrideMaterial=override;scene.background=bg;
+      uniforms.envTop.value=target.texture;
+    },
+    dispose(){target?.dispose();uniforms.envTop.value=null;}
+  };
+}
+
+export const shadowGLSL=`
+#include <packing>
+uniform sampler2D envShadow,envLampMap,envCityMap,envTop;
+vec3 citySample(vec3 p){return texture2D(envCityMap,(p.xz-vec2(${cityBounds[0]}.0,${cityBounds[1]}.0))/vec2(${cityBounds[2]-cityBounds[0]}.0,${cityBounds[3]-cityBounds[1]}.0)).rgb;}
+uniform float envSpan;
+// Neutral pale grey: the city around the campuses is concrete and asphalt, not sand.
+vec3 cityInk(vec3 c,bool roads){return vec3(.90,.90,.885)-vec3(.48,.455,.396)*(roads?c.r:0.)*(.50+.50*c.g)*(1.-.25*smoothstep(550.,2200.,envSpan));}
+// Inside the campus the city map's open ground is paving, not the cream city plane: road ink
+// over a warm granite grey (lit ≈ #A29E96; photographed paving #9C9A94, dry asphalt #8E8B84).
+// The granite tone belongs to close views: from ~250 m extent out to the overview the campus
+// returns to the map's light ground (groundNear() → 0), so it never reads darker than the city.
+float groundNear(){return 1.-smoothstep(250.,700.,envSpan);}
+vec3 campusInk(vec3 c,bool roads){
+  return mix(cityInk(c,roads),mix(vec3(.475,.47,.455),vec3(.40,.41,.39),roads?c.r*(.50+.50*c.g):0.),groundNear());
+}
+uniform mat4 envShadowMatrix,envTopMatrix;
+uniform vec4 envWeather,envPhenology,envLampBounds,envTopInfo;
+uniform vec3 envSun,envBeam,envSky,envGround,envHaze,envFocus,envEye;
+uniform float envDark,envShadowOn,envMapSize,envPhysical,envTier,envAO;
+float lampPool(vec3 p){
+  vec2 uv=(p.xz-envLampBounds.xy)/envLampBounds.zw;
+  if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return 0.;
+  return texture2D(envLampMap,uv).r;
+}
+float screenHash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float shadowTaps(vec3 p,bool soft){
+  if(envShadowOn<.5)return 1.;
+  vec4 q=envShadowMatrix*vec4(p+vec3(0.,.22,0.),1.);
+  vec3 uv=q.xyz*.5+.5;
+  if(any(lessThan(uv,vec3(0.)))||any(greaterThan(uv,vec3(1.))))return 1.;
+  float occlusion=0.;
+  if(!soft || envTier<1.5){
+    for(int i=0;i<4;i++){
+      vec2 d=(vec2(float(i%2),float(i/2))-.5)*1.7/envMapSize;
+      occlusion+=step(unpackRGBAToDepth(texture2D(envShadow,uv.xy+d))+.00015,uv.z)*.25;
+    }
+  }else{
+    // Fixed Poisson taps: a per-pixel rotation would turn the penumbra into speckle on a
+    // still map, whereas eight graded steps read as a soft edge. The four outer taps go
+    // first; fully lit or fully shaded pixels (most of the screen) stop there.
+    const vec2 taps[8]=vec2[8](vec2(-.72,-.21),vec2(.49,-.65),vec2(.10,.82),vec2(.86,.23),vec2(-.33,.42),vec2(-.86,.33),vec2(.26,-.17),vec2(-.19,-.85));
+    for(int i=0;i<4;i++){
+      vec2 d=taps[i]*2.4/envMapSize;
+      occlusion+=step(unpackRGBAToDepth(texture2D(envShadow,uv.xy+d))+.00015,uv.z)*.25;
+    }
+    if(occlusion>.01 && occlusion<.99){
+      occlusion*=.5;
+      for(int i=4;i<8;i++){
+        vec2 d=taps[i]*2.4/envMapSize;
+        occlusion+=step(unpackRGBAToDepth(texture2D(envShadow,uv.xy+d))+.00015,uv.z)*.125;
+      }
+    }
+  }
+  return 1.-.86*occlusion;
+}
+// Normal offset for shadow lookups: one and a half shadow texels along the surface normal.
+// A fixed depth bias cannot cover a texel that spans metres (the whole-campus shadow map);
+// without it sloped and flat roofs show a diagonal acne hatch.
+uniform float envShadowTexel;
+vec3 shadowLift(vec3 n){return n*min(1.5*envShadowTexel,.8);}
+// Four box taps everywhere; the high tier's rich surfaces (buildings, ground) refine the
+// penumbra. Foliage cards stay on four taps: their dappled edges are everywhere.
+float lightAt(vec3 p){return shadowTaps(p,false);}
+// Height-field ambient occlusion from the top-down map: columns rising above the surface
+// within ~3 m close off part of the sky. Walls only look outward from their own face.
+float skyOcclusion(vec3 p,vec3 n){
+  if(envAO<.5)return 1.;
+  vec3 origin=p+n*.45;
+  vec4 q=envTopMatrix*vec4(origin,1.);
+  vec3 uv=q.xyz*.5+.5;
+  if(any(lessThan(uv.xy,vec2(.02)))||any(greaterThan(uv.xy,vec2(.98))))return 1.;
+  // Two taps at graded radii (the high tier renders at DPR 2, so each tap is costly);
+  // walls look outward along their face, ground looks along two fixed diagonals.
+  vec2 face=n.xz;bool wall=abs(n.y)<.5;
+  vec2 d0=wall?normalize(face+vec2(.35,-.35)):vec2(.71,.71),d1=wall?normalize(face-vec2(.35,-.35)):vec2(-.71,-.71);
+  float far0=unpackRGBAToDepth(texture2D(envTop,uv.xy+d0*1.5/envTopInfo.x));
+  float far1=unpackRGBAToDepth(texture2D(envTop,uv.xy+d1*3.0/envTopInfo.x));
+  // Columns less than 0.6 m higher (the next voxel step, neighbouring leaves) do not count.
+  // Lower columns (or empty sky, depth 1) must not count; a negative rise would flip the ratio.
+  float rise0=max(0.,(uv.z-far0)*envTopInfo.y-.6),rise1=max(0.,(uv.z-far1)*envTopInfo.y-.6);
+  float occlusion=rise0/(rise0+1.65)+rise1/(rise1+3.3);
+  return 1.-.7*occlusion*.5;
+}
+float snowGrain(vec2 cell){
+  vec3 q=fract(cell.xyx*vec3(.1031,.0973,.1099));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float snowPatch(vec2 point){
+  vec2 cell=floor(point),f=fract(point);
+  f=f*f*(3.-2.*f);
+  return mix(mix(snowGrain(cell),snowGrain(cell+vec2(1.,0.)),f.x),
+             mix(snowGrain(cell+vec2(0.,1.)),snowGrain(cell+1.),f.x),f.y);
+}
+// Ground detail shared by terrain, paving and path shaders. Every pattern fades with the
+// pixel footprint (metres per pixel) so distant views keep a calm, unshimmering tone.
+float grainNoise(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float softNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(grainNoise(i),grainNoise(i+vec2(1.,0.)),f.x),mix(grainNoise(i+vec2(0.,1.)),grainNoise(i+1.),f.x),f.y);}
+// The low tier keeps one cheap grain octave per surface; broad variation needs the
+// smooth octaves, which only the medium and high tiers evaluate.
+// Each octave is evaluated only while its fade weight is non-zero, so wide views (where
+// the terrain covers most of the screen) skip the hashing entirely.
+vec3 asphaltDetail(vec3 base,vec2 p,float px){
+  float fine=1.-smoothstep(.03,.16,px),broad=1.-smoothstep(.3,2.5,px);
+  if(broad<=0.)return base;
+  float aggregate=fine>0.?(grainNoise(floor(p*22.))-.5)*.07:0.;
+  if(envTier<.5)return base*(1.+aggregate*fine);
+  if(fine>0.)aggregate+=(softNoise(p*5.)-.5)*.05;
+  float patches=(softNoise(p*.21)-.5)*.10+(grainNoise(floor(p*.047))-.5)*.05;
+  return base*(1.+aggregate*fine+patches*broad);
+}
+vec3 slabDetail(vec3 base,vec2 p,vec2 size,float joint,float px,float bond){
+  // Map swatches are paler than granite and brick paving in sun (#9C9A94, #747373).
+  base*=.80;
+  float fine=1.-smoothstep(.03,.22,px),broad=1.-smoothstep(.2,1.2,px);
+  if(broad<=0.)return base;
+  vec2 cell=p/size;cell.x+=bond*mod(floor(cell.y),2.);
+  vec2 id=floor(cell),f=fract(cell);
+  float tone=(grainNoise(id)-.5)*.12+(grainNoise(id+31.)-.5)*.05;
+  if(fine<=0.)return base*(1.+tone*broad);
+  vec2 edge=min(f,1.-f)*size;
+  float seam=1.-smoothstep(joint*.5,joint*1.6,min(edge.x,edge.y));
+  float speck=(grainNoise(floor(p*40.))-.5)*.05;
+  vec3 colour=base*(1.+tone*broad+speck*fine);
+  return colour*(1.-.26*seam*fine);
+}
+vec3 grassDetail(vec3 base,vec2 p,float px){
+  float fine=1.-smoothstep(.012,.06,px),mid=1.-smoothstep(.12,.7,px),broad=1.-smoothstep(.5,3.,px);
+  // Campus lawns are a deeper, cooler green than the flat map swatch: sunlit turf in
+  // photos sits near #566826, so the swatch is pulled down toward it (lighter, for a map).
+  base*=vec3(.64,.72,.58);
+  if(broad<=0.)return base;
+  float blades=fine>0.?(grainNoise(floor(p*28.))-.5)*.12:0.;
+  if(envTier<.5)return base*(1.+blades*fine);
+  if(fine>0.)blades+=(grainNoise(floor(p*11.+3.))-.5)*.10;
+  float clumps=mid>0.?(softNoise(p*1.7)-.5)*.16+(grainNoise(floor(p*.55))-.5)*.10:0.;
+  float worn=smoothstep(.62,.9,softNoise(p*.13+2.))*.14;
+  vec3 colour=base*(1.+blades*fine+clumps*mid);
+  colour=mix(colour,colour*vec3(1.08,.98,.82),worn*broad);
+  return colour;
+}
+// Low tier: the original single-hemisphere model (sky + sun, four shadow taps, snow, wet
+// darkening, lamps, haze) — no occlusion, specular, sheen or tone curve.
+vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools){
+  float slope=clamp(normal.y,0.,1.);
+  if(envWeather.z>0. && snowCover>0.){
+    float shelter=.74*snowPatch(p.xz*.069)+.26*snowPatch(p.xz*.23);
+    float dust=envWeather.z*snowCover*smoothstep(.25,.9,slope)*smoothstep(.25,.83,shelter);
+    float packed=smoothstep(.58,1.,envWeather.z)*smoothstep(.07,.68,slope)*snowCover;
+    dust=max(dust,packed*(.82+.18*shelter));
+    ink=mix(ink,vec3(.80,.82,.85),clamp(dust,0.,1.));
+  }
+  ink*=1.-envWeather.y*.085*wet;
+  vec3 illumination=envSky*(.80+.20*slope)+envBeam*max(0.,dot(normal,envSun))*lightAt(p+shadowLift(normal));
+  float skyFace=.5+.5*dot(normal,vec3(-.56,.65,.51));
+  illumination+=envSky*(skyFace-.45)*(.10*envWeather.x+.28*envDark);
+  vec3 color=ink*illumination+envDark*(.22+.78*skyFace)*vec3(.074,.093,.122);
+  color+=vec3(.042,.055,.066)*envWeather.y*wet*(.25+.75*slope);
+  if(envDark>.01 && pools>0.){
+    float light=lampPool(p);
+    color+=(vec3(.44,.29,.14)*light+vec3(.39,.34,.22)*light*light)*envDark*pools*(.72+.28*wet);
+  }
+  vec3 highlight=max(color-.86,0.);
+  color=min(color,.86)+highlight/(1.+highlight*5.);
+  float away=clamp(.30+dot(p-envFocus,envEye)/max(170.,envSpan*1.35),0.,1.);
+  float aerial=away*away*smoothstep(150.,1450.,envSpan)*(.13+.10*envWeather.w);
+  return mix(color,envHaze,envWeather.w*(.07+.65*away)+aerial);
+}
+// Physically motivated surface response in display space: hemisphere ambient with ground
+// bounce, sun with soft shadows, roughness-driven specular and a Fresnel sky sheen.
+vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools,float rough,float f0,float fill,bool rich){
+  if(envPhysical<.5)return ink;
+  if(envTier<.5)return lowTierLight(ink,p,normal,snowCover,wet,pools);
+  float slope=clamp(normal.y,0.,1.);
+  if(envWeather.z>0. && snowCover>0.){
+    // Broad, continuous patches follow the surface in world space as the camera moves.
+    float shelter=.74*snowPatch(p.xz*.069)+.26*snowPatch(p.xz*.23);
+    float dust=envWeather.z*snowCover*smoothstep(.25,.9,slope)*smoothstep(.25,.83,shelter);
+    float packed=smoothstep(.58,1.,envWeather.z)*smoothstep(.07,.68,slope)*snowCover;
+    dust=max(dust,packed*(.82+.18*shelter));
+    dust=clamp(dust,0.,1.);
+    // Snow albedo is ~0.9, but under the bright overcast skylight a display value near
+    // 0.8 keeps drifts, tracks and eaves readable instead of clipping to white.
+    ink=mix(ink,vec3(.80,.82,.85),dust);
+    rough=mix(rough,.92,dust);f0=mix(f0,.02,dust);
+  }
+  float wetness=envWeather.y*wet;
+  ink*=1.-wetness*.085;
+  rough=mix(rough,.22,wetness*.8);f0=mix(f0,.04,wetness*.7);
+  float shadow=shadowTaps(p+shadowLift(normal),rich),ao=rich?skyOcclusion(p,normal):1.;
+  vec3 view=-envEye;
+  float nDotL=dot(normal,envSun),nDotV=clamp(dot(normal,view),0.,1.);
+  // Masonry walls also see the sunlit ground and neighbouring facades; display-space photos
+  // of shaded 青砖 and brick hold ~0.6 of the sunlit value, so vertical faces get extra fill.
+  // Foliage passes fill 0: its shaded flanks should stay deep.
+  vec3 ambient=mix(envGround,envSky,.5+.5*normal.y)*ao*(1.+fill*(1.-abs(normal.y))*(1.-envDark));
+  vec3 illumination=ambient+envBeam*max(0.,nDotL)*shadow;
+  float skyFace=.5+.5*dot(normal,vec3(-.56,.65,.51));
+  illumination+=envSky*(skyFace-.45)*(.10*envWeather.x+.28*envDark);
+  vec3 color=ink*illumination+envDark*(.22+.78*skyFace)*ao*vec3(.074,.093,.122);
+  float gloss=1.-rough;
+  // The low tier keeps the diffuse terms only.
+  if(rich && envTier>.5 && nDotL>0. && gloss>.02){
+    vec3 halfVec=normalize(envSun+view);
+    float nDotH=max(0.,dot(normal,halfVec)),vDotH=max(0.,dot(view,halfVec));
+    float power=exp2(1.+9.*gloss);
+    float fresnel=f0+(1.-f0)*pow(1.-vDotH,5.);
+    color+=envBeam*shadow*fresnel*(power+2.)*.125*pow(nDotH,power)*min(1.,nDotL*4.);
+  }
+  if(rich && envTier>.5){
+    float sheen=(f0+(1.-f0)*pow(1.-nDotV,5.))*gloss*gloss;
+    color+=mix(envGround,envSky,.5+.5*normal.y)*sheen*ao*(1.-.6*envDark);
+  }
+  color+=vec3(.042,.055,.066)*wetness*(.25+.75*slope);
+  if(envDark>.01 && pools>0.){
+    float light=lampPool(p);
+    vec3 artificial=vec3(.44,.29,.14)*light+vec3(.39,.34,.22)*light*light;
+    color+=artificial*envDark*pools*(.72+.28*wet);
+  }
+  // Roll bright paint, glints and road markings into a smooth highlight shoulder, then a
+  // gentle contrast curve: real photographs of the campus hold deeper shade than flat shading.
+  vec3 highlight=max(color-.86,0.);
+  color=min(color,.86)+highlight/(1.+highlight*5.);
+  // The curve steepens mid-tones only: shade on walls keeps its brick and window detail
+  // (photos of shaded 青砖 sit near #4A4A46, not black).
+  color=mix(color,color*color*(3.-2.*color),.18*smoothstep(.12,.42,color));
+  color=mix(vec3(dot(color,vec3(.3,.59,.11))),color,1.10);
+  float away=clamp(.30+dot(p-envFocus,envEye)/max(170.,envSpan*1.35),0.,1.);
+  float aerial=away*away*smoothstep(150.,1450.,envSpan)*(.13+.10*envWeather.w);
+  return mix(color,envHaze,envWeather.w*(.07+.65*away)+aerial);
+}
+vec3 surfaceLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools,float rough,float f0){
+  return surfaceLightFill(ink,p,normal,snowCover,wet,pools,rough,f0,.30,true);
+}
+vec3 sceneLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools){
+  // Foliage, signs and landmark parts: matte, no occlusion taps (leaf cards overdraw a lot).
+  return surfaceLightFill(ink,p,normal,snowCover,wet,pools,.86,.02,0.,false);
+}
+vec3 leafColor(vec3 ink,float form,float variant){
+  bool evergreen=form>.5 && form<2.5;
+  if(evergreen)return mix(ink,vec3(.23,.38,.30),.35+.16*(1.-envPhenology.x));
+  vec3 spring=mix(vec3(.60,.74,.39),vec3(.86,.72,.73),step(4.5,form));
+  vec3 fall=mix(vec3(.70,.48,.25),vec3(.83,.67,.33),variant);
+  if(form>2.5 && form<3.5)fall=vec3(.66,.63,.30);
+  if(form>3.5 && form<4.5)fall=vec3(.86,.72,.31);
+  float shade=clamp(dot(ink,vec3(.3,.59,.11))*2.,.60,1.18);
+  return mix(mix(ink,spring*shade,envPhenology.y*.76),fall*shade,envPhenology.z);
+}
+`;

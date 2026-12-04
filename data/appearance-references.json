@@ -1,0 +1,146 @@
+{
+  "way/188712163": {
+    "note": "艺园东侧长条屋面与模型对应；地图还圈入西侧附属体与院落。模型与地图轮廓交并比约 39%，邻接关系和高度仍待核，暂保留现有主体。"
+  },
+  "way/240832243": {
+    "note": "大块平顶南侧凸出，影像可辨屋面分区。",
+    "url": "https://cyzx.pku.edu.cn/bmgk/zzjg/521299118061497c99ce4eeddeb088b4.htm"
+  },
+  "way/372945805": {
+    "note": "影像中的屋面呈长条形，树影覆盖局部边缘。",
+    "url": "https://cyzx.pku.edu.cn/bmgk/zzjg/59d69451381f42bab7cd4a97f05d9175.htm"
+  },
+  "way/444894328": {
+    "note": "矩形主屋面前后可辨浅色附属体，用途待核。",
+    "url": "https://cyzx.pku.edu.cn/bmgk/zzjg/aecfbbf2c03f4b4eafce435c6b6cfc86.htm"
+  },
+  "way/444894329": {
+    "note": "四边斜檐围合中央屋面。北大公开资料可见灰色外墙与玻璃，地上四层。",
+    "url": "https://news.pku.edu.cn/info/2861/60671.htm"
+  },
+  "way/445016203": {
+    "note": "长条屋面上可辨成组设备。校方 2025 年曾公告餐饮服务临时迁移，建筑位置与营业地点应分开查证。",
+    "url": "https://cyzx.pku.edu.cn/fwzn/345f210ada4b46f18ca00c381f271650.htm"
+  },
+  "way/445016204": {
+    "note": "东西向条形平顶，东侧有局部浅色区域。",
+    "url": "https://cyzx.pku.edu.cn/bmgk/zzjg/305ef753ef0846999dd16adf026e93c2.htm"
+  },
+  "way/446944417": {
+    "note": "大面积浅色屋面与深色檐边；校方改造记录提到采光天窗。",
+    "url": "https://jjgcb.pku.edu.cn/gcdt/1059jjgcb148426.htm"
+  },
+  "way/849765887": {
+    "note": "南北细长主屋面与西北连接体可辨。",
+    "url": "https://cyzx.pku.edu.cn/bmgk/zzjg/e0b75722c2804bbf96f59e6ed0c46542.htm"
+  },
+  "relation/21822650": {
+    "note": "南北向建筑，中央大块浅色屋面、南段较窄。改造后校方记载共三层。",
+    "url": "https://news.pku.edu.cn/info/7621/877451.htm"
+  },
+  "way/226625472": {
+    "note": "清华寓园在北大数据包边缘。卫星图可见平行屋面条带与东侧附属部分。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1008.htm"
+  },
+  "way/392552191": {
+    "note": "两条平行浅色屋面；尚缺可确认餐厅外墙的街面资料。"
+  },
+  "way/876428130": {
+    "note": "东侧不规则叠接屋面；局部鲜艳颜色可能来自临时覆盖。",
+    "url": "https://cyzx.pku.edu.cn/bmgk/zzjg/5a210edeecbc4844a62db5ac560d9fef.htm"
+  },
+  "way/33432033": {
+    "note": "观畴园近方形，中央有屋面设备；校方记载三层。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1008.htm"
+  },
+  "way/79696970": {
+    "note": "紫荆园南缘呈曲线，中央有条带状构件。校方所列五层含地下一层。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1007.htm"
+  },
+  "way/79696971": {
+    "note": "桃李园扇形轮廓、弧面窗带可辨；校方所列四层含地下一层。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1007.htm"
+  },
+  "way/80342046": {
+    "note": "听涛园矩形体量拼合，南侧低条与局部亮屋面可辨。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1007.htm"
+  },
+  "way/80342091": {
+    "note": "丁香园东侧近圆形厅连接矩形西翼；圆厅的竖向剖面待核。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1007.htm"
+  },
+  "way/84273995": {
+    "note": "熙春园为工字厅西侧徽派餐厅，校方记载约 500 平方米。长条暗色屋顶，檐高、脊高和端墙细部为估计。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1009.htm"
+  },
+  "way/84273997": {
+    "note": "荷园屋面拼合，校方记载两层。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1008.htm"
+  },
+  "way/84652150": {
+    "note": "闻馨园可见矩形屋面，树冠与阴影遮住边缘。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1007.htm"
+  },
+  "way/226629272": {
+    "note": "南园低层屋面，校方记载两层。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1008.htm"
+  },
+  "way/226936599": {
+    "note": "芝兰园狭长，邻近高楼遮挡；两层依据校方目录，建筑总高按层高估算。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1008.htm"
+  },
+  "way/226936600": {
+    "note": "玉树园沿狭长轮廓布置，邻楼投影明显；校方记载两层。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1009.htm"
+  },
+  "way/451304710": {
+    "note": "北园呈矩形，屋缘局部受遮挡。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1008.htm"
+  },
+  "way/544328791": {
+    "note": "清芬园地上三层，17.2 米取自报审方案。七处异形天窗、西侧砖墙分段、首层东西通廊及南侧屋面依据设计院资料和配准影像。窗高、庭院深度及开间按图拟合，庭院十二个小窗井未逐个定位。",
+    "url": "https://www.sohu.com/a/333446082_654296"
+  },
+  "way/916062407": {
+    "note": "清华家园食堂为细长单体，校方记载面积约 600 平方米。",
+    "url": "https://www.tsinghua.edu.cn/ysfwzx/info/1004/1008.htm"
+  },
+  "way/937833947": {
+    "note": "甲所餐厅呈庭院多翼布局，树冠遮住部分屋面；各翼独立檐高待核。"
+  },
+  "way/1059162680": {
+    "note": "清晏楼为东西向宽矩形，屋面呈浅色；餐饮功能不能确定外墙材料。"
+  },
+  "way/226702532": {
+    "note": "北大东操场位于第一体育馆前，按校方两片足球场和影像草面核对。",
+    "url": "https://pe.pku.edu.cn/zhcg/cgjs.htm"
+  },
+  "relation/20442151": {
+    "note": "五四运动场环形跑道与中央球场分别建模，由地图边界定位。",
+    "url": "https://pe.pku.edu.cn/zhcg/cgjs.htm"
+  },
+  "relation/19720777": {
+    "note": "紫荆操场为 460 米八道红色跑道，按环形边界生成七条内部分道线。",
+    "url": "https://www.tsinghua.edu.cn/info/1182/46846.htm"
+  },
+  "way/32954864": {
+    "note": "紫荆操场中部为绿色场地，外围为红色跑道。",
+    "url": "https://www.tsinghua.edu.cn/info/1182/46846.htm"
+  },
+  "relation/19720779": {
+    "note": "西操为深蓝色 400 米跑道。",
+    "url": "https://qzc.tsinghua.edu.cn/info/1038/7533.htm"
+  },
+  "way/32954848": {
+    "note": "西操足球场为人工草坪。",
+    "url": "https://qiyuan.tsinghua.edu.cn/intro/2018/11032/01%E6%B8%85%E5%8D%8E%E5%A4%A7%E5%AD%A6%E4%BD%93%E8%82%B2%E9%83%A8%E7%94%BB%E5%86%8C.pdf"
+  },
+  "way/188711087": {
+    "note": "百周年纪念讲堂最高处 34.8 米。模型高于峰值八成部分约占屋顶投影 10.5%，叠加影像后落在西南侧菱形屋盖；该占比来自模型。",
+    "url": "https://www.pkuef.org/info/1034/4383.htm"
+  },
+  "way/33457546": {
+    "note": "邱德拔体育馆的中央球壳、双旋屋脊与低层泳馆分别核对；屋顶透光部分和支承环高度仍为拟合。",
+    "url": "https://news.pku.edu.cn/xwzh/129-120849.htm"
+  }
+}

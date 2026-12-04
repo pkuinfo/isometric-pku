@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>云上校园 · 3D模式</title>
+<a href="./index.html">打开校园地图</a>
+<script>
+const url = new URL('./index.html', location.href);
+const place = new URLSearchParams(location.hash.slice(1)).get('id');
+const campus = new URLSearchParams(location.search).get('campus');
+url.hash = new URLSearchParams(place ? {place} : {view: campus === 'thu' ? 'thu' : 'pku'});
+location.replace(url.href);
+</script></html>

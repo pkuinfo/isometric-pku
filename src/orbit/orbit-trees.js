@@ -1,0 +1,359 @@
+import * as T from 'three';
+import {secondary,afterPaint,imageTexture} from './orbit-loading.js';
+import {retry,fetchRetry} from './orbit-retry.js';
+import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
+import {qualityFlags,onQualityChange} from './orbit-quality.js';
+import {OCCLUDERS} from './orbit-warm.js';
+import {orbit as treesOnPavement} from '../../data/tree-clearance.json';
+
+// Species-specific trees (tools/detail/tree_species.py). Every tree is drawn as an opaque
+// far hull; the trees nearest the camera target swap to a card template with a branch
+// skeleton, alpha-cut leaf cards, winter twigs and, for willows, hanging curtains.
+// Seasons come from the day of year per species; leaf drop and distance LOD both thin
+// the cards by their random `drop` order in the vertex shader, so one geometry serves
+// every quality tier. Trees cast shadows through their own alpha-tested depth pass.
+const SPECIES=['sophora','poplar','ginkgo','maple','willow','pine','lacebark','juniper','cedar','blossom','plane'];
+const NEAR_LIMITS=[{count:12,span:130,radius:64,detail:.5},{count:32,span:220,radius:100,detail:.65},{count:56,span:300,radius:130,detail:.78},
+  // Pixel-tile bake only (treeDetail 3, see orbit.js): every crown in the frame at full detail, no fade
+  // towards the frame edge, so adjacent frames meet without a seam.
+  {count:8000,span:400,radius:420,detail:.78,flat:true}];
+const TILE=800;
+const uniforms={...environmentUniforms,treeAtlas:{value:null},treeDay:{value:180},treeDepth:{value:0},treeBark:{value:[]}};
+
+const vertexShader=`
+attribute float kind,drop,ao;attribute vec3 treeInfo;
+#ifdef INSTANCED
+#define TREE_MATRIX (modelMatrix*instanceMatrix)
+#else
+#define TREE_MATRIX modelMatrix
+#endif
+uniform float treeDay,treeDepth;uniform vec4 treeBark[7];
+varying vec3 vWorld,vNormal;varying vec2 vUv;varying float vKind,vAo,vSeed,vSpecies,vSpring,vAutumn,vLeaf,vBase,vBud;
+// Beijing phenology by species (day of year, non-leap): a = leaf-out start, leaf full, colour
+// start; b = colour full, drop start, drop end. Calibrated to the Beijing Botanical Garden record
+// (植物生态学报 42(9) 2018: fastest leaf fall in the pentads ≈ Oct 30–Nov 24, 92.6 % of 120
+// deciduous species bare by ≈ Nov 24; 旱柳 first to leaf, 国槐 among the last), ginkgo peak
+// early–mid Nov with lawns under fallen leaves by Nov 12 (2025/2026 Beijing reports), willows keeping
+// yellow leaves into early December and 法桐 holding brown leaves longest. Per-species dates
+// are estimates within those bounds (SOURCES.md).
+void season(float s,out float leaf,out float spring,out float autumn,out float flower,out float bud){
+  vec3 a,b;bud=0.;flower=0.;
+  if(s<.5){a=vec3(105.,125.,290.);b=vec3(312.,306.,326.);}       // 国槐: leaves late April, yellow early Nov, bare ≈ Nov 22
+  else if(s<1.5){a=vec3(88.,108.,286.);b=vec3(308.,300.,322.);   // 毛白杨: catkins March before the leaves
+    bud=smoothstep(60.,68.,treeDay)*(1.-smoothstep(88.,98.,treeDay));}
+  else if(s<2.5){a=vec3(95.,115.,292.);b=vec3(308.,310.,328.);}  // 银杏: gold ≈ Nov 1–10, bare by ≈ Nov 24
+  else if(s<3.5){a=vec3(92.,112.,280.);b=vec3(302.,298.,320.);}  // 元宝枫: red late Oct, first to drop
+  else if(s<4.5){a=vec3(68.,92.,296.);b=vec3(326.,318.,346.);    // 垂柳: yellow-green buds from early March, last to drop
+    bud=smoothstep(55.,68.,treeDay)*(1.-smoothstep(68.,80.,treeDay));}
+  else if(s<8.5){leaf=1.;spring=0.;autumn=0.;return;}            // conifers
+  else if(s<9.5){a=vec3(90.,108.,288.);b=vec3(310.,302.,322.);   // 玉兰 (late Mar, before leaves) then 海棠 (mid Apr)
+    flower=smoothstep(80.,88.,treeDay)*(1.-smoothstep(110.,118.,treeDay));bud=1.-smoothstep(96.,104.,treeDay);}
+  else{a=vec3(104.,124.,296.);b=vec3(318.,312.,350.);}           // 法桐: brown leaves hang on into December
+  leaf=smoothstep(a.x,a.y,treeDay)*(1.-smoothstep(b.y,b.z,treeDay));
+  spring=smoothstep(a.x,a.y,treeDay)*(1.-smoothstep(a.y+6.,a.y+30.,treeDay));
+  autumn=smoothstep(a.z,b.x,treeDay);
+}
+void main(){
+  // treeInfo.x = species + 16 when the trunk is lime-washed (avenue trees).
+  float species=mod(treeInfo.x,16.),detail=treeInfo.z;
+  float leaf,spring,autumn,flower,bud;season(species,leaf,spring,autumn,flower,bud);
+  // The shadow pass thins cards and twigs to half: the dappled shadow reads the same at a
+  // fraction of the alpha-tested fill.
+  float order=drop/255.,visible=1.;detail*=1.-.5*treeDepth;
+  if(kind>.5&&kind<1.5)visible=step(order+.002,detail*leaf);
+  else if(kind>1.5&&kind<2.5)visible=step(.3,leaf);
+  else if(kind>2.5&&kind<3.5)visible=step(order,detail)*step(.08,flower);
+  else if(kind>8.5)visible=0.;
+  else if(kind>4.5)visible=1.-step(.55,leaf);
+  else if(kind>3.5)visible=(1.-step(.55,leaf))*step(order,max(detail,.999*step(drop,.5)));
+  if(visible<.5){gl_Position=vec4(0.,0.,2.,1.);return;}
+  mat4 m=TREE_MATRIX;vec4 p=m*vec4(position,1.);
+  vWorld=p.xyz;vNormal=normalize(mat3(m)*normal);
+  bool bark=kind<.5||kind>4.5;
+#ifdef INSTANCED
+  vBase=treeInfo.x>15.5?position.y*length(m[1].xyz):99.;
+#else
+  vBase=99.;
+#endif
+  vUv=uv;vKind=bark?0.:kind;vAo=ao/255.;vSeed=treeInfo.y;vSpecies=species;vSpring=spring;vAutumn=autumn;vLeaf=leaf;vBud=bud;
+  if(bark){vec4 cell=treeBark[int(ao+.5)];vUv=cell.xy+fract(uv*16.)*cell.zw;}
+  gl_Position=projectionMatrix*viewMatrix*p;
+}`;
+const fragmentShader=`
+${shadowGLSL}
+uniform sampler2D treeAtlas;uniform float treeDepth;
+varying vec3 vWorld,vNormal;varying vec2 vUv;varying float vKind,vAo,vSeed,vSpecies,vSpring,vAutumn,vLeaf,vBase,vBud;
+// Lit autumn colour (research/trees.md photo samples) and how far the last leaves brown
+// before they drop: ginkgo falls still gold, 法桐 hangs on brown.
+vec4 autumnTint(float s){
+  if(s<.5)return vec4(.84,.74,.32,.45);
+  if(s<1.5)return vec4(.86,.74,.30,.35);
+  if(s<2.5)return vec4(1.,.78,.14,0.);
+  if(s<3.5)return vec4(.88,.36,.12,.3);
+  if(s<4.5)return vec4(.84,.80,.38,.1);
+  if(s>9.5)return vec4(.80,.54,.26,.75);
+  return vec4(.84,.58,.22,.4);
+}
+void main(){
+  vec4 t=texture2D(treeAtlas,vUv);
+  // Twig cards are thin lines: as they shrink, their mip alpha falls below one half and an
+  // ordinary cut leaves isolated dots. Lower the cut with the texel footprint so a far bare
+  // crown keeps a continuous, soft-edged silhouette instead of speckles.
+  vec2 texel=vUv*vec2(1024.,1536.);
+  float footprint=max(length(dFdx(texel)),length(dFdy(texel)));
+  float cut=vKind>3.5?mix(.5,.3,clamp(log2(max(footprint,1.))*.5,0.,1.)):.5;
+  if(vKind>.5&&vKind!=2.&&t.a<cut)discard;
+  if(treeDepth>.5){gl_FragColor=packDepthToRGBA(gl_FragCoord.z);return;}
+  vec3 ink=t.rgb;
+  // 石灰涂白: avenue trunks are lime-washed to about 1.1 m, with a slightly ragged edge.
+  if(vKind<.5&&vBase<1.1+.08*sin(vWorld.x*9.+vWorld.z*7.))ink=vec3(.84,.84,.80)*(.9+.1*t.g);
+  bool foliage=vKind>.5&&vKind<2.5;
+  // Bare season: 毛白杨 catkins hang purple-grey on the twigs in March; willow whips turn
+  // yellow-green a fortnight before the leaves; 玉兰 opens white before 海棠's pink.
+  if(vKind>3.5&&vSpecies<4.5)ink=mix(ink,vSpecies<1.5?vec3(.46,.36,.36):vec3(.62,.70,.30),vBud*.6);
+  if(vKind>2.5&&vKind<3.5)ink=mix(ink,vec3(.95,.93,.90)*(.8+.2*t.g),vBud);
+  if(foliage){
+    float lum=dot(ink,vec3(.3,.59,.11));
+    // Fresh spring flush (willow buds #A8C44F, young ginkgo #B9D668), then the species'
+    // autumn colour over the texture's own shading, browning as the last leaves hang on.
+    ink=mix(ink,vec3(.70,.85,.34)*(lum*1.1+.55),vSpring*.85);
+    vec4 fall=autumnTint(vSpecies);
+    ink=mix(ink,fall.rgb*(lum*1.5+.13),vAutumn);
+    ink=mix(ink,vec3(.56,.40,.22)*(lum*1.5+.13),vAutumn*fall.a*(1.-smoothstep(.2,.9,vLeaf)));
+    ink*=.86+.28*fract(vSeed*7.31);
+    ink*=mix(.52,1.,vAo);
+    ink.g*=1.+.08*(fract(vSeed*3.17)-.5);
+  }
+  vec3 n=normalize(vNormal);
+  if(vKind<.5&&!gl_FrontFacing)n=-n;
+  float snow=foliage?(vSpecies>4.5&&vSpecies<8.5?1.:.6):.5;
+  vec3 color=sceneLight(ink,vWorld,n,snow,.18,.14);
+  if(foliage){
+    // Thin leaves pass sunlight: brighten cards whose shading normal faces away from the sun.
+    float back=max(0.,-dot(n,envSun))*lightAt(vWorld);
+    color+=ink*envBeam*back*.28*vAo;
+  }
+  gl_FragColor=vec4(color,1.);
+}`;
+
+async function compressed(name){
+  const blob=await fetchRetry('art/3d/'+name,{read:'blob'});
+  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+function templateGeometry(buffer,meta,name){
+  const t=meta.templates[name],stride=16,count=t.vertexCount,base=t.vertexOffset*stride;
+  const view=new DataView(buffer),position=new Float32Array(count*3),normal=new Int8Array(count*3),uv=new Uint16Array(count*2);
+  const kind=new Uint8Array(count),drop=new Uint8Array(count),ao=new Uint8Array(count);
+  for(let i=0;i<count;i++){
+    const o=base+i*stride;
+    for(let a=0;a<3;a++){position[3*i+a]=view.getInt16(o+2*a,true)/64;normal[3*i+a]=view.getInt8(o+6+a);}
+    kind[i]=view.getUint8(o+9);uv[2*i]=view.getUint16(o+10,true);uv[2*i+1]=view.getUint16(o+12,true);
+    drop[i]=view.getUint8(o+14);ao[i]=view.getUint8(o+15);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(position,3));
+  g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
+  g.setAttribute('uv',new T.BufferAttribute(uv,2,true));
+  g.setAttribute('kind',new T.BufferAttribute(kind,1));
+  g.setAttribute('drop',new T.BufferAttribute(drop,1));
+  g.setAttribute('ao',new T.BufferAttribute(ao,1));
+  g.setIndex(new T.BufferAttribute(new Uint16Array(buffer,meta.vertexBytes+t.indexOffset*2,t.indexCount),1));
+  return g;
+}
+
+// Overview LOD of a far hull: the crown as a 12-triangle bipyramid on its own top, bottom and six
+// outermost ring vertices (so the atlas cells and occlusion stay the template's), plus the winter
+// twig cards; the trunk is left out. A tree there spans one or two pixels.
+function coarseIndex(g){
+  const kind=g.attributes.kind.array,p=g.attributes.position.array,index=g.index.array,keep=[];
+  const crown=[];for(let v=0;v<kind.length;v++)if(kind[v]===2)crown.push(v);
+  for(let t=0;t<index.length;t+=3)if(kind[index[t]]===4)keep.push(index[t],index[t+1],index[t+2]);
+  if(crown.length<8)return null;
+  let cx=0,cz=0,top=crown[0],bottom=crown[0];
+  for(const v of crown){cx+=p[v*3];cz+=p[v*3+2];if(p[v*3+1]>p[top*3+1])top=v;if(p[v*3+1]<p[bottom*3+1])bottom=v;}
+  cx/=crown.length;cz/=crown.length;
+  const ring=new Array(6).fill(-1),reach=new Array(6).fill(-1);
+  for(const v of crown){
+    if(v===top||v===bottom)continue;
+    const dx=p[v*3]-cx,dz=p[v*3+2]-cz,r=dx*dx+dz*dz,sector=Math.floor((Math.atan2(dz,dx)/Math.PI+1)*3)%6;
+    if(r>reach[sector]){reach[sector]=r;ring[sector]=v;}
+  }
+  const around=ring.filter(v=>v>=0);
+  if(around.length<3)return null;
+  for(let i=0;i<around.length;i++){
+    const a=around[i],b=around[(i+1)%around.length];
+    keep.push(top,a,b,bottom,b,a);
+  }
+  return keep;
+}
+
+export function addTrees(scene,trees,refresh,height,forms,onReady){
+  const group=new T.Group();scene.add(group);
+  const excluded=new Set(treesOnPavement.map(([x,z])=>x+','+z));
+  const kept=[],formOf=[];
+  trees.forEach((t,i)=>{if(!excluded.has(t[1]+','+t[2])){kept.push(t);formOf.push(Number(forms[i])||0);}});
+  const speciesOf=new Uint8Array(kept.length),paintOf=new Uint8Array(kept.length);
+  const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide,defines:{INSTANCED:1}});
+  const farMaterial=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide});
+  const pose=new T.Object3D();
+  const farRefs=new Map(),near=new Map();let ready=false,last,limits=NEAR_LIMITS[qualityFlags().treeDetail]||NEAR_LIMITS[2];
+  let farMeshes=[],farLow=false,buildFar=null,coarseHulls=false;
+  const lowTier=()=>!qualityFlags().treeDetail;
+  let shown=new Set(),shownSpan=0;
+  const variantOf=t=>Math.abs(Math.round(t[1]*7+t[2]*13))%2;
+  const seedOf=t=>Math.abs(Math.sin(t[1]*12.9898+t[2]*78.233)*43758.5453)%1;
+  const placeTree=t=>{const [,x,z,s]=t;pose.position.set(x,height(x,z),z);pose.rotation.set(0,Math.abs(x*19+z*37)%6.28,0);pose.scale.setScalar(s);pose.updateMatrix();return pose.matrix;};
+  function speciesFallback(i){
+    // Without the assignment file, map the seasonal forms straight to species.
+    const form=formOf[i];return form===1?5:form===2?7:form===3?4:form===4?2:form===5?9:0;
+  }
+  // Trees download after the first-frame and building-appearance files and build once that frame is on screen.
+  const loaded=secondary.then(()=>Promise.all([compressed('trees-species.bin.gz'),fetchRetry('art/3d/trees-species.json'),
+    fetch('art/environment/tree-species.json').then(r=>r.ok?r.json():null).catch(()=>null),
+    retry(()=>imageTexture('art/3d/tree-atlas.webp')),afterPaint()
+  ])).then(([buffer,meta,assignment,atlas])=>{
+    atlas.flipY=false;atlas.anisotropy=4;atlas.generateMipmaps=true;atlas.minFilter=T.LinearMipmapLinearFilter;
+    uniforms.treeAtlas.value=atlas;
+    uniforms.treeBark.value=meta.barkCells.map(c=>new T.Vector4(...c));
+    const originalIndex=new Map();trees.forEach((t,i)=>originalIndex.set(t,i));
+    kept.forEach((t,i)=>{
+      const code=assignment?.species?.[originalIndex.get(t)];
+      speciesOf[i]=code===undefined?speciesFallback(i):parseInt(code,36);
+      paintOf[i]=assignment?.paint?.[originalIndex.get(t)]==='1'?16:0;
+      // Crowns measured larger in photographs (data/photo-trees.json) than the canopy model.
+      const scale=assignment?.scale?.[originalIndex.get(t)];
+      if(scale)kept[i]=[t[0],t[1],t[2],scale];
+    });
+    const geometries=new Map();
+    const geometry=name=>{if(!geometries.has(name))geometries.set(name,templateGeometry(buffer,meta,name));return geometries.get(name);};
+    // Far hulls: all species of an 800 m tile baked into one static mesh (one draw call per
+    // tile). A tree shown as a card template is hidden by collapsing its vertex range. The low
+    // tier bakes the 30-triangle hulls instead of the 70-triangle ones.
+    buildFar=low=>{
+      for(const mesh of farMeshes){group.remove(mesh);mesh.geometry.dispose();}
+      farMeshes=[];farRefs.clear();farLow=low;
+      const tiles=new Map();
+      kept.forEach((t,i)=>{
+        const key=[Math.floor(t[1]/TILE),Math.floor(t[2]/TILE)].join('/');
+        if(!tiles.has(key))tiles.set(key,[]);
+        tiles.get(key).push(i);
+      });
+      const v3=new T.Vector3(),n3=new T.Vector3(),normalMatrix=new T.Matrix3();
+      for(const items of tiles.values()){
+        let vertices=0,indices=0,coarseCount=0;
+        const parts=items.map(i=>{const g=geometry(SPECIES[speciesOf[i]]+(low?'-farlow-':'-far-')+variantOf(kept[i]));vertices+=g.attributes.position.count;indices+=g.index.count;
+          g.userData.coarse??=coarseIndex(g)||Array.from(g.index.array);coarseCount+=g.userData.coarse.length;return g;});
+        const position=new Float32Array(vertices*3),normal=new Int8Array(vertices*3),uv=new Uint16Array(vertices*2);
+        const kind=new Uint8Array(vertices),drop=new Uint8Array(vertices),ao=new Uint8Array(vertices),info=new Float32Array(vertices*3);
+        const index=new Uint32Array(indices),coarse=new Uint32Array(coarseCount);let vo=0,io=0,co=0;
+        items.forEach((i,k)=>{
+          const g=parts[k],count=g.attributes.position.count,matrix=placeTree(kept[i]).clone();
+          normalMatrix.getNormalMatrix(matrix);
+          const p=g.attributes.position,n=g.attributes.normal;
+          for(let j=0;j<count;j++){
+            v3.fromBufferAttribute(p,j).applyMatrix4(matrix).toArray(position,3*(vo+j));
+            n3.set(n.getX(j),n.getY(j),n.getZ(j)).applyMatrix3(normalMatrix).normalize();
+            normal[3*(vo+j)]=Math.round(n3.x*127);normal[3*(vo+j)+1]=Math.round(n3.y*127);normal[3*(vo+j)+2]=Math.round(n3.z*127);
+            info[3*(vo+j)]=speciesOf[i];info[3*(vo+j)+1]=seedOf(kept[i]);info[3*(vo+j)+2]=1;
+          }
+          uv.set(g.attributes.uv.array,vo*2);kind.set(g.attributes.kind.array,vo);drop.set(g.attributes.drop.array,vo);ao.set(g.attributes.ao.array,vo);
+          for(let j=0;j<g.index.count;j++)index[io+j]=g.index.array[j]+vo;
+          for(const j of g.userData.coarse)coarse[co++]=j+vo;
+          farRefs.set(i,{start:vo,count,template:g});
+          vo+=count;io+=g.index.count;
+        });
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.BufferAttribute(position,3));
+        g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
+        g.setAttribute('uv',new T.BufferAttribute(uv,2,true));
+        g.setAttribute('kind',new T.BufferAttribute(kind,1));
+        g.setAttribute('drop',new T.BufferAttribute(drop,1));
+        g.setAttribute('ao',new T.BufferAttribute(ao,1));
+        g.setAttribute('treeInfo',new T.BufferAttribute(info,3));
+        g.setIndex(new T.BufferAttribute(index,1));
+        const mesh=new T.Mesh(g,farMaterial);mesh.renderOrder=OCCLUDERS;mesh.layers.enable(3);
+        mesh.userData.full=g.index;mesh.userData.coarse=new T.BufferAttribute(coarse,1);
+        if(coarseHulls)g.setIndex(mesh.userData.coarse);
+        mesh.geometry.computeBoundingSphere();group.add(mesh);farMeshes.push(mesh);
+        for(const i of items)farRefs.get(i).mesh=mesh;
+      }
+      for(const i of new Set([...shown,...cutHidden]))farVisible(i,false);
+    };
+    buildFar(lowTier());
+    for(const species of SPECIES)for(const variant of [0,1]){
+      const name=species+'-near-'+variant,g=geometry(name).clone();
+      g.setAttribute('treeInfo',new T.InstancedBufferAttribute(new Float32Array(Math.max(NEAR_LIMITS[2].count,limits.count)*3),3));
+      const mesh=new T.InstancedMesh(g,material,Math.max(NEAR_LIMITS[2].count,limits.count));mesh.renderOrder=OCCLUDERS;mesh.layers.enable(3);mesh.count=0;mesh.frustumCulled=false;
+      group.add(mesh);near.set(name,mesh);
+    }
+    ready=true;refresh();onReady?.();
+    if(cut)setCut(cut);
+    if(last)update(...last);
+  }).catch(error=>console.warn('Trees',error));
+  function farVisible(i,visible){
+    const {mesh,start,count}=farRefs.get(i),kind=mesh.geometry.attributes.kind;
+    // Collapse the hull by flagging its vertices as an always-hidden kind (9); restore the original kinds.
+    const stored=farRefs.get(i).kinds??=kind.array.slice(start,start+count);
+    if(visible)kind.array.set(stored,start);else kind.array.fill(9,start,start+count);
+    kind.addUpdateRange(start,count);kind.needsUpdate=true;
+  }
+  // A searched place hidden by crowns: trees standing between it and the camera are left out
+  // (cut = {x,z,dx,dz,r,length}: target, unit direction toward the camera on the ground, half
+  // width and reach, metres) until the view moves on.
+  let cut=null,cutHidden=new Set();
+  const inCut=t=>{
+    const dx=t[1]-cut.x,dz=t[2]-cut.z,along=dx*cut.dx+dz*cut.dz;
+    return along>-cut.r && along<cut.length && Math.abs(dx*cut.dz-dz*cut.dx)<cut.r+3.4*t[3];
+  };
+  function setCut(next){
+    cut=next;if(!ready)return;
+    for(const i of cutHidden)if(!shown.has(i))farVisible(i,true);
+    cutHidden=new Set();
+    if(cut)kept.forEach((t,i)=>{if(inCut(t)){cutHidden.add(i);if(!shown.has(i))farVisible(i,false);}});
+    shownSpan=0;if(last)update(...last);refresh();
+  }
+  function update(target,span){
+    last=[target.clone(),span];
+    if(!ready)return;
+    // The bake reaches past the frame: at 30° pitch a frame spans twice its height in ground depth.
+    const radius=limits.flat?limits.radius:Math.min(limits.radius,span*1.1+26);
+    const candidates=span<=limits.span*(shown.size?1.15:1)?kept.map((t,i)=>[Math.hypot(t[1]-target.x,t[2]-target.z),i])
+      .filter(([d,i])=>d<radius && !cutHidden.has(i)).sort((a,b)=>a[0]-b[0]).slice(0,limits.count):[];
+    const next=new Set(candidates.map(([,i])=>i));
+    if(Math.abs(span-shownSpan)<shownSpan*.12&&next.size===shown.size&&[...next].every(i=>shown.has(i)))return;
+    for(const i of shown)if(!next.has(i))farVisible(i,!cutHidden.has(i));
+    for(const mesh of near.values()){mesh.count=0;mesh.visible=false;}
+    for(const [d,i] of candidates){
+      const t=kept[i],mesh=near.get(SPECIES[speciesOf[i]]+'-near-'+variantOf(t)),info=mesh.geometry.attributes.treeInfo;
+      // A full species buffer leaves the crown on its far model rather than dropping it.
+      if(mesh.count>=mesh.instanceMatrix.count)continue;
+      if(!shown.has(i))farVisible(i,false);
+      mesh.visible=true;
+      const fade=limits.flat?0:T.MathUtils.smoothstep(d,radius*.35,radius);
+      info.setXYZ(mesh.count,speciesOf[i]+paintOf[i],seedOf(t),limits.detail*(1-.7*fade));info.needsUpdate=true;
+      mesh.setMatrixAt(mesh.count++,placeTree(t));mesh.instanceMatrix.needsUpdate=true;
+    }
+    shown=next;shownSpan=span;refresh();
+  }
+  onQualityChange((tier,flags)=>{
+    limits=NEAR_LIMITS[flags.treeDetail]||NEAR_LIMITS[2];shownSpan=0;
+    if(buildFar && farLow!==!flags.treeDetail){buildFar(!flags.treeDetail);refresh();}
+    if(last)update(...last);
+  });
+  return {group,update,loaded:loaded.then(()=>{},()=>{}),
+    // Wide views on lower tiers draw every far hull as its overview LOD (coarseIndex).
+    coarse(on){
+      if(on===coarseHulls)return;
+      coarseHulls=on;for(const m of farMeshes)m.geometry.setIndex(on?m.userData.coarse:m.userData.full);
+    },
+    cut(next){if(next!==cut && (next || cut))setCut(next);},
+    season(leaf,dayOfYear){if(dayOfYear!==undefined)uniforms.treeDay.value=dayOfYear;},
+    // Alpha-tested depth for the shared shadow map, drawn after the opaque override pass.
+    renderShadow(renderer,scene,camera){
+      if(!ready)return;
+      const layers=camera.layers.mask,background=scene.background,autoClear=renderer.autoClear;
+      uniforms.treeDepth.value=1;camera.layers.set(3);scene.background=null;renderer.autoClear=false;
+      renderer.render(scene,camera);
+      uniforms.treeDepth.value=0;camera.layers.mask=layers;scene.background=background;renderer.autoClear=autoClear;
+    }};
+}

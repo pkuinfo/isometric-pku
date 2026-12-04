@@ -1,0 +1,7 @@
+app/** linguist-generated=true
+art/** linguist-generated=true
+data/** linguist-generated=true
+vendor/** linguist-vendored=true
+*.gz binary
+*.webp binary
+*.png binary

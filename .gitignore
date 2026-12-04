@@ -1,0 +1,10 @@
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+.cache/
+.21st/
+.env
+.env.*
+!.env.example
+.DS_Store

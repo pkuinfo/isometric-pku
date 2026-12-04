@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e7efe8">
+<title>暂时无法打开 · 云上校园</title>
+<style>
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:20px;box-sizing:border-box;color:#152f2a;background:linear-gradient(140deg,#dceef1,#ecf0e3);font:16px/1.6 system-ui,sans-serif}
+main{max-width:23rem;padding:30px;border:1px solid white;border-radius:28px;background:#f8fcfaed;text-align:center;box-shadow:0 8px 36px #244c3e20}
+h1{margin:0;font-size:24px}p{color:#405d52}small{display:block;min-height:1.6em;color:#5f786e}button{min-height:44px;padding:8px 18px;border:none;border-radius:22px;background:#176853;color:white;font:inherit;cursor:pointer}
+</style></head><body><main>
+<h1 id="title">网络未连接</h1><p id="message">请检查网络，恢复连接后可以重新打开刚才的地图。</p>
+<button type="button" onclick="location.reload()">重新加载</button>
+<small id="retry"></small>
+</main>
+<script>
+// The device can be online while only our server is unreachable; say which, and keep retrying.
+(() => {
+  const title = document.getElementById('title'), message = document.getElementById('message'), retry = document.getElementById('retry');
+  // Back off across reloads (5, 10, 20, 40, then 60 s) so a long outage isn't polled every few seconds.
+  let tries = 0;
+  try { tries = +sessionStorage.getItem('cloud-campus-retries') || 0; sessionStorage.setItem('cloud-campus-retries', tries + 1); } catch {}
+  let wait = Math.min(60, 5 * 2 ** tries), timer = 0;
+  function show() {
+    if (navigator.onLine) {
+      document.title = '服务器暂时无法连接 · 云上校园';
+      title.textContent = '服务器暂时无法连接';
+      message.textContent = '你的网络正常，但云上校园的服务器暂时没有响应。页面会自动重试，也可以稍后再打开。';
+    } else {
+      document.title = '网络未连接 · 云上校园';
+      title.textContent = '网络未连接';
+      message.textContent = '请检查网络，恢复连接后可以重新打开刚才的地图。';
+    }
+  }
+  function tick() {
+    if (!navigator.onLine) { retry.textContent = ''; return; }
+    if (wait <= 0) { location.reload(); return; }
+    retry.textContent = wait + ' 秒后自动重试';
+    wait--;
+    timer = setTimeout(tick, 1000);
+  }
+  addEventListener('online', () => { show(); clearTimeout(timer); wait = 1; tick(); });
+  addEventListener('offline', () => { show(); clearTimeout(timer); retry.textContent = ''; });
+  show(); tick();
+})();
+</script></body></html>

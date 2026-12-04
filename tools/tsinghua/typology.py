@@ -1,0 +1,108 @@
+"""Facade typologies for the generated Tsinghua buildings.
+
+architecture.Mesh.facade() draws every ordinary building from one of the TYPES below: window size
+and rhythm, storey height, plinth, parapet, frames, balconies, street entrance. The type is assigned
+by assign(): first the EVIDENCE table (buildings or groups seen in photographs, source cited), then
+the map tags (building=dormitory/residential/office/…) and the name. A building nothing is known
+about gets 'plain': an honest wall with a sparse row of ordinary windows per storey, not a grid.
+
+Photographs (Wikimedia Commons, references only, never shipped):
+  DORM_S   = Dormitory area of Tsinghua University 5/6/7.JPG (CC BY-SA 4.0): 南区 30 号楼群 —
+             red brick, six storeys, each room a window and a louvred AC grille set in one white
+             concrete surround, stone sills, flat roof under a wide dark-grey tiled eave.
+  ZJ_TOWER = Dormitory of Tsinghua University 3.JPG (CC BY-SA 4.0): 紫荆 19–23 号楼 — cream render,
+             two grey stripe bands under every floor, a zigzag (sawtooth) bay window per room with
+             dark frames; the stair end shows open horizontal bands.
+  ZJ_TILE  = Dormitory of Tsinghua University.JPG / 2.JPG / 4.JPG (CC BY-SA 4.0): tan ceramic-tile
+             lower storeys, white render above with grey floor bands, recessed balconies with grey
+             railings, dark window frames. Taken as the 紫荆 14–18 号楼 type (estimate: the photo
+             names no block).
+  FIT      = FIT樓.jpg (CC BY-SA 4.0): blue-green glass curtain wall in horizontal bands with
+             pale stone spandrels, stepped massing.
+  ZHAOLAN  = refs/thu-every/清華大學照瀾院.jpg, 2019年清華大學電機館窗戶.jpg: old campus brick.
+Dimensions below are read off the photos against door/person heights (±15 %) and are estimates.
+Colours are tints: the map shader renders a sunlit wall about 1.4× brighter (clipping near 247), so
+they were chosen by measuring rendered pixels against the photos (brick #7a3f33–#8c4b3c in diffuse
+light renders from (104,59,50); cream render from (168,164,150); FIT glass from (74,91,121)).
+"""
+import re
+
+GLASS = (103, 122, 128)
+# kind: punched (windows in a wall), ribbon (continuous glazing band), curtain (all glass),
+# zigzag (sawtooth bay windows), plain (sparse small windows).
+TYPES = {
+    'dorm-brick': dict(kind='punched', wall=(104, 59, 50), storey=3.3, bay=3.3, win=(1.5, 1.5), sill=.95,
+                       frame=(58, 56, 52), panel=(2.2, 1.9, (190, 188, 180)), plinth=(.6, (96, 90, 84)),
+                       eave=(.55, (70, 68, 66)), entrance='canopy'),
+    'zijing-tower': dict(kind='zigzag', wall=(168, 164, 150), storey=3.3, bay=3.4, win=(2.6, 1.9), sill=.9,
+                         frame=(54, 56, 58), bands=(2, .18, (104, 102, 98)), plinth=(1.0, (120, 118, 112)),
+                         eave=(.5, (160, 156, 146)), entrance='canopy'),
+    'zijing-tile': dict(kind='punched', wall=(196, 194, 188), storey=3.2, bay=3.6, win=(1.6, 1.6), sill=.9,
+                        frame=(50, 52, 54), base=(2, (150, 118, 80)), bands=(1, .35, (118, 118, 114)),
+                        balcony=(2.4, 1.1, (160, 160, 156)), plinth=(.5, (140, 138, 132)), entrance='canopy'),
+    'housing': dict(kind='punched', wall=(178, 170, 154), storey=2.9, bay=3.4, win=(1.5, 1.5), sill=.9,
+                    frame=(90, 92, 96), frames=False, balcony=(2.2, 1.0, (156, 152, 144)), plinth=(.5, (128, 124, 116)),
+                    entrance='door'),
+    'academic-brick': dict(kind='punched', wall=(116, 68, 54), storey=4.0, bay=4.0, win=(1.5, 2.3), sill=.9,
+                           frame=(50, 42, 36), plinth=(1.1, (135, 132, 124)), eave=(.4, (230, 228, 220)),
+                           entrance='porch'),
+    'academic': dict(kind='punched', wall=(168, 160, 146), storey=3.9, bay=3.9, win=(1.6, 1.9), sill=.9,
+                     frame=(190, 186, 178), plinth=(.9, (120, 116, 110)), eave=(.35, (176, 172, 162)),
+                     entrance='canopy'),
+    'lab-ribbon': dict(kind='ribbon', wall=(174, 170, 160), storey=3.9, bay=4.5, win=(0, 1.9), sill=1.0,
+                       frame=(70, 74, 78), plinth=(1.0, (112, 112, 108)), eave=(.6, (156, 154, 148)),
+                       entrance='canopy'),
+    'curtain': dict(kind='curtain', wall=(150, 154, 152), storey=4.0, bay=1.5, win=(0, 2.4), sill=.9,
+                    frame=(60, 68, 74), glass=(74, 91, 121), plinth=(0, None), entrance='glazed'),
+    'canteen': dict(kind='punched', wall=(160, 126, 98), storey=4.2, bay=4.2, win=(2.4, 2.2), sill=1.0,
+                    frame=(70, 66, 60), ground=(3.6, 3.0), plinth=(.6, (120, 116, 108)), entrance='glazed'),
+    'service': dict(kind='plain', wall=(172, 166, 152), storey=3.4, bay=4.8, win=(1.2, 1.3), sill=1.1,
+                    frame=(80, 80, 78), frames=False, plinth=(.4, (130, 128, 122)), entrance='door'),
+    'plain': dict(kind='plain', wall=None, storey=3.4, bay=4.2, win=(1.3, 1.4), sill=1.0,
+                  frame=(84, 82, 78), frames=False, plinth=(.5, (132, 130, 124)), entrance='door'),
+}
+
+# Evidence-based assignments: id or name pattern → type (+ overrides). Sources in the module docstring.
+ZIJING_TOWERS = {'way/79698948', 'way/79698950', 'way/79698952', 'way/79698956', 'way/79698958'}   # 19–23
+ZIJING_TILE = {'way/84644281', 'way/79698971', 'way/84644276', 'way/84644273', 'way/79698988'}     # 14–18
+CURTAIN = {'relation/15536989', 'way/105276040', 'way/226753088', 'way/33457774', 'way/757866056', 'way/80342012',
+           'way/662609741', 'way/155287911', 'way/887556857'}   # FIT, 创新大厦, 紫光, 搜狐, 同方, 学研, 刘卿楼, 电子工程馆, 荷清大厦
+OLD_BRICK = {'way/85379553', 'way/83990426', 'way/83810378', 'way/83801034', 'way/79701310', 'way/80716732'}
+
+SOURCES = {
+    'dorm-brick': 'https://commons.wikimedia.org/wiki/File:Dormitory_area_of_Tsinghua_University_7.JPG',
+    'zijing-tower': 'https://commons.wikimedia.org/wiki/File:Dormitory_of_Tsinghua_University_3.JPG',
+    'zijing-tile': 'https://commons.wikimedia.org/wiki/File:Dormitory_of_Tsinghua_University.JPG',
+    'curtain': 'https://commons.wikimedia.org/wiki/File:FIT%E6%A8%93.jpg',
+    'academic-brick': 'https://commons.wikimedia.org/wiki/File:2019年清華大學電機館窗戶.jpg',
+}
+
+
+def assign(ident, t, height):
+    """Type name and its spec for a building (None for the modelled specials)."""
+    name = t.get('name') or ''
+    b = t.get('building') or ''
+    if ident in ZIJING_TOWERS:
+        key = 'zijing-tower'
+    elif ident in ZIJING_TILE:
+        key = 'zijing-tile'
+    elif ident in CURTAIN or (b == 'office' and height > 24) or '大厦' in name:
+        key = 'curtain'
+    elif ident in OLD_BRICK:
+        key = 'academic-brick'
+    elif b == 'dormitory' or re.search(r'^\d+(-\d+)?号楼', name) or '宿舍' in name or '公寓' in name:
+        key = 'dorm-brick' if height < 27 else 'zijing-tile'
+    elif '餐厅' in name or '食堂' in name:
+        key = 'canteen'
+    elif b in ('residential', 'apartments', 'hotel') and height > 7:
+        key = 'housing'
+    elif b in ('university', 'school', 'college', 'kindergarten', 'office') or re.search(r'馆|楼|学院|中心|研究所|实验', name):
+        key = 'lab-ribbon' if re.search(r'实验|技术|科技|研究|信息|电子|微电子|纳米|工程', name) else 'academic'
+    elif b in ('service', 'warehouse', 'retail', 'commercial', 'bungalow') or height < 5:
+        key = 'service'
+    else:
+        key = 'plain'
+    spec = dict(TYPES[key])
+    if t.get('building:colour') == 'red' and key in ('plain', 'academic'):
+        spec['wall'] = TYPES['academic-brick']['wall']
+    return key, spec

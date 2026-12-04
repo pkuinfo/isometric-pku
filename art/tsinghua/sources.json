@@ -1,0 +1,43 @@
+{
+  "osm": "https://api.openstreetmap.org/api/0.6/map?bbox=116.300,39.982,116.344,40.026",
+  "snapshotDate": "2026-11-30",
+  "frame": {
+    "anchorWGS84": [
+      116.304,
+      39.992
+    ],
+    "eastMetresPerDegree": 85403.82,
+    "southMetresPerDegree": -111034.48
+  },
+  "officialMap": "https://www.tsinghua.edu.cn/ditu/map20251210_1.jpg",
+  "imagery": {
+    "service": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer",
+    "sources": [
+      {
+        "SRC_DATE": 20260111,
+        "SRC_RES": 0.5,
+        "SRC_ACC": 8.47,
+        "NICE_NAME": "Vivid Advanced",
+        "MinMapLevel": 12,
+        "MaxMapLevel": 19
+      },
+      {
+        "SRC_DATE": null,
+        "SRC_RES": 15,
+        "SRC_ACC": 12,
+        "NICE_NAME": "TerraColor NextGen",
+        "MinMapLevel": 0,
+        "MaxMapLevel": 11
+      }
+    ]
+  },
+  "sentinel": "https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_50TMK_20260923_0_L2A",
+  "chm": "https://registry.opendata.aws/dataforgood-fb-forestsv2/",
+  "landCover": "https://doi.org/10.5281/zenodo.7709035",
+  "cnbh": "https://zenodo.org/records/7923866",
+  "cmab": "https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/manifest.json",
+  "dem": "https://registry.opendata.aws/copernicus-dem/",
+  "heightDatum": "EGM2008",
+  "terrainGridM": 12,
+  "demGSDm": 30
+}

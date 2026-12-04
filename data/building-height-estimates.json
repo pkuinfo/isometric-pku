@@ -1,0 +1,107 @@
+{
+  "way/233328968": {
+    "roof_height_m": 18.5,
+    "cmab_id": 384928,
+    "cmab_height_m": 18.29,
+    "cmab_url": "https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6203.json",
+    "plan_iou": 0.689,
+    "cnbh_median_m": 18.6,
+    "cnbh_pixels": 6
+  },
+  "way/233328974": {
+    "roof_height_m": 17.0,
+    "cmab_id": 219121,
+    "cmab_height_m": 17.13,
+    "cmab_url": "https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6203.json",
+    "plan_iou": 0.713,
+    "cnbh_median_m": 18.9,
+    "cnbh_pixels": 11
+  },
+  "way/264247412": {
+    "roof_height_m": 22.0,
+    "cmab_id": 28190,
+    "cmab_height_m": 22.01,
+    "cmab_url": "https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6203.json",
+    "plan_iou": 0.659,
+    "cnbh_median_m": 23.2,
+    "cnbh_pixels": 8
+  },
+  "way/876428138": {
+    "roof_height_m": 15.0,
+    "cmab_id": 55425,
+    "cmab_height_m": 15.02,
+    "cmab_url": "https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json",
+    "plan_iou": 0.675,
+    "cnbh_median_m": 16.3,
+    "cnbh_pixels": 6
+  },
+  "way/876428139": {
+    "roof_height_m": 14.5,
+    "cmab_id": 247700,
+    "cmab_height_m": 14.47,
+    "cmab_url": "https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json",
+    "plan_iou": 0.693,
+    "cnbh_median_m": 15.8,
+    "cnbh_pixels": 6
+  },
+  "way/876428140": {
+    "roof_height_m": 15.0,
+    "cmab_id": 187258,
+    "cmab_height_m": 15.04,
+    "cmab_url": "https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json",
+    "plan_iou": 0.729,
+    "cnbh_median_m": 16.2,
+    "cnbh_pixels": 10
+  },
+  "way/876428141": {
+    "roof_height_m": 15.0,
+    "cmab_id": 27676,
+    "cmab_height_m": 15.05,
+    "cmab_url": "https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6202.json",
+    "plan_iou": 0.651,
+    "cnbh_median_m": 15.4,
+    "cnbh_pixels": 6
+  },
+  "way/1002580365": {
+    "roof_height_m": 14.5,
+    "cmab_id": 388068,
+    "cmab_height_m": 14.7,
+    "cmab_url": "https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13485/6203.json",
+    "plan_iou": 0.729,
+    "cnbh_median_m": 16.5,
+    "cnbh_pixels": 4
+  },
+  "way/1006929047": {
+    "roof_height_m": 12.5,
+    "cmab_id": 244999,
+    "cmab_height_m": 12.46,
+    "cmab_url": "https://www.beijingcitylab.org/beijingdata/data/cmab-repaired-20261124/14/13484/6203.json",
+    "plan_iou": 0.923,
+    "cnbh_median_m": 13.2,
+    "cnbh_pixels": 19
+  },
+  "way/270313356": {
+    "roof_height_m": 25.0,
+    "method": "gba-cnbh-roof-estimate",
+    "gba_id": "270313356",
+    "gba_height_m": 24.1,
+    "plan_iou": 0.998,
+    "cnbh_median_m": 25.8
+  },
+  "way/369333779": {
+    "roof_height_m": 19.5,
+    "method": "gba-cnbh-roof-estimate",
+    "gba_id": "369333779",
+    "gba_height_m": 18.0,
+    "plan_iou": 0.997,
+    "cnbh_median_m": 20.7
+  },
+  "way/917242756": {
+    "roof_height_m": 27.5,
+    "method": "gba-cnbh-roof-estimate",
+    "gba_id": "917242756",
+    "gba_height_m": 27.4,
+    "plan_iou": 0.997,
+    "cnbh_median_m": 27.9
+  }
+}

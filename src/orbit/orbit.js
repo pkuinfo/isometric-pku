@@ -1,0 +1,766 @@
+import {bindTouchCamera} from './touch-camera.js';
+import {createWaterPass} from './orbit-water.js';
+import {buildingAliases,applyPlaceFixes,createPlaceSearch,PLACE_REDIRECTS} from '../shared/campus-place-aliases.js';
+import {persistentMapPanel} from '../ui/compact-sheet.js';
+import {showGlassPanel} from '../ui/liquid-glass.js';
+import {constrainView} from './orbit-bounds.js';
+import {gestureFrame} from './orbit-gesture.js';
+import {regionJSON,createRegionalStreets,loadRegionalStreets} from './orbit-tsinghua.js';
+import {createEnvironment} from './orbit-environment.js';
+import * as T from 'three';
+import {early,critical,criticalLoaded,secondaryLoaded,refinementsAllowed,firstFramePainted} from './orbit-loading.js';
+import {loadGeography} from './orbit-geography.js';
+import {createSurfaces,loadSurfaceData} from './orbit-surfaces.js';
+import {makeLabels} from './orbit-labels.js';
+import {OrbitControls} from '../../vendor/OrbitControls.js';
+import {createArchitecture,addTrees,loadOverview} from './orbit-scene.js';
+import {createLandmarks,landmarkView,REGISTRY} from './landmarks/index.js';
+import {heightField,clearView,occlusion,FOCUS_MAX_PITCH} from './orbit-focus.js';
+import {createStreetLife} from './orbit-street-life.js';
+import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange,initQuality,qualityOverride,createGovernor} from './orbit-quality.js';
+import {retry,fetchRetry,contextGuard} from './orbit-retry.js';
+import {setWarmCompiler} from './orbit-warm.js';
+
+export async function mountOrbit(root,urlChanged,onFirstFrame,progress){
+const active=()=>root.isConnected;
+const el=id=>root.querySelector('#'+id);
+const status=el('orbit-status'), view=el('view'), skyWash=el('view')?.querySelector('.sky-wash'), canvas=el('orbit-canvas'), place=el('place');
+const clamp=T.MathUtils.clamp, rad=T.MathUtils.degToRad, deg=T.MathUtils.radToDeg;
+// The view's laid-out size, re-read only when it can change (ResizeObserver, resume). Reading
+// clientWidth/Height while the DOM is dirty forces a synchronous style + layout: 40–60 ms on a
+// phone when a quality change mid-drag restyles the glass UI and then asks for the size.
+const viewSize={clientWidth:0,clientHeight:0};
+function measure(){viewSize.clientWidth=view.clientWidth;viewSize.clientHeight=view.clientHeight;}
+measure();
+let pixelStyle=new URLSearchParams(location.search).get('pixel')==='1';
+const fixed=window.CAMPUS;
+const places=new Map([...window.PKU_BUILDINGS,...fixed.landscapes,...fixed.places].map(p=>[p.id,p]));
+const ray=new T.Raycaster(), pointer=new T.Vector2();
+let renderer;
+function unavailable(reason){
+  onFirstFrame?.(false, reason);
+}
+  // Each launch file retries on its own (see orbit-retry.js); a loader that still fails
+  // (e.g. a corrupt payload) runs once more as a unit before the map reports failure.
+  // First-frame files come from the downloads index.html started (early()).
+  const again=load=>retry(load,{tries:2,onRetry:(error,n)=>console.warn('Retrying map data',n,error?.message||error)});
+  const catalogRequest=fetchRetry('art/3d/catalog.json',{options:{cache:'no-cache'},fetcher:early});
+  const resources=[loadOverview('art/3d/',catalogRequest),again(()=>loadGeography()),
+    fetchRetry('data/heritage-trees.json'),fetchRetry('data/map-names.json'),
+    again(()=>loadGeography('art/tsinghua/')),loadOverview('art/tsinghua/',regionJSON('catalog')),regionJSON('places'),
+    fetchRetry('art/environment/scene.json?v=20261203s'),fetchRetry('art/environment/water-tiles.json'),
+    again(()=>loadSurfaceData())];
+  let completed=0;
+  const [pkuOverview,pku,historic,names,thu,thuOverview,thuPlaces,environmentData,waterTiles,surfaceData]=await Promise.all(
+    resources.map(request=>request.then(result=>{
+      progress?.(30+Math.round(36*++completed/resources.length),'正在载入地形与道路');
+      return result;
+    })),
+  );
+  // Every first-frame download has arrived once both overview meshes have: the rest may start.
+  Promise.all([pkuOverview.geometry,thuOverview.geometry]).then(criticalLoaded);
+  const catalog=pkuOverview.catalog,thuCatalog=thuOverview.catalog;
+  const insidePku=(x,z)=>x>=pku.info.bounds[0] && z>=pku.info.bounds[1] && x<=pku.info.bounds[2] && z<=pku.info.bounds[3];
+  const terrain={...pku,info:{...pku.info,labels:[...pku.info.labels,...thu.info.labels]},height:(x,z)=>insidePku(x,z)?pku.height(x,z):thu.height(x,z),
+    set:(key,value)=>{pku.set(key,value);thu.set(key,value);}};
+  for(const p of thuPlaces)if(!places.has(p.id))places.set(p.id,{...p,campus:'thu'});
+  for(const p of names){
+    const previous=places.get(p.id);
+    places.set(p.id,{...previous,...p,name:p.guide?p.name:(previous?.name||p.name),aliases:[...new Set([...(p.aliases||[]),p.name,previous?.name].filter(Boolean))]});
+  }
+  applyPlaceFixes(places);
+  places.set('thu/avenue',{id:'thu/avenue',name:'中关村北大街全段',point:[585,-950],district:'道路交通',
+    aliases:['北四环至厢白旗桥','圆明园东路'],source:'https://www.beijing.gov.cn/ywdt/gqrd/202412/t20241225_3973692.html'});
+  const aliases={...PLACE_REDIRECTS,...buildingAliases(catalog)};
+  catalog.models=catalog.models.filter(m=>!aliases[m.id]);
+  for(const id of Object.keys(aliases))places.delete(id);
+  for(const [area,layer] of [[catalog,pku],[thuCatalog,thu]])for(const m of area.models){
+    const offset=layer.info.offsets[m.id]??layer.height(m.origin[0],m.origin[2]);
+    m.origin[1]+=offset;m.bounds[1]+=offset;m.bounds[4]+=offset;
+  }
+  // Context creation fails transiently when GPU memory is exhausted; try again before giving up.
+  // No canvas MSAA or depth: the scene is drawn into the (multisampled) capture target and the
+  // canvas only receives one full-screen quad, so those buffers would be pure GPU memory.
+  try {
+    renderer=await retry(()=>new T.WebGLRenderer({canvas,antialias:false,depth:false,alpha:false,powerPreference:'high-performance'}),{tries:3,base:600});
+  } catch (cause) {
+    throw Object.assign(new Error('WebGL initialization failed', {cause}), {code:'graphics'});
+  }
+  initQuality(renderer.getContext());
+  // Pixel-tile bake (tools/pixel_bake/): `index.html?pixel=1&bake=1` holds the water still (so
+  // adjacent frames meet without seams) and lets the baker frame an exact square of ground.
+  const baking=pixelStyle && new URLSearchParams(location.search).get('bake')==='1';
+  // Every model and crown in the frame is drawn at full detail: a budget that ranks by distance from
+  // the frame centre would change the look at each frame edge. An 8k shadow map keeps shadow edges
+  // under ~4 px at the bake scale (24 px per metre).
+  if(baking)for(const tier of TIERS)Object.assign(qualityFlags(tier),{nearModels:400,triangleBudget:8e6,treeDetail:3,shadowSize:8192});
+  if(baking)setQualityTier('high','override');
+  // Reading back shader logs after every link forces each compile to finish on the spot (the
+  // biggest mid-drag hitch). Shaders are fixed in the bundle, so only debug sessions check them.
+  renderer.debug.checkShaderErrors=/(?:^|[#&?])debug\b/.test(location.hash+location.search);
+  // Frames are drawn into the capture target (orbit-gesture.js), whose programs differ from
+  // canvas ones (linear output, no tone mapping): compile for a target too, or the warmed program
+  // goes unused and the real one still links mid-drag (30–80 ms per landmark material).
+  const warmTarget=new T.WebGLRenderTarget(1,1);
+  setWarmCompiler(object=>{
+    const previous=renderer.getRenderTarget();renderer.setRenderTarget(warmTarget);
+    try{return renderer.compileAsync(object,camera,scene);}finally{renderer.setRenderTarget(previous);}
+  });
+  // Measured frame times while the camera moves adjust the tier unless the URL pins it.
+  const governor=createGovernor({tier:quality.tier}),leanGovernor=createGovernor({tier:'high',slowMs:1000/40});
+  let detailPinned=false;
+  let lastFrame=0,lastDrawn=false;
+  const scene=new T.Scene();scene.background=new T.Color(0xe7e5d6);
+  const camera=new T.OrthographicCamera(-100,100,100,-100,.1,10000);
+  const controls=new OrbitControls(camera,canvas);
+  function setDragMode(rotate){
+    controls.mouseButtons.LEFT=rotate?T.MOUSE.ROTATE:T.MOUSE.PAN;
+    controls.mouseButtons.RIGHT=T.MOUSE.ROTATE;
+
+    el('pan-mode').setAttribute('aria-pressed',String(!rotate));
+    el('rotate-mode').setAttribute('aria-pressed',String(rotate));
+    const hint=pixelStyle?'拖动平移':rotate?'拖动旋转　/　切换「平移」移动镜头':'拖动平移　/　右键旋转';
+    const touchHint=pixelStyle?'单指平移，双指捏合缩放。':'单指平移，双指下滑拉平视角，上滑转向俯视，双指横滑或扭转调方向，捏合缩放。';
+    view.setAttribute('aria-label',(pixelStyle?'等距校园。':'三维校园。')+(matchMedia('(pointer:coarse)').matches?touchHint:hint+'。滚轮缩放。'));
+    root.querySelector('.hint').textContent=hint+'　/　滚轮缩放　/　点击建筑定位';
+  }
+  el('pan-mode').onclick=()=>setDragMode(false);
+  el('rotate-mode').onclick=()=>setDragMode(true);
+  setDragMode(false);
+  controls.minPolarAngle=rad(25);controls.maxPolarAngle=rad(70);
+  controls.screenSpacePanning=false;controls.enableDamping=false;controls.rotateSpeed=.65;controls.zoomSpeed=1.05;
+  controls.zoomToCursor=true;
+  const byId=new Map([...catalog.models,...thuCatalog.models].map(row=>[row.id,row]));
+  // Groups (campus-place-aliases.js PLACE_GROUPS) are framed and labelled over all their members.
+  for(const p of places.values()){
+    const rows=p.members?.map(i=>byId.get(i)).filter(Boolean);
+    if(rows?.length)p.bounds=[0,1,2].map(k=>Math.min(...rows.map(r=>r.bounds[k]))).concat([3,4,5].map(k=>Math.max(...rows.map(r=>r.bounds[k]))));
+  }
+  for(const m of catalog.models){
+    if(!places.has(m.id))places.set(m.id,{id:m.id,name:'未命名建筑 '+m.id.split('/').pop(),district:'未命名建筑'});
+  }
+  const placeNames=new Intl.Collator('zh-CN',{numeric:true});
+  const featured=new Set(fixed.places.map(p=>p.id));
+  const groups=new Map();
+  for(const p of [...places.values()].sort((a,b)=>placeNames.compare(a.name,b.name))){
+    const group=featured.has(p.id)?'校园地标':p.district || '建筑';
+    if(!groups.has(group)){const g=document.createElement('optgroup');g.label=group;groups.set(group,g);}
+    groups.get(group).append(new Option(p.name,p.id));
+  }
+  if(groups.has('校园地标'))place.append(groups.get('校园地标'));
+  for(const [name,node] of groups)if(name!=='校园地标')place.append(node);
+  let initialized=false,treeCut=null;
+  let dirty=0,detailTimer,hashTimer,selected='',ready=false,architecture,thuArchitecture,surface,landmarks,streetLife,regionalRoads;
+  const architectureGroup=new T.Group();scene.add(architectureGroup);
+  const frames=gestureFrame(renderer);
+  // Street rows (listed last) are left out on a low-tier start: the low tier draws exactly what it did before.
+  const trees=addTrees(scene,[...pku.info.trees,...thu.info.trees,...(environmentData.extraTrees||[]),...(quality.tier==='low'?[]:environmentData.streetTrees||[])],refresh,terrain.height,environmentData.forms,
+    ()=>env.invalidate()); // trees arrive after the first frame: redraw the shadow map with them
+  const env=createEnvironment(scene,renderer,trees,environmentData,terrain.height,refresh,()=>{clearTimeout(hashTimer);hashTimer=setTimeout(save,180);},el,active);
+  const layerState={density:'major',laser:false,contours:false,interval:1,coordinates:false,top:id=>landmarks?.top(id)};
+  const pins=makeLabels(places,byId,featured,terrain,focus,el('pins'),canvas);
+  const span=()=>200/camera.zoom;
+  const waterPass=createWaterPass(renderer,waterTiles,refresh);
+  const context=contextGuard({
+    onLost(){
+      delete canvas.dataset.ready;cancelAnimationFrame(dirty);dirty=0;waterPass.stop();
+      if(quality.source!=='override'){const i=TIERS.indexOf(quality.tier);if(i>0)setQualityTier(TIERS[i-1],'recovery');}
+      unavailable('context');
+    },
+    onRestored(){delete canvas.dataset.ready;frames.invalidate();env.invalidate();refresh();},
+    onGiveUp:()=>unavailable('graphics'),
+  });
+  if(baking)window.__bake={look:(x,z,extent)=>setView(new T.Vector3(x,0,z),45,30,extent),ready:()=>ready && Boolean(canvas.dataset.ready)};
+  // Hidden profiling handle: append `&debug` to the hash.
+  if(/(?:^|[#&?])debug\b/.test(location.hash+location.search))window.__orbit={renderer,scene,camera,controls,env,frames,drawScene:p=>drawScene(p),render:()=>render(),motion:v=>{manipulating=v;}};
+
+  for(const type of ['input','change'])root.addEventListener(type,()=>frames.invalidate(),true);
+  function drawScene(projection){
+    // Wide views see nearly all terrain: one draw per campus instead of ~330 chunks (paving and
+    // THU streets likewise). Far LOD (overview tree hulls, coarser terrain grid): the low tier at every wide view,
+    // medium beyond 1500 m; low also takes every fourth terrain grid line there.
+    const s=span(),wide=s>900,{farDetail}=qualityFlags();
+    const far=wide && (farDetail===0 || (s>1500 && farDetail<2));
+    const grid=!far?1:farDetail===0 && s>1500?4:2;
+    pku.merge(wide,grid);thu.merge(wide,grid);trees.coarse(far);
+    surface?.setWide(wide);regionalRoads?.setWide(wide);
+    // The shadow camera covers a local region, so close views keep per-tile culling; wide views
+    // cover (nearly) the whole campus anyway and draw the overview in one call per campus there
+    // too (a shadow re-render used to add ~250 draws to that frame).
+    architecture?.setWide(wide);thuArchitecture?.setWide(wide);
+    env.focus(controls.target,camera);
+    const whole=s>=350;
+    if(whole){architecture?.shadowPass(true);thuArchitecture?.shadowPass(true);}
+    try{env.renderShadow();}finally{if(whole){architecture?.shadowPass(false);thuArchitecture?.shadowPass(false);}}
+    renderer.render(scene,projection);
+  }
+  function requestFrame(){if(ready && initialized && active() && !dirty)dirty=requestAnimationFrame(render);}
+  function refresh(){frames.invalidate();requestFrame();}
+  function render(){
+    dirty=0;if(!active())return;
+    // Drawing into a lost context paints nothing; never report that as the first frame.
+    if(!context.canDraw(renderer.getContext()))return;
+    const layers=pku.thematic;
+    const flags=qualityFlags();
+    const frame=frames.capture(camera,projection=>{
+      terrain.set('waterMask',true);
+      try{drawScene(projection);}finally{terrain.set('waterMask',false);}
+    },manipulating&&!pixelStyle?flags.motionScale:1,flags.msaa);
+    // The gap after a full draw approximates its real (GPU-bound) cost.
+    const now=performance.now();
+    if(manipulating && lastDrawn && quality.source!=='override'){
+      const ms=now-lastFrame;
+      // Surface detail is shed first, at a stricter 40 fps bar, while the tier stays; the
+      // tier governor then works as before (its own climb also restores the detail).
+      if(!quality.lean && qualityFlags().surfaceDetail && leanGovernor.record(ms)!=='high'){
+        setQualityLean(true);leanGovernor.reset('high');governor.reset(quality.tier);
+      }else{
+        const next=governor.record(ms);
+        if(next!==quality.tier){
+          if(TIERS.indexOf(next)>TIERS.indexOf(quality.tier) && quality.lean){setQualityLean(false);governor.reset(quality.tier);}
+          else{setQualityLean(false);leanGovernor.reset('high');setQualityTier(next,'auto');}
+        }
+      }
+    }
+    lastFrame=now;lastDrawn=frame.drawn;
+    // Animated ripples repaint at 25 Hz while water is in view; the low tier keeps water still.
+    const waveStrength=ready && !baking && quality.tier!=='low' && layers.envPhysical.value && layers.water.value && layers.envIce.value<.5 &&
+      span()<850 && waterPass.eligible(camera)?1-T.MathUtils.smoothstep(span(),600,850):0;
+    waterPass.present(camera,frame,waveStrength);
+    pins.render(camera,view,span(),selected,layerState);
+    if(!canvas.dataset.ready){
+      canvas.dataset.ready='true';status.textContent='';
+      onFirstFrame?.(true);firstFramePainted();
+    }
+    if(layerState.coordinates){
+      const {x,z}=controls.target;
+      const [w,n,e,s]=thu.info.bounds;const inside=x>=w && x<=e && z>=n && z<=s;
+      el('ground-readout').textContent=(116.304+x/85403.82).toFixed(5)+'° E　'+(39.992-z/111034.48).toFixed(5)+'° N'+
+        (inside?'　地形约 '+(terrain.height(x,z)+terrain.info.datum).toFixed(1)+' m':'');
+    }
+    const heading=deg(controls.getAzimuthalAngle()),pitch=90-deg(controls.getPolarAngle());
+    const northAngle=deg(Math.atan2(Math.sin(rad(heading)),Math.sin(rad(pitch))*Math.cos(rad(heading))));
+    el('north').style.transform='rotate('+northAngle+'deg)';
+    el('angle').value='俯角 '+Math.round(pitch)+'°';
+    // The sky wash stands for distant air over the city: at close range the top of the
+    // frame is the next street, not the horizon, so the wash thins out (and hides nothing).
+    const wash=pixelStyle?'':(.12+.88*T.MathUtils.smoothstep(span(),220,1500)).toFixed(2);
+    if(skyWash && skyWash.style.opacity!==wash)skyWash.style.opacity=wash;
+    canvas.dataset.azimuth=heading.toFixed(2);canvas.dataset.pitch=pitch.toFixed(2);
+    canvas.dataset.span=span().toFixed(2);
+  }
+  let manipulating=false,settleTimer;
+  function scheduleDetails(){
+    if(!ready||!initialized||!active()||detailTimer)return;
+    detailTimer=setTimeout(()=>{
+      detailTimer=0;if(!active())return;camera.updateMatrixWorld();
+      const scale=span()/Math.max(1,viewSize.clientHeight);
+      const radius=(viewSize.clientWidth+viewSize.clientHeight)*scale;
+      for(const region of [pku,thu])region.detail(scale,controls.target,radius);
+      surface?.detail(scale);architecture?.update(camera,viewSize,span(),selected);thuArchitecture?.update(camera,viewSize,span(),selected);landmarks?.update(camera,viewSize,span());trees.update(controls.target,span());streetLife?.update(controls.target,span());
+    },manipulating?150:85);
+  }
+  function save(){
+    if(!active())return;
+    const q=new URLSearchParams();
+    env.write(q);
+    if(selected)q.set('place',selected);
+    if(quality.source==='override')q.set('quality',quality.tier);
+    q.set('at',[controls.target.x,controls.target.y,controls.target.z].map(n=>n.toFixed(1)).join(','));
+    q.set('orbit',[deg(controls.getAzimuthalAngle()),90-deg(controls.getPolarAngle()),span()].map(n=>n.toFixed(1)).join(','));
+    history.replaceState(null,'','#'+q);urlChanged?.();
+    const fixedLink=el('pixel-link');
+    fixedLink.setAttribute('data-camera-link','');
+    fixedLink.href='index.html?pixel=1#'+q;
+    el('atlas-link').href='pixel.html#'+q;
+    if(pixelStyle)root.querySelector('nav [data-resume=orbit]').href='index.html#'+q;
+  }
+  function clearCut(){if(treeCut){treeCut=null;trees.cut(null);}}
+  function change(){
+    if(treeCut && (selected!==treeCut.id || span()>320 || Math.hypot(controls.target.x-treeCut.x,controls.target.z-treeCut.z)>45))clearCut();
+    constrainView(camera,controls,thu.info.bounds);requestFrame();scheduleDetails();clearTimeout(hashTimer);hashTimer=setTimeout(save,220);}
+  controls.addEventListener('change',change);
+  function setView(target,azimuth,pitch,extent){
+    const angle=rad(pixelStyle?45:azimuth),tilt=rad(pixelStyle?30:clamp(pitch,20,65)),r=3600;
+    controls.target.copy(target);
+    camera.position.set(target.x+r*Math.sin(angle)*Math.cos(tilt),target.y+r*Math.sin(tilt),target.z+r*Math.cos(angle)*Math.cos(tilt));
+    camera.zoom=clamp(200/extent,controls.minZoom,controls.maxZoom);
+    camera.updateProjectionMatrix();controls.update();change();
+  }
+  function resize(){
+    if(!active())return;
+    const w=viewSize.clientWidth,h=viewSize.clientHeight;
+    const ratio=w/h;camera.left=-100*ratio;camera.right=100*ratio;camera.top=100;camera.bottom=-100;
+    controls.minZoom=200/Math.max(5700,6000/ratio);controls.maxZoom=200/4;
+    const flags=qualityFlags();
+    const ratioLimit=pixelStyle?Math.min(devicePixelRatio,1):Math.min(devicePixelRatio,flags.maxDpr,Math.sqrt(flags.pixelBudget/(w*h)));
+    renderer.setPixelRatio(ratioLimit);frames.invalidate();
+    canvas.style.imageRendering=pixelStyle?'pixelated':'auto';
+    renderer.setSize(w,h,false);camera.updateProjectionMatrix();change();
+  }
+  // Throttle streaming work during continuous input; rendering uses one quality level.
+  controls.addEventListener('start',()=>{
+    clearTimeout(settleTimer);
+    if(manipulating)return;
+    manipulating=true;root.classList.add('manipulating');
+  });
+  controls.addEventListener('end',()=>{
+    clearTimeout(settleTimer);
+    settleTimer=setTimeout(()=>{
+      manipulating=false;root.classList.remove('manipulating');lastDrawn=false;
+      // Quality first: lean surface detail only ever spares slow devices during motion; whatever
+      // the camera rests on is drawn in full (a uniform switch, no shader rebuild).
+      if(quality.lean && !detailPinned){setQualityLean(false);leanGovernor.reset('high');}
+      if(!active())return;
+      // Restore full resolution once the camera settles.
+      if(qualityFlags().motionScale<1)frames.invalidate();
+      scheduleDetails();requestFrame();
+    },360);
+  });
+  // Searched places open with the place itself in view: the extent follows its size and the
+  // orbit turns/tilts away from neighbours and tree crowns that would hide it (orbit-focus.js).
+  let treeCrowns=null,landmarkBoxes=null,refocus=null;
+  const occluders=()=>{
+    treeCrowns??=[...pku.info.trees,...thu.info.trees,...(environmentData.extraTrees||[]),...(environmentData.streetTrees||[])]
+      .map(([,x,z,s])=>{const g=terrain.height(x,z);return [x,z,g+8.3*s,g+2.6*s,3.4*s];});
+    landmarkBoxes??=REGISTRY.flatMap(spec=>spec.replaces.map(id=>byId.get(id)).filter(Boolean).map(m=>({id:m.id,bounds:m.bounds})));
+    return {boxes:landmarkBoxes,trees:treeCrowns};
+  };
+  function focus(id){
+    if(id==='thu/avenue'){campusView('avenue');return;}
+    const p=places.get(id),members=p?.bounds?p.members.map(i=>byId.get(i)).filter(Boolean):null;
+    // A group (a row of halls, a dormitory quarter) is framed as one box over its members.
+    const m=byId.get(id) || (members?{bounds:p.bounds}:null);
+    if(!p)return;
+    selected=id;place.value=id;refocus=null;clearCut();
+    const spec=REGISTRY.find(r=>r.place===id && r.at);
+    let center,box;
+    if(m){box=m.bounds;center=members?new T.Vector3((box[0]+box[3])/2,box[1],(box[2]+box[5])/2):new T.Vector3(...m.origin);}
+    else if(spec){
+      const [x,z]=spec.at,g=terrain.height(x,z),r=spec.radius;
+      center=new T.Vector3(x,g+1,z);box=[x-r*.7,g,z-r*.7,x+r*.7,g+Math.max(3,Math.min(10,r*.6)),z+r*.7];
+    }else{center=pins.anchor(p);box=[center.x-3,center.y-.5,center.z-3,center.x+3,center.y+3,center.z+3];}
+    // Portrait phones: let a wide footprint overflow the sides rather than shrink to a strip.
+    // At most ≈1.6× the desktop extent (critique 4: 紫荆 opened at 1207 vs 467).
+    const aspect=Math.max(.95,view.clientWidth/view.clientHeight);
+    const w=Math.hypot(box[3]-box[0],box[5]-box[2]),h=box[4]-box[1];
+    // Small objects (gates, pavilions, a sundial) still open close enough to fill a sensible
+    // part of the screen, with a little of their surroundings.
+    let extent=Math.max(22,1.24*w/aspect,1.2*(w*.48+h*.85));
+    if(!m && !spec)extent=id==='relation/21716245'?320:135;
+    // Landmarks open on their front (gates from the street side), see landmarks/index.js `view`.
+    const preferred=landmarkView(id) || (members?.length?landmarkView(members[0].id):null);
+    // Without a registry view, buildings open from the south: most campus buildings face south.
+    let azimuth=preferred?preferred.azimuth:m || spec?0:deg(controls.getAzimuthalAngle()),pitch=preferred?preferred.tilt:m || spec?30:Math.min(45,90-deg(controls.getPolarAngle()));
+    // Rebuilt landmarks are often taller than the voxel box they replace (gates with roofs).
+    if(preferred)extent=Math.max(extent,30);
+    if(preferred?.extent)extent=preferred.extent;
+    if((m || spec) && !pixelStyle){
+      const meshes=[architecture?.surfaces(),thuArchitecture?.surfaces()].filter(Boolean);
+      // A deep link focuses before the overview meshes have decoded: choose again (before the
+      // first frame is drawn) once they have, unless the camera was moved in between.
+      refocus=meshes.length<2?{id}:null;
+      const field=heightField({meshes,...occluders()},(box[0]+box[3])/2,(box[2]+box[5])/2,Math.min(260,Math.max(90,extent*1.6)),new Set([id,...(members||[]).map(r=>r.id)]));
+      // A landmark's front is known: turn only a little. Other buildings may turn all the way round.
+      // Pitch stays at most 35° so facades read; steeper views only showed the roof.
+      const best=clearView(field,box,azimuth,clamp(pitch,25,FOCUS_MAX_PITCH),{turn:true,maxPitch:FOCUS_MAX_PITCH,turnLimit:preferred?45:180});
+      azimuth=best.azimuth;pitch=best.pitch;
+      // Crowns that still hide it are left out while the view stays on it.
+      if(best.hidden-occlusion(field,box,azimuth,pitch,false)>.08){
+        const a=rad(azimuth);
+        treeCut={id,x:(box[0]+box[3])/2,z:(box[2]+box[5])/2,dx:Math.sin(a),dz:Math.cos(a),r:Math.max(4,.35*w),length:45};
+        trees.cut(treeCut);
+      }
+    }
+    setView(center,azimuth,pitch,extent);
+    if(refocus){refocus.view=camera.position.clone();refocus.zoom=camera.zoom;}
+  }
+  // Both campuses' built-up cores (world m, +x east, +z south): 燕园 and the Tsinghua campus,
+  // without the outlying residential quarters, so the overview fills the screen.
+  const CAMPUS_HULL=[[-620,-470],[620,-470],[620,760],[-620,760],[440,-2250],[2250,-2250],[2250,-150],[440,-150]];
+  // Each campus's modelled buildings (convex hull of the catalog boxes, simplified to ~30 m), used to
+  // frame the handheld views: 燕园 with 畅春园 and 蔚秀园 to the west (承泽园's houses beyond 800 m
+  // are left out), the Tsinghua campus from 西门 to 东门.
+  const PKU_HULL=[[50,-700],[-800,-400],[-800,40],[-380,745],[390,745],[975,470],[1050,375],[830,-550],[260,-690]];
+  const THU_HULL=[[1496,-2444],[763,-2118],[466,-1361],[466,-656],[974,21],[1084,62],[2223,37],[2952,-2355],[2934,-2387]];
+  // Phones and tablets (portrait, or a landscape phone's short screen) frame the campus hull itself;
+  // desktop windows keep the hand-tuned campus views.
+  const handheld=()=>view.clientWidth<view.clientHeight || view.clientHeight<600;
+  // The header, the search bar and the credit line float over the map: the free band between them.
+  function freeBand(){
+    const vr=view.getBoundingClientRect();let top=0,bottom=0;
+    for(const e of root.querySelectorAll('.brand,.view-switch,.header-actions,.location,.map-credit')){
+      const r=e.getBoundingClientRect();if(!r.height || r.bottom<vr.top || r.top>vr.bottom)continue;
+      // The search field under the brand (landscape, desktop) only covers a corner: the campuses may pass it,
+      // except on a short landscape phone, where it spans half the width.
+      if((r.top+r.bottom)/2-vr.top<vr.height/2){if(!e.matches('.location') || (handheld() && r.width>.35*vr.width))top=Math.max(top,r.bottom-vr.top);}
+      else bottom=Math.max(bottom,vr.bottom-r.top);
+    }
+    return {height:vr.height,top,bottom,free:clamp((vr.height-top-bottom)/vr.height,.5,1)};
+  }
+  // Try a range of headings and keep the tightest frame of the hull; turning away from the preferred
+  // heading costs a little. side = width margin factor, cost = penalty per degree off `prefer`.
+  function frameHull(hull,{pitch,from,to,prefer,side,cost:turnCost,depth=1.06}){
+    const aspect=view.clientWidth/view.clientHeight,t=rad(pitch);let best=null;
+    const {height,top,bottom,free}=freeBand();
+    for(let a=from;a<=to;a+=5){
+      const r=rad(a),d=[Math.sin(r)*Math.cos(t),Math.sin(t),Math.cos(r)*Math.cos(t)],xs=[Math.cos(r),-Math.sin(r)];
+      // Screen axes of an orthographic camera at heading a, pitch t: right = (cos a,0,-sin a), up = d × right.
+      const up=[d[1]*-Math.sin(r),d[2]*Math.cos(r)-d[0]*-Math.sin(r),-d[1]*Math.cos(r)];
+      let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+      for(const [x,z] of hull){
+        const sx=x*xs[0]+z*xs[1],sy=x*up[0]+z*up[2];
+        x0=Math.min(x0,sx);x1=Math.max(x1,sx);y0=Math.min(y0,sy);y1=Math.max(y1,sy);
+      }
+      const extent=Math.max((y1-y0)*depth/free,(x1-x0)*side/aspect),cost=extent*(1+turnCost*Math.abs(a-prefer));
+      if(!best || cost<best.cost)best={a,cost,extent,cx:(x0+x1)/2,cy:(y0+y1)/2,xs,up};
+    }
+    // The ground point under the frame centre: solve x·right = cx, x·up = cy on y = 0.
+    // Centre the hull in the free band (the view centre sits above it when the header is taller).
+    const {xs,up,cx}=best,cy=best.cy+(top-bottom)/2/height*best.extent,det=xs[0]*up[2]-xs[1]*up[0];
+    const target=new T.Vector3((cx*up[2]-xs[1]*cy)/det,0,(xs[0]*cy-cx*up[0])/det);
+    setView(target,best.a,pitch,best.extent);
+  }
+  function fit(){
+    selected='';place.value='';
+    if(handheld()){
+      // Both campuses' full hulls: about -30° stands the PKU→THU diagonal up a portrait screen.
+      frameHull([...PKU_HULL,...THU_HULL],{pitch:59,from:-60,to:50,prefer:10,side:1.1,cost:.001});
+      return;
+    }
+    // Try a range of headings around north-up (10°) and keep the tightest frame; turning away from
+    // north costs a little (less in portrait, where the campuses' diagonal fills the frame better turned).
+    // Portrait: width is always the limit, so keep a wider side margin (labels near the edge, 西门)
+    // and let the heading turn freely: about -30° stands the PKU→THU diagonal up the screen.
+    const aspect=view.clientWidth/view.clientHeight;
+    frameHull(CAMPUS_HULL,{pitch:59,from:-40,to:50,prefer:10,side:aspect<1?1.1:1.04,cost:aspect<1?.001:.003});
+  }
+  function restore(){
+    const q=new URLSearchParams(location.hash.slice(1)),id=aliases[q.get('place')] || q.get('place');
+    const pinned=qualityOverride(location.hash);
+    if(pinned){setQualityTier(pinned,'override');quality.source='override';governor.reset(pinned);}
+    if(q.get('detail')==='lean' || q.get('detail')==='full'){detailPinned=true;setQualityLean(q.get('detail')==='lean');}
+    env.restore(q);
+    const at=q.get('at')?.split(',').map(Number),orbit=q.get('orbit')?.split(',').map(Number);
+    if(at?.length===3 && orbit?.length===3 && [...at,...orbit].every(Number.isFinite) && orbit[2]>0){
+      selected=places.has(id)?id:'';place.value=selected;
+      setView(new T.Vector3(clamp(at[0],thu.info.bounds[0],thu.info.bounds[2]),clamp(at[1],-10,100),clamp(at[2],thu.info.bounds[1],thu.info.bounds[3])),orbit[0],orbit[1],orbit[2]);return;
+    }
+    if(q.get('view')==='avenue'){campusView('avenue');return;}
+    if(q.get('view')==='thu'){campusView('thu');return;}
+    if(q.get('view')==='pku'){campusView('pku');return;}
+    if(q.get('view')==='all'){fit();return;}
+    if(places.has(id)){focus(id);return;}
+    fit();
+  }
+  function campusView(which){
+    selected='';place.value='';
+    if(which==='all'){fit();return;}
+    if(which==='avenue'){setView(new T.Vector3(575,0,-950),0,64,Math.max(3470,850*view.clientHeight/view.clientWidth));return;}
+    if(handheld()){
+      // A campus fills the band between the header and the search bar, turned at most ~25° off north.
+      if(which==='thu')frameHull(THU_HULL,{pitch:55,from:-25,to:25,prefer:10,side:1.06,cost:.002});
+      // 燕园 is wider than deep; turned ~20° its west→east diagonal fits a portrait screen best.
+      else frameHull(PKU_HULL,{pitch:55,from:-10,to:40,prefer:20,side:1.1,cost:.002});
+      return;
+    }
+    if(which==='thu')setView(new T.Vector3(1460,0,-1110),12,55,Math.max(2170,2800*view.clientHeight/view.clientWidth));
+    else setView(new T.Vector3(-130,0,0),38,53,Math.max(1680,2540*view.clientHeight/view.clientWidth));
+  }
+  el('campus-view').onchange=e=>{campusView(e.target.value);e.target.value='';};
+  pku.onChange(refresh);thu.onChange(refresh);scene.add(pku.mesh,thu.mesh);
+  let loaded=0;
+  function overviewReady(){
+    loaded++;
+    progress?.(loaded===2?96:85,loaded===2?'正在绘制首帧':'正在组装校园建筑');
+    if(loaded===2){
+      env.invalidate();ready=true;
+      if(refocus && selected===refocus.id && refocus.view?.equals(camera.position) && camera.zoom===refocus.zoom)focus(refocus.id);
+    }
+    scheduleDetails();refresh();
+  }
+  architecture=createArchitecture(architectureGroup,pkuOverview,refresh,overviewReady,unavailable,pku.thematic,'art/3d/',active);
+  thuArchitecture=createArchitecture(architectureGroup,thuOverview,refresh,overviewReady,unavailable,thu.thematic,'art/tsinghua/',active);
+  landmarks=createLandmarks(architectureGroup,[{campus:'pku',models:catalog.models,architecture},{campus:'thu',models:thuCatalog.models,architecture:thuArchitecture}],terrain.height,refresh,()=>env.invalidate());
+  streetLife=createStreetLife(scene,[{campus:'pku',architecture},{campus:'thu',architecture:thuArchitecture}],terrain.height,refresh);
+  if(new URLSearchParams(location.hash.slice(1)).get('debug')==='1')window.__iso={architecture,thuArchitecture,landmarks,streetLife,scene,camera};
+  surface=createSurfaces(scene,pku,refresh,terrain.height,surfaceData);
+  const regionalRequest=loadRegionalStreets();
+  regionalRoads=createRegionalStreets(scene,thu,regionalRequest,refresh);
+  Promise.allSettled([surfaceData.heavy,regionalRequest,trees.loaded]).then(refinementsAllowed);
+  // Then the appearance atlases of the campuses in view, before paving,
+  // pavement, trees and lamps. The camera is placed by resume(), which follows mountOrbit.
+  let placed;const cameraPlaced=new Promise(resolve=>{placed=resolve;});
+  Promise.all([critical,cameraPlaced]).then(()=>{
+    const appearance=[architecture,thuArchitecture].filter(a=>a.inView(camera)).map(a=>a.requestAppearance());
+    return Promise.allSettled(appearance);
+  }).then(secondaryLoaded);
+  progress?.(74,'正在组装校园建筑');
+  // Compile the first frame's shaders while the overview meshes download and decode
+  // (KHR_parallel_shader_compile where available). The captures render into a target, so compile for one.
+  {
+    const target=new T.WebGLRenderTarget(1,1);
+    renderer.setRenderTarget(target);
+    renderer.compileAsync(scene,camera).catch(()=>{}).finally(()=>target.dispose());
+    renderer.setRenderTarget(null);
+  }
+  const zoneLegend=el('zone-legend'),zoneList=el('zone-list');
+  const zonePins=[[pku,surface.data.districts],[thu,thu.info.districts]].flatMap(([region,districts])=>districts.map((d,i)=>{
+    const rgb=[1,3,5].map(k=>parseInt(d.color.slice(k,k+2),16)/255);
+    region.thematic.zoneColors.value[i].set(...rgb);
+    const button=document.createElement('button');button.type='button';button.textContent=d.name;button.style.setProperty('--zone',d.color);
+    zoneList.append(button);button.setAttribute('aria-pressed','false');
+    button.onclick=()=>{
+      zoneList.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+      pku.set('activeZone',-1);thu.set('activeZone',-1);region.set('activeZone',i+1);
+      selected='';place.value='';
+      const [w,n,e,s]=d.bounds, target=new T.Vector3((w+e)/2,terrain.height(...d.center),(n+s)/2);
+      setView(target,0,64,Math.max((e-w)*view.clientHeight/view.clientWidth,s-n)*1.28+35);
+    };
+    return {name:d.name,pt:new T.Vector3(d.center[0],terrain.height(...d.center)+2,d.center[1])};
+  }));
+  function allZones(){
+    terrain.set('activeZone',0);zoneList.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));fit();
+  }
+  el('drive-arrows').onchange=e=>{surface.guide.visible=e.target.checked;regionalRoads.guide.visible=e.target.checked;refresh();};
+  el('zone-all').onclick=allZones;
+  el('districts').onchange=e=>{
+    const active=e.target.checked;zoneLegend.hidden=!active;terrain.set('districtView',active);
+    layerState.zones=active?zonePins:null;if(active)allZones();compare();refresh();
+  };
+  const oldGeometry=new T.BufferGeometry(),oldPoints=[];
+  for(const [x,z] of historic.points)oldPoints.push(x,terrain.height(x,z)+.15,z);
+  oldGeometry.setAttribute('position',new T.Float32BufferAttribute(oldPoints,3));
+  const oldTrees=new T.Points(oldGeometry,new T.ShaderMaterial({
+    depthTest:false,depthWrite:false,vertexShader:`void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=9.;}`,
+    fragmentShader:`void main(){float r=length(gl_PointCoord-.5);if(r>.48 || r<.22)discard;gl_FragColor=vec4(.54,.22,.13,1.);}`
+  }));oldTrees.visible=false;oldTrees.renderOrder=3;scene.add(oldTrees);
+  new ResizeObserver(()=>{measure();resize();}).observe(view);
+  onQualityChange(()=>{governor.reset(quality.tier);resize();scheduleDetails();refresh();});
+
+  function turn(delta,tilt=0){
+    setView(controls.target.clone(),deg(controls.getAzimuthalAngle())+delta,90-deg(controls.getPolarAngle())+tilt,span());
+  }
+  function zoomBy(f){
+    camera.zoom=clamp(camera.zoom*f,controls.minZoom,controls.maxZoom);
+    camera.updateProjectionMatrix();controls.update();change();
+  }
+  place.onchange=()=>{const id=place.value;if(el('find-place').value){el('find-place').value='';filter();}id?focus(id):fit();};
+  el('fit').onclick=fit;el('north').onclick=()=>turn(-deg(controls.getAzimuthalAngle()));
+  el('plus').onclick=()=>zoomBy(1.35);el('minus').onclick=()=>zoomBy(1/1.35);
+  el('turn-left').onclick=()=>turn(-45);el('turn-right').onclick=()=>turn(45);
+  const layers=el('map-layers'),layerButton=el('layers-button');
+  let appearanceRequest;
+  function panel(open){
+    showGlassPanel(layers,layerButton,open);
+    if(!open)return;
+    const p=places.get(selected),sources=el('place-evidence');sources.replaceChildren();
+    if(!p?.source)return;
+    appearanceRequest ??= fetch('data/appearance-references.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json();}).catch(()=>{appearanceRequest=null;return {};});
+    appearanceRequest.then(records=>{
+      const item=records[p.id];
+      if(!item || selected!==p.id || layers.hidden || !sources.isConnected)return;
+      const paragraph=document.createElement('p');paragraph.textContent=item.note+' ';
+      if(item.url){const a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noreferrer';a.textContent='复核资料';paragraph.append(a);}
+      sources.querySelector('[data-appearance]')?.remove();paragraph.dataset.appearance='';sources.append(paragraph);
+    });
+    sources.append(document.createTextNode(p.name+(p.heightNote?' · '+p.heightNote:'')+'。'+(p.formNote||'')+' '));
+    for(const [url,title] of [[p.source,'位置来源'],[p.guide,p.heightNote?'标高依据':'校方导览'],[p.formSource,'立面资料']]){
+      if(!url || !/^https?:/.test(url))continue;
+      const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noreferrer';a.textContent=title;sources.append(a,' ');
+    }
+  }
+  layerButton.onclick=()=>panel(layerButton.getAttribute('aria-expanded')!=='true');
+  root.addEventListener('pointerdown',e=>{if(!layers.hidden && !layers.contains(e.target) && !layerButton.contains(e.target) && !(persistentMapPanel() && e.target.closest('#orbit-canvas,#pins')) && !e.target.closest('.zoom,.orientation'))panel(false);});
+  layerButton.addEventListener('keydown',e=>{if(e.key==='Escape')panel(false);});
+  layers.addEventListener('keydown',e=>{if(e.key==='Escape'){panel(false);layerButton.focus();}});
+  function compare(){
+    const mode=Number(el('basemap').value),model=mode===0,solid=model && !layerState.contours;
+    el('terrain-note').hidden=!layerState.contours;
+    layerState.flat=!solid;env.physical(solid&&!el('districts').checked&&!layers.querySelector('[data-layer=canopyHeights]').checked&&!layers.querySelector('[data-layer=compareWater]').checked);
+    terrain.set('baseline',mode);architectureGroup.visible=solid;
+    const showRoads=layers.querySelector('[data-layer=roads]').checked;
+    surface.roads.visible=model && showRoads;regionalRoads.roads.visible=solid && showRoads;
+    surface.sports.visible=model;regionalRoads.sports.visible=solid;
+    trees.group.visible=solid && el('trees').checked;
+    el('trees').disabled=!solid;el('outline-control').hidden=model;
+    el('baseline-credit').hidden=model;
+    el('raster-credit').hidden=model;
+    el('raster-credit').textContent=mode===2?'SinoLC-1 · 武汉大学':'Contains modified Copernicus Sentinel data 2026';
+    if(mode===3)el('baseline-credit').textContent='Sentinel-2 · 2026-09-23 · 20 米。绿为植被，蓝为水，褐为非植被地表，灰为其他类别。';
+    if(mode===1)el('baseline-credit').textContent='Sentinel-2 · 2026-09-23 · 10 米真彩。蓝线为地图水岸，黄线为道路边缘。';
+    if(mode===2)el('baseline-credit').textContent='武汉大学 SinoLC-1 · 北京地区分类 · 1 米。深绿为树木，浅绿为草灌，蓝为水，砖红为道路，灰为人工建成地表。';
+    refresh();
+  }
+  el('source-photo').addEventListener('click',()=>{
+    const {x,z}=controls.target,r=Math.max(55,Math.min(650,span()*.54));
+    const bbox=[116.304+(x-r)/85403.82,39.992-(z+r)/111034.48,116.304+(x+r)/85403.82,39.992-(z-r)/111034.48];
+    const params=new URLSearchParams({bbox:bbox.join(','),bboxSR:'4326',imageSR:'4326',size:'1482,1140',format:'jpg',f:'image'});
+    el('source-photo').href='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?'+params;
+  });
+  el('imagery-link').addEventListener('click',()=>{
+    const {x,z}=controls.target;
+    const url=new URL('https://www.arcgis.com/apps/mapviewer/index.html');
+    url.search=new URLSearchParams({basemap:'satellite',center:[116.304+x/85403.82,39.992-z/111034.48].map(n=>n.toFixed(6)).join(','),level:'18'});
+    el('imagery-link').href=url.href;
+  });
+  el('basemap').onchange=compare;
+  el('outlines').onchange=e=>{terrain.set('outlines',e.target.checked);refresh();};
+  el('trees').onchange=compare;
+  el('name-density').onchange=e=>{layerState.density=e.target.value;refresh();};
+  el('history-trees').onchange=e=>{oldTrees.visible=e.target.checked;el('history-legend').hidden=!oldTrees.visible;refresh();};
+  el('coordinates').onchange=e=>{layerState.coordinates=e.target.checked;el('ground-readout').hidden=!e.target.checked;el('map-centre').hidden=!e.target.checked;refresh();};
+  el('laser-points').onchange=e=>{layerState.laser=e.target.checked;refresh();};
+  for(const box of layers.querySelectorAll('[data-layer]'))box.onchange=()=>{
+    const key=box.dataset.layer;terrain.set(key,box.checked);
+    if(key==='roads'){surface.roads.visible=box.checked && Number(el('basemap').value)===0;regionalRoads.roads.visible=surface.roads.visible && !layerState.contours;}
+    if(key==='contours'){layerState.contours=box.checked;el('height-legend').hidden=!box.checked;compare();}
+    if(key==='canopyHeights'||key==='compareWater')compare();
+    if(key==='canopyHeights')el('canopy-legend').hidden=!box.checked;
+    if(key==='compareWater')el('water-legend').hidden=!box.checked;
+    refresh();
+  };
+  el('contour-step').onchange=e=>{
+    layerState.interval=Number(e.target.value);terrain.set('interval',layerState.interval);
+    layers.querySelector('[data-layer=contours]').checked=true;terrain.set('contours',true);layerState.contours=true;el('height-legend').hidden=false;compare();refresh();
+  };
+  const search=el('find-place');
+  const allOptions=[...place.options].filter(o=>o.value);
+  // Ranked per name/alias (exact, prefix, substring), landmarks and PKU first: see campus-place-aliases.js.
+  const optionFor=new Map(allOptions.map(o=>[o.value,o]));
+  const isLandmark=id=>!!REGISTRY.find(r=>r.place===id || r.replaces.includes(id) || r.clip?.model===id) ||
+    !!places.get(id)?.members?.some(m=>REGISTRY.some(r=>r.replaces.includes(m)));
+  const searchPlaces=createPlaceSearch(allOptions.map(o=>places.get(o.value)||{id:o.value,name:o.textContent}),
+    {landmark:isLandmark,featured:p=>featured.has(p.id) || !!p.major});
+  const compactSearch=matchMedia('(max-width:730px) and ((min-height:501px) or (orientation:portrait))');
+  const matches=el('place-matches');
+  const groupFor=new Map(allOptions.map(o=>[o,o.parentElement]));
+  let listFiltered=false;
+  function selectMatch(option){
+    if(!option)return;
+    search.value='';matches.hidden=true;
+    filter();focus(option.value);search.blur();
+    if(matches.contains(document.activeElement))view.focus({preventScroll:true});
+  }
+  function filter(){
+    const term=search.value.trim().toLowerCase();
+    const hits=term?searchPlaces(term).map(p=>optionFor.get(p.id)):allOptions;
+    if(compactSearch.matches && !matches.hidden)matches.hidden=!term;
+    if(compactSearch.matches && term && document.activeElement===search){
+      matches.replaceChildren();
+      for(const option of hits.slice(0,8)){
+        const result=document.createElement('button'),district=document.createElement('small');
+        result.type='button';result.append(option.textContent);
+        district.textContent=groupFor.get(option).label;result.append(district);
+        result.onclick=()=>selectMatch(option);matches.append(result);
+      }
+      if(!hits.length){
+        const empty=document.createElement('p');empty.textContent='没有匹配的地点';matches.append(empty);
+      }
+      matches.hidden=false;
+    }
+    if(!compactSearch.matches || listFiltered){
+      if(term || listFiltered){
+        for(const group of groups.values())group.replaceChildren();
+        for(const option of compactSearch.matches?allOptions:hits)groupFor.get(option).append(option);
+      }
+      listFiltered=!!term&&!compactSearch.matches;
+      place.options[0].textContent=term&&!hits.length?'没有匹配的地点':'浏览校园';
+      place.value=listFiltered?'':selected;
+    }
+    return hits[0];
+  }
+  function updateVisibleHeight(){
+    if(compactSearch.matches && document.activeElement===search)root.style.setProperty('--visual-height',(window.visualViewport?.height||innerHeight)+'px');
+  }
+  window.visualViewport?.addEventListener('resize',updateVisibleHeight);
+  search.onfocus=()=>{updateVisibleHeight();filter();};
+  search.oninput=filter;
+  search.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key==='Enter'){selectMatch(filter());e.preventDefault();}
+    if(e.key==='ArrowDown' && !matches.hidden){e.preventDefault();matches.querySelector('button')?.focus();}
+    if(e.key==='Escape'){matches.hidden=true;search.blur();}
+  };
+  const hideResults=e=>{if(!matches.contains(e.relatedTarget) && e.relatedTarget!==search)matches.hidden=true;};
+  search.addEventListener('focusout',hideResults);matches.addEventListener('focusout',hideResults);
+  matches.onkeydown=e=>{
+    if(e.key==='Escape'){search.focus();matches.hidden=true;return;}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      (e.key==='ArrowDown'?e.target.nextElementSibling:(e.target.previousElementSibling||search))?.focus();
+    }
+  };
+  compactSearch.addEventListener('change',()=>{matches.hidden=true;filter();});
+  let tap=null;
+  canvas.addEventListener('pointerdown',e=>{tap=e.isPrimary && e.button===0 && !e.shiftKey?[e.clientX,e.clientY]:null;});
+  canvas.addEventListener('pointercancel',()=>tap=null);
+  canvas.addEventListener('pointermove',e=>{if(tap && Math.hypot(tap[0]-e.clientX,tap[1]-e.clientY)>4)tap=null;});
+  function pickAt(clientX,clientY){
+    if(!ready || !architectureGroup.visible)return;
+    const rect=canvas.getBoundingClientRect();
+    pointer.set((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2);
+    ray.setFromCamera(pointer,camera);const hit=[architecture.pick(ray),thuArchitecture.pick(ray),landmarks.pick(ray)].filter(Boolean).sort((a,b)=>a.distance-b.distance)[0];
+    if(hit)focus(hit.id);
+  }
+  canvas.addEventListener('pointerup',e=>{
+    if(tap)pickAt(e.clientX,e.clientY);
+    tap=null;
+  });
+  const touchCamera=bindTouchCamera(canvas,{
+    read:()=>({x:controls.target.x,z:controls.target.z,heading:deg(controls.getAzimuthalAngle()),pitch:90-deg(controls.getPolarAngle()),span:span()}),
+    apply:next=>setView(new T.Vector3(next.x,controls.target.y,next.z),next.heading,next.pitch,next.span),
+    limits:()=>({min:200/controls.maxZoom,max:200/controls.minZoom}),
+    fixed:()=>pixelStyle,
+    start:()=>controls.dispatchEvent({type:'start'}),
+    end:()=>controls.dispatchEvent({type:'end'}),
+    pick:pickAt,
+  });
+  window.addEventListener('keydown',e=>{
+    if(!active() || e.target.closest?.('select,input,a,button') || e.ctrlKey || e.metaKey)return;
+    switch(e.key){
+      case 'ArrowLeft':turn(-10);break;case 'ArrowRight':turn(10);break;
+      case 'ArrowUp':turn(0,5);break;case 'ArrowDown':turn(0,-5);break;
+      case '+':case '=':zoomBy(1.25);break;case '-':zoomBy(.8);break;case 'Home':fit();break;
+      default:return;
+    }
+    e.preventDefault();
+  });
+  // GPU memory pressure (weak phones, many tabs) or a GPU process restart loses the context.
+  // Show a recoverable state, come back one quality tier lighter, and redraw everything once
+  // the browser restores it; three.js re-uploads buffers and textures from their CPU copies.
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();context.lose();});
+  canvas.addEventListener('webglcontextrestored',()=>context.restore());
+  return {
+    resume(linked){
+      const usePixels=new URLSearchParams(location.search).get('pixel')==='1';
+      const openWeather=usePixels&&new URLSearchParams(location.search).get('panel')==='weather'&&(!initialized||linked);
+      pixelStyle=usePixels;
+      controls.enableRotate=!pixelStyle;
+      root.classList.toggle('fixed-projection',pixelStyle);
+      const modeLink=root.querySelector('nav [data-resume=orbit]');
+      modeLink.toggleAttribute('data-camera-link',pixelStyle);
+      for(const link of root.querySelectorAll('nav a')){
+        if(link.dataset.resume===(pixelStyle?'pixel':'orbit'))link.setAttribute('aria-current','page');
+        else link.removeAttribute('aria-current');
+      }
+      if(pixelStyle)setDragMode(false);
+      else setDragMode(el('rotate-mode').getAttribute('aria-pressed')==='true');
+      el('north').disabled=pixelStyle;
+      if(pixelStyle)document.title='云上校园 · 等距模式';
+      env.resume();measure();resize();
+      if(!initialized){setView(new T.Vector3(),40,34,320);initialized=true;linked=true;}
+      if(linked)restore();
+      placed();
+      if(openWeather&&el('env-panel').hidden)el('env-button').click();
+      save();scheduleDetails();refresh();
+    },
+    suspend(){
+      touchCamera.cancel();env.suspend();frames.release();waterPass.release();clearTimeout(settleTimer);manipulating=false;root.classList.remove('manipulating');
+      clearTimeout(hashTimer);clearTimeout(detailTimer);detailTimer=0;
+      cancelAnimationFrame(dirty);dirty=0;panel(false);
+      if(el('env-button').getAttribute('aria-expanded')==='true')el('env-button').click();
+    },
+    flush:save
+  };
+}

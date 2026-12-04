@@ -1,0 +1,286 @@
+import {persistentMapPanel} from '../ui/compact-sheet.js';
+import {showGlassPanel} from '../ui/liquid-glass.js';
+import * as T from 'three';
+import {secondary,imageTexture} from './orbit-loading.js';
+import {environmentUniforms as u,daylightColours,createHeightOcclusion} from './orbit-shadow.js';
+import {qualityFlags,onQualityChange} from './orbit-quality.js';
+import {sunPosition,solarEvents,civilNow,clockText} from '../shared/solar-position.js';
+import {createAtmosphere} from './orbit-atmosphere.js';
+const smooth=T.MathUtils.smoothstep;
+import {weatherTypes,observedWeather} from '../shared/weather.js';
+const presets={spring:'04-10',summer:'06-21',autumn:'10-25',winter:'12-22'};
+const direction=new T.Vector3();
+function validDate(value){
+  if(!/^\d{4}-\d\d-\d\d$/.test(value))return false;
+  const instant=Date.parse(value+'T12:00:00Z');
+  return Number.isFinite(instant)&&new Date(instant).toISOString().slice(0,10)===value;
+}
+function parseTime(value){
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return null;
+  return Number(value.slice(0,2))*60+Number(value.slice(3,5));
+}
+// A camera exposes and white-balances for the scene: a clear December noon (sun ≈ 26°) is
+// crisp and cold in photos of Beijing, not the dim amber that the raw transmittance gives.
+// Against the same sky at a 55° sun, the beam keeps its brightness but takes the high-sun
+// colour, and all light is scaled by up to 1.25× toward that horizontal illuminance. Both
+// fade out below ≈ 10° so sunrise, sunset and the golden hour stay warm and dim.
+const luma=c=>c[0]*.3+c[1]*.59+c[2]*.11;
+export function exposedDaylight(params){
+  const light=daylightColours(params),{alt}=params;
+  const k=smooth(alt,3,14);
+  if(k<=0)return light;
+  const reference=daylightColours({...params,alt:Math.max(alt,55),daylight:1});
+  const b=luma(light.beam),r=luma(reference.beam);
+  if(b>1e-4 && r>1e-4)light.beam=light.beam.map((c,i)=>c+(reference.beam[i]*b/r-c)*.85*k);
+  const horizontal=c=>luma(c.beam)*Math.max(0,Math.sin(alt*Math.PI/180))+luma(c.sky);
+  const s=Math.max(0,Math.sin(55*Math.PI/180));
+  const target=luma(reference.beam)*s+luma(reference.sky);
+  const gain=1+(Math.min(1.25,Math.max(1,Math.sqrt(target/Math.max(.05,horizontal(light)))))-1)*k;
+  for(const key of ['beam','sky','ground'])light[key]=light[key].map(c=>c*gain);
+  return light;
+}
+export function createEnvironment(scene,renderer,trees,metadata,height,refresh,save,id,active){
+  const atmosphere=createAtmosphere(id('view'),id('precipitation'));
+  const now=civilNow();
+  let date=now.date,minutes=now.minutes,weather='clear',live=true,physical=true,dirty=true;
+  let blend=null,blendTimer;
+  let gridCloud=null,requestGeneration=0,autoWeather=true,nextPoll=0,observation=null,pending=false;
+  const cacheKey='campus-weather-beijing-v2';
+  try {const raw=JSON.parse(localStorage.getItem(cacheKey));if(raw)observation=observedWeather(raw);} catch {}
+  let lat=39.992,lon=116.304,eventsKey='',events,solar,shadowKey='',lastBright=-1;
+  const backdrop=new T.Color(),night=new T.Color(0x506681),neutral=new T.Color(0xe7e5d6),daySky=new T.Color(0xaadafa),overcast=new T.Color(0xdbe5e9),afterglowSky=new T.Color(0xceb9b0);
+  // Shadow-map resolution follows the device tier (1024 / 2048 / 3072).
+  const shadowSize=()=>Math.min(qualityFlags().shadowSize,renderer.capabilities.maxTextureSize);
+  const mapSize=shadowSize();
+  const target=new T.WebGLRenderTarget(mapSize,mapSize,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false});
+  const shadowCamera=new T.OrthographicCamera();shadowCamera.layers.set(2);
+  const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide});
+  const occlusion=createHeightOcclusion(renderer,u,depth);
+  onQualityChange(()=>{dirty=true;refresh();});
+  const white=new T.Color(0xffffff),centre=new T.Vector3(760,0,-900);
+  const noShadow=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);noShadow.needsUpdate=true;
+  const skyWash=id('view').querySelector('.sky-wash');let glowPosition;
+  const corners=[],localCorners=[];let shadowRegion='',settledTimer;const shadowDirection=new T.Vector3();
+  for(const x of [metadata.bounds[0],metadata.bounds[2]])for(const z of [metadata.bounds[1],metadata.bounds[3]])for(const y of [-20,150])corners.push(new T.Vector3(x,y,z));
+  u.envShadow.value=target.texture;u.envMapSize.value=mapSize;
+  onQualityChange(()=>{
+    const size=shadowSize();
+    if(size===target.width)return;
+    target.setSize(size,size);u.envMapSize.value=size;dirty=true;refresh();
+  });
+  // Street-lamp light map: the shaders read it only when envDark>.01, so it downloads at dusk
+  // (and never on a daytime visit), after the first-frame and building-appearance downloads.
+  let lampRequest=null;
+  function lamps(){
+    lampRequest??=secondary.then(()=>imageTexture('art/environment/lamps.webp')).then(tex=>{tex.format=T.RedFormat;u.envLampMap.value=tex;refresh();},
+      error=>{lampRequest=null;console.warn('Lamp map',error);});
+  }
+  const [w,n,e,s]=metadata.bounds;u.envLampBounds.value.set(w,n,e-w,s-n);
+  const points=new T.BufferGeometry();
+  points.setAttribute('position',new T.Float32BufferAttribute(metadata.lamps.flatMap(([x,z])=>[x,height(x,z)+5.2,z]),3));
+  const beacons=new T.Points(points,new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,
+    vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=clamp(2.5+projectionMatrix[1][1]*220.,2.5,9.);}',
+    fragmentShader:'uniform float envDark,envSpan;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;float core=1.-smoothstep(.035,.21,d);float glow=1.-smoothstep(.1,.5,d);gl_FragColor=vec4(mix(vec3(1.,.72,.44),vec3(1.,.94,.79),core),envDark*(1.-.72*smoothstep(350.,1800.,envSpan))*(.70*core+.26*glow));}'}));
+  scene.add(beacons);
+  function apply(){
+    solar=sunPosition(date,minutes,lat,lon);
+    const key=date+' '+lat.toFixed(3)+' '+lon.toFixed(3);
+    if(key!==eventsKey){
+      eventsKey=key;events=solarEvents(date,lat,lon);
+      id('env-transit').textContent='太阳正午 '+clockText(events[2])+'　高度 '+sunPosition(date,events[2],lat,lon).apparent.toFixed(1)+'°';
+    }
+    const alt=solar.apparent,twilight=smooth(alt,-8,5),warm=1-smooth(alt,1,29);
+    const preset=weatherTypes[weather];
+    let cloud=gridCloud??preset.cloud,rain=preset.rain,snow=preset.snow,haze=preset.haze;
+    if(blend){
+      const t=smooth(performance.now()-blend.start,0,6000);
+      cloud=T.MathUtils.lerp(blend.from.x,cloud,t);rain=T.MathUtils.lerp(blend.from.y,rain,t);
+      snow=T.MathUtils.lerp(blend.from.z,snow,t);haze=T.MathUtils.lerp(blend.from.w,haze,t);
+      clearTimeout(blendTimer);
+      if(t<1&&active()&&!document.hidden)blendTimer=setTimeout(apply,450);
+      else blend=null;
+    }
+    if(autoWeather&&Number.isFinite(observation?.bearing)&&Number.isFinite(observation.wind)){
+      const bearing=observation.bearing*Math.PI/180;
+      u.envWind.value.set(-Math.sin(bearing),Math.cos(bearing),observation.wind);
+    }else u.envWind.value.set(.86,.51,2.5);
+    const daylight=smooth(alt,4,35);
+    const dayOfYear=(Date.parse(date+'T12:00Z')-Date.parse(date.slice(0,4)+'-01-01T12:00Z'))/86400000+1;
+    // 未名湖 and the 荷塘 usually carry skating ice from about late December to mid February
+    // (campus skating season reports; exact dates vary by year), or under simulated heavy snow.
+    const deepWinter=dayOfYear>=355 || dayOfYear<=46;
+    u.envIce.value=Number(deepWinter || (!autoWeather && weather==='heavySnow'));
+    // Sun, sky and ground-bounce colours from the atmospheric model in orbit-shadow.js.
+    const light=exposedDaylight({alt,cloud,rain,snow,haze,day:dayOfYear,twilight,daylight});
+    u.envSun.value.fromArray(solar.direction);
+    u.envBeam.value.fromArray(light.beam);u.envSky.value.fromArray(light.sky);u.envGround.value.fromArray(light.ground);
+    // Diffuse twilight persists after the solar disc drops below the horizon.
+    // Suppress the warm contribution under dense cloud or precipitation.
+    const afterglow=smooth(alt,-7,-2)*(1-smooth(alt,4,13))*(1-cloud*.82)*(1-haze*.6);
+    u.envSky.value.x+=.105*afterglow;
+    u.envSky.value.y+=.045*afterglow;
+    u.envDark.value=1-smooth(alt,-5,3);if(u.envDark.value>.01)lamps();
+    atmosphere.update(weather,twilight,alt,physical);
+    id('view').parentElement.classList.toggle('night-ui',physical&&alt<-3);u.envWeather.value.set(cloud,rain,snow,haze);
+    const day=(Date.parse(date+'T12:00Z')-Date.parse(date.slice(0,4)+'-01-01T12:00Z'))/86400000+1;
+    const leaf=smooth(day,68,114)*(1-smooth(day,285,325)),spring=smooth(day,64,90)*(1-smooth(day,99,135));
+    const autumn=smooth(day,245,295)*(1-smooth(day,306,331));
+    u.envPhenology.value.set(leaf,spring,autumn,1-leaf);trees.season(leaf,day);
+    backdrop.copy(night).lerp(daySky,twilight).lerp(afterglowSky,afterglow*.53).lerp(overcast,cloud*.8*twilight);
+    scene.background=physical?backdrop:neutral;
+    u.envHaze.value.setFromColor(scene.background.clone().convertLinearToSRGB());
+    beacons.visible=physical&&u.envDark.value>.04;
+    id('env-date-value').textContent=date;id('env-time-value').textContent=clockText(minutes);
+    id('env-date').value=date;id('env-time').value=clockText(minutes);id('env-slider').value=minutes;id('env-weather').value=autoWeather?'auto':weather;
+    id('env-slider').style.setProperty('--progress', (minutes/1439*100)+'%');
+    id('env-live').setAttribute('aria-pressed',String(live));
+    id('env-sun').textContent='太阳高度 '+solar.apparent.toFixed(1)+'°　方位 '+solar.azimuth.toFixed(1)+'°';
+    id('env-events').textContent='日出 '+clockText(events[0])+'　日落 '+clockText(events[1]);
+    id('env-shadow-length').textContent=alt>0?'平地上 10 米立杆影长约 '+(10/Math.tan(alt*Math.PI/180)).toFixed(1)+' 米':'太阳在地平线以下';
+    const bright=physical?Math.min(1,.60+.40*twilight):1;
+    if(lastBright!==bright){lastBright=bright;scene.traverse(m=>{if(m.material?.isMeshBasicMaterial){
+      m.material.userData.dayColor??=m.material.color.clone();m.material.color.copy(m.material.userData.dayColor).multiplyScalar(bright**2);
+    }});}
+    const next=[date,minutes,Math.round(lon*10),Math.round(lat*10),leaf,physical].join('/');
+    dirty=dirty||next!==shadowKey;shadowKey=next;
+    refresh();
+  }
+  function renderShadow(){
+    const active=physical&&solar.apparent>0;
+    u.envShadowOn.value=active?1:0;
+    // The top-down occlusion map covers the cached local region on the high tier only.
+    const wantAO=physical&&qualityFlags().ambientOcclusion&&localCorners.length>0;
+    if(!wantAO)u.envAO.value=0;
+    if(!dirty||(!active&&!wantAO))return;
+    dirty=false;
+    // A 1024 px height map (≈0.6 m texels over the local region) is enough for 1–3 m taps.
+    if(wantAO){occlusion.render(scene,localCorners,1024);u.envAO.value=1;}
+    if(!active)return;
+    shadowDirection.copy(u.envSun.value);
+    shadowCamera.position.copy(centre).addScaledVector(u.envSun.value,6200);
+    shadowCamera.lookAt(centre);shadowCamera.updateMatrixWorld();
+    const box=new T.Box3().setFromPoints((localCorners.length?localCorners:corners).map(v=>v.clone().applyMatrix4(shadowCamera.matrixWorldInverse)));
+    Object.assign(shadowCamera,{left:box.min.x-2,right:box.max.x+2,top:box.max.y+2,bottom:box.min.y-2,near:Math.max(.1,-box.max.z-5),far:-box.min.z+5});
+    shadowCamera.updateProjectionMatrix();
+    u.envShadowMatrix.value.multiplyMatrices(shadowCamera.projectionMatrix,shadowCamera.matrixWorldInverse);
+    u.envShadowTexel.value=(shadowCamera.right-shadowCamera.left)/target.width;
+    const bg=scene.background,override=scene.overrideMaterial,previous=renderer.getRenderTarget();
+    scene.background=white;scene.overrideMaterial=depth;
+    // Trees cast through their own alpha-tested pass; the opaque override would turn every
+    // leaf card (and every hidden winter card) into a solid square.
+    const treeGroup=trees.group;if(treeGroup)treeGroup.visible=false;
+    renderer.setRenderTarget(target);renderer.render(scene,shadowCamera);
+    if(treeGroup)treeGroup.visible=true;
+    scene.overrideMaterial=override;
+    // Tree materials declare the shadow sampler; with the map bound while drawing into it,
+    // WebGL rejects every tree draw as a feedback loop (and trees cast no shadow).
+    u.envShadow.value=noShadow;trees.renderShadow?.(renderer,scene,shadowCamera);u.envShadow.value=target.texture;
+    renderer.setRenderTarget(previous);scene.background=bg;
+  }
+  function clearGrid(){clearTimeout(blendTimer);blend=null;requestGeneration++;pending=false;gridCloud=null;id('env-report').replaceChildren();id('weather-details').hidden=true;}
+  function manual(){live=false;apply();save();}
+  id('env-date').onchange=e=>{if(validDate(e.target.value))date=e.target.value;manual();};
+  id('env-time').onchange=e=>{const t=parseTime(e.target.value);if(t!==null)minutes=t;manual();};
+  id('env-slider').oninput=e=>{minutes=Number(e.target.value);manual();};
+  id('env-weather').onchange=e=>{
+    clearGrid();autoWeather=e.target.value==='auto';
+    if(autoWeather){nextPoll=0;followWeather();}else weather=e.target.value;
+    apply();save();
+  };
+  id('env-presets').onchange=e=>{if(e.target.value){date=date.slice(0,4)+'-'+presets[e.target.value];e.target.value='';manual();}};
+  id('env-live').onclick=()=>{live=!live;if(live)({date,minutes}=civilNow());apply();save();};
+  id('env-noon').onclick=()=>{minutes=events[2];manual();};
+  id('env-night').onclick=()=>{minutes=21*60;manual();};
+  function showObservation(note=''){
+    const report=id('env-report');
+    if(!observation){report.textContent=note;return;}
+    weather=observation.key;gridCloud=observation.cloud;
+    const readings=id('weather-readings');
+    readings.replaceChildren(...observation.measurements.flatMap(([label,value,unit])=>{
+      const dt=document.createElement('dt'),dd=document.createElement('dd');
+      dt.textContent=label;dd.textContent=value+unit;return [dt,dd];
+    }));
+    id('weather-details').hidden=false;
+    const link=document.createElement('a');
+    link.href='https://open-meteo.com/en/docs';link.target='_blank';link.rel='noreferrer';link.textContent='Open-Meteo';
+    report.replaceChildren(link,' · 校园网格 '+observation.time.replace('T',' ')+' · '+observation.label+' · '+observation.temperature+' °C'+(note?' · '+note:''));
+  }
+  async function followWeather(){
+    if(!autoWeather||!active()||document.hidden||pending||Date.now()<nextPoll)return;
+    pending=true;
+    const generation=++requestGeneration;
+    showObservation(observation?'更新中':'正在读取校园网格天气…');
+    try{
+      const params=new URLSearchParams({latitude:'40.00',longitude:'116.31',timezone:'Asia/Shanghai',
+        wind_speed_unit:'ms',
+        current:'temperature_2m,weather_code,cloud_cover,rain,showers,snowfall,relative_humidity_2m,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation'});
+      const response=await fetch('https://api.open-meteo.com/v1/forecast?'+params,{signal:AbortSignal.timeout(9000)});
+      if(!response.ok)throw Error('weather');
+      const {current}=await response.json();
+      if(generation!==requestGeneration)return;
+      const next=observedWeather(current);
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches &&
+          (next.key!==weather||Math.abs(next.cloud-(gridCloud??weatherTypes[weather].cloud))>.03))
+        blend={from:u.envWeather.value.clone(),start:performance.now()};
+      observation=next;
+      try{localStorage.setItem(cacheKey,JSON.stringify(current));}catch{}
+      nextPoll=Date.now()+15*60000;
+      showObservation();apply();
+    }catch{
+      if(generation!==requestGeneration)return;
+      nextPoll=Date.now()+120000;
+      showObservation(observation?'更新失败，显示上次网格数据':'天气暂不可用，显示示意天空。稍后自动重试。');
+    }finally{if(generation===requestGeneration)pending=false;}
+  }
+  id('env-grid').onclick=()=>{clearGrid();autoWeather=true;nextPoll=0;followWeather();apply();save();};
+  const button=id('env-button'),panel=id('env-panel');
+  function open(v){showGlassPanel(panel,button,v);}
+  button.onclick=()=>open(button.getAttribute('aria-expanded')!=='true');
+  button.addEventListener('keydown',e=>{if(e.key==='Escape')open(false);});
+  id('view').parentElement.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!button.contains(e.target)&&!(persistentMapPanel() && e.target.closest('#orbit-canvas,#pins'))&&!e.target.closest('.zoom,.orientation'))open(false);});
+  panel.addEventListener('keydown',e=>{if(e.key==='Escape'){open(false);button.focus();}});
+  const tick=()=>{if(!active()||document.hidden)return;followWeather();if(!live)return;const t=civilNow();if(t.date!==date||t.minutes!==minutes){({date,minutes}=t);apply();}};
+  setInterval(tick,10000);document.addEventListener('visibilitychange',tick);
+  apply();
+  return {renderShadow, suspend(){atmosphere.suspend();clearTimeout(blendTimer);blend=null;},resume(){atmosphere.resume();}, invalidate(){dirty=true;lastBright=-1;apply();},
+    focus(p,camera){
+      // Cache a padded light frustum while the user pans. Near views resolve sub-metre roof edges.
+      if(skyWash.dataset.tone==='dusk'){
+        const azimuth=Math.atan2(camera.position.x-p.x,camera.position.z-p.z);
+        const side=Math.cos(azimuth)*u.envSun.value.x-Math.sin(azimuth)*u.envSun.value.z;
+        const position=Math.round(50+side*64);
+        if(position!==glowPosition){glowPosition=position;skyWash.style.setProperty('--sun-side',position+'%');}
+      }
+      const screenWidth=(camera.right-camera.left)/camera.zoom,screenDepth=(camera.top-camera.bottom)/camera.zoom;
+      u.envSpan.value=screenDepth;
+      const stretch=1/Math.max(.33,(camera.position.y-p.y)/camera.position.distanceTo(p));
+      const required=Math.max(screenWidth,screenDepth*stretch)+Math.min(1100,150/Math.max(.07,u.envSun.value.y));
+      const radius=[320,640,1280].find(r=>r>=required);
+      const x=radius?Math.round(p.x/(radius*.75))*radius*.75:0,z=radius?Math.round(p.z/(radius*.75))*radius*.75:0;
+      const key=[radius,x,z].join('/');
+      if(key!==shadowRegion){
+        shadowRegion=key;dirty=true;localCorners.length=0;
+        if(radius)for(const dx of [-radius,radius])for(const dz of [-radius,radius])for(const y of [-20,150])localCorners.push(new T.Vector3(x+dx,y,z+dz));
+      }
+      u.envFocus.value.copy(p);u.envEye.value.copy(direction.subVectors(p,camera.position).normalize());
+      const la=39.992-p.z/111034.48,lo=116.304+p.x/85403.82;
+      if(Math.max(Math.abs(la-lat),Math.abs(lo-lon))>=.0001){
+        lat=la;lon=lo;apply();clearTimeout(settledTimer);
+        // Panning across campus shifts the computed sun by microradians; only re-render the
+        // shadow map once the direction moved enough to shift a 50 m edge by ~2 cm.
+        settledTimer=setTimeout(()=>{
+          if(physical&&solar.apparent>0&&shadowDirection.angleTo(u.envSun.value)>.0004){dirty=true;refresh();}
+        },180);
+      }},
+    physical(v){physical=v;u.envPhysical.value=Number(v);dirty=true;apply();},
+    write(q){if(!live){q.set('date',date);q.set('time',clockText(minutes));}if(!autoWeather)q.set('weather',weather);if(!autoWeather&&gridCloud!==null)q.set('cloud',gridCloud);},
+    restore(q){const wasAutomatic=autoWeather;clearGrid();const cloud=Number(q.get('cloud'));if(q.has('cloud')&&Number.isFinite(cloud)&&cloud>=0&&cloud<=1)gridCloud=cloud;// A lone time= means that time today; a lone date= keeps the current clock time on that day.
+      const at=parseTime(q.get('time')),on=validDate(q.get('date'))?q.get('date'):null;live=at===null&&!on;
+      ({date,minutes}=civilNow());if(on)date=on;if(at!==null)minutes=at;
+      autoWeather=!Object.hasOwn(weatherTypes,q.get('weather'));
+      weather=autoWeather?(observation?.key||'clear'):q.get('weather');
+      if(autoWeather){gridCloud=observation?.cloud??null;if(!wasAutomatic)nextPoll=0;
+        showObservation(observation?'':Date.now()<nextPoll?'天气暂不可用，稍后自动重试。':'正在读取校园网格天气…');followWeather();}
+      apply();}
+  };
+}

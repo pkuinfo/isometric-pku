@@ -1,0 +1,13 @@
+{
+  "item": "S2B_50TMK_20260923_0_L2A",
+  "datetime": "2026-09-23T03:16:43.722000Z",
+  "gsd_m": 10,
+  "scl_gsd_m": 20,
+  "campusCloudOrShadowFraction": 0.0,
+  "assets": {
+    "visual": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/50/T/MK/2026/9/S2B_50TMK_20260923_0_L2A/TCI.tif",
+    "scl": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/50/T/MK/2026/9/S2B_50TMK_20260923_0_L2A/SCL.tif"
+  },
+  "source": "https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_50TMK_20260923_0_L2A",
+  "credit": "Contains modified Copernicus Sentinel data 2026"
+}

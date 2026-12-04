@@ -1,0 +1,17 @@
+# Import inside the root-mounted campus site. Keep missing assets machine-readable.
+handle_errors {
+	header Cache-Control "no-store"
+	@asset path /art/* /app/* /styles/* /data/* /vendor/* *.js *.css *.json *.gz *.woff2 *.png *.svg *.webp *.ico *.csv
+	handle @asset {
+		respond "{err.status_code} {err.status_text}" {err.status_code}
+	}
+	@missing expression `{err.status_code} == 404`
+	handle @missing {
+		rewrite * /404.html
+		file_server
+	}
+	handle {
+		rewrite * /error.html
+		file_server
+	}
+}
