@@ -12,6 +12,7 @@
 // sizes are photo estimates.
 import {atlas} from '../lib/paint.js';
 import {box,cylinder} from '../lib/geometry.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 import {tiles,ring,rect,cap,floor,hipRoof,cladding,windowBay,curtain,roofTiles,inscription,glass,noise} from '../lib/facade.js';
 
 const CX=29.8,CZ=369.5,ANGLE=47*Math.PI/180;
@@ -66,7 +67,10 @@ export default {
     const block=[[BOUNDS[0],BOUNDS[1]],[BOUNDS[2],BOUNDS[1]],[BOUNDS[2],BOUNDS[3]],[BOUNDS[0],BOUNDS[3]]].map(local);
     const podium=clipBehind(block,13.5);
     walls.push(...ring(podium,0,10,4,5,(c,r)=>r===1&&c%3!==0?uvPodium:uvStone));   // mostly solid stone, one broken ribbon
-    plain.push(cap(podium,10,'#a8a49b'));
+    // Podium and shoulder roofs: shared membrane deck with plant (lib/roof.js), the auditorium
+    // block kept clear.
+    const decks=[deck(podium,10,[rect(0,-4.5,48.4,35.4)])];
+    plain.push(...gear(podium,10,{detail,seed:9,avoid:[[-26,-24,26,15],[-31,13,31,27]]}));
 
     // Front colonnade block: glazing recessed 2 m behind paired piers, floor band, deep fascia.
     const L=60,zf=26.4,zg=24.4;
@@ -75,7 +79,7 @@ export default {
     walls.push(tiles([-L/2,zt],[L/2,zt],6,5.6,16,1,uvUpper));
     walls.push(...ring(rect(0,(13.5+zg)/2,L,zg-13.5),0,11.6,4,5.8,uvStone));
     walls.push(tiles([-L/2,zf],[L/2,zf],11.6,2.6,16,1,uvStone));
-    plain.push(cap(rect(0,(13.5+zf)/2,L,zf-13.5),14.2,'#aca79e'));
+    decks.push(deck(rect(0,(13.5+zf)/2,L,zf-13.5),14.2));
     plain.push(box(L,2.6,.2,STONE,0,11.6,zf-.1));                                   // fascia underside depth
     plain.push(box(L,.6,zf-zg,STONE,0,11.6,(zf+zg)/2));
     plain.push(box(L,.55,zf-zg+.3,PIER,0,5.9,(zf+zg)/2));                           // first-floor slab edge
@@ -90,9 +94,9 @@ export default {
 
     // Auditorium: two stepped shoulders and the fly tower with its low hip roof.
     walls.push(...ring(rect(0,-4.5,48,35),0,17,4,4.25,uvStone));
-    plain.push(cap(rect(0,-4.5,48,35),17,'#aca79e'));
+    decks.push(deck(rect(0,-4.5,48,35),17,[rect(0,-5,34.4,30.4)]));
     walls.push(...ring(rect(0,-5,34,30),17,5,4,5,uvStone));
-    plain.push(cap(rect(0,-5,34,30),22,'#aca79e'));
+    decks.push(deck(rect(0,-5,34,30),22,[rect(0,-1.25,22.8,24.3)]));
     const tw=22,td=23.5,tz=-1.25;
     walls.push(...ring(rect(0,tz,tw,td),17,12.6,4,4.2,uvStone));
     walls.push(tiles([-tw/2,tz+td/2+.08],[tw/2,tz+td/2+.08],17,12.6,1,1,uvTower));
@@ -120,6 +124,7 @@ export default {
 
     group.add(ctx.merge(walls,ctx.material({map:A.texture(),snow:.6,glow:.7,flat:true})));
     group.add(ctx.merge(plain,ctx.material({snow:.6,flat:true})));
+    group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 };

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {box,cylinder,part,pose} from '../lib/geometry.js';
 import {walls,cap,coping,offset,bayTexture,glass} from '../lib/massing.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 
 // 第六教学楼 (裕元楼, zones A/B/C), the busiest teaching building. From 6jiao.jpg, 6jiao_bridge.jpg
 // (Baidu, reference only) and No.6_Teaching_Building_of_Tsinghua_University.jpg (そらみみ, CC BY-SA
@@ -18,7 +19,7 @@ const ST=3.9,GROUND=4.2;
 export default {
   id:'thu-sixth-teaching',campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],
   build(ctx){
-    const {detail,anchor}=ctx,g=new T.Group(),wall=[],plain=[];
+    const {detail,anchor}=ctx,g=new T.Group(),wall=[],plain=[],decks=[];
     const map=bayTexture(ctx,{bay:3.6,storey:ST,px:detail>1?40:20,draw(c,bw,bh){
       c.fillStyle='#8c5a4c';c.fillRect(0,0,bw,bh);
       c.fillStyle='rgba(0,0,0,.06)';c.fillRect(0,1.0,bw,.03);c.fillRect(1.8,0,.03,bh);   // panel joints
@@ -30,10 +31,12 @@ export default {
       const inner=offset(pts,-1.2);
       plain.push(walls(inner,0,GROUND,{color:0x3d4a52}),cap(pts,GROUND,0x8c5a4c,true));
       wall.push(walls(pts,GROUND,h,{bay:3.6,storey:ST,v0:GROUND}));
-      // Roof colours from the ESRI aerial (winter sun): C's drum roof #C7C0AA is a warm light beige
-      // ≈ 1.5× the brightness of B's #7F7865, not white; the scene light lifts flat roofs ≈ 1.3×,
-      // so 0xd3d0c8 rendered as a clipped #F3F3F1 slab (critique 4).
-      plain.push(cap(pts,h,light?0xa9a596:0x8a867e),...coping(pts,h,.5,0x7f4a3a,.1));
+      // Roofs: the shared membrane deck (lib/roof.js). The ESRI aerial (winter sun) has C's drum
+      // roof #C7C0AA, a warm light beige ≈ 1.5× the brightness of B's #7F7865 membrane: C tints the
+      // deck texture warmer and lighter; A keeps the atrium ring clear of plant.
+      decks.push(deck(pts,h,[],light?'#ddd6c4':'#ffffff'));
+      plain.push(...coping(pts,h,.5,0x7f4a3a,.1));
+      plain.push(...gear(pts,h,{detail,seed:8+pts.length,heads:light?0:1,rows:light?1:2,tank:false,avoid:pts===A?[[-24,-28,36,32]]:[]}));
       if(detail>0)for(let i=0;i<pts.length;i++){
         const a=pts[i],b=pts[(i+1)%pts.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.floor(len/7.2);
         for(let k=1;k<n;k++){const t=k/n;plain.push(cylinder(.32,.32,GROUND,0xeeece6,a[0]+(b[0]-a[0])*t,0,a[1]+(b[1]-a[1])*t,detail>1?10:6));}
@@ -51,7 +54,7 @@ export default {
       plain.push(box(.18,.12,10,0x9aa19c,5.5+Math.cos(a)*23,21.62,1.4+Math.sin(a)*23,Math.PI/2-a));}
     // Glass sky-bridge between B and A at the second and third floors.
     if(detail>0)plain.push(box(4,7.4,12,0x7d98a8,9,GROUND+ST,-22,-.72),box(4.3,.3,12.2,0x8c5a4c,9,GROUND+ST+7.4,-22,-.72));
-    g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})));
+    g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     return g;
   }
