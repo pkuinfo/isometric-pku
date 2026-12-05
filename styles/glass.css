@@ -433,7 +433,7 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
   .view-root:has(#find-place:focus) :is(.camera-toggle,.header-actions,#camera-tools){visibility:hidden}
   .view-root:has(.header-actions [aria-expanded=true]) :is(.location,.camera-toggle,#camera-tools,.header-actions,.map-credit){visibility:hidden}
   .view-root :is(#map-layers,#env-panel){
-    display:flex;flex-direction:column;position:absolute;inset:auto var(--trailing) 0 var(--leading);width:auto;height:calc(100% - var(--top) - 66px);max-height:none;overflow:hidden;padding:0;
+    display:flex;flex-direction:column;position:absolute;inset:auto var(--trailing) 0 var(--leading);width:auto;height:calc(100% - var(--top) - 66px);max-height:none;overflow:clip;padding:0;
     border-radius:28px 28px 0 0;z-index:8;transform-origin:bottom center;
   }
   .view-root :is(#map-layers,#env-panel)[hidden]{display:none}
