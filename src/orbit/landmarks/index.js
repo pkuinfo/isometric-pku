@@ -154,7 +154,7 @@ export const REGISTRY=[
   {id:'pku-shaoyuan-sign',view:{azimuth:90},campus:'pku',replaces:[],place:'way/240832237',at:[-320.6,322.7],radius:5,load:()=>import('./pku/shaoyuan-sign.js')},
   // The two 招生办公室 (way/937833951/52, low grey houses under cedars) are rebuilt with the gate.
   {id:'thu-second-gate',floodlit:.55,view:{azimuth:0},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
-  {id:'thu-auditorium',floodlit:.45,floodReach:12,view:{azimuth:0},campus:'thu',replaces:['way/33457842'],load:()=>import('./thu/auditorium.js')},
+  {id:'thu-auditorium',floodlit:.75,floodReach:14,view:{azimuth:0},campus:'thu',replaces:['way/33457842'],load:()=>import('./thu/auditorium.js')},
   {id:'thu-xuetang',view:{azimuth:-60},campus:'thu',replaces:['way/83805067'],load:()=>import('./thu/xuetang.js')},
   {id:'thu-gongzi-hall',view:{azimuth:0},campus:'thu',replaces:['way/659826161'],load:()=>import('./thu/gongzi-hall.js')},
   {id:'thu-gongzi-gate',view:{azimuth:0},campus:'thu',replaces:[],place:'node/9731738269',at:[1104.8,-1002.4],radius:16,load:()=>import('./thu/gongzi-gate.js')},
