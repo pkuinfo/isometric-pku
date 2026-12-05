@@ -19,7 +19,16 @@ export function mountCompactSheet(panel) {
     const h=panel.offsetHeight;
     if(which==='closed')return h+20;
     if(which==='full')return 0;
-    return Math.max(0,h-Math.min(h,Math.max(252,Math.round(panel.parentElement.clientHeight*.52))));
+    // The half sheet shows a leading card whole (the sky card's four metrics were cut below the
+    // fold, critique 7 #15), up to 72 % of the map height; otherwise about half the map.
+    const H=panel.parentElement.clientHeight,lead=panel.querySelector('.sky-card');
+    let shown=Math.max(252,Math.round(H*.52));
+    if(lead && lead.offsetHeight){
+      const body=panel.querySelector('.sheet-body');
+      const bottom=lead.getBoundingClientRect().bottom-panel.getBoundingClientRect().top+(body?.scrollTop||0)+14;
+      shown=Math.max(shown,Math.min(Math.round(H*.72),Math.ceil(bottom)));
+    }
+    return Math.max(0,h-Math.min(h,shown));
   }
   function draw(){panel.style.transform='translate3d(0,'+pos+'px,0)';}
   function settle(which,instant=false) {

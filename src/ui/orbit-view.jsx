@@ -28,6 +28,19 @@ function WeatherChips(){
       <button type="button" key={value} data-value={value} aria-pressed={value==='auto'} onClick={pick(value)}>{label}</button>)}
   </div>;
 }
+// Segmented glass chips in place of a native select (critique 7 #15): the hidden select keeps its
+// id and change handler in orbit.js, the chips set its value and mirror it on aria-pressed.
+function SelectChips({id,label,options,initial}){
+  const pick=value=>e=>{
+    const row=e.currentTarget.parentElement,select=row.parentElement.querySelector('#'+id);
+    for(const chip of row.children)chip.setAttribute('aria-pressed',String(chip.dataset.value===value));
+    select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  return <div class="chip-row select-chips" role="group" aria-label={label}>
+    {options.map(([value,text,title])=>
+      <button type="button" key={value} data-value={value} title={title} aria-pressed={value===initial} onClick={pick(value)}>{text}</button>)}
+  </div>;
+}
 function EnvironmentPanel() {
   return (
     <section id="env-panel" aria-label="日照与天气" hidden>
@@ -101,24 +114,26 @@ function LayersPanel() {
     <section id="map-layers" aria-label="地图图层" hidden>
       <PanelTitle title="地图图层" button="layers-button" />
       <div class="sheet-body">
-      <label class="setting-row">
+      <div class="setting-row chip-setting">
         <span>底图</span>
-        <select id="basemap">
+        <SelectChips id="basemap" label="底图" initial="0" options={[['0','三维校园'],['1','卫星影像','卫星真彩影像'],['2','地表覆盖','武汉大学米级地表覆盖'],['3','场景分类','卫星场景分类']]} />
+        <select id="basemap" aria-label="底图" hidden>
           <option value="0">三维校园</option>
           <option value="1">卫星真彩影像</option>
           <option value="2">武汉大学米级地表覆盖</option>
           <option value="3">卫星场景分类</option>
         </select>
-      </label>
+      </div>
       <p id="baseline-credit" hidden></p>
-      <label class="setting-row">
+      <div class="setting-row chip-setting">
         <span>地名显示</span>
-        <select id="name-density">
+        <SelectChips id="name-density" label="地名显示" initial="major" options={[['major','重要地标'],['all','全部地名'],['none','不显示']]} />
+        <select id="name-density" aria-label="地名显示" hidden>
           <option value="major">重要地标</option>
           <option value="all">全部地名</option>
           <option value="none">不显示地名</option>
         </select>
-      </label>
+      </div>
       <fieldset>
         <legend>地图内容</legend>
         <LayerCheck id="trees" initial>
@@ -151,14 +166,15 @@ function LayersPanel() {
         </button>
         <div id="zone-list"></div>
       </div>
-      <label class="setting-row">
+      <div class="setting-row chip-setting">
         <span>等高距</span>
-        <select id="contour-step">
+        <SelectChips id="contour-step" label="等高距" initial="1" options={[['1','1 米'],['2','2 米'],['5','5 米']]} />
+        <select id="contour-step" aria-label="等高距" hidden>
           <option value="1">1 米</option>
           <option value="2">2 米</option>
           <option value="5">5 米</option>
         </select>
-      </label>
+      </div>
       <p id="terrain-note" hidden>
         地形设色采用 EGM2008 高程。清华区按 30 米地表高程估算地面，渲染网格为 12
         米。开启后以建筑占地轮廓定位，测高点显示观测年份和高程。
