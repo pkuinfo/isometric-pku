@@ -47,9 +47,9 @@ export const afterPaint=()=>painted.then(()=>new Promise(resolve=>{
 // the first upload. Same pixels as TextureLoader with flipY=false: no premultiplication and no
 // colour conversion (three uploads NoColorSpace / sRGB-primaries images with conversion NONE).
 // Every texture loaded here is used with flipY=false.
-async function decode(blob){
+async function decode(blob,flip=false){
   if(typeof createImageBitmap==='function'){
-    try{return await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'});}catch{}
+    try{return await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none',...flip&&{imageOrientation:'flipY'}});}catch{}
   }
   const url=URL.createObjectURL(blob);
   try{
@@ -58,11 +58,14 @@ async function decode(blob){
     return image;
   }finally{URL.revokeObjectURL(url);}
 }
-export async function imageTexture(url,{priority,cache}={}){
+// flipY: the image is used the way TextureLoader uploads it by default (rows flipped). An
+// ImageBitmap ignores the upload flip, so it is decoded flipped instead.
+export async function imageTexture(url,{priority,cache,flipY=false}={}){
   const init={...priority&&{priority},...cache&&{cache}};
   const response=await (priority||cache?fetch(url,init):early(url));
   if(!response.ok)throw Error(url+' '+response.status);
-  const texture=new T.Texture(await decode(await response.blob()));
-  texture.flipY=false;texture.needsUpdate=true;
+  const image=await decode(await response.blob(),flipY);
+  const texture=new T.Texture(image);
+  texture.flipY=flipY && !(globalThis.ImageBitmap && image instanceof ImageBitmap);texture.needsUpdate=true;
   return texture;
 }

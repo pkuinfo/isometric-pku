@@ -107,7 +107,7 @@ function unavailable(reason){
     try{return renderer.compileAsync(object,camera,scene);}finally{renderer.setRenderTarget(previous);}
   });
   // Measured frame times while the camera moves adjust the tier unless the URL pins it.
-  const governor=createGovernor({tier:quality.tier}),leanGovernor=createGovernor({tier:'high',slowMs:1000/40});
+  const governor=createGovernor({tier:quality.tier,deferClimb:true,ceiling:quality.device?.mobile?'medium':'high'}),leanGovernor=createGovernor({tier:'high',slowMs:1000/40});
   let detailPinned=false;
   let lastFrame=0,lastDrawn=false;
   const scene=new T.Scene();scene.background=new T.Color(0xe7e5d6);
@@ -311,6 +311,11 @@ function unavailable(reason){
       // Quality first: lean surface detail only ever spares slow devices during motion; whatever
       // the camera rests on is drawn in full (a uniform switch, no shader rebuild).
       if(quality.lean && !detailPinned){setQualityLean(false);leanGovernor.reset('high');}
+      // A climb the governor found due during the drag is taken now, with the camera at rest.
+      if(quality.source!=='override'){
+        const up=governor.settle();
+        if(TIERS.indexOf(up)>TIERS.indexOf(quality.tier)){setQualityLean(false);leanGovernor.reset('high');setQualityTier(up,'auto');}
+      }
       if(!active())return;
       // Restore full resolution once the camera settles.
       if(qualityFlags().motionScale<1)frames.invalidate();
