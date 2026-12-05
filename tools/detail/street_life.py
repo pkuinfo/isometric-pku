@@ -235,6 +235,13 @@ def main():
                     u, normal = outward(a, b); run = min(36, span-8)
                     add_row((a+b)/2-u*run/2+normal*2.1, u, run, code, .6, axis=-normal)
 
+    # Hand corrections after photo review (critique 5): rows are matched by their start point.
+    #  - 清华西门 (OSM point): the row ran east–west on the gate axis and was seen end-on from the
+    #    street as a floating stack; it parks north of the inner road, running north–south.
+    MOVE = {(488.75, -725.1): [476.0, -740.5, 0.0, -1.0, 16, 1, 0.8, 580, 3.1416]}
+    for r in rows:
+        fix = MOVE.get((r[0], r[1]))
+        if fix: r[:] = fix
     counts = Counter(r[5] for r in rows)
     write_json(OUT, {
         'note': '自行车：OSM 停车区/点/车棚为映射数据；其余为按楼宇类型在入口两侧推定的停放排（长度、密度为照片估计）。共享单车配色为通用色，不含标识。',

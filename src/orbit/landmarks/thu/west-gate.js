@@ -8,13 +8,15 @@ import {lion} from '../lib/timber.js';
 // Photos (West_gate_of_Tsinghua_University_(May_2017).jpg): one warm grey-beige granite throughout,
 // gold calligraphic 清華大学 (traditional 華, simplified 学, as carved),
 // laid in large ashlar blocks; the square-headed opening has jambs that step back twice.
-// Colours sampled from that photo in sun: pale granite #C4B7A4–#CCBFAA; the albedo is set a little
-// cooler and darker because the scene light warms and brightens it (shaded fronts still read dark
-// under the winter sky light — a lighting matter, not the stone). Bright gilt cursive characters span ≈ 55 % of
+// Colours sampled from that photo in sun: pale granite #C4B7A4–#CCBFAA. The west front is in shade
+// all morning; landmark materials used to get no ground bounce (fill 0, the foliage response), so
+// at 10:00 the shaded stone rendered #605a4e (critique 5). Photos keep shaded granite near
+// #C7BBA6 — the pale paving and the sunlit wings bounce light back — hence `fill:.7` here (the
+// voxel buildings use .3). Bright gilt cursive characters span ≈ 55 % of
 // the attic; a white flagpole ≈ 5.5 m with a red flag stands on the attic; a pair of stone lions
 // sits before the wing walls; the wing passages are low (≈ 1.8 × 3 m) — all estimated from the
 // 2011 and 2017 photos (the 6 m opening width as scale).
-const GRANITE=0xb7afa2;
+const GRANITE=0xc0b7a9;
 
 export default {
   id:'thu-west-gate',campus:'thu',replaces:['way/1369111543'],
@@ -48,9 +50,9 @@ export default {
     // Stone lions before the wing walls, facing the street.
     for(const s of [-1,1])for(const q of lion(s*(W/2+5.6),0,2.3,0,detail,.95,'#b3a999',s>0))trim.push(q);
     if(detail){
-      const map=masonryTexture(ctx,{size:256,pitch:3.0,brick:[1.5,.75],joint:.035,mortar:'#a29888',colors:['#b9b1a4','#b4ac9f','#bdb5a8','#b1a99c']});
-      const mesh=ctx.merge(stone,ctx.material({map,snow:.7,side:T.DoubleSide}));planarUV(mesh.geometry,3.0);group.add(mesh);
-    }else group.add(ctx.merge(stone,ctx.material({snow:.7,side:T.DoubleSide})));
+      const map=masonryTexture(ctx,{size:256,pitch:3.0,brick:[1.5,.75],joint:.035,mortar:'#aea496',colors:['#bfb6a8','#bbb2a4','#c3baac','#b8afa1']});
+      const mesh=ctx.merge(stone,ctx.material({map,snow:.7,fill:.7,side:T.DoubleSide}));planarUV(mesh.geometry,3.0);group.add(mesh);
+    }else group.add(ctx.merge(stone,ctx.material({snow:.7,fill:.7,side:T.DoubleSide})));
     group.add(ctx.merge(trim,ctx.material({side:T.DoubleSide})));
     // Gilt characters on the attic: cut-out letters (alpha), a calligraphic face where the device has
     // one, with a thin dark relief edge so they stay readable against the pale stone.

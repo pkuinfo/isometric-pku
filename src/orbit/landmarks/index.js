@@ -43,7 +43,9 @@ ctx passed to build():
                  {map?:Texture, color?:hex (multiplies vertex colour), snow?:0-1 (how much snow
                  settles, default .9), wet?:0-1, alphaTest?:0-1 (discard from map alpha),
                  side?:THREE side, flat?:bool (derive normals from screen derivatives
-                 instead of the normal attribute), glow?:0-1 (night window light from map alpha)}
+                 instead of the normal attribute), glow?:0-1 (night window light from map alpha),
+                 fill?:0-2 (bounce light on shaded vertical faces; default 0 like foliage, the voxel
+                 buildings use .3, pale granite gates ≈ 1 so shade stays pale as in photos)}
                  Geometry must carry position, normal, color (rgb, display sRGB) and uv.
   merge(parts,material) → Mesh: parts = [{geometry, color?:hex, matrix?:Matrix4}] merged into a
                  single draw, shadow-casting (layer 2) and pickable. Dispose with ctx.dispose(obj).
@@ -193,7 +195,10 @@ export function landmarkMaterial(opts={}){
     // Map alpha < 1 is painted glass by convention (lib/facade.js glass()); it glows unless the map is a cut-out.
     glow:{value:opts.glow??(opts.alphaTest?0:1)},
     hiddenTex:{value:opts.hidden||null},hiddenCount:{value:opts.hiddenCount||1},
-    flood:{value:new T.Vector2(opts.flood?.strength??0,opts.flood?.base??0)}};
+    flood:{value:new T.Vector2(opts.flood?.strength??0,opts.flood?.base??0)},
+    // Ground/facade bounce on vertical faces (surfaceLightFill `fill`): 0 = the matte foliage/sign
+    // response, .3 = what the voxel buildings get, ~1 for pale stone next to pale paving.
+    fillAmount:{value:opts.fill??0}};
   const defines={};if(opts.flat)defines.FLAT=1;if(opts.batch)defines.BATCH=1;if(opts.vine)defines.VINE=1;if(opts.lawn)defines.LAWN=1;
   return new T.ShaderMaterial({uniforms,vertexColors:true,side:opts.side??T.FrontSide,defines,
     vertexShader:`
@@ -214,7 +219,7 @@ export function landmarkMaterial(opts={}){
       }`,
     fragmentShader:`
       ${shadowGLSL}
-      uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow;uniform vec3 tintColor;uniform vec2 flood;
+      uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow,fillAmount;uniform vec3 tintColor;uniform vec2 flood;
       varying vec3 world,vNormal,vColor;varying vec2 vUv;varying float vGlow;
       void main(){
         vec3 ink=vColor*tintColor;float lit=0.;
@@ -253,7 +258,8 @@ export function landmarkMaterial(opts={}){
         #else
         vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
         #endif
-        vec3 c=sceneLight(ink,world+n*.14+envSun*.4,n,snowCover,wetness,.12);   // normal + sunward offset against self-shadow acne
+        // sceneLight() with the material's own fill term; normal + sunward offset against self-shadow acne.
+        vec3 c=surfaceLightFill(ink,world+n*.14+envSun*.4,n,snowCover,wetness,.12,.86,.02,fillAmount,false);
         #ifndef BATCH
         // Night: the same rooms-on-a-hash window light as the voxel buildings (orbit-scene.js),
         // on painted glass (map alpha < 1, scaled by the module's glow) and untextured glass.
