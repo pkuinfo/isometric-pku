@@ -39,8 +39,13 @@ export default {
         const y=BASE+k*ST;
         if(k<2){c.fillStyle='#c65a33';c.fillRect(.55,y+.2,bw-1.1,ST-.5);}
         c.fillStyle='#b9b2a6';c.fillRect(0,y+ST-.28,bw,.28);                     // grey-tan floor band
-        glass(c,(bw-1.5)/2,y+.95,1.5,1.45,{cols:2,rows:1,frame:'#6a4a36',bar:.06,color:'rgba(64,78,86,.5)'});
-        c.fillStyle='#f2f0ea';c.fillRect((bw-1.5)/2-.08,y+.82,1.66,.13);
+        // Grey concrete balcony parapet across the bay (refs/thu-real/Dormitory_of_Tsinghua_
+        // University.JPG: every floor carries a continuous grey balcony band with the window
+        // recessed above it; critique 7 #5), its shadow line on the wall below.
+        c.fillStyle='#a9aba8';c.fillRect(0,y+.25,bw,.95);c.fillStyle='#8f918e';c.fillRect(0,y+.25,bw,.08);
+        c.fillStyle='rgba(0,0,0,.14)';c.fillRect(0,y+1.2,bw,.2);
+        glass(c,(bw-1.5)/2,y+1.35,1.5,1.3,{cols:2,rows:1,frame:'#6a4a36',bar:.06,color:'rgba(64,78,86,.5)'});
+        c.fillStyle='#f2f0ea';c.fillRect((bw-1.5)/2-.08,y+1.22,1.66,.13);
       }
     }});
     for(const pts of FOOT){

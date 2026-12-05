@@ -14,6 +14,7 @@ import {box,pose} from '../lib/geometry.js';
 import {tiles} from '../lib/facade.js';
 import {metres,brickWall,pane,plate,band} from '../lib/campus.js';
 import {deck,gear,roofMaterial} from '../lib/roof.js';
+import {bikeRow} from '../lib/forecourt.js';
 
 const ANG=.04,PL=.6,FL=3.0,LEVELS=6,BAY=3.6,DEEP=1.3,WHITE='#ecebe6';
 // Per block: main bar {x,z,L,D} (centre, length along the bar, depth incl. balconies), wing, height,
@@ -54,7 +55,7 @@ export default {
     const uvCore=A.add('core',96,80,metres(BAY,FL,(c,w,h)=>{brickWall(c,0,0,w,h,{base:[104,100,96],course:.07,unit:[.2,.26],jitter:10,joint:'rgba(200,196,188,.5)',s:9});pane(c,1.3,.9,1.0,1.3,{rows:2,frame:'#f4f3ef',bar:.06,tint:LIT});}));
     const uvDoor=A.add('door',96,96,metres(BAY,FL+PL,(c,w,h)=>{brickWall(c,0,0,w,h,{base:[104,100,96],course:.07,s:5});c.fillStyle='#2c2a28';c.fillRect(0,.7,w,.35);pane(c,.8,1.1,2.0,h-1.1,{cols:2,frame:'#4a4440',bar:.08,tint:'rgba(40,40,40,.55)'});}));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
-    const walls=[],plain=[],decks=[];   // decks: grey membrane roofs (lib/roof.js), the photos' white is the parapet only
+    const walls=[],plain=[],decks=[],bikes=[];   // decks: grey membrane roofs (lib/roof.js), the photos' white is the parapet only
     // Helpers in a block's rotated frame (centre x,z; local +x along the bar, +z south).
     const lift=(p,x,z)=>{p.matrix=p.matrix?pose(x,0,z,ANG).multiply(p.matrix):pose(x,0,z,ANG);return p;};
     for(const b of BLOCKS){
@@ -81,8 +82,14 @@ export default {
       for(const q of gear([[-L/2,D/2],[L/2,D/2],[L/2,-D/2],[-L/2,-D/2]],top,{detail,seed:b.cores[0][0]+40,heads:0,tank:false,drains:false,rows:detail>1?2:1}))p.push(q);
       p.push(band([[-L/2-.25,D/2+.25],[L/2+.25,D/2+.25],[L/2+.25,-D/2-.25],[-L/2-.25,-D/2-.25]],top-.1,H,WHITE));
       p.push(plate([[-L/2-.25,D/2+.25],[L/2+.25,D/2+.25],[L/2+.25,-D/2-.25],[-L/2-.25,-D/2-.25]],H,'#d6d5d0',[[[-L/2+.2,D/2-.2],[L/2-.2,D/2-.2],[L/2-.2,-D/2+.2],[-L/2+.2,-D/2+.2]]]));   // parapet top (white: photo)
-      // Grey-brick stair cores with the entrance at their foot.
+      // Grey-brick stair cores with the entrance at their foot; bikes parked along the wall on
+      // both sides of every door (refs/critique6/pku_d45_lane_ref.jpg; world coordinates).
+      const world=(lx,lz)=>[bx+lx*Math.cos(ANG)+lz*Math.sin(ANG),bz-lx*Math.sin(ANG)+lz*Math.cos(ANG)];
       for(const [x,s] of b.cores){
+        if(detail>0){
+          const n=[Math.sin(ANG)*s,Math.cos(ANG)*s];   // outward normal of this face (world)
+          for(const d of [-1,1])bikeRow(bikes,ctx,world(x+d*3,s*(D/2+1.2)),world(x+d*13,s*(D/2+1.2)),[-n[0],-n[1]],detail,d>0?10:11);
+        }
         const z0=s*D/2,z1=s*(D/2+2.2),cw=3.6;
         const fr=s>0?[[x-cw/2,z1],[x+cw/2,z1]]:[[x+cw/2,z1],[x-cw/2,z1]];
         w.push(tiles(fr[0],fr[1],0,top+1,1,LEVELS+1,(c,r)=>r===0?uvDoor:uvCore));
@@ -112,6 +119,7 @@ export default {
     }
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:uvWhite}))],ctx.material({map:A.texture(),snow:.6,glow:.8,flat:true})));
     group.add(ctx.merge(decks,roofMaterial(ctx)));
+    if(bikes.length){const b=ctx.merge(bikes,ctx.material({snow:.8,flat:true,fill:.4}));b.position.y=-anchor.ground;group.add(b);}
     return group;
   },
 };
