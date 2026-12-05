@@ -296,7 +296,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             vec3 windowLight=mix(vec3(.63,.39,.19),vec3(.52,.46,.33),warmth);
             outColor+=glass*envDark*mix(occupied,.30,distant)*windowLight;
           }
-          gl_FragColor=vec4(outColor,1.);
+          gl_FragColor=vec4(outColor,frameAlpha(world.y));
         }`});
   }
   const farMat=material(true), nearMat=material(false);
