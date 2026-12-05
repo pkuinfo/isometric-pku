@@ -34,11 +34,21 @@ export default {
     wing(35,-7,75.5,43,4.6);                            // 1919 Murphy east wing
     wing(31,26,51,65,3.4);
     wing(25,-6,36,9,2.4);
-    // Entrance: granite double stair between cheek walls, globe lamps at the landing.
-    plain.push(...steps({w:7,n:9,rise:.16,tread:.33,x:-28.5,z:-21,cheeks:true}));
-    plain.push(box(8,1.44,2,GRANITE,-28.5,0,-22.2));
-    for(const s of [-1,1])plain.push(...lampPost({x:-28.5+s*3.2,y:1.44,z:-22.2,h:3.2,detail}));
-    plain.push(box(2.6,3.8,.2,0x3a3028,-28.5,1.44,-21.2));
+    // Entrance (2018年清華老館正門.jpg, Old_library_of_Tsinghua_University.jpg): the 1931 entrance
+    // tower stands on the chamfered corner where the 杨廷宝 block meets Murphy's east wing, facing
+    // south-west — the plan's 45° edge (20.2,-6.5)–(35.2,9.0). Granite stair between cheek walls up
+    // to a landing with two globe lamp standards, dark double door. (It was on the north face of the
+    // block, in the yard, before: wrong side.) Stair as one straight flight: the real one splits
+    // into side flights (estimate).
+    const door=new T.Group();
+    door.position.set(27.7,0,1.25);door.rotation.y=3*Math.PI/4;   // local +z = into the building (north-east)
+    const dp=[];
+    dp.push(...steps({w:7,n:9,rise:.16,tread:.33,x:0,z:-2.2,cheeks:true}));
+    dp.push(box(8,1.44,2.2,GRANITE,0,0,-1.1));
+    for(const s of [-1,1])dp.push(...lampPost({x:s*3.2,y:1.44,z:-1.6,h:3.2,detail}));
+    dp.push(box(2.6,3.8,.2,0x3a3028,0,1.44,-.08));
+    door.add(ctx.merge(dp,ctx.material({snow:.8,flat:true})));
+    group.add(door);
     // Facade tile 4.2 m × 11.3 m: a rectangular ground-floor window under a tall arched steel sash.
     const map=ctx.canvas(128,detail?352:176,(c,w,h)=>{
       c.translate(0,h);c.scale(1,-1);
@@ -57,6 +67,42 @@ export default {
       win(1.0*sx,4.4*sy,2.2*sx,4.9*sy,true);
     });
     map.wrapS=map.wrapT=T.RepeatWrapping;
+    // Boston ivy (爬山虎) round the entrance (refs/critique7/thu_library_ref.jpg = Commons
+    // Old_library_of_Tsinghua_University.jpg, 2018年清華老館正門.jpg: the entrance tower front is
+    // green to the eaves except the door, and so is the east wing's face to its right; the arched
+    // 1931 front to the left is bare). Extents estimated from the photos. Leaf
+    // clusters on a cut-out sheet 0.12 m off the brick, material vine: leaves in summer, red-brown
+    // in autumn (shared phenology), bare in winter.
+    if(detail>0){
+      const leaves=ctx.canvas(256,512,(c,w,h)=>{
+        c.clearRect(0,0,w,h);
+        let s=17;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+        const greens=['#3f5c2c','#4c6a34','#5a7a3d','#466233','#365227'];
+        for(let i=0;i<4000;i++){
+          const x=r()*w,y=r()*h,edge=Math.min(x,w-x)/w;          // thinner towards the sheet edges
+          if(r()>.35+edge*2.6)continue;
+          if(y<h*.12 && r()>.4)continue;                           // ragged top under the eaves
+          c.fillStyle=greens[(r()*greens.length)|0];c.beginPath();c.arc(x,y,4+r()*8,0,7);c.fill();
+        }
+        // Windows peep through; the right half (used by the entrance face) keeps the door and
+        // landing clear at its centre bottom.
+        for(let i=0;i<14;i++){const x=r()*w,y=h*.2+r()*h*.7;c.clearRect(x,y,w*.05,h*.05);}
+        c.clearRect(w*.66,h*.6,w*.18,h*.4);
+      });
+      leaves.wrapS=leaves.wrapT=T.ClampToEdgeWrapping;
+      const inside=(x,z)=>{let hit=false;for(let i=0,j=OUTER.length-1;i<OUTER.length;j=i++){const [xi,zi]=OUTER[i],[xj,zj]=OUTER[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)hit=!hit;}return hit;};
+      const sheets=[];
+      for(const [a,b,y0,y1,doorway] of [[[20.2,-6.5],[35.2,9.0],plinth,eave-.4,true],[[35.2,9.0],[35.0,26.1],plinth,eave-.4,false]]){
+        const len=Math.hypot(b[0]-a[0],b[1]-a[1]);let nx=-(b[1]-a[1])/len,nz=(b[0]-a[0])/len;
+        const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(inside(mx+nx,mz+nz)){nx=-nx;nz=-nz;}
+        const g=new T.PlaneGeometry(len,y1-y0);
+        if(doorway){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,.5+uv.getX(i)*.5);}   // right half of the sheet: the doorway hole
+        g.applyMatrix4(new T.Matrix4().makeRotationY(Math.atan2(nx,nz)));
+        g.translate(mx+nx*.12,(y0+y1)/2,mz+nz*.12);
+        sheets.push({geometry:g,color:0xffffff});
+      }
+      group.add(ctx.merge(sheets,ctx.material({map:leaves,alphaTest:.5,vine:true,side:T.DoubleSide,snow:.3})));
+    }
     const mesh=ctx.merge(walls,ctx.material({map,snow:.5,flat:true}));
     planarUV(mesh.geometry,[4.2,11.3],[2.1,-plinth]);
     group.add(mesh,ctx.merge(plain,ctx.material({snow:.8,flat:true})));

@@ -14,8 +14,8 @@
 import {atlas} from '../lib/paint.js';
 import {box,sphere} from '../lib/geometry.js';
 import {tiles,floor,ring} from '../lib/facade.js';
-import {metres,elevation,brickWall,pane,letters,plate,band,eave} from '../lib/campus.js';
-import {deck,gear,roofMaterial} from '../lib/roof.js';
+import {metres,elevation,brickWall,pane,letters,plate,band} from '../lib/campus.js';
+import {deck,gear,roofMaterial,hipSlopes,metalMaterial} from '../lib/roof.js';
 
 const CX=264.6,CZ=193.2,SKEW=.045;
 const BRICK=[148,145,140],PIER='#d4cbb6',WHITE='#ecebe6',SOFFIT='#cdb27a';
@@ -90,18 +90,39 @@ export default {
     const top=[[-W+.6,D-.6],[E0-.6,D-.6],[E0-.6,D-ER-.6],[E1+.6,D-ER-.6],[E1+.6,D-.6],[W-.6,D-.6],[W-.6,-D+.6],[-W+.6,-D+.6]];
     walls.push(...ring(top,BRICK_TOP,F5,3.9,F5,uvTop));
     plain.push(plate(outer,BRICK_TOP,'#9d9891'));                                   // ledge in front of the glazing
-    // Cornice: thin white slab, ochre soffit; courtyard (atrium) roofed in glass.
-    const court=[[-22.2,19.6],[18.8,19.6],[18.8,-21.4],[-22.2,-21.4]];
-    const cy=BRICK_TOP+F5;
-    plain.push(...eave(outer,cy,cy+.55,1.5,WHITE,SOFFIT,[court]));
-    plain.push(band(court,cy-.4,cy+.55,'#8d8984',true));
-    walls.push(floor(court[0][0],court[2][1],court[1][0],court[0][1],cy-.4,11,11,uvAtrium));
-    // Membrane roof ring round the atrium with its plant (lib/roof.js; critique 5 #1 — it was a
-    // cream slab 15 m wide); a low parapet lip on the inner edge.
-    const ringOut=[[-W+2,D-2],[W-2,D-2],[W-2,-D+2],[-W+2,-D+2]],ringIn=[[-24,21.4],[20.6,21.4],[20.6,-23.2],[-24,-23.2]];
-    const decks=[deck(ringOut,cy+.6,[ringIn])];
-    plain.push(band(ringIn,cy+.6,cy+1.1,'#9a9690',true),band(ringIn,cy+.6,cy+1.1,'#9a9690'));
-    plain.push(...gear(ringOut,cy+.6,{detail,seed:3,avoid:[[-25,-24.2,21.6,22.4]]}));
+    // Roof (2011 raise; ESRI aerial $S/refs/places9/lijiao_aerial.jpg, OSM roof:shape=quadruple_saltbox,
+    // roof:colour=grey): three pale grey hip roofs, one over each wing (north wing across the whole
+    // block, west and east wings running north–south), each on its own broad white eave whose ochre
+    // soffit flares up to a thin edge (photos 01, 02, 06: the eaves stop at the glass recess, rooftop
+    // units show between them). The middle is a flat roof with the plant, and the glass-roofed atrium
+    // (05) between the side wings. Wing and atrium sizes are measured on the aerial (≈ 0.23 m/px);
+    // the pitch (≈ 17°) is an estimate: the ridges stay hidden behind the eaves from the street.
+    // $S/refs/pku-teaching/lijiao_east.jpg (glazed dormers in sloped roofs) is the 1999 building
+    // before the raise, which turned that mansard into today's glazed fifth storey.
+    const cy=BRICK_TOP+F5,ey=cy+.6,OV=1.5;
+    const WZ=13.6,EZ=-13.8;                                                      // side wings' inner faces
+    const wings=[[-W,-D,E0,D,{n:OV,w:OV,e:OV}],[E1,WZ,W,D,{s:OV,w:OV}],[E1,-D,W,EZ,{s:OV,e:OV}]];
+    const slopes=[];
+    for(const [x0,z0,x1,z1,o] of wings){
+      const X0=x0-(o.n||0),X1=x1+(o.s||0),Z0=z0-(o.e||0),Z1=z1+(o.w||0);
+      // Soffit: from the wall line at cy up to the fascia at the eave edge (ochre, faces down).
+      const inner=[[x0,cy,z0],[x1,cy,z0],[x1,cy,z1],[x0,cy,z1]],outer=[[X0,ey-.6,Z0],[X1,ey-.6,Z0],[X1,ey-.6,Z1],[X0,ey-.6,Z1]];
+      const sof=[];
+      for(let i=0;i<4;i++){const a=inner[i],b=inner[(i+1)%4],c=outer[(i+1)%4],d=outer[i];sof.push(...a,...c,...b,...a,...d,...c);}
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(sof,3));g.computeVertexNormals();
+      plain.push({geometry:g,color:SOFFIT});
+      plain.push(band([[X0,Z0],[X1,Z0],[X1,Z1],[X0,Z1]],ey-.6,ey,WHITE));
+      const rise=Math.min(X1-X0,Z1-Z0)/2*.3;
+      slopes.push(hipSlopes(X0,Z0,X1,Z1,ey,rise));
+    }
+    // Flat middle: the strip behind the glass recess and the court between the side wings, round
+    // the atrium (glass at the old court level, steel frame).
+    const court=[[3,10],[28,10],[28,-10.5],[3,-10.5]];
+    const mid=[[E0,D-ER],[E0,-D],[E1,-D],[E1,EZ],[W,EZ],[W,WZ],[E1,WZ],[E1,D-ER]];
+    const decks=[deck(mid,cy,[court])];
+    plain.push(band(mid,cy,cy+.5,'#a7a39c'),band(court,cy-.4,cy+.5,'#8d8984',true));
+    walls.push(floor(court[0][0],court[2][1],court[1][0],court[0][1],cy-.4,7,6,uvAtrium));
+    plain.push(...gear(mid,cy,{detail,seed:3,avoid:[[2,-11.5,29,11]],heads:2}));
     if(detail>0){
       // Entrance canopy, steps and cheek walls; plinth course; boulder; low hedges.
       plain.push(box(E1-E0+.6,.35,3.6,'#2a2e31',(E0+E1)/2,4.6,D-ER+1.8));
@@ -117,6 +138,7 @@ export default {
     group.add(ctx.merge(walls,ctx.material({map:A.texture(),snow:.3,glow:.85,flat:true})));
     group.add(ctx.merge(plain,ctx.material({snow:.8,flat:true})));
     group.add(ctx.merge(decks,roofMaterial(ctx)));
+    group.add(ctx.merge(slopes,metalMaterial(ctx)));
     return group;
   },
 };

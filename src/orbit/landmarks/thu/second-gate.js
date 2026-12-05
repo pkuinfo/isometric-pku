@@ -26,7 +26,7 @@ export default {
   build(ctx){
     const {THREE:T,detail,anchor}=ctx;
     const group=new T.Group();
-    const stone=[],brick=[],GREY_BRICK=detail?GREY_BRICK_MAP:GREY_BRICK_FLAT;
+    const stone=[],brick=[],granite=[],GREY_BRICK=detail?GREY_BRICK_MAP:GREY_BRICK_FLAT,GRANITE_TONE=0xa9a69e;
     const W=7.0,D=2.4,H=6.05;                       // central block: width, wall depth, cornice top
     const arch={x:0,w:3.4,h:4.4,round:true};
     stone.push(wall({w:W,h:H,d:D,openings:[arch]}));
@@ -34,16 +34,21 @@ export default {
       stone.push(...archivolt({w:arch.w,h:arch.h,band:.32,d:.14,z:face*D/2,keystone:true,segments:detail?20:10}));
       // Paired columns (front) / pilasters (back) stand on 0.95 m pedestals in front of grey-brick piers.
       for(const s of [-1,1]){
-        brick.push(box(1.25,H-.3,.2,GREY_BRICK,s*2.6,0,face*(D/2+.1)));
+        // Grey brick fills the pier face round the columns (2019 photo: visible between the arch
+        // and the inner column and outside the outer one), above the granite base course.
+        brick.push(box(1.75,H-.3-.95,.2,GREY_BRICK,s*2.62,.95,face*(D/2+.1)));
         if(face>0){
-          stone.push(box(1.5,.95,.75,STONE,s*2.6,0,D/2+.42));
-          stone.push(box(1.62,.1,.86,STONE,s*2.6,.95,D/2+.42));
+          // Pedestals: grey granite with a sunk panel (2019 photo), not the white stone above.
+          granite.push(box(1.5,.95,.75,GRANITE_TONE,s*2.6,0,D/2+.42),box(1.62,.1,.86,GRANITE_TONE,s*2.6,.95,D/2+.42));
+          if(detail>0)granite.push(box(1.1,.6,.03,0x8f8c85,s*2.6,.18,D/2+.8));
           for(const c of [2.2,3.0])stone.push(...column({r:.26,h:4.35,order:'doric',detail,x:s*c,y:1.05,z:D/2+.42,plinth:true}));
         }else{
           for(const c of [2.2,3.0])stone.push(...pilaster({w:.5,h:5.4,d:.16,x:s*c,y:0,z:-D/2-.25}));
         }
       }
     }
+    // Granite base course round the main block and wings (2019 photo), 0.95 m.
+    for(const s of [-1,1])granite.push(box(W/2-1.7+.03,.95,D+.06,GRANITE_TONE,s*(W/2+1.7)/2,0,0));
     stone.push(...entablature({w:W+.5,d:D+1.5,y:H-.65,h:.65,dentils:true,detail}));
     // Attic parapet with the raised central block and corner blocks.
     stone.push(box(W+.2,.5,D+.4,STONE,0,H+.06,0));
@@ -75,19 +80,22 @@ export default {
     // Thin flagpole on the attic, ≈ 4 m (refs/thu-gates/2019年二校門.jpg); pale grey, not a mast.
     if(detail>0)stone.push(lathe([[.04,0],[.03,3.9],[.06,4.0]],0xd9d9d6,0,H+1.4,0,6));
     // Pale stone keeps its tone in shade: the gate faces south, its back is shaded all day.
-    const material=ctx.material({fill:.9});
-    const stoneMesh=ctx.merge(detail?stone:stone.concat(brick),material);group.add(stoneMesh);
+    // fill .55 (was .9): the shaded returns, arch soffits and cornice undersides now read darker
+    // than the lit fronts, which is where the gate's relief shows in the photos (critique 8 #7).
+    const material=ctx.material({fill:.55});
+    const stoneMesh=ctx.merge((detail?stone:stone.concat(brick)).concat(granite),material);group.add(stoneMesh);
     if(detail){
       const brickMap=masonryTexture(ctx,{size:detail>1?256:128,pitch:1,brick:[.24,.075],mortar:'#8d8a82',colors:['#66635c','#5d5a53','#716e66','#5a5751']});
       const brickMesh=ctx.merge(brick,ctx.material({map:brickMap,fill:.4}));
       planarUV(brickMesh.geometry,1);group.add(brickMesh);
     }
     // Inscription band between the keystone and the architrave, on both faces.
-    const plaque=plaqueTexture(ctx,{text:'清華園',w:768,h:192,seals:true,pad:.08});
+    // Carved characters, dark grey, straight on the white frieze (no plaque ground).
+    const plaque=plaqueTexture(ctx,{text:'清華園',w:768,h:192,seals:true,pad:.03,paper:'#e7e3d8',ink:'#3d3d3a'});
     const signs=[];
     for(const face of [-1,1]){
-      const g=new T.PlaneGeometry(2.6,.6);if(face<0)g.rotateY(Math.PI);
-      signs.push(part(g,0xffffff,pose(0,H-.65-.32,face*(D/2+.03))));
+      const g=new T.PlaneGeometry(3.3,.82);if(face<0)g.rotateY(Math.PI);
+      signs.push(part(g,0xffffff,pose(0,H-.65-.5,face*(D/2+.17))));   // over the keystone, below the architrave
     }
     if(detail)group.add(ctx.merge(signs,ctx.material({map:plaque,fill:.9})));
     group.position.set(anchor.center.x,anchor.ground,anchor.center.z);
