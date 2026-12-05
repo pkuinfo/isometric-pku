@@ -16,7 +16,7 @@ import {makeLabels} from './orbit-labels.js';
 import {OrbitControls} from '../../vendor/OrbitControls.js';
 import {createArchitecture,addTrees,loadOverview} from './orbit-scene.js';
 import {createLandmarks,landmarkView,REGISTRY} from './landmarks/index.js';
-import {heightField,clearView,occlusion,frontFrame,FOCUS_MAX_PITCH,FRONT_PITCH} from './orbit-focus.js';
+import {heightField,clearView,occlusion,frontFrame,FOCUS_MAX_PITCH,FOCUS_MIN_PITCH,FRONT_PITCH} from './orbit-focus.js';
 import {createStreetLife} from './orbit-street-life.js';
 import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange,initQuality,qualityOverride,createGovernor} from './orbit-quality.js';
 import {retry,fetchRetry,contextGuard} from './orbit-retry.js';
@@ -398,13 +398,13 @@ function unavailable(reason){
       }
       // A known front turns only a little and is never given up for a tree (crowns in the way are
       // cut below); other buildings may turn all the way round. Pitch stays at most 35° so facades read.
-      const best=clearView(field,box,azimuth,clamp(pitch,FRONT_PITCH-2,FOCUS_MAX_PITCH),
+      const best=clearView(field,box,azimuth,clamp(pitch,FOCUS_MIN_PITCH,FOCUS_MAX_PITCH),
         {turn:true,maxPitch:FOCUS_MAX_PITCH,turnLimit:preferred?30:known?45:90,trees:!known,entrance});
       // Turned away from a known door: frame the side now facing the camera instead.
       if(Math.abs(best.azimuth-azimuth)>20)entrance=null;
       azimuth=best.azimuth;pitch=best.pitch;
       const band=freeBand(),frame=frontFrame(box,azimuth,pitch,{entrance,aspect:view.clientWidth/view.clientHeight,
-        free:band.free,shift:(band.bottom-band.top)/2/band.height,extent:preferred?.extent||0,least:preferred?30:22});
+        free:band.free,shift:(band.bottom-band.top)/2/band.height,extent:preferred?.extent||0,least:preferred?30:22,low:preferred?.low});
       extent=frame.extent;target=new T.Vector3(...frame.target);
       layerState.focusPin=preferred?.front?{id,pt:new T.Vector3(frame.entrance[0],box[4]+1.3,frame.entrance[1])}:null;
       // Crowns between the entrance and the camera are left out while the view stays on it; trees
