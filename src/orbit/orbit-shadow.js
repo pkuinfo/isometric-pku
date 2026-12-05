@@ -235,6 +235,87 @@ vec3 slabDetail(vec3 base,vec2 p,vec2 size,float joint,float px,float bond){
   vec3 colour=base*(1.+tone*broad+speck*fine);
   return colour*(1.-.26*seam*fine);
 }
+// Flat roofs (critique 8 #1: large modern roofs read as blank grey or khaki planes from the
+// search frames). membrane is the roof's grey; q the roof-plane coordinates in metres (world
+// xz for voxel buildings, the landmark's own frame for rebuilt ones, so seams follow the
+// building); px the pixel footprint. Layers, each fading with the footprint: dust and ponding
+// stains over 2-10 m, 1 m roll seams with staggered laps, gravel grain, and painted roof plant on
+// a 7 m lattice (condenser and AHU boxes with the shadow they cast toward the sun's azimuth,
+// skylights with a pale frame, vent stacks) that averages out to a slightly darker roof from the
+// overview. Hashes and value noise only, no texture fetch; plant and stains on medium/high only.
+// Sizes and densities are typical of Beijing campus roofs in aerials, not surveyed per building.
+// Weathering only (dust and ponding stains), for roofs that already carry a membrane texture.
+vec3 roofStains(vec3 c,vec2 q,float px,float salt){
+  float broad=1.-smoothstep(.8,3.,px);
+  if(envTier<.5 || broad<=0.)return c;
+  float stain=softNoise(q*.11+salt)*.65+softNoise(q*.37+salt*1.7)*.35;
+  return c*(1.+(stain-.5)*.26*broad);
+}
+vec3 roofDetail(vec3 membrane,vec2 q,float px,float salt){
+  float fine=1.-smoothstep(.04,.16,px),mid=1.-smoothstep(.18,.9,px),broad=1.-smoothstep(.8,3.,px);
+  vec3 c=membrane;
+  if(fine>0.)c*=1.+(grainNoise(floor(q*14.)+salt)-.5)*.10*fine;
+  if(envTier<.5 || broad<=0.)return c;
+  c=roofStains(c,q,px,salt);
+  // Roll seams every metre across x, laps every ~6.5 m staggered by row.
+  if(mid>0.){
+    vec2 cell=vec2(q.x/6.5+.37*floor(q.y),q.y);
+    vec2 e=abs(fract(cell)-.5)*vec2(6.5,1.);
+    float seam=1.-smoothstep(.0,max(.035,px*.7),min(.5*6.5-e.x,.5-e.y));
+    c*=1.+.07*seam*mid;
+  }
+  // Roof plant on a 7 m lattice, gathered into plant zones (a 25 m noise) as on real roofs:
+  // a row of condensers or an AHU yard here, open membrane there, a few skylights and vents.
+  vec2 lat=q/7.,id=floor(lat),f=(fract(lat)-.5)*7.;
+  float zone=softNoise(id*.28+salt*.7);
+  float h=grainNoise(id+salt*3.1),h2=grainNoise(id+salt*3.1+17.);
+  h=zone>.6?h*.5:h*2.6+.2;
+  float plant=0.;vec3 tone=c;
+  if(h<.30){
+    // Equipment box: 1.2-3.4 × 0.9-2.2 m, 0.8-1.8 m tall, pale condensers or dark AHUs.
+    vec2 size=vec2(.6+1.1*h2,.45+.65*grainNoise(id+salt+5.))*(px<.35?1.:1.15);
+    vec2 at=vec2(h2-.5,grainNoise(id+salt+9.)-.5)*(7.-2.*size-1.2);
+    vec2 d=abs(f-at)-size;
+    float inside=1.-smoothstep(-px*.5,px*.5,max(d.x,d.y));
+    float tall=.8+h*3.3;
+    vec2 reach=-envSun.xz/max(envSun.y,.25)*tall;
+    vec2 ds=abs(f-at-reach*.5)-(size+abs(reach)*.5);
+    float shade=(1.-smoothstep(-px*.5,px*.5,max(ds.x,ds.y)))*(1.-inside)*step(.05,envSun.y);
+    tone=h2<.55?vec3(.60,.61,.60):vec3(.36,.38,.38);
+    c=mix(c,c*.58,shade*.85*mid);
+    plant=inside;
+  }else if(h>.40 && h<.45){
+    // Skylight: glass with a pale aluminium frame.
+    vec2 size=vec2(.9+.8*h2,.6+.4*h2),d=abs(f)-size;
+    float frame=1.-smoothstep(-px*.5,px*.5,max(d.x,d.y));
+    float glass=1.-smoothstep(-px*.5,px*.5,max(d.x,d.y)+.12);
+    tone=mix(vec3(.72,.73,.71),vec3(.24,.30,.34),glass);plant=frame;
+  }else if(h>.52 && h<.60){
+    // Vent stacks and roof drains.
+    vec2 at=vec2(h2-.5,grainNoise(id+salt+2.)-.5)*4.;
+    float r=length(f-at);plant=1.-smoothstep(.22-px*.5,.22+px*.5,r);tone=vec3(.30,.31,.31);
+  }
+  // Beyond the plant's own scale the lattice averages to a slightly darker roof, not speckle.
+  return mix(c,tone,plant*mid)*(1.-.04*(1.-mid)*broad);
+}
+// Pedestrian plazas and forecourts (critique 8 #10): sawn granite slabs on a 0.6 m grid with a
+// 3.6 m band of darker stone every sixth course, a slight pink-grey to grey tone per slab
+// (photographed THU / PKU forecourts), and fine speck. q in metres; fades with the footprint.
+vec3 plazaDetail(vec3 base,vec2 q,float px){
+  float fine=1.-smoothstep(.03,.16,px),broad=1.-smoothstep(.15,1.,px);
+  if(broad<=0.)return base;
+  vec2 cell=floor(q/.6),f=fract(q/.6)*.6;
+  float tone=grainNoise(cell)-.5;
+  vec3 slab=base*(1.+tone*.06*broad)*mix(vec3(1.),vec3(1.04,.99,.97),step(.62,grainNoise(cell+7.)));
+  // Banding: every sixth course in both directions is a darker grey granite strip.
+  vec2 band=step(mod(cell,6.),vec2(.5));
+  slab*=1.-.07*max(band.x,band.y)*broad;
+  if(fine<=0.)return slab;
+  float w=max(.008,px*.8),e=min(min(f.x,.6-f.x),min(f.y,.6-f.y));
+  float joint=(1.-smoothstep(w*.5,w*1.6,e))*min(1.,.012*1.6/w);
+  slab*=1.+(grainNoise(floor(q*45.))-.5)*.05*fine;
+  return slab*(1.-.24*joint*fine);
+}
 // Lawns are continuous turf: every octave is smooth value noise (per-cell tints at 1.8 m read
 // as a two-tone chessboard, critique 6 #2), from 3.5 cm blades to 20 m swales of lusher, bluer
 // and drier, yellower grass, worn patches and, on some lawns, faint 1.6 m mowing stripes.
