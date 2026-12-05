@@ -238,10 +238,15 @@ def main():
     # Hand corrections after photo review (critique 5): rows are matched by their start point.
     #  - 清华西门 (OSM point): the row ran east–west on the gate axis and was seen end-on from the
     #    street as a floating stack; it parks north of the inner road, running north–south.
+    #  - 北大东门: shared bikes line the campus fence outside the gate on both sides of the opening
+    #    (refs/pku-east-gate/east_gate_wide.jpg; length and density are estimates).
     MOVE = {(488.75, -725.1): [476.0, -740.5, 0.0, -1.0, 16, 1, 0.8, 580, 3.1416]}
     for r in rows:
         fix = MOVE.get((r[0], r[1]))
         if fix: r[:] = fix
+    rows.append([458.6, 120.5, 0.0, -1.0, 38, 1, 0.9, 9101, 3.1416])
+    rows.append([458.6, 149.0, 0.0, 1.0, 38, 1, 0.9, 9102, 3.1416])
+    basis[BASIS[1]] += 76
     counts = Counter(r[5] for r in rows)
     write_json(OUT, {
         'note': '自行车：OSM 停车区/点/车棚为映射数据；其余为按楼宇类型在入口两侧推定的停放排（长度、密度为照片估计）。共享单车配色为通用色，不含标识。',
