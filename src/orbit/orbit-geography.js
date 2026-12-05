@@ -304,9 +304,13 @@ export async function loadGeography(folder='art/3d/'){
           if(zone.g>.5)tint=mix(tint,vec3(.24,.22,.19),.82);
         }
       }
+      float cityGlow=0.;
       if(baseline==0 && !contours && !districtView && !canopyHeights && !compareWater){
         vec3 city=citySample(ground);
         float detail=smoothstep(.05,.98,city.g)*smoothstep(0.,.85,layers.a/255.);
+        // Streets of the city map outside the modelled campus (no lamp map there): their lighting
+        // as a sodium-white glow along the road ink at night.
+        cityGlow=(roads?city.r:0.)*(.50+.50*city.g)*(1.-detail);
         vec3 ink=mix(cityInk(city,roads),campusInk(city,roads),smoothstep(.35,.95,layers.a/255.));
         tint=mix(ink,tint,detail);
       }
@@ -323,6 +327,7 @@ export async function loadGeography(folder='art/3d/'){
         tint-=vec3(.10,.09,.07)*seam;
       }
       vec3 lit=surfaceLight(tint,ground,n,openWater?0.:r>0.?.2:.78,openWater?1.:.65,1.,openWater?.92:r==1.?.90:.80,openWater?0.:.02);
+      if(envDark>.01 && envPhysical>.5 && cityGlow>.01)lit+=envDark*cityGlow*vec3(.30,.21,.12)*(.55+.45*smoothstep(400.,1600.,envSpan));
       if(openWater && !frozen && envPhysical>.5){
         // Still, slightly turbid lake water: a dark olive body colour seen through the
         // surface plus the sky dome it mirrors. Wind ripples tilt facets toward grazing
