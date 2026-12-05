@@ -6,12 +6,16 @@
 // Boya_Pagoda,_Peking_University.jpg: eave stack ≈ 2× its width, top eave ≈ 0.93× the bottom one
 // (near-vertical, slightly convex), storey pitch ≈ 1.7 m, top roof ≈ 3.9 m. Base width, the tall first
 // storey (≈ 7 m) and the storey pitch are photo estimates.
-import {lathe,surface,prism,box} from '../lib/geometry.js';
+import {lathe,surface,prism,box,sphere} from '../lib/geometry.js';
 import {atlas,granite} from '../lib/paint.js';
 
-// Photo colours (sunny 2017-05-05 shot): lit eave tiles #9f9994–#ccc5be, shaft and soffits #3E3A39 and
-// darker; the tower carries no colour beyond grey.
-const BODY='#3e3a39',DARK='#262524',LIP='#b2aca2',FINIAL='#4a4640';
+// Photo colours (sunny 2017-05-05 shot, refs/pku-boya-lake/2017-05-05_Boya_Pagoda.jpg, and the
+// Commons CC0 Boya_Pagoda,_Peking_University.jpg): the whole tower reads as one warm mid grey —
+// sunlit shaft ≈ #8a8178, shaded shaft ≈ #5e5852, the eave stack a darker grey-brown band
+// (#4a4540 soffits under #777169 tile slopes); nothing on it is bright and nothing is near-black.
+// Round 7 (critique 7 #4): the old #3e3a39 shaft rendered as a dark brown shaft under light
+// ribbed eaves; the ribs moiréd into stripes on phones.
+const BODY='#7a7168',DARK='#3f3b37',LIP='#8f8a82',FINIAL='#4a4640';
 
 // Monochrome 斗拱 band: dark ground with lighter bracket heads (no Qing paint on this tower).
 function bracketsPlain(pitch){
@@ -26,17 +30,19 @@ function bracketsPlain(pitch){
     c.fillStyle='rgba(0,0,0,.4)';c.fillRect(0,0,w,h*.08);
   };
 }
-// Grey 筒瓦 eave tiles seen from above: one stripe per tile row; v runs up the slope.
+// Grey 筒瓦 eave tiles seen from above: a dark slope with one thin shadow line per tile row (no
+// bright ribs: at phone size alternating light/dark rows aliased into stripes); v runs up the slope.
 function eaveTilesPlain(rows){
   return (c,w,h)=>{
     const g=c.createLinearGradient(0,0,0,h);
-    g.addColorStop(0,'#9b958b');g.addColorStop(1,'#7a756d');
+    g.addColorStop(0,'#7c766e');g.addColorStop(1,'#66615a');
     c.fillStyle=g;c.fillRect(0,0,w,h);
     const p=w/rows;
     for(let i=0;i<rows;i++){
-      c.fillStyle='rgba(40,38,35,.38)';c.fillRect(i*p+p*.72,0,p*.28,h);
-      c.fillStyle='rgba(255,255,255,.10)';c.fillRect(i*p+p*.2,0,p*.25,h);
+      c.fillStyle='rgba(30,28,26,.28)';c.fillRect(i*p+p*.80,0,p*.14,h);
+      c.fillStyle='rgba(255,250,240,.07)';c.fillRect(i*p+p*.30,0,p*.2,h);
     }
+    c.fillStyle='rgba(0,0,0,.10)';c.fillRect(0,0,w,h*.12);   // shade under the storey wall above
   };
 }
 
@@ -49,8 +55,8 @@ export default {
     const plain=[],painted=[];
     const A=atlas(ctx,512);
     const uvBand=A.add('band',512,40,bracketsPlain(512/(8*4)));     // 4 bracket sets per side
-    const uvTile=A.add('tile',512,48,eaveTilesPlain(8*14));          // ≈ 14 tile rows per side
-    const uvStone=A.add('stone',120,120,granite('#8a8780'));
+    const uvTile=A.add('tile',512,48,eaveTilesPlain(8*8));           // 8 tile lines per side (14 real rows blur to stripes)
+    const uvStone=A.add('stone',120,120,granite('#807c75'));
     const segs=detail>1?4:detail>0?3:1;   // subdivisions per octagon edge (3+ keeps the corner up-curl a hook, not a chamfer)
     const nu=8*segs;
     const octagon=r=>Array.from({length:8},(_,i)=>{const a=(i+.5)*Math.PI/4;return [r*Math.cos(a),r*Math.sin(a)];});
@@ -69,9 +75,12 @@ export default {
     stone(octPrism(4.9,.8,.5,'#ffffff'));
     stone(octPrism(4.45,.8,1.3,'#ffffff'));
     stone(octPrism(4.9,.9,2.1,'#ffffff'));
-    // Wall radius per storey: almost vertical, a faint Liao bulge in the lower third.
-    const n=13,baseY=3.0,firstH=7.2,pitch=1.8,over=1.0;
-    const radius=i=>{const t=i/(n-1);return 3.75-.36*t+.14*Math.sin(Math.PI*t);};
+    // Wall radius per storey. The 2017 frontal photo (telephoto, little perspective) has the top
+    // eave ≈ 0.76× the bottom one: a clear taper with a faint Liao bulge in the lower third; the
+    // eave overhang shrinks with it so the stack narrows as one silhouette.
+    const n=13,baseY=3.0,firstH=7.2,pitch=1.8;
+    const radius=i=>{const t=i/(n-1);return 3.75-.95*t+.12*Math.sin(Math.PI*t);};
+    const overOf=i=>1.0-.22*i/(n-1);
     let y=baseY;
     for(let i=0;i<n;i++){
       const r=radius(i),h=i?pitch:firstH,bandH=i?.42:.6,wallH=h-bandH-.30;
@@ -87,7 +96,7 @@ export default {
       // Bracket band flaring out under the eave (painted), then the eave slab.
       const y0=y+wallH,r0=i?r:r+.15;
       painted.push(Object.assign(surface(nu,1,(u,v)=>ring(r0+.42*v,u,y0+bandH*v),'#ffffff'),{uv:uvBand}));
-      const eaveY=y0+bandH,rise=.38,lift=.5,ro=r0+over;
+      const eaveY=y0+bandH,rise=.38,lift=.5,ro=r0+overOf(i);
       // Dark soffit from the bracket band out to the drip edge.
       plain.push(surface(nu,1,(u,v)=>ring(r0+.42+(ro-r0-.42)*v,u,eaveY+.02*v,lift*v),DARK));
       // Drip edge (pale lit lip) and the tiled slope rising back to the wall above.
@@ -100,6 +109,17 @@ export default {
     const rt=radius(n-1);
     painted.push(Object.assign(surface(nu,detail?4:2,(u,v)=>ring((rt+.1)*(1-v)+.25*v,u,y-.3+3.0*Math.pow(v,1.6),.3*(1-v)),'#ffffff'),{uv:uvTile}));
     plain.push(lathe([[.55,0],[.55,.25],[.32,.32],[.3,.8],[.42,.9],[.42,1.0],[.2,1.1],[.36,1.3],[.4,1.5],[.3,1.7],[.08,1.85],[0,1.9]],FINIAL,0,y+2.6,0,detail?12:6));
+    // Clipped juniper and box mounds round the foot of the 须弥座 (every photo shows low evergreen
+    // shrubs and a few rocks between the base and the pines; counts and sizes are estimates).
+    if(detail>0){
+      const shrubs=[];
+      for(let k=0;k<10;k++){
+        const a=k*Math.PI/5+.3,r=6.6+(k%3)*.7,sx=Math.cos(a)*r,sz=Math.sin(a)*r;
+        shrubs.push(sphere(.9+(k%2)*.3,'#3f5f36',sx,.1,sz,detail>1?9:7,5,1,.55,1));
+        if(k%4===1)shrubs.push(sphere(.55,'#8a8780',sx*1.18,0,sz*1.18,6,4,1.3,.6,1));
+      }
+      group.add(ctx.merge(shrubs,ctx.material({snow:.6,flat:true,fill:0})));
+    }
     group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.5,flat:true})));
     group.add(ctx.merge(plain,ctx.material({snow:.7,flat:true})));
     return group;
