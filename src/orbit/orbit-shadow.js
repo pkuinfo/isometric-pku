@@ -272,7 +272,10 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
   color=min(color,.86)+highlight/(1.+highlight*5.);
   float away=clamp(.30+dot(p-envFocus,envEye)/max(170.,envSpan*1.35),0.,1.);
   float aerial=away*away*smoothstep(150.,1450.,envSpan)*(.13+.10*envWeather.w);
-  return mix(color,envHaze,envWeather.w*(.07+.65*away)+aerial);
+  // Fog and haze thicken with depth even in a close view (the far bank of the moat whitens
+  // behind 西门), not only with the map extent.
+  float depth=clamp(.40+dot(p-envFocus,envEye)/max(120.,envSpan*.9),0.,1.);
+  return mix(color,envHaze,envWeather.w*(.08+.30*away+.42*depth*depth)+aerial);
 }
 // Physically motivated surface response in display space: hemisphere ambient with ground
 // bounce, sun with soft shadows, roughness-driven specular and a Fresnel sky sheen.
@@ -355,7 +358,10 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   color=mix(vec3(dot(color,vec3(.3,.59,.11))),color,1.10);
   float away=clamp(.30+dot(p-envFocus,envEye)/max(170.,envSpan*1.35),0.,1.);
   float aerial=away*away*smoothstep(150.,1450.,envSpan)*(.13+.10*envWeather.w);
-  return mix(color,envHaze,envWeather.w*(.07+.65*away)+aerial);
+  // Fog and haze thicken with depth even in a close view (the far bank of the moat whitens
+  // behind 西门), not only with the map extent.
+  float depth=clamp(.40+dot(p-envFocus,envEye)/max(120.,envSpan*.9),0.,1.);
+  return mix(color,envHaze,envWeather.w*(.08+.30*away+.42*depth*depth)+aerial);
 }
 vec3 surfaceLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools,float rough,float f0){
   return surfaceLightFill(ink,p,normal,snowCover,wet,pools,rough,f0,.30,true);

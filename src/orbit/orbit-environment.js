@@ -30,8 +30,11 @@ export function exposedDaylight(params){
   // Around sunset the eye (and every photo) holds exposure while the light fades: the
   // golden hour and the blue hour stay readable, not a dim grey-green — the night level
   // below −7° is unchanged.
-  const hold=1+.45*(1-smooth(alt,2,10))*(1-smooth(-alt,2,7));
-  if(hold>1)for(const key of ['beam','sky','ground'])light[key]=light[key].map(c=>c*hold);
+  const hold=1+.6*(1-smooth(alt,2,12))*(1-smooth(-alt,1.5,7));
+  if(hold>1){
+    for(const key of ['sky','ground'])light[key]=light[key].map(c=>c*hold);
+    light.beam=light.beam.map(c=>c*(1+(hold-1)*.5));
+  }
   const k=smooth(alt,3,14);
   if(k<=0)return light;
   const reference=daylightColours({...params,alt:Math.max(alt,55),daylight:1});
