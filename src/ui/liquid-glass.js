@@ -160,7 +160,12 @@ export function mountGlass(root) {
   // surface there made that frame a 60–90 ms task on phones. Apply them in a task of their own
   // and settle the style there (the read below), so the next frame only draws.
   let tierTimer = 0;
+  let appliedTier = quality.tier;
   const stopQuality = onQualityChange(tier => {
+    // The lean switch (same tier) changes nothing here; the forced style read below would then
+    // only cost a 40-60 ms recalc in the middle of a drag.
+    if (tier === appliedTier) return;
+    appliedTier = tier;
     clearTimeout(tierTimer);
     tierTimer = setTimeout(() => { applyTier(tier); void document.documentElement.offsetHeight; });
   });

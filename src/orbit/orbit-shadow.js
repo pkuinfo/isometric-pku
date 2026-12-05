@@ -128,33 +128,34 @@ float lampPool(vec3 p){
   return texture2D(envLampMap,uv).r;
 }
 float screenHash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float shadowDepthTest(ivec2 at,float z){
+  return step(unpackRGBAToDepth(texelFetch(envShadow,clamp(at,ivec2(0),textureSize(envShadow,0)-1),0))+.00015,z);
+}
 float shadowTaps(vec3 p,bool soft){
   if(envShadowOn<.5)return 1.;
   vec4 q=envShadowMatrix*vec4(p+vec3(0.,.22,0.),1.);
   vec3 uv=q.xyz*.5+.5;
   if(any(lessThan(uv,vec3(0.)))||any(greaterThan(uv,vec3(1.))))return 1.;
-  float occlusion=0.;
+  // Filtered depth tests weighted by where the point falls between texel centres. Unweighted
+  // taps (four box taps, or eight Poisson taps on the high tier) gave every edge the texel
+  // staircase of the map (0.3–1.5 m on the ground) in four or eight grey steps: the stepped,
+  // dithered blotches along tree and wall shadows in every close view. Weighted taps run the
+  // edge as a smooth line through the texels instead.
+  vec2 st=uv.xy*envMapSize-.5;
+  float occlusion;
   if(!soft || envTier<1.5){
-    for(int i=0;i<4;i++){
-      vec2 d=(vec2(float(i%2),float(i/2))-.5)*1.7/envMapSize;
-      occlusion+=step(unpackRGBAToDepth(texture2D(envShadow,uv.xy+d))+.00015,uv.z)*.25;
-    }
+    // Bilinear: the four nearest texels (same fetch count as the old box taps), a one-texel ramp.
+    ivec2 i0=ivec2(floor(st));vec2 f=st-floor(st);
+    float a=shadowDepthTest(i0,uv.z),b=shadowDepthTest(i0+ivec2(1,0),uv.z),
+          c=shadowDepthTest(i0+ivec2(0,1),uv.z),d=shadowDepthTest(i0+ivec2(1,1),uv.z);
+    occlusion=mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
   }else{
-    // Fixed Poisson taps: a per-pixel rotation would turn the penumbra into speckle on a
-    // still map, whereas eight graded steps read as a soft edge. The four outer taps go
-    // first; fully lit or fully shaded pixels (most of the screen) stop there.
-    const vec2 taps[8]=vec2[8](vec2(-.72,-.21),vec2(.49,-.65),vec2(.10,.82),vec2(.86,.23),vec2(-.33,.42),vec2(-.86,.33),vec2(.26,-.17),vec2(-.19,-.85));
-    for(int i=0;i<4;i++){
-      vec2 d=taps[i]*2.4/envMapSize;
-      occlusion+=step(unpackRGBAToDepth(texture2D(envShadow,uv.xy+d))+.00015,uv.z)*.25;
-    }
-    if(occlusion>.01 && occlusion<.99){
-      occlusion*=.5;
-      for(int i=4;i<8;i++){
-        vec2 d=taps[i]*2.4/envMapSize;
-        occlusion+=step(unpackRGBAToDepth(texture2D(envShadow,uv.xy+d))+.00015,uv.z)*.125;
-      }
-    }
+    // High tier: quadratic B-spline over 3 × 3 texels, a smooth (C1) two-texel penumbra.
+    vec2 c0=floor(st+.5),t=st-c0;
+    vec3 wx=vec3(.5*(.5-t.x)*(.5-t.x),.75-t.x*t.x,.5*(.5+t.x)*(.5+t.x)),
+         wy=vec3(.5*(.5-t.y)*(.5-t.y),.75-t.y*t.y,.5*(.5+t.y)*(.5+t.y));
+    occlusion=0.;
+    for(int j=0;j<3;j++)for(int i=0;i<3;i++)occlusion+=wx[i]*wy[j]*shadowDepthTest(ivec2(c0)+ivec2(i-1,j-1),uv.z);
   }
   return 1.-.86*occlusion;
 }

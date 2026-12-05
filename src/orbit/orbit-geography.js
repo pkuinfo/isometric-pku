@@ -66,28 +66,42 @@ export async function loadGeography(folder='art/3d/'){
       vec4 layers=floor(texture2D(cover,mapUV)*255.+.5);
       if(layers.a<1.)discard;
       // Close up, the 1 m class grid reads as stair-steps along lawn, path and shore edges.
-      // Re-pick the class from the four surrounding cells, each weighted by a smoothed
-      // bilinear share and grouped by kind (water, lawn, other). Linear shares put the
-      // boundary on the iso-line of the bilinear class indicator: a 1 m staircase becomes a
-      // straight diagonal, isolated 1 m cells shrink to small diamonds. Medium/high tier,
-      // views up to ~0.9 m per pixel, edge pixels only (four extra fetches).
-      vec2 cells=vec2(textureSize(cover,0)),c=mapUV*cells-.5,i0=floor(c),f=fract(c);
-      // The own cell keeps a share of at least 1/2 over most of its area (towards its
-      // centre); only there can a neighbour win, so most pixels skip the extra fetches.
-      vec2 own=max(f,1.-f);
-      if(envTier>.5 && baseline==0 && !contours && own.x*own.y<.5 && length(fwidth(ground.xz))<.9){
-        vec4 k0=floor(texture2D(cover,(i0+vec2(.5,.5))/cells)*255.+.5),k1=floor(texture2D(cover,(i0+vec2(1.5,.5))/cells)*255.+.5),
-             k2=floor(texture2D(cover,(i0+vec2(.5,1.5))/cells)*255.+.5),k3=floor(texture2D(cover,(i0+vec2(1.5,1.5))/cells)*255.+.5);
-        // Kinds: water 2, lawn 1, sports grounds 3 (their outlines were 1 m stair-steps), other 0.
+      // Re-pick the class by kind (water, lawn, sports, other): the kind with the largest
+      // quadratic B-spline share over the 3 × 3 cells around the pixel wins. That share is C1, so
+      // its 1/2 iso-line runs as smooth curves and straight diagonals along the photographed
+      // edges; the former 2 × 2 bilinear share still left 1 m scallops and kinked diagonals, and
+      // cells alone shrink to soft dots. Straight cell-aligned edges stay where they were.
+      // The 2 × 2 nearest cells hold ≥ 0.77 of the B-spline weight, so where they agree the pick
+      // is theirs and the ring of five more fetches is skipped. Medium/high tier, ≤ 0.9 m/pixel.
+      if(envTier>.5 && baseline==0 && !contours && length(fwidth(ground.xz))<.9){
+        ivec2 size=textureSize(cover,0);
+        vec2 q=mapUV*vec2(size)-.5,c0=floor(q+.5),t=q-c0;
+        ivec2 at=ivec2(c0),side=ivec2(t.x<0.?-1:1,t.y<0.?-1:1);
+        // Kinds: water 2, lawn 1, sports grounds 3, other 0.
         #define KIND(k) (k.g>0.?2.:k.r==0.&&k.b>=4.?3.:k.b>0.&&k.b<4.&&k.r==0.?1.:0.)
-        vec4 kind=vec4(KIND(k0),KIND(k1),KIND(k2),KIND(k3));
-        vec4 weight=vec4((1.-f.x)*(1.-f.y),f.x*(1.-f.y),(1.-f.x)*f.y,f.x*f.y);
-        vec4 share=vec4(dot(weight,vec4(equal(kind,vec4(kind.x)))),dot(weight,vec4(equal(kind,vec4(kind.y)))),
-                        dot(weight,vec4(equal(kind,vec4(kind.z)))),dot(weight,vec4(equal(kind,vec4(kind.w)))));
-        // Straight edges stay on the cell boundary (shares cross 0.5 there); only corners round off.
-        float best=max(max(share.x,share.y),max(share.z,share.w));
-        vec4 pick=share.x>=best?k0:share.y>=best?k1:share.z>=best?k2:k3;
-        if(pick.a>=1.)layers=pick;
+        #define CELL(o) floor(texelFetch(cover,clamp(at+(o),ivec2(0),size-1),0)*255.+.5)
+        vec4 k0=CELL(ivec2(0)),k1=CELL(ivec2(side.x,0)),k2=CELL(ivec2(0,side.y)),k3=CELL(side);
+        float kind0=KIND(k0);
+        if(KIND(k1)!=kind0 || KIND(k2)!=kind0 || KIND(k3)!=kind0){
+          vec3 wx=vec3(.5*(.5-t.x)*(.5-t.x),.75-t.x*t.x,.5*(.5+t.x)*(.5+t.x)),
+               wy=vec3(.5*(.5-t.y)*(.5-t.y),.75-t.y*t.y,.5*(.5+t.y)*(.5+t.y));
+          float share[4];share[0]=share[1]=share[2]=share[3]=0.;   // per kind 0..3
+          vec4 pick[4];pick[0]=pick[1]=pick[2]=pick[3]=k0;
+          float nearest[4];nearest[0]=nearest[1]=nearest[2]=nearest[3]=9.;
+          for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+            ivec2 o=ivec2(i-1,j-1);
+            vec4 k=CELL(o);
+            int kind=int(KIND(k));
+            float wgt=wx[i]*wy[j];
+            share[kind]+=wgt;
+            // Each kind keeps its cell nearest to the pixel (its own colour and sub-class).
+            float d=dot(vec2(o)-t,vec2(o)-t);
+            if(k.a>=1. && d<nearest[kind]){nearest[kind]=d;pick[kind]=k;}
+          }
+          int best=0;
+          for(int k=1;k<4;k++)if(share[k]>share[best])best=k;
+          if(pick[best].a>=1.)layers=pick[best];
+        }else if(k0.a>=1.)layers=k0;
       }
       float r=layers.r,w=layers.g,g=layers.b;
       float lc=floor(texture2D(sino,mapUV).r*255.+.5);
@@ -98,18 +112,27 @@ export async function loadGeography(folder='art/3d/'){
       // granite/brick paving (#9C9A94), not the former cream (#E8DEC1).
       float near=groundNear();
       vec3 tint=mix(vec3(.77,.75,.67),vec3(.475,.47,.455),near);
-      // Lawn evidence from the 4 m Sentinel scene classes: close up, threshold its bilinear
-      // indicator at 1/2 instead of taking the nearest cell, so lawn edges run as smooth
-      // diagonals rather than 4 m stair-steps (medium/high tier, candidate pixels only).
+      // Lawn evidence from the 4 m Sentinel scene classes: close up, threshold its quadratic
+      // B-spline indicator (3 × 3 cells) at 1/2 instead of taking the nearest cell, so lawn edges
+      // run as smooth curves rather than 4 m stair-steps or the saw-tooth diagonals a bilinear
+      // indicator leaves (medium/high tier, candidate pixels only; the 2 × 2 nearest cells decide
+      // alone where they agree, as for the cover classes above).
       float pixelSize=max(length(dFdx(ground.xz)),length(dFdy(ground.xz)));
       bool lawnScl=scl==4.;
       if(envTier>.5 && envSpan<400. && pixelSize<.9 && green && g==0. && w==0. && r==0. && (lc==2. || lc==3. || lc==4.)){
-        vec2 sc=vec2(textureSize(sceneClass,0)),q=mapUV*sc-.5,b=floor(q),t=q-b;
-        ivec2 i0=ivec2(b);
-        vec4 v=vec4(texelFetch(sceneClass,i0,0).r,texelFetch(sceneClass,i0+ivec2(1,0),0).r,
-                    texelFetch(sceneClass,i0+ivec2(0,1),0).r,texelFetch(sceneClass,i0+ivec2(1,1),0).r);
-        v=vec4(equal(floor(v*255.+.5),vec4(4.)));
-        lawnScl=mix(mix(v.x,v.y,t.x),mix(v.z,v.w,t.x),t.y)>.5;
+        ivec2 size=textureSize(sceneClass,0);
+        vec2 q=mapUV*vec2(size)-.5,c0=floor(q+.5),t=q-c0;
+        ivec2 at=ivec2(c0),side=ivec2(t.x<0.?-1:1,t.y<0.?-1:1);
+        #define LAWN(o) (floor(texelFetch(sceneClass,clamp(at+(o),ivec2(0),size-1),0).r*255.+.5)==4.?1.:0.)
+        float l0=LAWN(ivec2(0)),l1=LAWN(ivec2(side.x,0)),l2=LAWN(ivec2(0,side.y)),l3=LAWN(side);
+        if(l0+l1+l2+l3==0. || l0+l1+l2+l3==4.)lawnScl=l0>.5;
+        else{
+          vec3 wx=vec3(.5*(.5-t.x)*(.5-t.x),.75-t.x*t.x,.5*(.5+t.x)*(.5+t.x)),
+               wy=vec3(.5*(.5-t.y)*(.5-t.y),.75-t.y*t.y,.5*(.5+t.y)*(.5+t.y));
+          float share=0.;
+          for(int j=0;j<3;j++)for(int i=0;i<3;i++)share+=wx[i]*wy[j]*LAWN(ivec2(i-1,j-1));
+          lawnScl=share>.5;
+        }
       }
       if(g==4.)tint=vec3(.46,.58,.41);
       if(g==5.)tint=vec3(.55,.27,.21);

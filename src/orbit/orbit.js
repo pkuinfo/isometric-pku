@@ -108,7 +108,7 @@ function unavailable(reason){
     try{return renderer.compileAsync(object,camera,scene);}finally{renderer.setRenderTarget(previous);}
   });
   // Measured frame times while the camera moves adjust the tier unless the URL pins it.
-  const governor=createGovernor({tier:quality.tier}),leanGovernor=createGovernor({tier:'high',slowMs:1000/40});
+  const governor=createGovernor({tier:quality.tier,deferClimb:true,ceiling:quality.device?.mobile?'medium':'high'}),leanGovernor=createGovernor({tier:'high',slowMs:1000/40});
   let detailPinned=false;
   let lastFrame=0,lastDrawn=false;
   const scene=new T.Scene();scene.background=new T.Color(0xe7e5d6);
@@ -288,6 +288,7 @@ function unavailable(reason){
     camera.zoom=clamp(200/extent,controls.minZoom,controls.maxZoom);
     camera.updateProjectionMatrix();controls.update();change();
   }
+  const sizeProbe=new T.Vector2();
   function resize(){
     if(!active())return;
     const w=viewSize.clientWidth,h=viewSize.clientHeight;
@@ -295,9 +296,14 @@ function unavailable(reason){
     controls.minZoom=200/Math.max(5700,6000/ratio);controls.maxZoom=200/4;
     const flags=qualityFlags();
     const ratioLimit=pixelStyle?Math.min(devicePixelRatio,1):Math.min(devicePixelRatio,flags.maxDpr,Math.sqrt(flags.pixelBudget/(w*h)));
-    renderer.setPixelRatio(ratioLimit);frames.invalidate();
     canvas.style.imageRendering=pixelStyle?'pixelated':'auto';
-    renderer.setSize(w,h,false);camera.updateProjectionMatrix();change();
+    // Writing the canvas size, even unchanged, reallocates its drawing buffer: a quality change
+    // that keeps the size (the lean switch mid-drag) must not touch it.
+    const size=renderer.getSize(sizeProbe);
+    if(renderer.getPixelRatio()!==ratioLimit || size.x!==w || size.y!==h){
+      renderer.setPixelRatio(ratioLimit);renderer.setSize(w,h,false);
+    }
+    frames.invalidate();camera.updateProjectionMatrix();change();
   }
   // Throttle streaming work during continuous input; rendering uses one quality level.
   controls.addEventListener('start',()=>{
@@ -312,6 +318,11 @@ function unavailable(reason){
       // Quality first: lean surface detail only ever spares slow devices during motion; whatever
       // the camera rests on is drawn in full (a uniform switch, no shader rebuild).
       if(quality.lean && !detailPinned){setQualityLean(false);leanGovernor.reset('high');}
+      // A climb the governor found due during the drag is taken now, with the camera at rest.
+      if(quality.source!=='override'){
+        const up=governor.settle();
+        if(TIERS.indexOf(up)>TIERS.indexOf(quality.tier)){setQualityLean(false);leanGovernor.reset('high');setQualityTier(up,'auto');}
+      }
       if(!active())return;
       // Restore full resolution once the camera settles.
       if(qualityFlags().motionScale<1)frames.invalidate();
