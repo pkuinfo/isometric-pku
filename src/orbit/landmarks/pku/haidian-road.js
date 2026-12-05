@@ -10,12 +10,13 @@
 // corner, flats and shop rows east along the road, and a second row of flats behind — plus the
 // pavement furniture every photo from the gate shows: a bus shelter on the south pavement, the
 // white centre railing of 海淀路, cantilever signals at the 五四路 junction, street lamps and
-// bikes parked at the shopfronts. Footprints are OSM; storey counts (OSM has none here) are
+// bikes parked at the shopfronts. The shopfronts face north onto 海淀路 (towards the gate). Footprints are OSM; storey counts (OSM has none here) are
 // estimates from street views (shops 2, 中成大厦 11, the sports centre 4, flats 6); shop signs
 // carry no readable names (not surveyed). Street trees come from data/photo-trees.json.
 import {floor} from '../lib/facade.js';
 import {atlas} from '../lib/paint.js';
-import {box} from '../lib/geometry.js';
+import {box,pose} from '../lib/geometry.js';
+import {walls} from '../lib/massing.js';
 import {bikeRow} from '../lib/forecourt.js';
 import {trafficLight,railing,busShelter,streetLamp,pavement,blockTexture,shopfrontTexture,cityBlock} from '../lib/street.js';
 
@@ -85,8 +86,15 @@ export default {
       const shop=b.style==='shops';
       const {wall,plain:pp}=cityBlock(ctx,b.pts,{levels:b.levels,storey:b.style==='office'?3.6:shop?3.3:3.0,base:shop?4.2:0,style:b.style});
       byStyle[b.style].push(...wall);plain.push(...pp);
-      if(shop)front.push(...cityBlock(ctx,b.pts,{levels:1,storey:4.2,style:'shops',bay:12,caps:false}).wall);
-      if(shop){const f=cityBlock(ctx,b.pts,{levels:1,storey:4.2,style:'shops'});front.push(...f.wall);}
+      if(shop){
+        // Shopfronts only on the face towards 海淀路 (outward normal pointing north, towards the
+        // gate, as on the street); the other ground-floor faces are plain backs with windows.
+        const pts=b.pts,y0=Math.min(...pts.map(([x,z])=>ctx.ground(x,z)));
+        const sgn=Math.sign(pts.reduce((a,[x,z],i)=>{const [x2,z2]=pts[(i+1)%pts.length];return a+x*z2-x2*z;},0))||1;
+        const north=(i,a,bb)=>-(bb[0]-a[0])*sgn/Math.hypot(bb[0]-a[0],bb[1]-a[1])<-.7;   // outward nz < −0.7
+        const f=walls(pts,0,4.2,{bay:12,storey:4.2,skip:(i,a,bb)=>!north(i,a,bb)});f.matrix=pose(0,y0,0);front.push(f);
+        const back=walls(pts,0,4.2,{bay:4.0,storey:3.3,v0:.9,skip:north});back.matrix=pose(0,y0,0);byStyle.shops.push(back);
+      }
     }
     for(const style of Object.keys(byStyle))if(byStyle[style].length)group.add(ctx.merge(byStyle[style],ctx.material({map:blockTexture(ctx,style,detail),flat:true,snow:.4,glow:.7,fill:.5})));
     if(front.length)group.add(ctx.merge(front,ctx.material({map:shopfrontTexture(ctx,detail),flat:true,snow:.2,glow:1,fill:.5})));
