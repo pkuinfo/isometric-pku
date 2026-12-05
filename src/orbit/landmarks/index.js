@@ -122,6 +122,10 @@ export const REGISTRY=[
   {id:'pku-stone-boat',view:{azimuth:-20},campus:'pku',replaces:['way/272349094'],load:()=>import('./pku/stone-boat.js')},
   {id:'pku-xintaiyang',view:{azimuth:90},campus:'pku',replaces:['way/445016209'],load:()=>import('./pku/xintaiyang.js')},
   {id:'pku-xuewu',view:{azimuth:0},campus:'pku',replaces:['way/240832243'],load:()=>import('./pku/xuewu.js')},
+  // Canteen forecourts (bikes, hedges, planters, banners, parasols): one module file, one landmark per canteen.
+  {id:'pku-xuewu-front',campus:'pku',replaces:[],at:[-270.5,506],radius:48,load:()=>import('./pku/canteen-fronts.js').then(m=>({default:m.XUEWU}))},
+  {id:'pku-xueyi-front',campus:'pku',replaces:[],at:[-195,656],radius:48,load:()=>import('./pku/canteen-fronts.js').then(m=>({default:m.XUEYI}))},
+  {id:'pku-jiayuan-front',campus:'pku',replaces:[],at:[-193,604],radius:48,load:()=>import('./pku/canteen-fronts.js').then(m=>({default:m.JIAYUAN}))},
   // 燕南园 houses: one module, one landmark per house (HOUSES_SPEC order).
   {id:'pku-yannan-51',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277593'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[0]}))},
   {id:'pku-yannan-52',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277594'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[1]}))},
@@ -171,6 +175,9 @@ export const REGISTRY=[
   {id:'thu-zijingyuan',view:{azimuth:0},campus:'thu',replaces:['way/79696970'],load:()=>import('./thu/c-zijingyuan.js')},
   {id:'thu-taoliyuan',view:{azimuth:60},campus:'thu',replaces:['way/79696971'],load:()=>import('./thu/c-taoliyuan.js')},
   {id:'thu-qingfenyuan',view:{azimuth:-90},campus:'thu',replaces:['way/544328791'],load:()=>import('./thu/c-qingfenyuan.js')},
+  {id:'thu-guanchou-front',campus:'thu',replaces:[],at:[1079,-1508],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.GUANCHOU}))},
+  {id:'thu-qingfen-front',campus:'thu',replaces:[],at:[1512,-1398],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.QINGFEN}))},
+  {id:'thu-taoli-front',campus:'thu',replaces:[],at:[1396,-1969],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.TAOLI}))},
   {id:'thu-sixth-teaching',view:{azimuth:0},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
   {id:'thu-north-library',view:{azimuth:180},campus:'thu',replaces:['way/852646108'],load:()=>import('./thu/north-library.js')},
   {id:'thu-gymnasium',view:{azimuth:0},campus:'thu',replaces:['way/83799756'],load:()=>import('./thu/gymnasium.js')},
