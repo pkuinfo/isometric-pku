@@ -51,26 +51,36 @@ export function createWaterPass(renderer, tiles, refresh) {
         float facing=clamp(dot(normal,-envEye),0.,1.);
         float fresnel=.02+.98*pow(1.-facing,5.);
         color=mix(color,envSky*(.62+.38*facing),fresnel*.5*(1.-envDark));
-        if(envTier>.5 && envDark<.6){
-          // Screen-space mirror (medium/high tier): walk up the screen to the first dry
-          // pixel (the shore line). Seen from an orthographic camera, an object standing
-          // at that line reflects about it, so the colour twice as far up is what the
-          // water mirrors. Ripples shear the image; it fades with distance from the bank.
+        if(envTier>.5 && envDark<.85){
+          // Screen-space planar mirror (medium/high tier). With an orthographic camera a
+          // point h metres above the water mirrors into the pixel 2h metres (screen-up)
+          // below it, whatever its distance from the bank. Upright surfaces wrote their
+          // world height into the frame's alpha (frameAlpha in orbit-shadow.js), so the ray
+          // is marched up the screen in growing steps until the surface there stands at
+          // least as high as the ray, then refined; the colour at that pixel is the mirror
+          // image. Trees at the bank mirror at the shore, 博雅塔 right across 未名湖.
           vec2 frameUV=uvMap*crop.xy+crop.zw,stepUV=upUV*crop.xy;
+          // Height above this water of the surface in frame pixel a (frameAlpha encoding);
+          // water (≤ .64), ground (.97) and unmarked pixels (1) decode below the lake.
+          #define STANDS(a) ((a)>.655?(.96-(a))/.30*80.-12.-level:-1e3)
           float lo=0.,hi=0.;
-          for(int i=1;i<=10;i++){
-            float h=float(i)*1.8;
-            if(texture2D(frame,frameUV+stepUV*h).a>.64){hi=h;break;}
+          for(int i=1;i<=12;i++){
+            float h=float(i)*float(i)*.36;
+            if(STANDS(texture2D(frame,frameUV+stepUV*2.*h).a)>=h){hi=h;break;}
             lo=h;
           }
           if(hi>0.){
-            for(int i=0;i<3;i++){float mid=(lo+hi)*.5;if(texture2D(frame,frameUV+stepUV*mid).a>.64)hi=mid;else lo=mid;}
-            vec2 shear=vec2(slope*.35+.12*sin(v.y*.9-t*1.3),0.)*length(stepUV)*min(1.,hi*.25);
-            vec4 mirrored=texture2D(frame,frameUV+stepUV*(2.*hi)+shear);
-            // Only upright things mirror (alpha 1); flat ground and paving beyond the bank
-            // (alpha .97) lie at the water's level and cannot be seen in it.
-            if(mirrored.a>.985){
-              float strength=.62*(1.-smoothstep(6.,18.,hi))*(1.-envDark/.6);
+            for(int i=0;i<4;i++){
+              float mid=(lo+hi)*.5;
+              if(STANDS(texture2D(frame,frameUV+stepUV*2.*mid).a)>=mid)hi=mid;else lo=mid;
+            }
+            // Ripples shear the image more the taller the reflection; it dims with height
+            // (chop breaks a tower's image up, a bank of willows stays solid) and at night
+            // gives way to the lamp-lit water.
+            vec2 shear=vec2(slope*.35+.12*sin(v.y*.9-t*1.3),0.)*length(stepUV)*min(2.2,.25+hi*.12);
+            vec4 mirrored=texture2D(frame,frameUV+stepUV*2.*hi+shear);
+            if(STANDS(mirrored.a)>-11.){
+              float strength=(.62-.26*smoothstep(8.,45.,hi))*(1.-smoothstep(.45,.85,envDark));
               vec3 seen=mirrored.rgb*vec3(.80,.86,.90);
               color=mix(color,seen,strength);
             }

@@ -158,7 +158,9 @@ export async function loadGeography(folder='art/3d/'){
         // basketball blue #516E8D, dusty pink court #AB878E, tennis olive-khaki #78765D–#A3A486)
         // and low-sun photos of 五四操场 (track #814B30, court #85876A): browner tracks,
         // greyer green courts, pink not salmon, pools less cyan.
-        const vec3 colors[10]=vec3[10](vec3(124,82,62),vec3(72,94,122),vec3(76,108,64),
+        // Critique 5: 东操场's artificial turf still read as a saturated flat green beside the
+        // lawns; the two 一体 pitches are a dustier, slightly bluer green in the aerial.
+        const vec3 colors[10]=vec3[10](vec3(124,82,62),vec3(72,94,122),vec3(68,96,64),
           vec3(82,98,80),vec3(116,78,66),vec3(64,88,112),vec3(126,98,100),
           vec3(150,137,110),vec3(74,128,138),vec3(176,164,136));
         if(sport>0 && sport<=10)tint=colors[sport-1]/255.;
