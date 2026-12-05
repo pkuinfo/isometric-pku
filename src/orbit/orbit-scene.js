@@ -50,7 +50,19 @@ export async function loadOverview(folder,catalogRequest){
   return {catalog,geometry,appearance,revision,reload};
 }
 
-export function createArchitecture(scene,overview,refresh,onReady,onFailure,thematic,folder,active) {
+// Share of rooms lit on an evening (≈ 19–23 h), by what the building is used for: student
+// dormitories are mostly lit, teaching buildings and libraries hold evening classes and
+// readers, canteens and hospitals fewer, offices and labs sparse, gyms and stores dark.
+// Estimates from night photos of both campuses; names are the place catalogue's.
+export function eveningOccupancy(name=''){
+  if(/宿舍|公寓|^\d+[A-Z]?(、\d+)*号?楼$|^\d+$|[甲乙]楼$|^\d+[甲乙]楼$|斋$|勺园\d|畅春|朗润园\d|燕东园|蓝旗营|双清|紫荆|中关园|^(西|中|东|南|西南|西北|东南)\d+楼?$/.test(name))return .72;
+  if(/教学楼|图书馆|教室|学堂|讲堂|书院|学苑|阅览/.test(name))return .55;
+  if(/餐厅|食堂|医院|宾馆|大厦|中心|超市|家园/.test(name))return .42;
+  if(/体育|游泳|篮球|射击|仓|库|厂|站|浴室|太平间|山门|塔|亭/.test(name))return .12;
+  return .30;
+}
+
+export function createArchitecture(scene,overview,refresh,onReady,onFailure,thematic,folder,active,nameOf=()=>'') {
   const {catalog,revision}=overview;
   const models=catalog.models;
   const updateSigns=buildingSigns(scene,catalog,folder,thematic,refresh);
@@ -63,7 +75,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   const atlasAnisotropy=()=>(quality.tier==='low'?1:4);
   const palette=loader.load('art/3d/materials-preview.webp',refresh);
   palette.anisotropy=atlasAnisotropy();
-  const finishes=new T.DataTexture(Uint8Array.from(models,m=>wallFinish[m.id]||0),models.length,1,T.RedFormat);
+  // R: wall finish class, G: evening room occupancy (eveningOccupancy) for the night windows.
+  const finishes=new T.DataTexture(Uint8Array.from(models.flatMap(m=>[wallFinish[m.id]||0,Math.round(255*eveningOccupancy(nameOf(m.id)))])),models.length,1,T.RGFormat);
   finishes.needsUpdate=true;
   let masonryPending=false;
   const common={...thematic,...materialUniforms,...facadeUniforms(models,folder),finishes:{value:finishes},masonry:{value:palette},masonryReady:{value:0},palette:{value:palette},paletteNormal:{value:palette},paletteDetail:{value:0},visibility:{value:visibility},count:{value:models.length},
@@ -109,7 +122,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     return new T.ShaderMaterial({side:T.DoubleSide, uniforms:common, defines,
       vertexShader:`
         attribute vec4 tint; attribute float owner;
-        uniform sampler2D visibility,finishes,boxTexture; varying float nearWeight; uniform float count; varying float finish,aboveBase;
+        uniform sampler2D visibility,finishes,boxTexture; varying float nearWeight; uniform float count; varying float finish,aboveBase,occupancy;
         #ifdef OVERVIEW
         varying vec3 localBox,boxSize;
         #else
@@ -125,7 +138,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           facadeFetch(owner,count);
           #endif
           nearWeight=texture2D(visibility,vec2((owner+.5)/count,.5)).r;
-          finish=texture2D(finishes,vec2((owner+.5)/count,.5)).r*255.;
+          vec2 finishRow=texture2D(finishes,vec2((owner+.5)/count,.5)).rg;
+          finish=finishRow.r*255.;occupancy=finishRow.g;
           aboveBase=position.y-texture2D(boxTexture,vec2(.25,(owner+.5)/count)).y;
           #ifdef OVERVIEW
             if(nearWeight>=1.){gl_Position=vec4(3.,3.,3.,1.);return;}
@@ -150,7 +164,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         #ifdef FACADES
         ${facadeFragmentGLSL}
         #endif
-        varying vec3 world; varying vec4 paint;varying float finish,aboveBase; uniform sampler2D districtTex,masonry;uniform float masonryReady;
+        varying vec3 world; varying vec4 paint;varying float finish,aboveBase,occupancy; uniform sampler2D districtTex,masonry;uniform float masonryReady;
         varying float nearWeight,vOwner;
         uniform vec3 clipLo[8],clipHi[8];uniform float clipOwner[8];uniform int clipCount;
         #ifdef OVERVIEW
@@ -309,13 +323,20 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           outColor=facadeGlass(outColor,world,n,fac,envSky,envBeam,envSun,envDark,envPhysical);
           if(fac.lit>=0.)glass=0.;
           #endif
-          if(envPhysical>.5 && envDark>.0 && glass>.001 && abs(n.y)<.4){
+          // Night windows: rooms lit on a hash at the building's evening occupancy (dorms bright,
+          // offices sparse). Farther out a pane is under a pixel and the atlas mask averages to
+          // little or nothing, so walls take the mean pane share above the ground floor and the
+          // occupancy, a touch brighter: the warm speckle of a campus at night from the air.
+          float distant=smoothstep(180.,850.,envSpan);
+          float paneShare=max(glass,distant*.34*smoothstep(1.,3.,aboveBase));
+          if(envPhysical>.5 && envDark>.0 && paneShare>.001 && abs(n.y)<.4){
             vec2 room=floor(vec2(dot(world.xz,vec2(.73,.68))/3.5,world.y/3.2));
-            float occupied=step(.49,fract(sin(dot(room,vec2(17.13,87.31)))*17319.7));
-            float distant=smoothstep(180.,850.,envSpan);
+            float occupied=step(1.-occupancy,fract(sin(dot(room,vec2(17.13,87.31)))*17319.7));
             float warmth=fract(sin(dot(room,vec2(4.31,29.73)))*1457.);
             vec3 windowLight=mix(vec3(.63,.39,.19),vec3(.52,.46,.33),warmth);
-            outColor+=glass*envDark*mix(occupied,.30,distant)*windowLight;
+            // Rooms stay a speckle while one spans ≥ 3 px (well into the overview), then blur to the mean.
+            float blur=1.-smoothstep(1.5,3.,3.2/max(footprint,1e-3));
+            outColor+=paneShare*envDark*mix(occupied,occupancy,blur)*(1.+1.6*distant)*windowLight;
           }
           gl_FragColor=vec4(outColor,frameAlpha(world.y));
         }`});

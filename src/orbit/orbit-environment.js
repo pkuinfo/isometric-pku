@@ -56,7 +56,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   const cacheKey='campus-weather-beijing-v2';
   try {const raw=JSON.parse(localStorage.getItem(cacheKey));if(raw)observation=observedWeather(raw);} catch {}
   let lat=39.992,lon=116.304,eventsKey='',events,solar,shadowKey='',lastBright=-1;
-  const backdrop=new T.Color(),night=new T.Color(0x506681),neutral=new T.Color(0xe7e5d6),daySky=new T.Color(0xaadafa),overcast=new T.Color(0xdbe5e9),afterglowSky=new T.Color(0xceb9b0);
+  const backdrop=new T.Color(),night=new T.Color(0x2c3a52),neutral=new T.Color(0xe7e5d6),daySky=new T.Color(0xaadafa),overcast=new T.Color(0xdbe5e9),afterglowSky=new T.Color(0xceb9b0);
   // Shadow-map resolution follows the device tier (1024 / 2048 / 3072).
   const shadowSize=()=>Math.min(qualityFlags().shadowSize,renderer.capabilities.maxTextureSize);
   const mapSize=shadowSize();
@@ -132,6 +132,15 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     // Window lights come on around sunset, street lamps through civil twilight (≈ −3°);
     // both are at full strength by nautical twilight.
     u.envDark.value=1-smooth(alt,-6,-.5);if(u.envDark.value>.01)lamps();
+    // Night exposure: the model's sky below −7° is a moonlit grey-blue (luma ≈ .39) that left the
+    // overview a flat navy mosaic with no room for the lights (critique 7 #9). Full night holds
+    // ≈ 62 % of it, a little cooler, so lit windows, lamp pools and floodlit landmarks carry the
+    // scene while lawns, paving and roofs keep their tonal order.
+    const nightDim=1-smooth(alt,-9,-2);
+    if(nightDim>0){
+      for(const [key,k] of [['envSky',[.60,.62,.66]],['envGround',[.58,.58,.60]]])
+        u[key].value.set(...u[key].value.toArray().map((c,i)=>c*(1-(1-k[i])*nightDim)));
+    }
     atmosphere.update(weather,twilight,alt,physical);
     id('view').parentElement.classList.toggle('night-ui',physical&&alt<-1.5);u.envWeather.value.set(cloud,rain,snow,haze);
     const day=(Date.parse(date+'T12:00Z')-Date.parse(date.slice(0,4)+'-01-01T12:00Z'))/86400000+1;

@@ -277,8 +277,8 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
   vec3 color=ink*illumination+envDark*(.22+.78*skyFace)*vec3(.074,.093,.122);
   color+=vec3(.042,.055,.066)*envWeather.y*wet*(.25+.75*slope);
   if(envDark>.01 && pools>0.){
-    float light=lampPool(p);
-    color+=(vec3(.44,.29,.14)*light+vec3(.39,.34,.22)*light*light)*envDark*pools*(.72+.28*wet);
+    float light=lampPool(p),spread=1.+1.3*smoothstep(250.,1200.,envSpan);
+    color+=(vec3(.44,.29,.14)*light*spread+vec3(.39,.34,.22)*light*light)*envDark*pools*(.72+.28*wet);
   }
   vec3 highlight=max(color-.86,0.);
   color=min(color,.86)+highlight/(1.+highlight*5.);
@@ -364,8 +364,10 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   if(puddle>0.)color=mix(color,envSky*ao*vec3(1.,1.,1.04)*(1.-.5*envDark)+vec3(.03,.04,.06),puddle*.62);
   color+=vec3(.030,.040,.050)*wetness*(.25+.75*slope)*(1.-film);
   if(envDark>.01 && pools>0.){
-    float light=lampPool(p);
-    vec3 artificial=vec3(.44,.29,.14)*light+vec3(.39,.34,.22)*light*light;
+    // The lamp map is mipmapped: from the overview a 3–5 m pool averages into a pixel and its
+    // peak falls away; the eye still sees each lamp's glow there, so wide views lift it.
+    float light=lampPool(p),spread=1.+1.3*smoothstep(250.,1200.,envSpan);
+    vec3 artificial=vec3(.44,.29,.14)*light*spread+vec3(.39,.34,.22)*light*light;
     // Wet ground throws the lamp light back as a streak toward the viewer.
     artificial*=1.+film*1.2;
     color+=artificial*envDark*pools*(.72+.28*wet);
