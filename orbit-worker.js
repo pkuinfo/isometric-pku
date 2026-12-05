@@ -86,18 +86,38 @@ function dropFins(position,first,count,lo,hi){
     if(area2>1.6 && area2<30 && top>floor && top-Math.min(p[a+1],p[b+1],p[c+1])>2.5){vertical[t]=2;any=true;}
   }
   if(!any)return;
-  const key=v=>p[v*3]+','+p[v*3+1]+','+p[v*3+2];
-  const shape=t=>[0,1,2].map(k=>key(first+t*3+k)).sort().join(';');
+  // Corners are compared by exact position: each one gets the index of the first corner at the
+  // same float32 xyz (hash on the bit patterns, ±0 equal), so shapes and lookups are numbers, not
+  // strings (string keys cost ~1.5 s of the PKU overview decode).
+  const n=count*3,bits=new Uint32Array(p.buffer,p.byteOffset,p.length),id=new Int32Array(n);
+  let size=1;while(size<n*2)size<<=1;
+  const table=new Int32Array(size).fill(-1),mask=size-1;
+  const word=k=>{const b=bits[k];return b===0x80000000?0:b;};
+  for(let i=0;i<n;i++){
+    const k=(first+i)*3,x=word(k),y=word(k+1),z=word(k+2);
+    let h=(Math.imul(x,73856093)^Math.imul(y,19349663)^Math.imul(z,83492791))&mask;
+    for(;;h=(h+1)&mask){
+      const j=table[h];
+      if(j<0){table[h]=i;id[i]=i;break;}
+      const q=(first+j)*3;
+      if(word(q)===x && word(q+1)===y && word(q+2)===z){id[i]=j;break;}
+    }
+  }
   // Zero thickness: the same three corners occur twice among the vertical triangles.
+  const shape=t=>{
+    let a=id[t*3],b=id[t*3+1],c=id[t*3+2],s;
+    if(a>b){s=a;a=b;b=s;}if(b>c){s=b;b=c;c=s;}if(a>b){s=a;a=b;b=s;}
+    return (a*n+b)*n+c;   // < 2^53 while n < 208k corners (one model's overview)
+  };
   const seen=new Map();
   for(let t=0;t<count;t++)if(vertical[t]){const s=shape(t);seen.set(s,(seen.get(s)||0)+1);}
-  const solid=new Set();
-  for(let t=0;t<count;t++)if(!vertical[t] || seen.get(shape(t))<2)for(let k=0;k<3;k++)solid.add(key(first+t*3+k));
+  const solid=new Uint8Array(n);
+  for(let t=0;t<count;t++)if(!vertical[t] || seen.get(shape(t))<2)for(let k=0;k<3;k++)solid[id[t*3+k]]=1;
   for(let t=0;t<count;t++){
     if(vertical[t]!==2 || seen.get(shape(t))<2)continue;
-    const v=first+t*3;let apex=v;
-    for(let k=1;k<3;k++)if(p[(v+k)*3+1]>p[apex*3+1])apex=v+k;
-    if(solid.has(key(apex)))continue;
+    const v=first+t*3;let apex=0;
+    for(let k=1;k<3;k++)if(p[(v+k)*3+1]>p[(v+apex)*3+1])apex=k;
+    if(solid[id[t*3+apex]])continue;
     for(let k=1;k<3;k++)p.copyWithin((v+k)*3,v*3,v*3+3);
   }
 }
