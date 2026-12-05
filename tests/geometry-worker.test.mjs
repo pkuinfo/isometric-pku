@@ -108,3 +108,21 @@ test('stepped tile roofs get the roof-plane normal, other faces none', async () 
   assert.ok(Math.abs(n[0]) < .05 && Math.abs(n[1] - .894) < .06 && Math.abs(n[2] - .447) < .08, String(n));
   assert.equal(roof[(records.length - 1) * 12 + 3], 0);  // the wall triangle keeps its facet normal
 });
+
+test('first-frame overview replaces the catalog rows with its own counts', async () => {
+  const triangle = Buffer.alloc(22);
+  triangle.writeInt16LE(64, 6);
+  const head = Buffer.alloc(20);
+  head.write('PKUFRS01');head.writeUInt32LE(2, 8);head.writeUInt32LE(0, 12);head.writeUInt32LE(2, 16);
+  const gzip = new Blob([gzipSync(Buffer.concat([head, triangle, triangle]))]);
+  const messages = [];
+  const worker = { self: {}, Response, DecompressionStream, postMessage: message => messages.push(message) };
+  runInNewContext(script, worker);
+  // Catalog rows (full overview) say one triangle each; the stand-in has none for model 0, two for model 1.
+  await worker.self.onmessage({ data: { key: 'base', compressed: gzip, merged: true, groups: [
+    [{ index: 0, origin: [0, 0, 0], offset: 0, count: 1 }], [{ index: 1, origin: [10, 0, 0], offset: 22, count: 1 }]] } });
+  assert.equal(messages[0].error, undefined);
+  assert.equal(JSON.stringify(messages[0].ranges), '[[0,0],[0,6]]');
+  assert.deepEqual([...messages[0].counts], [0, 2]);
+  assert.deepEqual([...messages[0].batch.owner], [1, 1, 1, 1, 1, 1]);
+});

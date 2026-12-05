@@ -2,15 +2,18 @@ import {detailTexture} from './orbit-materials.js';
 import {retry,fetchRetry} from './orbit-retry.js';
 import * as T from 'three';
 import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
-import {early,imageTexture} from './orbit-loading.js';
+import {early,imageTexture,firstFrameURL,standIn,upgrades} from './orbit-loading.js';
 
 export async function loadGeography(folder='art/3d/'){
   // First-frame files: claimed from the downloads index.html started (early()), then retried.
   const get=(path,method)=>fetchRetry(folder+path,{read:method,fetcher:early});
   const loader=new T.TextureLoader();
-  const [info,buffer,cover,sino,evidence,sceneClass,sportCover]=await Promise.all([
-    get('geography.json','json'),get('terrain.dat','arrayBuffer'),
-    ...['geography.webp','sinolc.webp','water-evidence.webp','sentinel-scl.png','sports-cover.png'].map(file=>retry(attempt=>imageTexture(folder+file,attempt?{cache:'reload'}:undefined)))]);
+  // Class rasters: first-frame stand-ins (every third cell) when index.html started them.
+  const rasters=['geography','sinolc'].map(name=>standIn(folder+name+'-first.webp')||folder+name+'.webp');
+  const image=url=>retry(attempt=>imageTexture(url,attempt?{cache:'reload'}:undefined));
+  const [info,deltas,cover,sino,evidence,sceneClass,sportCover]=await Promise.all([
+    get('geography.json','json'),fetchRetry(firstFrameURL(folder+'terrain-delta.dat'),{read:'arrayBuffer',fetcher:early}),
+    ...rasters.map(image),...['water-evidence.webp','sentinel-scl.png','sports-cover.png'].map(file=>image(folder+file))]);
   const empty=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
   empty.needsUpdate=true;
   let invalidate=()=>{};
@@ -25,8 +28,11 @@ export async function loadGeography(folder='art/3d/'){
       texture.needsUpdate=true;uniforms[key].value=texture;invalidate();
     },undefined,()=>requested.delete(key));
   }
-  const h=new Int16Array(buffer);
+  // terrain-delta.dat: the terrain.dat grid (int16 cm) as 2-D differences (tools/detail/first_frame.py).
+  const h=new Int16Array(deltas);
   if(h.length!==info.cols*info.rows)throw Error('Terrain dimensions');
+  for(let i=1;i<info.cols;i++)h[i]+=h[i-1];
+  for(let j=1,k=info.cols;j<info.rows;j++)for(let i=0;i<info.cols;i++,k++)h[k]+=h[k-info.cols]+(i?h[k-1]-h[k-info.cols-1]:0);
   const [west,north,east,south]=info.bounds,step=info.step;
   function height(x,z){
     const u=T.MathUtils.clamp((x-west)/step,0,info.cols-1.00001),v=T.MathUtils.clamp((z-north)/step,0,info.rows-1.00001);
@@ -47,6 +53,17 @@ export async function loadGeography(folder='art/3d/'){
     texture.flipY=false;texture.generateMipmaps=false;texture.minFilter=T.NearestFilter;texture.magFilter=T.NearestFilter;
     texture.needsUpdate=true;
   }
+  // Full-resolution class rasters replace the stand-ins once the first frame is up.
+  if(rasters.some(url=>url.includes('-first.webp')))upgrades.then(()=>Promise.all(['geography','sinolc'].map(name=>image(folder+name+'.webp'))))
+    .then(([fullCover,fullSino])=>{
+      fullSino.format=T.RedFormat;
+      for(const texture of [fullCover,fullSino]){
+        texture.flipY=false;texture.generateMipmaps=false;texture.minFilter=T.NearestFilter;texture.magFilter=T.NearestFilter;
+        texture.needsUpdate=true;
+      }
+      uniforms.cover.value.dispose();uniforms.sino.value.dispose();
+      uniforms.cover.value=fullCover;uniforms.sino.value=fullSino;invalidate();
+    },error=>console.warn('Full class rasters',folder,error));
   let sportPending=false,lawnRequested=false;
   const uniforms={...environmentUniforms,lawnField:{value:empty},lawnReady:{value:0},sportCover:{value:sportCover},sportGrain:{value:empty},sportReady:{value:0},waterMask:{value:false},districtTex:{value:empty},districtView:{value:false},activeZone:{value:0},
     zoneColors:{value:Array.from({length:12},()=>new T.Vector3(1,1,1))},sceneClass:{value:sceneClass},sino:{value:sino},evidence:{value:evidence},compareWater:{value:false},satellite:{value:empty},baseline:{value:0},outlines:{value:true},cover:{value:cover},chm:{value:empty},bounds:{value:new T.Vector4(west,north,east-west,south-north)},

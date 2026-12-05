@@ -1,5 +1,5 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
-import { basename, join, normalize } from 'node:path';
+import { basename, join, normalize, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 const options = {
@@ -38,22 +38,50 @@ const changed = [];
 // index.html starts the first-frame downloads of the 3D map before Three.js loads (claimed by
 // early() in src/orbit/orbit-loading.js). Only these files gate the first frame; everything else
 // waits until they have arrived. URLs and fetch options must match the loaders exactly.
+// A wide start view (no `place` / `at`) fetches the lighter stand-ins of tools/detail/first_frame.py
+// (art/first-frame.json) and the loaders swap in the full files after the first frame.
+const firstFrame = JSON.parse(await readFile('art/first-frame.json', 'utf8'));
+const versioned = path => {
+  if (!firstFrame[path]) throw Error('Missing first-frame file ' + path + ' (run tools/detail/first_frame.py)');
+  return path + '?v=' + firstFrame[path].revision;
+};
 const meshURLs = await Promise.all(['art/3d/', 'art/tsinghua/'].map(async folder => {
   const { geometryRevision } = JSON.parse(await readFile(folder + 'catalog.json', 'utf8'));
   return folder + 'campus.bin.gz' + (geometryRevision ? '?v=' + encodeURIComponent(geometryRevision) : '');
 }));
-const earlyFetches = [
-  ...meshURLs,
-  ...['art/3d/', 'art/tsinghua/'].flatMap(folder => [
-    [folder + 'catalog.json', 'no-cache'], folder + 'terrain.dat', folder + 'geography.json',
-    folder + 'geography.webp', folder + 'sinolc.webp',
-  ]),
-  'art/environment/city-preview.webp?v=16200',
-];
+const early = {
+  all: [
+    meshURLs[1],
+    ...['art/3d/', 'art/tsinghua/'].flatMap(folder => [
+      [folder + 'catalog.json', 'no-cache'], versioned(folder + 'terrain-delta.dat'), folder + 'geography.json',
+      folder + 'water-evidence.webp', folder + 'sentinel-scl.png', folder + 'sports-cover.png',
+    ]),
+    ['art/tsinghua/places.json', 'no-cache'], 'art/3d/surfaces.json', 'art/environment/scene.json?v=20261203s',
+    'art/environment/water-tiles.json', 'data/heritage-trees.json', 'data/map-names.json', 'data/zhongguancun-avenue.json',
+  ],
+  wide: [
+    versioned('art/3d/campus-first.bin.gz'),
+    ...['art/3d/', 'art/tsinghua/'].flatMap(folder => [versioned(folder + 'geography-first.webp'), versioned(folder + 'sinolc-first.webp')]),
+    versioned('art/environment/city-first.webp'),
+  ],
+  close: [
+    meshURLs[0],
+    ...['art/3d/', 'art/tsinghua/'].flatMap(folder => [folder + 'geography.webp', folder + 'sinolc.webp']),
+    'art/environment/city-preview.webp?v=16200',
+  ],
+};
+// The 3D view's own chunks and their static imports, preloaded with the entry so the first frame
+// does not wait for app.js to parse before they are requested (index.html modulepreload).
+const chunkNames = [...outputs.keys()].filter(name => name.startsWith('chunks' + sep)).map(name => basename(name));
+const imports = name => [...outputs.get(join('chunks', name)).toString().matchAll(/(?:from|import)"\.\/([\w-]+\.js)"/g)].map(m => m[1]);
+const orbitChunks = new Set(chunkNames.filter(name => /^orbit(?:-view)?-[a-z0-9]{8}\.js$/.test(name)));
+if (orbitChunks.size !== 2) throw Error('Expected the orbit and orbit-view chunks, found ' + [...orbitChunks]);
+for (const name of orbitChunks) for (const dep of imports(name)) orbitChunks.add(dep);
+early.modules = [...orbitChunks].sort().map(name => './app/chunks/' + name);
 const html = await readFile('index.html', 'utf8');
-const earlyList = /const earlyFetches=\[[^\n]*\];/;
+const earlyList = /const early=\{[^\n]*\};/;
 if (!earlyList.test(html)) throw Error('Missing early download list in index.html');
-const page = html.replace(earlyList, 'const earlyFetches=' + JSON.stringify(earlyFetches) + ';');
+const page = html.replace(earlyList, 'const early=' + JSON.stringify(early) + ';');
 if (page !== html) {
   changed.push('index.html');
   if (!check) await writeFile('index.html', page);

@@ -8,7 +8,16 @@ async function unpack(task) {
     if(!response.ok) throw Error('HTTP '+response.status);
     stream=response.body;
   }
-  return planar(new DataView(await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
+  const data=new DataView(await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  return firstFrame(data)||{data:planar(data)};
+}
+// The first-frame overview (tools/detail/first_frame.py): 'PKUFRS01', uint32 model count m, m uint32
+// triangle counts in catalog order, then an overview payload. Its rows replace the catalog's.
+function firstFrame(data){
+  if(data.byteLength<12 || String.fromCharCode(...new Uint8Array(data.buffer,data.byteOffset,8))!=='PKUFRS01')return null;
+  const m=data.getUint32(8,true),counts=new Uint32Array(m),offsets=new Uint32Array(m);
+  for(let i=0,offset=0;i<m;i++){counts[i]=data.getUint32(12+4*i,true);offsets[i]=offset;offset+=counts[i]*22;}
+  return {counts,offsets,data:planar(new DataView(data.buffer,data.byteOffset+12+4*m,data.byteLength-12-4*m))};
 }
 // The overview can also ship indexed (tools/detail/overview_pack.py to_indexed): 'PKUIDX01',
 // uint32 triangles n, vertices v, escapes e; int16 x/y/z delta planes of the vertices; 3n uint16
@@ -231,7 +240,8 @@ function roofNormals({position,tint}){
 }
 self.onmessage=async ({data:task})=>{
   try {
-    const buffer=await unpack(task);
+    const {data:buffer,counts,offsets}=await unpack(task);
+    if(counts)task.groups=task.groups.map(rows=>rows.map(row=>({...row,count:counts[row.index],offset:offsets[row.index]})));
     if(task.merged) {
       // One set of buffers for every group; each group is a contiguous vertex range.
       const ranges=[];let start=0;
@@ -250,7 +260,8 @@ self.onmessage=async ({data:task})=>{
           const c=p[v+a];if(c<box[a])box[a]=c;if(c>box[a+3])box[a+3]=c;
         }
       });
-      postMessage({key:task.key,batch,ranges,boxes},[...Object.values(batch).map(array=>array.buffer),boxes.buffer]);
+      // A first-frame overview reports its own per-model triangle counts (orbit-scene.js runs).
+      postMessage({key:task.key,batch,ranges,boxes,...counts&&{counts}},[...Object.values(batch).map(array=>array.buffer),boxes.buffer]);
     } else for(const rows of task.groups) {
       const batch=geometry(buffer,rows);
       if(task.roofs)batch.roof=roofNormals(batch);

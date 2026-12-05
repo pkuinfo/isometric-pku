@@ -47,9 +47,9 @@ function unavailable(reason){
   const again=load=>retry(load,{tries:2,onRetry:(error,n)=>console.warn('Retrying map data',n,error?.message||error)});
   const catalogRequest=fetchRetry('art/3d/catalog.json',{options:{cache:'no-cache'},fetcher:early});
   const resources=[loadOverview('art/3d/',catalogRequest),again(()=>loadGeography()),
-    fetchRetry('data/heritage-trees.json'),fetchRetry('data/map-names.json'),
+    fetchRetry('data/heritage-trees.json',{fetcher:early}),fetchRetry('data/map-names.json',{fetcher:early}),
     again(()=>loadGeography('art/tsinghua/')),loadOverview('art/tsinghua/',regionJSON('catalog')),regionJSON('places'),
-    fetchRetry('art/environment/scene.json?v=20261203s'),fetchRetry('art/environment/water-tiles.json'),
+    fetchRetry('art/environment/scene.json?v=20261203s',{fetcher:early}),fetchRetry('art/environment/water-tiles.json',{fetcher:early}),
     again(()=>loadSurfaceData())];
   let completed=0;
   const [pkuOverview,pku,historic,names,thu,thuOverview,thuPlaces,environmentData,waterTiles,surfaceData]=await Promise.all(

@@ -16,6 +16,7 @@ import {join} from 'node:path';
 
 await Promise.all([Simplifier.ready, Encoder.ready]);
 const [folder, output, countsPath] = process.argv.slice(2);
+const scale = +(process.env.OVERVIEW_SCALE || 1);
 const catalog = JSON.parse(readFileSync(join(folder, 'catalog.json'), 'utf8'));
 const chunks = [], counts = {};
 let errors = [];
@@ -36,7 +37,9 @@ for (const m of catalog.models) {
   // Triangle budget of the grid-clustered overview it replaces (orbit_assets.py coarse_budget):
   // ~27 per metre of the model's largest extent, 280–4200; the two big halls 15000.
   const extent = Math.max(m.bounds[3] - m.bounds[0], m.bounds[4] - m.bounds[1], m.bounds[5] - m.bounds[2]);
-  const budget = m.id === 'way/33457546' || m.id === 'way/188711087' ? 15000 : Math.min(4200, Math.max(280, Math.floor(extent * 27)));
+  // OVERVIEW_SCALE < 1 builds the first-frame preview (overview_preview.py) with a smaller budget.
+  const full = m.id === 'way/33457546' || m.id === 'way/188711087' ? 15000 : Math.min(4200, Math.max(280, Math.floor(extent * 27)));
+  const budget = Math.max(24, Math.round(full * scale));
   // A model already within its overview budget keeps its detailed mesh.
   let count = faces * 3;
   let path = 'detail';
@@ -61,7 +64,8 @@ for (const m of catalog.models) {
     if (plain.kept <= budget * 3 * 1.25) candidates.push(plain);
     candidates.push(collapse(['Prune']), sloppy());
     const fits = candidates.filter(c => c.kept >= 3 * Math.min(budget * .3, 60));
-    const best = fits.find(c => c.cover >= .9) || fits.reduce((x, y) => (y.cover > x.cover ? y : x));
+    const pool = fits.length ? fits : candidates;   // tiny preview budgets can undershoot every floor
+    const best = pool.find(c => c.cover >= .9) || pool.reduce((x, y) => (y.cover > x.cover ? y : x));
     index = best.i;positions = best.p;count = best.kept;errors.push(best.error);path = best.name;
     if (process.env.VERBOSE) console.log(m.id, faces, budget, count / 3, best.error.toFixed(4), path, best.cover.toFixed(3));
   }
