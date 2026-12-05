@@ -23,7 +23,12 @@ def read(p): return json.loads(p.read_bytes())
 
 def main():
     scene = read(ROOT / 'art/environment/scene.json')
-    street = scene.get('streetTrees', [])
+    # Street rows (中关村北大街) and avenue rows (campus avenues, OSM tree rows, 未名湖 shore) come
+    # last with their own species; both are 'street' here.
+    avenue_rows = scene.get("avenueTrees", [])
+    street = scene.get("streetTrees", []) + avenue_rows
+    street_species = scene.get('streetSpecies', '') + scene.get('avenueSpecies', '')
+    street_paint = '1' * len(scene.get('streetTrees', [])) + scene.get('avenuePaint', '')
     trees = [t for d in ('art/3d', 'art/tsinghua') for t in read(ROOT / d / 'geography.json')['trees']] + scene['extraTrees'] + street
     forms = scene['forms']
     assert len(forms) == len(trees), (len(forms), len(trees))
@@ -33,6 +38,14 @@ def main():
     ids = scene['extraNodeIds'] + [''] * len(scene['extraTrees'])
     geo = len(trees) - len(street) - len(scene['extraTrees'])
     photo_new = {geo + k for k, ident in enumerate(ids[:len(scene['extraTrees'])]) if str(ident).startswith('photo/')}
+    # Existing campus trees standing in an avenue row take the row's species (data/avenue-rows.json).
+    rows_file = read(ROOT / 'data/avenue-rows.json') if (ROOT / 'data/avenue-rows.json').exists() else {'reassign': []}
+    in_row = {}
+    if rows_file['reassign']:
+        row_tree = cKDTree(xy[:len(trees) - len(street)])
+        for x, z, sp, lime in rows_file['reassign']:
+            d, i = row_tree.query((x, z))
+            if d < .05: in_row[int(i)] = (sp, lime)
     r = np.random.default_rng(2026)
     stable = [i for i in range(len(trees)) if i not in photo_new]
     draw = np.zeros(len(trees)); draw[stable] = r.random(len(stable))
@@ -82,8 +95,10 @@ def main():
         s = scale[i]; pt = Point(*xy[i]); d = draw[i]; avenue = False
         if i >= len(trees) - len(street):
             # Street rows (tools/detail/street_trees.py) carry their own species and are lime-washed.
-            species = int(scene['streetSpecies'][i - (len(trees) - len(street))])
-            out.append(species); paint.append('1'); basis['行道树：道路断面 + 冠层高度（位置推定）'] += 1
+            k = i - (len(trees) - len(street))
+            species = int(street_species[k], 36)
+            out.append(species); paint.append(street_paint[k])
+            basis['行道树：道路断面 + 冠层高度（位置推定）' if k < len(street) - len(avenue_rows) else '行道树：校园大道成行补植（avenue_rows.py）'] += 1
             continue
         if i >= len(trees) - len(street) - len(scene['extraTrees']):
             why = 'OSM 单株标签'
@@ -114,12 +129,15 @@ def main():
             else:
                 species = 0 if d < .52 else 3 if d < .68 else 2 if d < .78 else 1 if d < .86 else (9 if s < 1.3 else 0)
                 why = why or '阔叶，散植 → 国槐为主（推定）'
+        if i in in_row:
+            species, lime_row = in_row[i]; avenue = True; why = '行道树行内原有树，改为该行树种（avenue_rows.py）'
         if i in photo:
             species = photo[i]; why = '照片 + 冬季影像核定（data/photo-trees.json）'
         if why is None: why = '原模板形态'
         # 石灰涂白: street rows of 国槐/毛白杨/银杏/元宝枫 get lime-washed trunks (Beijing practice,
         # seen on 清华路 ginkgo); plane trunks on 新民路 are left bare in the photos.
         lime = (rows[find(i)] >= 4 or avenue) and species in (0, 1, 2, 3) and form not in ('1', '2', '3')
+        if i in in_row: lime = bool(in_row[i][1]) and species in (0, 1, 2, 3)
         out.append(species); paint.append('1' if lime else '0'); basis[why] += 1
     write_json(ROOT / 'art/environment/tree-species.json', {
         'species': ''.join(np.base_repr(v, 36).lower() for v in out),

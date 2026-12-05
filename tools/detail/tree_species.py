@@ -582,19 +582,25 @@ def build_far(species, seed, mesh, H=H0, low=False):
     segs = 6  # even, so the mirrored texture u peaks on a vertex rather than a zero-width face
     cell = 'hull-willow' if species == 'willow' else ('hull-needle' if species in ('pine', 'lacebark', 'juniper', 'cedar') else 'hull-broad')
     base = len(mesh.v)
-    phase = r.uniform(0, 2 * math.pi, 2); amp = r.uniform(.04, .09, 2)
+    phase = r.uniform(0, 2 * math.pi, 3); amp = r.uniform(.07, .13, 2)
     cy = H * (lo + (1 - lo) * .5)
+    # Layered crown (critique #14: "a ball on a stick"): each ring is lobed by two and three
+    # harmonics and its vertices rise and dip by up to ±4.5 % of H around the ring, so the
+    # silhouette steps like foliage layers rather than a sphere. Conifer spires stay smooth.
+    layered = species not in ('juniper', 'cedar')
     for k, (y, rad) in enumerate(zip(ys, radii)):
         twist = .25 * k / len(ys)
         for j in range(segs + 1):
             ang = 2 * math.pi * j / segs
             rr = rad * (1 + amp[0] * math.sin(2 * ang + phase[0] + twist) + amp[1] * math.sin(3 * ang + phase[1]))
             x, z = rr * math.cos(ang), rr * math.sin(ang)
+            # sin(3·ang) is periodic over the ring, so the seam vertex (j = segs) matches vertex 0.
+            yj = y + H * .045 * math.sin(3 * ang + phase[2] + 1.9 * k) if layered and 0 < k < len(ys) - 1 else y
             # Smooth outward normal from the crown centre line.
-            nrm = unit([x, (y - cy) * .6, z]) if k not in (0, len(ys) - 1) else (np.array([0, -1, 0.]) if k == 0 else np.array([0, 1, 0.]))
+            nrm = unit([x, (yj - cy) * .6, z]) if k not in (0, len(ys) - 1) else (np.array([0, -1, 0.]) if k == 0 else np.array([0, 1, 0.]))
             # Mirrored around the crown, so the atlas cell never wraps backwards across a face.
             u, v = cell_uv(cell, 1 - abs(2 * j / segs - 1), 1 - k / (len(ys) - 1))
-            mesh.v.append((x, y, z, *nrm, 2, u, v, 0, int(255 * (.6 + .4 * (k / (len(ys) - 1))))))
+            mesh.v.append((x, yj, z, *nrm, 2, u, v, 0, int(255 * (.6 + .4 * (k / (len(ys) - 1))))))
     for k in range(len(ys) - 1):
         for j in range(segs):
             i0 = base + k * (segs + 1) + j; i1 = i0 + 1; j0 = i0 + segs + 1; j1 = j0 + 1
@@ -620,7 +626,7 @@ def pack(mesh):
     return out
 
 def main():
-    build_atlas()
+    if '--geometry-only' not in sys.argv: build_atlas()  # the atlas is unchanged by hull edits; keep its shipped bytes
     vertices = bytearray(); indices = bytearray(); table = {}
     for species in SPECIES:
         for variant in range(2):
