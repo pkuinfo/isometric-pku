@@ -1,5 +1,6 @@
 import {STONE,column,pilaster,entablature,wall,archivolt,box,lathe,part,pose,masonryTexture,plaqueTexture,planarUV} from '../lib/classical.js';
 import {hipRoof} from '../lib/facade.js';
+import {sphere} from '../lib/geometry.js';
 
 // 二校门 (1909, rebuilt 1991): white stone three-arch gate on a grey-brick base. Measurements fit
 // the 11.6 × 3.7 m footprint and the 7.3 m map height to the photos in SOURCES.md: a 3.4 m
@@ -97,12 +98,14 @@ export default {
     const gy=anchor.ground,[gx,gz]=GATE;
     // Granite paving apron under and before the gate (lifted over the ground raster): 16 × 22 m,
     // with joint lines every metre.
+    // Light grey granite slabs (refs/critique7/thu_ermen_ref.jpg: pale, almost white in sun;
+    // the old #9d9b95 read as asphalt, critique 7 #7).
     const paving=ctx.canvas(256,256,(c,w,h)=>{
-      c.fillStyle='#9d9b95';c.fillRect(0,0,w,h);
-      c.strokeStyle='rgba(0,0,0,.16)';c.lineWidth=1;
+      c.fillStyle='#b9b7b1';c.fillRect(0,0,w,h);
+      c.strokeStyle='rgba(0,0,0,.12)';c.lineWidth=1;
       for(let i=0;i<=8;i++){c.beginPath();c.moveTo(i*w/8,0);c.lineTo(i*w/8,h);c.stroke();c.beginPath();c.moveTo(0,i*h/8);c.lineTo(w,i*h/8);c.stroke();}
       let s=3;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
-      for(let i=0;i<600;i++){const v=140+rnd()*40;c.fillStyle=`rgba(${v},${v},${v-5},.4)`;c.fillRect(rnd()*w,rnd()*h,2,2);}
+      for(let i=0;i<600;i++){const v=165+rnd()*40;c.fillStyle=`rgba(${v},${v},${v-5},.4)`;c.fillRect(rnd()*w,rnd()*h,2,2);}
     });
     {
       const g=new T.PlaneGeometry(16,22,1,1);g.rotateX(-Math.PI/2);
@@ -111,19 +114,28 @@ export default {
       setting.add(ctx.merge([part(g,0xffffff)],ctx.material({map:paving,snow:.9,wet:.7})));
     }
     if(detail>0){
-      // Planter urns with yellow flowers in a row before the gate, bollards with chains outside them.
+      // Planter urns in a row before the gate: pale granite bowls (not white cups) holding a
+      // mound of clipped greenery; the yellow chrysanthemums are drawn only at detail 2 and as
+      // small dots in the mound, so from the search zoom they read as planted urns, not as a row
+      // of tennis balls (critique 7 #7). Bollards with chains outside them.
       for(let i=-3;i<=3;i++){
         const x=gx+i*2.0,z=gz+4.2;
-        plain.push(lathe([[.3,0],[.26,.08],[.22,.32],[.34,.5],[.36,.56]],0xf1efe8,x,gy,z,detail>1?10:6));
-        green.push(lathe([[.4,0],[.34,.12],[.18,.22],[0,.26]],0xb9b046,x,gy+.5,z,6));
+        plain.push(lathe([[.26,0],[.24,.06],[.2,.3],[.36,.46],[.42,.56],[.4,.6]],0xb3afa6,x,gy,z,detail>1?10:7));
+        green.push(sphere(.42,0x4a6d3c,x,gy+.62,z,detail>1?9:7,5,1,.55,1));
+        if(detail>1)for(let k=0;k<5;k++){const a=k*1.26+i;green.push(sphere(.09,0xd9b43a,x+Math.cos(a)*.26,gy+.78,z+Math.sin(a)*.26,4,3));}
       }
       for(const s of [-1,1])for(let k=0;k<3;k++){
         const x=gx+s*(7.8+k*2.2),z=gz+3.2;
         plain.push(box(.3,.9,.3,0x9b9992,x,gy,z),box(.34,.08,.34,0x7f7d76,x,gy+.9,z));
         if(k<2)plain.push(box(2.0,.05,.05,0x3a3a3a,x+s*1.1,gy+.7,z));
       }
-      // Clipped hedges along the lawn edges either side of the paving.
-      for(const s of [-1,1])green.push(box(.8,.55,10,0x3a6030,gx+s*9.4,gy,gz-1));
+      // Clipped hedges along the lawn edges either side of the paving, and the low flower beds
+      // with box edging that flank the forecourt in the 2019 photo (bed size is an estimate).
+      for(const s of [-1,1]){
+        green.push(box(.8,.55,10,0x3a6030,gx+s*9.4,gy,gz-1));
+        green.push(box(6,.4,.7,0x3a6030,gx+s*12,gy,gz+7.2));
+        plain.push(box(6.4,.12,2.2,0x8c8880,gx+s*12,gy,gz+8.4));green.push(box(6,.3,1.8,0x55703e,gx+s*12,gy+.12,gz+8.4));
+      }
     }
     // The two 招生办公室: grey-brick single-storey courtyard houses with grey tile hip roofs.
     for(const [x0,z0,x1,z1] of HOUSES){
