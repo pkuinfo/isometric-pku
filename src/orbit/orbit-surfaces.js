@@ -7,6 +7,7 @@ import {tiledMesh} from './orbit-chunks.js';
 import {municipalStreets,campusStreets} from './orbit-road-network.js';
 import {markingStyles, crossingBars, arrowOutline} from './road-markings.js';
 import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
+import {GROUND_COVER,BACKDROP} from './orbit-warm.js';
 
 const paint='#eee9d9', metal='#c7c6b6';
 const palette=new Map();
@@ -47,14 +48,17 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   backdrop.rotateX(-Math.PI/2);backdrop.translate((east+west)/2,0,(north+south)/2);
   const coords=backdrop.attributes.position;
   for(let i=0;i<coords.count;i++)coords.setY(i,contextHeight(coords.getX(i),coords.getZ(i))-.7);
+  // The backdrop draws after every other opaque layer, pushed 60 m back along the view so the
+  // terrain (whose 4 m grid dips below this coarse plane at the lakes) always wins the depth
+  // test: it is shaded only where nothing else covers the screen, not under the whole campus.
   const backdropMaterial=new T.ShaderMaterial({uniforms:terrain.thematic,depthWrite:false,
-    vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+    vertexShader:`varying vec3 p;void main(){p=position;vec4 v=modelViewMatrix*vec4(p,1.);v.z-=60.;gl_Position=projectionMatrix*v;}`,
     fragmentShader:`${shadowGLSL}
       uniform bool roads,waterMask;varying vec3 p;
       void main(){vec3 c=citySample(p);
         gl_FragColor=vec4(mix(envHaze,cityGround(c,p,vec3(0.,1.,0.),roads),c.b),waterMask?.97:1.);}`});
   const outer=new T.Mesh(backdrop,backdropMaterial);
-  outer.renderOrder=-2;scene.add(outer);
+  outer.renderOrder=BACKDROP;scene.add(outer);
   let full=false,retryAfter=0;
   if(context.userData.standIn)upgrades.then(()=>retry(()=>imageTexture('art/environment/city-preview.webp?v=16200'))).then(tex=>{
     tex.anisotropy=4;
@@ -357,6 +361,8 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   }
   for(const [group,pieces] of byGroup)tiled.push(tiledMesh(group,material,pieces,{position:3,tint:3,surface:1}));
   for(const t of tiled)t.setWide(wide);
+  // Paving draws before the terrain it lies on, so early depth skips the terrain shading under it.
+  for(const group of [roads,sports])group.traverse(m=>{if(m.isMesh)m.renderOrder=GROUND_COVER;});
   buffers.clear();refresh();
   }
   return surface;

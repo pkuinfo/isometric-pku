@@ -348,10 +348,12 @@ export async function loadGeography(folder='art/3d/'){
         tint=mix(vec3(.65,.77,.79),vec3(.86,.90,.91),smoothstep(.15,1.25,frost+(edge<.001?.25:0.)));
         tint-=vec3(.10,.09,.07)*seam;
       }
-      bool cityOnly=detail<=0. && !openWater;
-      vec3 lit=cityOnly?vec3(0.):surfaceLight(tint,ground,n,openWater?0.:r>0.?.2:.78,openWater?1.:.65,1.,openWater?.92:r==1.?.90:.80,openWater?0.:.02);
-      if(detail<1. && !openWater && envPhysical>.5)lit=mix(cityGround(city,ground,n,roads),lit,detail);
-      else if(cityOnly)lit=tint;
+      vec3 lit;
+      if(detail<=0. && !openWater && envPhysical>.5)lit=cityGround(city,ground,n,roads);
+      else{
+        lit=surfaceLight(tint,ground,n,openWater?0.:r>0.?.2:.78,openWater?1.:.65,1.,openWater?.92:r==1.?.90:.80,openWater?0.:.02);
+        if(detail<1. && !openWater && envPhysical>.5)lit=mix(cityGround(city,ground,n,roads),lit,detail);
+      }
       if(openWater && !frozen && envPhysical>.5){
         // Still, slightly turbid lake water: a dark olive body colour seen through the
         // surface plus the sky dome it mirrors. Wind ripples tilt facets toward grazing

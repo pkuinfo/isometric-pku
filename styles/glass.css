@@ -196,6 +196,10 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 }
 @keyframes falling-rain{from{transform:skewX(9deg) translate3d(0,0,0)}to{transform:skewX(9deg) translate3d(0,var(--tile),0)}}
 @media(prefers-reduced-motion:reduce){#precipitation::before,#precipitation::after{animation:none}}
+/* Low tier: one composited particle layer instead of two (each is a screen-sized blended layer
+   the compositor redraws every frame). The near layer carries both tiles' streaks. */
+:root[data-quality=low] #precipitation::before{display:none}
+:root[data-quality=low] #precipitation::after{background-image:var(--near-particles),var(--far-particles);background-size:var(--tile) var(--tile),331px 331px}
 
 /* Liquid Glass. The material lenses the live map at its curved lip (SVG displacement
    through backdrop-filter), scatters it a little, and carries specular highlights
