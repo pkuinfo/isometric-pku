@@ -1,59 +1,85 @@
-import {wall,box,lathe,part,pose,masonryTexture,planarUV} from '../lib/classical.js';
+import {wall,box,lathe,part,pose,masonryTexture,planarUV,gableRoof} from '../lib/classical.js';
+import {sphere,cylinder} from '../lib/geometry.js';
 import {lion} from '../lib/timber.js';
 
-// 西校门 (1933 campus gate, the main gate on 中关村北大街): stepped Art-Deco portal in grey-beige
-// granite, a tall central arch (≈ 6 × 9 m) with incised vertical grooves, lower stepped wings with
-// a pedestrian opening each, gold "清华大学" across the attic and a flagpole on top. The voxel
-// footprint only holds the 4 × 11 m centre; the wings are added from photos (estimates ±15 %).
-// Photos (West_gate_of_Tsinghua_University_(May_2017).jpg): one warm grey-beige granite throughout,
-// gold calligraphic 清華大学 (traditional 華, simplified 学, as carved),
-// laid in large ashlar blocks; the square-headed opening has jambs that step back twice.
-// Colours sampled from that photo in sun: pale granite #C4B7A4–#CCBFAA. The west front is in shade
-// all morning; landmark materials used to get no ground bounce (fill 0, the foliage response), so
-// at 10:00 the shaded stone rendered #605a4e (critique 5). Photos keep shaded granite near
-// #C7BBA6 — the pale paving and the sunlit wings bounce light back — hence `fill:.7` here (the
-// voxel buildings use .3). Bright gilt cursive characters span ≈ 55 % of
-// the attic; a white flagpole ≈ 5.5 m with a red flag stands on the attic; a pair of stone lions
-// sits before the wing walls; the wing passages are low (≈ 1.8 × 3 m) — all estimated from the
-// 2011 and 2017 photos (the 6 m opening width as scale).
-const GRANITE=0xc0b7a9;
+// 西校门 (1933 campus gate, the main gate on 中关村北大街): a stepped Art-Deco portal in grey-beige
+// granite ashlar. Measured on West_gate_of_Tsinghua_University_(May_2017).jpg (frontal, the 6 m
+// opening as scale, ±8 %) and West_school_gate…2011042203.jpg (CC0): the centre is one mass whose
+// silhouette steps in twice towards the top — 14.2 m wide to 10.0 m, 12.6 m to 11.0 m, 9.6 m to
+// 13.0 m — with a square-headed 6 × 9 m opening whose jambs step inward twice under the lintel.
+// Each wing is a lower stepped block (3.0 m × 9.2 m with a 1.7 × 5 m pedestrian passage and a
+// sunk vertical groove above it), a 2.4 m × 7.8 m outer block and a 1 m × 4.6 m stub; beyond
+// the stubs the campus wall runs on, with the guard room (grey tiled roof) on the north side and
+// a sentry booth on the south. Gold cursive "清華大学" (traditional 華, simplified 学, as carved)
+// spans the attic; a white flagpole with a red flag stands on top; a pair of pale stone lions on
+// 须弥座 plinths sits before the stubs; two white stone urns with red flowers flank the opening and
+// red lanterns hang inside it (both in every photo since 2011). The voxel footprint only holds
+// the 4 × 11 m centre. Ashlar: ≈ 2 × 0.9 m blocks with fine, barely darker joints — the 2011
+// close-up shows the joints as hairlines, not a brick grid. Sunlit granite ≈ #C4B8A3, shaded
+// ≈ #A9A397 (the pale paving and the sunlit wings bounce light back, hence `fill:.7`).
+const GRANITE=0xc0b7a9,DARK=0x9a9387,LION='#cfcac0';
 
 export default {
   id:'thu-west-gate',campus:'thu',replaces:['way/1369111543'],
   build(ctx){
     const {THREE:T,detail,anchor}=ctx;
-    const group=new T.Group(),stone=[],trim=[];
+    const group=new T.Group(),stone=[],trim=[],cut=[];
     const G=detail?0xffffff:GRANITE;                 // detail ≥ 1: colour comes from the ashlar map
-    const W=11.2,D=4,H=10.2;
-    stone.push(wall({w:W,h:H,d:D,color:G,openings:[{x:0,w:5.8,h:8.0,round:false}]}));
-    // Stepped attic: three tiers narrowing upward, with the groove ornament on the front.
-    stone.push(box(W-1.2,.9,D-.4,G,0,H,0),box(W-3.2,.8,D-.9,G,0,H+.9,0),box(3.2,.7,D-1.4,G,0,H+1.7,0));
-    // Jambs stepping back twice into the opening, and a stepped lintel, on both faces.
-    for(const face of [-1,1])for(const [i,inset] of [[0,.35],[1,.7]]){
-      for(const sx of [-1,1])stone.push(box(.35,8.0-i*.35,.5,G,sx*(2.9-.175-i*.35),0,face*(D/2-.25-i*.5)));
-      stone.push(box(5.8-i*.7,.35,.5,G,0,8.0-.35-i*.35,face*(D/2-.25-i*.5)));
+    const W0=14.2,H0=10.0,W1=12.6,H1=11.0,W2=9.6,H2=13.0,D=4.0;
+    const OW=6.0,OH=9.0;
+    // Centre: three nested slabs, each projecting 0.1 m beyond the one below so the set-backs
+    // read as clean vertical lines; the opening is cut through all three.
+    for(const [w,h,d] of [[W0,H0,D],[W1,H1,D+.2],[W2,H2,D+.4]])
+      stone.push(wall({w,h,d,color:G,openings:[{x:0,w:OW,h:OH,round:false}]}));
+    // Jambs stepping inward twice under the lintel, on both faces.
+    for(const face of [-1,1])for(const sx of [-1,1]){
+      stone.push(box(.4,1.1,D+.4,G,sx*(OW/2-.2),OH-1.1,0));
+      stone.push(box(.5,.5,D+.4,G,sx*(OW/2-.45),OH-.5,0));
     }
-    // Shallow pilaster strips framing the opening (the photos' vertical set-backs).
-    for(const face of [-1,1])for(const sx of [-1,1])stone.push(box(1.2,H-.4,.16,G,sx*(W/2-1.2),0,face*(D/2+.08)));
-    // Wings: lower, stepped down twice, each with a 2.2 m pedestrian opening.
+    // Incised vertical grooves on the pilaster strips (2011 photo): two per strip, both faces.
+    if(detail)for(const face of [-1,1])for(const sx of [-1,1])for(const k of [0,1])
+      cut.push(box(.08,H1-1.6,.03,DARK,sx*(W2/2+.5+k*.55),.9,face*(D/2+.1+.005)));
+    // Wings: inner block with the passage and a sunk groove, outer block, stub.
     for(const s of [-1,1]){
-      const x=s*(W/2+3.2);
-      stone.push(wall({w:6.4,h:7.0,d:2.6,x,color:G,openings:[{x:-s*.6,w:1.8,h:3.0,round:false}]}));
-      stone.push(box(6.0,.5,2.2,G,x,7.0,0),box(3.0,.5,2.0,G,x-s*1.5,7.5,0));
-      stone.push(box(2.4,4.4,1.8,G,s*(W/2+7.4),0,0),box(2.0,.4,1.6,G,s*(W/2+7.4),4.4,0));
+      const xi=s*(W0/2+1.5),xo=s*(W0/2+3.0+1.2),xs=s*(W0/2+5.4+.5);
+      stone.push(wall({w:3.0,h:9.2,d:2.8,x:xi,color:G,openings:[{x:0,w:1.7,h:5.0,round:false}]}));
+      if(detail)for(const face of [-1,1])cut.push(box(.5,2.6,.03,DARK,xi,5.6,face*(1.4+.005)));
+      stone.push(box(2.4,7.8,2.4,G,xo,0,0));
+      stone.push(box(1.0,4.6,1.8,G,xs,0,0));
+      // Campus wall running on from the stub (grey ashlar, coping), 2.2 m high.
+      stone.push(box(14,2.2,.5,G,s*(W0/2+5.9+7),0,-.8));
+      trim.push(box(14.2,.18,.7,0xb8b2a6,s*(W0/2+5.9+7),2.2,-.8));
     }
+    // Guard room north of the gate behind the wall (white-grey walls, grey tiled gable roof) and
+    // the sentry booth south, in front of the wall — both sized from the 2017 photo (±20 %).
+    const gx=-(W0/2+5.9+5.5);
+    trim.push(box(5.2,3.0,4.2,0xd9d5cc,gx,0,-3.6));
+    trim.push(...[gableRoof({w:5.8,d:4.9,rise:1.1,x:gx,y:3.0,z:-3.6,color:0x6c6b69,thick:.14,overhang:.35})].flat());
+    trim.push(box(1.0,1.3,.06,0x3a4a5a,gx+1.2,1.0,-1.47));   // window on the street face
+    const bx=W0/2+5.9+2.2;
+    trim.push(box(1.8,2.5,1.8,0xe4e1da,bx,0,1.4),box(2.2,.16,2.2,0x5a5e62,bx,2.5,1.4),box(1.0,1.2,.04,0x3a4a5a,bx,1.0,2.32));
     // Flagpole and flag (the flag drawn flying along the facade so it reads from the street).
-    trim.push(lathe([[.07,0],[.05,5.5],[.1,5.6],[0,5.75]],detail?0xeeeeea:0xd8d8d8,0,H+2.4,0,detail>1?8:5));
+    trim.push(lathe([[.07,0],[.05,5.5],[.1,5.6],[0,5.75]],detail?0xeeeeea:0xd8d8d8,0,H2,0,detail>1?8:5));
     const flag=new T.PlaneGeometry(1.9,1.27,detail>1?3:1,1);flag.translate(.97,0,0);
     if(detail>1){const q=flag.attributes.position;for(let i=0;i<q.count;i++)q.setZ(i,Math.sin(q.getX(i)*2.6)*.12);flag.computeVertexNormals();}
-    trim.push(part(flag,0xb81812,pose(0,H+2.4+5.5-.66,0)));
-    // Stone lions before the wing walls, facing the street.
-    for(const s of [-1,1])for(const q of lion(s*(W/2+5.6),0,2.3,0,detail,.95,'#b3a999',s>0))trim.push(q);
+    trim.push(part(flag,0xb81812,pose(0,H2+5.5-.66,0)));
+    // Stone lions before the stubs, facing the street.
+    for(const s of [-1,1])for(const q of lion(s*(W0/2+5.9+.9),0,2.0,0,detail,1.0,LION,s>0))trim.push(q);
     if(detail){
-      const map=masonryTexture(ctx,{size:256,pitch:3.0,brick:[1.5,.75],joint:.035,mortar:'#aea496',colors:['#bfb6a8','#bbb2a4','#c3baac','#b8afa1']});
-      const mesh=ctx.merge(stone,ctx.material({map,snow:.7,fill:.7,side:T.DoubleSide}));planarUV(mesh.geometry,3.0);group.add(mesh);
+      // White stone urns with red flowers flanking the opening; red lanterns under the lintel.
+      for(const s of [-1,1]){
+        const ux=s*4.6,uz=D/2+1.6;
+        trim.push(lathe([[.5,0],[.5,.12],[.32,.2],[.3,.55],[.62,.85],[.7,.95],[.62,1.0]],0xe6e2d8,ux,0,uz,detail>1?14:9));
+        trim.push(sphere(.66,0xc8262a,ux,1.12,uz,detail>1?10:7,6,1,.55,1));
+        trim.push(sphere(.5,0xc41e1a,s*1.5,OH-1.6,0,detail>1?10:7,7,1,.8,1));
+        trim.push(cylinder(.02,.02,1.2,0x9a2a20,s*1.5,OH-1.2,0,4));
+      }
+    }
+    if(detail){
+      const map=masonryTexture(ctx,{size:256,pitch:4.0,brick:[2.0,.9],joint:.035,mortar:'#b8b0a2',colors:['#c3baac','#c0b7a9','#c6bdaf','#bfb6a8']});
+      const mesh=ctx.merge(stone,ctx.material({map,snow:.7,fill:.7,side:T.DoubleSide}));planarUV(mesh.geometry,4.0);group.add(mesh);
     }else group.add(ctx.merge(stone,ctx.material({snow:.7,fill:.7,side:T.DoubleSide})));
-    group.add(ctx.merge(trim,ctx.material({side:T.DoubleSide})));
+    group.add(ctx.merge(trim.concat(cut),ctx.material({side:T.DoubleSide,fill:.5})));
     // Gilt characters on the attic: cut-out letters (alpha), a calligraphic face where the device has
     // one, with a thin dark relief edge so they stay readable against the pale stone.
     const sign=ctx.canvas(512,128,(c,w,h)=>{
@@ -70,7 +96,7 @@ export default {
     });
     sign.flipY=true;sign.needsUpdate=true;
     const signs=[];
-    for(const face of [-1,1]){const g=new T.PlaneGeometry(6.0,1.5);if(face<0)g.rotateY(Math.PI);signs.push(part(g,0xffffff,pose(0,H-.5,face*(D/2+.04))));}
+    for(const face of [-1,1]){const g=new T.PlaneGeometry(5.4,1.35);if(face<0)g.rotateY(Math.PI);signs.push(part(g,0xffffff,pose(0,H1-.1,face*((D+.4)/2+.04))));}
     if(detail)group.add(ctx.merge(signs,ctx.material({map:sign,alphaTest:.45,snow:0})));
     group.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     group.rotation.y=-Math.PI/2;                    // facade runs north–south, front faces west
