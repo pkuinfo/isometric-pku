@@ -83,7 +83,9 @@ export const REGISTRY=[
   // with its reflection in the water below it (the planar mirror runs screen-down from the
   // tower; from the south it fell on the bank). View-only entry: no model, nothing built.
   {id:'pku-weiming-lake',view:{azimuth:-135,tilt:28},campus:'pku',replaces:[],place:'relation/21716245'},
-  {id:'pku-south-gate',floodlit:.55,view:{azimuth:0},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
+  // Gate and plaque at the centre, the road and the block across 海淀路 below it, only the lower
+  // part of the avenue trees behind (critique 8: canopy over 40 % of the phone, blank road band).
+  {id:'pku-south-gate',floodlit:.55,view:{azimuth:0,extent:48,low:.02},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
   {id:'pku-haidian-road',campus:'pku',replaces:[],at:[110,790],radius:235,load:()=>import('./pku/haidian-road.js')},
   // From the avenue, a little south of east (pku_eastgate_ref.jpg: pylons and plaques in front, 理科楼
   // behind), close enough that the gate spans the phone; the extent-150 frame was roofs and road.
