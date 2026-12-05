@@ -77,12 +77,15 @@ export const REGISTRY=[
   // tower; from the south it fell on the bank). View-only entry: no model, nothing built.
   {id:'pku-weiming-lake',view:{azimuth:-135,tilt:28},campus:'pku',replaces:[],place:'relation/21716245'},
   {id:'pku-south-gate',floodlit:.55,view:{azimuth:0},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
-  {id:'pku-haidian-road',campus:'pku',replaces:[],at:[74,762],radius:212,load:()=>import('./pku/haidian-road.js')},
-  // Default view wide enough to take in the Line 4 exits at the street corners (A north, B/C east).
-  {id:'pku-east-gate',floodlit:.55,view:{azimuth:90,extent:150},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  {id:'pku-haidian-road',campus:'pku',replaces:[],at:[110,790],radius:235,load:()=>import('./pku/haidian-road.js')},
+  // Default view wide enough to take in the Line 4 exits at the street corners (A north, B/C east);
+  // from the north-east, so 方正大厦 across the avenue (east-street.js) stays beside the gate, not in front of it.
+  {id:'pku-east-gate',floodlit:.55,view:{azimuth:125,extent:150},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
   {id:'pku-east-forecourt',campus:'pku',replaces:[],at:[438,133],radius:76,load:()=>import('./pku/east-forecourt.js')},
   // 地铁4号线北京大学东门站 exits A–D (OSM subway_entrance nodes) on both sides of 中关村北大街.
   {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
+  // 中关村北大街 outside 东门: median railing, junction signals, lamps, the blocks across the avenue.
+  {id:'pku-east-street',campus:'pku',replaces:[],at:[520,140],radius:190,load:()=>import('./pku/east-street.js')},
   // 校友桥 (1926 three-arch stone bridge) 10 m inside 西门; the voxel model read as a white plank.
   {id:'pku-alumni-bridge',view:{azimuth:-40},campus:'pku',replaces:['heritage/alumni-bridge'],load:()=>import('./pku/alumni-bridge.js')},
   {id:'pku-library',view:{azimuth:90},campus:'pku',replaces:[],at:[20,152.5],radius:36,
@@ -164,6 +167,7 @@ export const REGISTRY=[
   {id:'thu-sundial',view:{azimuth:0},campus:'thu',replaces:[],place:'node/941370303',at:[1231.22,-974.93],radius:3,load:()=>import('./thu/sundial.js')},
   {id:'thu-west-gate',floodlit:.55,view:{azimuth:-90},campus:'thu',replaces:['way/1369111543'],load:()=>import('./thu/west-gate.js')},
   {id:'thu-west-fuel',campus:'thu',replaces:['way/1058893171'],load:()=>import('./thu/west-fuel.js')},
+  {id:'thu-west-street',campus:'thu',replaces:[],at:[400,-745],radius:120,load:()=>import('./thu/west-street.js')},
   {id:'thu-main-building',view:{azimuth:0},campus:'thu',replaces:['way/79699845'],load:()=>import('./thu/main-building.js')},
   {id:'thu-old-library',campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
   {id:'thu-new-xuetang',view:{azimuth:-90},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
