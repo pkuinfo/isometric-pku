@@ -11,7 +11,8 @@
 import {atlas} from '../lib/paint.js';
 import {box,pose} from '../lib/geometry.js';
 import {tiles} from '../lib/facade.js';
-import {metres,brickWall,pane,plate,band} from '../lib/campus.js';
+import {metres,brickWall,pane,band} from '../lib/campus.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 
 const BAY=3.3,DEEP=1.3,PL=.4,WHITE='#e9e9e5',DARK_BRICK=[92,86,82];
 // [num, way, centre x, centre z, length, depth, height, skew, stair-tower offsets along the bar]
@@ -52,7 +53,7 @@ export const BARS_SPEC=BARS.map(([num,way,cx,cz,L,D,H,skew,cores])=>({
       A.add('e1',96,90,metres(BAY,FL,(c,w,h)=>brickWall(c,0,0,w,h,{base:DARK_BRICK,course:.07,unit:[.18,.28],jitter:8,joint:'rgba(150,146,140,.35)',s:6})))];
     const uvDoor=A.add('door',96,100,metres(BAY,FL+PL,(c,w,h)=>{brickWall(c,0,0,w,h,{base:DARK_BRICK,course:.07,s:7});c.fillStyle='#cfcfcb';c.fillRect(0,h-3.3,w,.3);pane(c,.6,h-3,2.1,3,{cols:2,frame:'#4a4a46',bar:.08,tint:'rgba(40,40,40,.55)'});}));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
-    const walls=[],plain=[];
+    const walls=[],plain=[],decks=[];   // decks: grey membrane roofs (lib/roof.js)
     const n=Math.round(L/BAY),bay=L/n,top=PL+levels*FL;
     for(const s of [1,-1]){
       const zo=s*D/2,zb=s*(D/2-DEEP);
@@ -69,7 +70,8 @@ export const BARS_SPEC=BARS.map(([num,way,cx,cz,L,D,H,skew,cores])=>({
       // Gable ends: dark brick, a slot window on each floor.
       walls.push(tiles([s*L/2,s*D/2],[s*L/2,-s*D/2],0,top,Math.max(1,Math.round(D/BAY)),levels,(c,r)=>c===1&&r>0?uvEnd[0]:uvEnd[1]));
     }
-    plain.push(plate([[-L/2,D/2],[L/2,D/2],[L/2,-D/2],[-L/2,-D/2]],top,'#8c8a86'));
+    const roofPoly=[[-L/2,D/2],[L/2,D/2],[L/2,-D/2],[-L/2,-D/2]];
+    decks.push(deck(roofPoly,top));plain.push(...gear(roofPoly,top,{detail,seed:cores[0]|0,heads:0,tank:false,drains:false,rows:1}));
     plain.push(band([[-L/2-.2,D/2+.2],[L/2+.2,D/2+.2],[L/2+.2,-D/2-.2],[-L/2-.2,-D/2-.2]],top-.1,H,'#6e6660'));
     // Stair towers on the north side with the entrances at their foot.
     for(const x of cores){
@@ -81,6 +83,7 @@ export const BARS_SPEC=BARS.map(([num,way,cx,cz,L,D,H,skew,cores])=>({
       if(detail>0)plain.push(box(cw+.6,.2,1.4,'#cfcfcb',x,PL+FL-.3,-(D/2+2.5)));
     }
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:uvWhite}))],ctx.material({map:A.texture(),snow:.6,glow:.8,flat:true})));
+    group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 }));

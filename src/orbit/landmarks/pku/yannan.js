@@ -16,6 +16,7 @@ import {atlas} from '../lib/paint.js';
 import {box,part,pose} from '../lib/geometry.js';
 import {tiles,hipRoof,roofTiles} from '../lib/facade.js';
 import {metres,elevation,brickWall,pane,plate} from '../lib/campus.js';
+import {deck,roofMaterial} from '../lib/roof.js';
 
 const BRICK=[150,152,150],TILE='#6e7274',RED_TILE='#b9704f',TAN_TILE='#9c8468',FRAME='#9a3a2c',SILL='#cfc9bc';
 const FL=3.2,PL=.6;
@@ -70,7 +71,7 @@ export const HOUSES_SPEC=HOUSES.map(([num,way,storeys,rects,opt])=>({
     // Porch front: brick with a round-arched opening on a stone band (yannan_10).
     const uvPorch=A.add('porch',120,80,metres(6,4,(c,w,h)=>{wall(c,w,h,8);c.fillStyle=SILL;c.fillRect(0,0,w,.35);c.fillStyle='#2e2826';c.beginPath();c.moveTo(1.2,h);c.lineTo(1.2,2.1);c.arc(3,2.1,1.8,Math.PI,0);c.lineTo(4.8,h);c.closePath();c.fill();c.strokeStyle=SILL;c.lineWidth=.14;c.beginPath();c.arc(3,2.1,1.87,Math.PI,0);c.stroke();}));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
-    const walls=[],plain=[];
+    const walls=[],plain=[],decks=[];
     const eaveY=PL+storeys*FL,eaveColor=opt.eave||'#8a3a2c';
     rects.forEach(([x0,z0,x1,z1],k)=>{
       const ring=[[x0,z1],[x1,z1],[x1,z0],[x0,z0]];
@@ -97,11 +98,12 @@ export const HOUSES_SPEC=HOUSES.map(([num,way,storeys,rects,opt])=>({
       const pd=2.8;
       plain.push(box(.6,4,pd,'#9a9c9a',px0+.3,0,pz+pd/2));plain.push(box(.6,4,pd,'#9a9c9a',px1-.3,0,pz+pd/2));
       walls.push(tiles([px0,pz+pd],[px1,pz+pd],0,4,1,1,uvPorch));
-      plain.push(plate([[px0,pz],[px1,pz],[px1,pz+pd],[px0,pz+pd]],4,'#8c8a86'));
+      decks.push(deck([[px0,pz],[px1,pz],[px1,pz+pd],[px0,pz+pd]],4));   // membrane porch roof (lib/roof.js)
       plain.push(box(pw+.4,.35,pd+.4,SILL,pc,4,pz+pd/2));
       if(detail>0)for(let i=0;i<3;i++)plain.push(box(pw-.6,.16*(3-i),.35,'#b3afa6',pc,0,pz+pd+.2+i*.35));
     }
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:p.uv||uvWhite}))],ctx.material({map:A.texture(),snow:.75,glow:.8,flat:true})));
+    if(decks.length)group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 }));
