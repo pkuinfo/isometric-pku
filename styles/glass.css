@@ -308,7 +308,11 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 }
 .view-root .location #find-place{border-radius:8px;padding-inline:7px;min-width:0;caret-color:var(--field-focus)}
 #find-place::placeholder{color:var(--glass-secondary);opacity:.8}
-.view-root .location #find-place:focus{outline:2px solid var(--field-focus);outline-offset:-1px;border-color:transparent;padding:4px 6px}
+.view-root .location #find-place:focus{outline:none;border-color:transparent;padding:4px 6px}
+/* Focus belongs to the whole pill, as a soft halo of the accent around the glass, not a hard ring
+   inside it; forced colours keep a system ring. */
+.view-root .location:has(#find-place:focus){outline:2px solid color-mix(in srgb,var(--field-focus) 42%,transparent);outline-offset:2px}
+@media(forced-colors:active){.view-root .location #find-place:focus{outline:2px solid Highlight}}
 .view-root :is(#env-panel,#map-layers) :is(select,.temporal-row>button):is(:focus-visible,:open){outline:2px solid var(--field-focus);outline-offset:1px}
 .view-root :is(button,select,summary){cursor:pointer}
 .view-root :is(button,select,input):disabled{opacity:.48;cursor:default}
@@ -378,7 +382,16 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 #camera-actions{display:contents}
 .sheet-body{min-width:0}
 /* Search results: under the search pill on desktop (top/left/width set from the pill in orbit.js). */
-.view-root #place-matches:not([hidden]){display:block;position:absolute;z-index:6;max-height:min(60dvh,420px);overflow:auto;overscroll-behavior:contain;background:var(--menu);color:var(--glass-ink);border:1px solid var(--glass-edge);box-shadow:var(--float);border-radius:19px;padding:4px 10px}
+/* The list is a thicker glass sheet than the pills (a bigger surface reads as heavier material):
+   map scattered under it, specular top rim, the same night variant. */
+.view-root #place-matches:not([hidden]){display:block;position:absolute;z-index:6;max-height:min(60dvh,420px);overflow:auto;overscroll-behavior:contain;
+  color:var(--glass-ink);border:0;border-radius:19px;padding:4px 10px;
+  background:linear-gradient(165deg,rgb(255 255 255 / .18),transparent 42%),color-mix(in srgb,var(--glass-sheet) 100%,var(--glass-tint));
+  box-shadow:inset 0 1px 0 var(--glass-rim),inset 0 -1px 0 var(--glass-shade),inset 0 0 0 1px var(--glass-edge),var(--glass-shadow);
+  -webkit-backdrop-filter:saturate(1.15) blur(24px);backdrop-filter:saturate(1.15) blur(24px)}
+#place-matches button:is(:hover,:focus-visible){background:var(--glass-selection);border-radius:10px;outline:none}
+#place-matches button:focus-visible{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--field-focus) 70%,transparent)}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.view-root #place-matches:not([hidden]){background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 0 1px var(--glass-secondary)}}
 #place-matches button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:0;border-radius:0;width:100%;min-height:40px;background:transparent;color:inherit;font:560 14px var(--font)}
 #place-matches button+button{border-top:1px solid var(--glass-edge)}
 #place-matches small{color:var(--glass-secondary);font-size:11px;flex:none}
@@ -681,6 +694,13 @@ html[data-quality=medium] .view-root :is(#env-panel,#map-layers).liquid-surface{
 .view-root #map-layers .sheet-body>*{flex:none;margin:0}
 .view-root #map-layers .sheet-body>.setting-row,.view-root #map-layers fieldset,.view-root #map-layers #outline-control:not([hidden]),.view-root #map-layers .source-links{padding:10px 13px;border-radius:var(--r-inner);background:var(--glass-field);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--glass-edge) 55%,transparent);border:0;margin:0}
 .view-root #map-layers .sheet-body>.setting-row{min-height:46px;font-weight:600}
+/* 底图 / 地名显示 / 等高距: segmented glass chips (SelectChips) instead of native selects. */
+.view-root #map-layers .chip-setting{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.view-root #map-layers .chip-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px}
+.view-root #map-layers .chip-row button{min-height:36px;padding:4px 6px;white-space:nowrap;border:0;border-radius:var(--r-capsule);background:var(--glass-selection);color:var(--glass-ink);font:600 12.5px var(--font);box-shadow:inset 0 1px 0 var(--glass-edge)}
+.view-root :is(#map-layers .select-chips,#env-panel .weather-chips) button[aria-pressed=true]{background:linear-gradient(160deg,#2f8b78,#1d6a5a);color:#fff;box-shadow:inset 0 1px 0 #ffffff55,0 2px 8px -2px #1d6a5a88}
+.view-root.night-ui :is(#map-layers .select-chips,#env-panel .weather-chips) button[aria-pressed=true]{background:linear-gradient(160deg,#5ec7ad,#2f8b78);color:#07211b}
+@media(forced-colors:active){.view-root :is(#map-layers .select-chips,#env-panel .weather-chips) button[aria-pressed=true]{background:Highlight;color:HighlightText}}
 .view-root #map-layers fieldset{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
 .view-root #map-layers fieldset legend{grid-column:1/-1;padding:0;margin:0 0 6px;font:600 11px/1.3 var(--font);letter-spacing:.04em;color:var(--glass-secondary);text-transform:uppercase}
 .view-root #map-layers fieldset+fieldset{padding-top:10px}
