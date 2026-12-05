@@ -144,6 +144,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     beacons.visible=physical&&u.envDark.value>.04;
     id('env-date-value').textContent=date;id('env-time-value').textContent=clockText(minutes);
     id('env-date').value=date;id('env-time').value=clockText(minutes);id('env-slider').value=minutes;id('env-weather').value=autoWeather?'auto':weather;
+    for(const chip of document.querySelectorAll('#env-weather-chips button'))chip.setAttribute('aria-pressed',String(chip.dataset.value===(autoWeather?'auto':weather)));
     id('env-slider').style.setProperty('--progress', (minutes/1439*100)+'%');
     id('env-live').setAttribute('aria-pressed',String(live));
     id('env-sun').textContent='太阳高度 '+solar.apparent.toFixed(1)+'°　方位 '+solar.azimuth.toFixed(1)+'°';

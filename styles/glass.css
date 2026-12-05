@@ -18,7 +18,7 @@ button,input,select{font-family:inherit}
 button,a,select{touch-action:manipulation}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #087dba;outline-offset:2px}
 button:active:not(:disabled),.view-switch a:active{transform:scale(.97)}
-.glass,.view-root .location,.view-root .zoom,#map-layers,#env-panel,.view-root .compass,.view-root #north{
+.glass,.view-root .location,.view-root .zoom,#map-layers,#env-panel,.view-root .compass,.view-root .orientation{
   color:var(--ink);background:var(--glass);border:var(--rim);box-shadow:var(--float);
   -webkit-backdrop-filter:blur(15px) saturate(138%);backdrop-filter:blur(15px) saturate(138%);
 }
@@ -41,8 +41,11 @@ header .campus-picker #campus-view,header .campus-picker #pixel-campus{appearanc
 .location #find-place{width:7.8rem;max-width:32vw}
 .location #place{max-width:12.5rem;border-left:1px solid #738d7e4d;border-radius:0;padding-left:6px}
 .view-root .orientation,.view-root .compass{right:var(--gutter);top:calc(var(--top) + var(--toolbar) + 13px)}
-.view-root #north,.view-root .compass{width:43px;height:43px;border-radius:50%}
-.orientation #angle{font:550 10px var(--font);border-radius:99px;background:#f6faf1df;padding:2px 7px}
+.view-root .compass{width:43px;height:43px;border-radius:50%}
+/* Compass pill: rose on top, pitch readout beneath, one capsule (the rose has no surface of its own). */
+.view-root .orientation{display:flex;flex-direction:column;align-items:center;gap:0;width:46px;padding:2px 0 5px;border-radius:23px}
+.view-root #north{width:42px;height:42px;border-radius:50%;background:transparent;border:0;box-shadow:none;color:var(--ink)}
+.orientation #angle{font:600 10.5px/1 var(--font);letter-spacing:.01em;padding:0;background:transparent;color:var(--muted-ink);font-variant-numeric:tabular-nums}
 .view-root .zoom{left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 30px);transform:translateX(-50%);padding:4px;gap:1px;border-radius:999px;height:50px;z-index:3;white-space:nowrap}
 .view-root .zoom button,.view-root .zoom #fit,.view-root .zoom #human{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:39px;padding:0 8px;border:0;background:transparent;color:var(--ink);border-radius:99px;height:40px;font:600 13px var(--font)}
 .view-root .drag-mode{border-right:1px solid #647e7036;padding-right:5px;margin-right:3px}
@@ -60,7 +63,7 @@ header .campus-picker #campus-view,header .campus-picker #pixel-campus{appearanc
 #map-layers select,#env-panel select,#env-panel input[type=date],#env-panel input[type=time]{min-height:35px;border:1px solid #6f867946;border-radius:9px;background:#ffffffb3;color:var(--ink);padding:4px 7px;max-width:68%;font:500 13px var(--font)}
 #map-layers fieldset{gap:0 9px;margin:12px 0 8px}#map-layers legend{font-size:13px;color:var(--sub)}#map-layers fieldset label{padding:6px 0}#map-layers input{width:16px;height:16px}
 #env-panel button:not(.panel-title button),#zone-legend button{border:1px solid #6a8a772a;background:#fafdf9;color:var(--ink);border-radius:10px;min-height:34px;padding:4px 9px}
-#env-panel #env-live[aria-pressed=true]{background:#245342;color:white}
+#env-panel #env-live[aria-pressed=true],#env-panel .weather-chips button[aria-pressed=true]{background:#245342;color:white}
 #env-panel label{margin:9px 0}#env-panel #env-slider{margin:5px 0 9px}
 #env-panel p{font-variant-numeric:tabular-nums;font-weight:550}#env-panel small,#map-layers p{color:#485f51}
 .view-root dialog{border:var(--rim);border-radius:23px;background:#f7faf5;box-shadow:0 16px 70px #182c2840}
@@ -94,7 +97,7 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
   .map-credit{min-height:21px}.map-credit .hint{display:none}.map-header .header-actions button,.map-header .header-actions a{min-width:38px;height:40px}
   .audit-root .map-header{justify-content:flex-start}.audit-heading{gap:4px}.audit-campus a{padding:7px 11px}
 }
-@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.view-root :is(.glass,.location,.zoom,#north,#env-panel,#map-layers,.compass){background:#f5f8f3;backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid #687f70}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.view-root :is(.glass,.location,.zoom,.orientation,#env-panel,#map-layers,.compass){background:#f5f8f3;backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid #687f70}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}button:active:not(:disabled),.view-switch a:active{transform:none}}
 @supports not (backdrop-filter:blur(5px)){.glass,.location,.zoom,#map-layers,#env-panel{background-color:#eff5ef}}
 
@@ -116,13 +119,13 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
   .view-root :is(.campus-picker,.location label,#map-layers p,#env-panel small){color:var(--muted-ink)}
   .view-root :is(#map-layers select,#env-panel select,#env-panel input[type=date],#env-panel input[type=time],#env-panel button:not(.panel-title button),#zone-legend button){background:var(--control-fill);color:var(--ink)}
   .view-root :is(.header-actions button[aria-expanded=true],.zoom .drag-mode button[aria-pressed=true],.zoom #human[aria-pressed=true]){background:var(--selected-fill);color:var(--ink)}
-  .view-root #env-panel #env-live[aria-pressed=true]{background:#245342;color:#fff}
-  .view-root .map-credit,.view-root .orientation #angle{background:var(--panel-fill);color:var(--muted-ink)}.view-root .map-credit :is(.hint,a){color:var(--muted-ink)}
+  .view-root #env-panel :is(#env-live,.weather-chips button)[aria-pressed=true]{background:#245342;color:#fff}
+  .view-root .map-credit{background:var(--panel-fill);color:var(--muted-ink)}.view-root .orientation #angle{color:var(--muted-ink)}.view-root .map-credit :is(.hint,a){color:var(--muted-ink)}
   .view-root #pins .marker{color:#233e32}
   .audit-root{background:light-dark(#eff4ef,#182822)}.audit-page #list,.audit-campus a[aria-current=page],.audit-filters :is(label,input,select),.audit-page button{background:var(--control-fill);color:var(--ink)}
   .audit-heading p,.audit-meta,.audit-page summary span,.audit-page small,.audit-page .evidence dt{color:var(--muted-ink)}
   .audit-page a{color:light-dark(#13604c,#9cddc4)}.audit-campus{background:var(--selected-fill)}
-  @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.view-root :is(.glass,#env-panel,#map-layers,.location,.zoom,#north,.compass){background:var(--control-fill);border-color:var(--muted-ink)}}
+  @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.view-root :is(.glass,#env-panel,#map-layers,.location,.zoom,.orientation,.compass){background:var(--control-fill);border-color:var(--muted-ink)}}
 }
 #map-layers,#env-panel,.audit-page{touch-action:pan-y}
 @media(pointer:coarse){
@@ -207,7 +210,7 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
   --glass-rim:rgb(240 246 255 / .55); --glass-rim-soft:rgb(240 246 255 / .14); --glass-shade:rgb(0 0 0 / .55);
   --glass-shadow:0 .5px 0 rgb(255 255 255 / .06),0 1px 2px rgb(0 0 0 / .35),0 12px 32px -10px rgb(0 0 0 / .65);
 }
-.view-root :is(.glass,.location,.zoom,#north,.compass,#env-panel,#map-layers).liquid-surface {
+.view-root :is(.glass,.location,.zoom,.orientation,.compass,#env-panel,#map-layers).liquid-surface {
   --ink:var(--glass-ink); --muted-ink:var(--glass-secondary); --selected-fill:var(--glass-selection);
   isolation:isolate;
   color:var(--glass-ink);
@@ -268,13 +271,13 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 @media(max-width:730px){.map-header .view-switch.glass{position:fixed}}
 @media(prefers-reduced-motion:reduce){.view-root :is(.view-switch,.header-actions,.zoom):has(:active){scale:1}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
-  .view-root :is(.glass,.location,.zoom,#north,.compass,#env-panel,#map-layers).liquid-surface{
+  .view-root :is(.glass,.location,.zoom,.orientation,.compass,#env-panel,#map-layers).liquid-surface{
     background:Canvas;color:CanvasText;backdrop-filter:none;-webkit-backdrop-filter:none;border-color:currentColor;
     --glass-ink:CanvasText;--glass-secondary:CanvasText;--glass-selection:ButtonFace;
   }
 }
 
-.view-root .map-credit,.view-root .orientation #angle{background:var(--glass-sheet);color:var(--glass-secondary)}
+.view-root .map-credit{background:var(--glass-sheet);color:var(--glass-secondary)}.view-root .orientation #angle{color:var(--glass-secondary)}
 .view-root .map-credit :is(.hint,a){color:var(--glass-secondary)}
 
 .view-switch,.view-switch a,.drag-mode,.drag-mode button{touch-action:pan-y;user-select:none;-webkit-user-select:none}
@@ -584,7 +587,7 @@ html[data-quality=medium] .view-root :is(#env-panel,#map-layers).liquid-surface{
   display:flex;flex-direction:column;gap:6px;padding:14px 14px 10px;border-radius:var(--r-inner);color:var(--sky-ink);
   background:linear-gradient(165deg,var(--sky-a),var(--sky-b));box-shadow:inset 0 1px 0 #ffffff80,inset 0 0 0 1px #ffffff33,0 6px 18px -10px #0b1f2b66;overflow:hidden;position:relative}
 .sky-card[data-tone=cloud]{--sky-a:#8aa4b8;--sky-b:#d6e2ea}
-.sky-card[data-tone=dusk]{--sky-a:#5c5f93;--sky-b:#f3b07a;--sky-ink:#13162c;--sky-sub:rgb(19 22 44 / .66)}
+.sky-card[data-tone=dusk]{--sky-a:#7484a6;--sky-b:#e7bf9c;--sky-ink:#161a2c;--sky-sub:rgb(22 26 44 / .66)}
 .sky-card[data-tone=night]{--sky-a:#0d1a33;--sky-b:#2d4269;--sky-ink:#f1f6ff;--sky-sub:rgb(241 246 255 / .68);--sky-fill:rgb(255 255 255 / .10)}
 .sky-card::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(130px 70px at 88% 0%,#ffffff55,transparent 70%)}
 .sky-card[data-tone=night]::before{background:radial-gradient(1px 1px at 12% 18%,#fff,transparent 100%),radial-gradient(1px 1px at 33% 9%,#fff,transparent),radial-gradient(1.2px 1.2px at 58% 22%,#fff,transparent),radial-gradient(1px 1px at 77% 6%,#fff,transparent),radial-gradient(1px 1px at 91% 30%,#fff,transparent),radial-gradient(.8px .8px at 45% 32%,#fff,transparent)}
@@ -661,7 +664,7 @@ html[data-quality=medium] .view-root :is(#env-panel,#map-layers).liquid-surface{
   .sky-card::before{display:none}
   .view-root #env-panel .env-group{background:ButtonFace;box-shadow:inset 0 0 0 1px ButtonText}
 }
-@media(max-width:730px){.sky-time{font-size:38px}.sky-card{padding:13px 13px 9px}.sky-hourly{margin-inline:-13px}}
+@media(max-width:730px){.sky-time{font-size:36px}.sky-card{padding:12px 13px 9px;gap:4px}.sky-hourly{margin-inline:-13px}.sun-arc{margin:0 0 -2px}.sky-facts{margin-top:2px}}
 
 /* ---- 地图图层: the same grouped anatomy as the weather sheet ---- */
 .view-root #map-layers .sheet-body{display:flex;flex-direction:column;gap:10px}
