@@ -72,6 +72,10 @@ export const REGISTRY=[
   {id:'pku-west-gate',floodlit:.55,view:{azimuth:-62},campus:'pku',replaces:['way/226703926'],load:()=>import('./pku/west-gate.js')},
   {id:'pku-office',view:{azimuth:-90},campus:'pku',replaces:['way/240832216'],load:()=>import('./pku/office.js')},
   {id:'pku-boya',view:{azimuth:-45},campus:'pku',replaces:['way/240825562'],load:()=>import('./pku/boya.js')},
+  // 未名湖 opens from its north-west shore (the classic photo), so 博雅塔 stands at the far end
+  // with its reflection in the water below it (the planar mirror runs screen-down from the
+  // tower; from the south it fell on the bank). View-only entry: no model, nothing built.
+  {id:'pku-weiming-lake',view:{azimuth:-135,tilt:28},campus:'pku',replaces:[],place:'relation/21716245'},
   {id:'pku-south-gate',floodlit:.55,view:{azimuth:0},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
   {id:'pku-haidian-road',campus:'pku',replaces:[],at:[74,762],radius:212,load:()=>import('./pku/haidian-road.js')},
   // Default view wide enough to take in the Line 4 exits at the street corners (A north, B/C east).
@@ -461,6 +465,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   const frustum=new T.Frustum(),projection=new T.Matrix4();
   const entries=[];
   for(const spec of REGISTRY){
+    if(!spec.load)continue;   // view-only entries (preferred camera for a place, nothing to build)
     const region=regions.find(r=>r.campus===spec.campus);
     if(!region)continue;
     const rows=spec.replaces.map(id=>region.models.find(m=>m.id===id)).filter(Boolean);
@@ -615,7 +620,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     }else{
       if(!fresh(entry,detail,false)){
         const textureSize=qualityFlags().textureSize,object=build(entry,detail);if(!object)return;
-        object.userData.textureSize=textureSize;
+        object.userData.textureSize=textureSize;object.name=entry.spec.id;
         object.traverse(o=>{if(o.isMesh){if(!o.userData.noShadow)o.layers.enable(2);o.userData.landmark=entry;if(!o.material.transparent)o.renderOrder=OCCLUDERS;}});   // noShadow: alpha-cut decals
         // Attached once its shaders are compiled; a build made at another texture size keeps
         // drawing until then.
