@@ -14,6 +14,7 @@ import {atlas} from '../lib/paint.js';
 import {box,cylinder} from '../lib/geometry.js';
 import {tiles,roofTiles,noise} from '../lib/facade.js';
 import {metres,elevation,pane,letters,plate} from '../lib/campus.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 import {massing,mansard} from '../lib/blocks.js';
 
 const SKEW=.0525;   // OSM edges run 3.0° off the axes (same as 新太阳)
@@ -105,7 +106,7 @@ export const LIKE_SPEC=BUILDINGS.map(spec=>({
       if(b.levels>=typ)bands.push([LOG,uvLog],[EAVE,uvEave]);else bands.push([.8,uvParapet]);
       return bands;
     };
-    const walls=[],plain=[];
+    const walls=[],plain=[],decks=[];   // decks: grey membrane terrace roofs (lib/roof.js)
     for(const r of massing(bars,topOf)){
       const bands=bandsOf(bars[r.bar],r.bar);let y=0;const use=[];
       for(const [hh,uv] of bands){if(y>=r.y0-.01&&y+hh<=r.y1+.01)use.push([hh,uv]);y+=hh;}
@@ -133,7 +134,7 @@ export const LIKE_SPEC=BUILDINGS.map(spec=>({
           if(rw>=rd)dormers(rw-2*RUN,true,rcx,rcz,rw,rd);else dormers(rd-2*RUN,false,rcx,rcz,rw,rd);
         }
       }else{
-        plain.push(plate([[b.x0,b.z0],[b.x1,b.z0],[b.x1,b.z1],[b.x0,b.z1]],top+k*.004,'#8f8d88'));
+        decks.push(deck([[b.x0,b.z0],[b.x1,b.z0],[b.x1,b.z1],[b.x0,b.z1]],top+k*.004));
         // Tiled slope capping the terrace parapet on its outer edges (lk_pkuef).
         if(detail>0)plain.push(box(w+.3,.25,d+.3,ROOF,cx,top-.25,cz));
       }
@@ -154,6 +155,7 @@ export const LIKE_SPEC=BUILDINGS.map(spec=>({
       walls.push({geometry:g,color:'#ffffff',uv:uvSign});
     }
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:p.uv||uvWhite}))],ctx.material({map:A.texture(),snow:.7,glow:.8,flat:true})));
+    group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 }));
