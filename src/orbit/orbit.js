@@ -260,7 +260,7 @@ function unavailable(reason){
       const scale=span()/Math.max(1,viewSize.clientHeight);
       const radius=(viewSize.clientWidth+viewSize.clientHeight)*scale;
       for(const region of [pku,thu])region.detail(scale,controls.target,radius);
-      surface?.detail(scale);architecture?.update(camera,viewSize,span(),selected);thuArchitecture?.update(camera,viewSize,span(),selected);landmarks?.update(camera,viewSize,span());trees.update(controls.target,span());streetLife?.update(controls.target,span());
+      surface?.detail(scale);architecture?.update(camera,viewSize,span(),selected,!manipulating);thuArchitecture?.update(camera,viewSize,span(),selected,!manipulating);landmarks?.update(camera,viewSize,span());trees.update(controls.target,span());streetLife?.update(controls.target,span());
     },manipulating?150:85);
   }
   function save(){

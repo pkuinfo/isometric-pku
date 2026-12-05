@@ -12,6 +12,8 @@ import {fastBounds} from './geometry-bounds.js';
 // Crisp window outlines on the overview mesh (see the OVERVIEW block): every tier but low,
 // whether or not the governor has shed the other surface detail.
 const crispFacades=()=>quality.tier!=='low';
+// Near-model budget multiplier for a camera at rest (see update()); the low tier stays lean.
+const REST_BUDGET={low:1,medium:1.5,high:1.5};
 import {early,critical,imageTexture,refinements} from './orbit-loading.js';
 import {retry,fetchRetry,backoff} from './orbit-retry.js';
 
@@ -583,8 +585,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       wholeFar.visible=on;for(const m of farMeshes)m.visible=!on;
       if(on)wholeFar.layers.enable(2);else wholeFar.layers.disable(2);
     },
-    update(camera,view,span,selected){
-      lastUpdate=[camera,view,span,selected];
+    update(camera,view,span,selected,resting=false){
+      lastUpdate=[camera,view,span,selected,resting];
       projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);
       if(!appearance && frustum.intersectsBox(campusBox))critical.then(requestAppearance);
@@ -619,10 +621,18 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const {triangleBudget,nearModels,textureSize}=qualityFlags();
       // The low tier stays on the ~1k preview atlases: full atlases cost ~150 MB of GPU memory.
       const fullTextures=textureSize>=1024;
+      // A frame at rest is drawn once (on demand), so it can afford more of the neighbours that the
+      // moving budget leaves on the overview mesh, whose 0.8 m atlas smears their windows (critique
+      // 6 #11: the 图书馆 search view kept three 130–150k-triangle neighbours there on every tier).
+      // In motion, models still in view keep their place up to that rest budget (no pop-out as a
+      // pan starts); new arrivals fit the moving budget, so a long pan settles back to it.
+      const rest=REST_BUDGET[quality.tier]||1,restBudget=triangleBudget*rest,restCount=Math.round(nearModels*rest);
+      const previous=visibleNear;
       desired=[];let total=0;
       if(overviewOnly)ranked.length=nearby.length=0;
       for(const [,i] of ranked){
-        if(desired.length && (total+models[i].detail>triangleBudget || desired.length>=nearModels))continue;
+        const roomy=resting || previous.has(i),cap=roomy?restBudget:triangleBudget,count=roomy?restCount:nearModels;
+        if(desired.length && (total+models[i].detail>cap || desired.length>=count))continue;
         desired.push(i);total+=models[i].detail;
       }
       ahead=[];let extra=0;
