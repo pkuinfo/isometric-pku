@@ -287,6 +287,7 @@ function unavailable(reason){
     camera.zoom=clamp(200/extent,controls.minZoom,controls.maxZoom);
     camera.updateProjectionMatrix();controls.update();change();
   }
+  const sizeProbe=new T.Vector2();
   function resize(){
     if(!active())return;
     const w=viewSize.clientWidth,h=viewSize.clientHeight;
@@ -294,9 +295,14 @@ function unavailable(reason){
     controls.minZoom=200/Math.max(5700,6000/ratio);controls.maxZoom=200/4;
     const flags=qualityFlags();
     const ratioLimit=pixelStyle?Math.min(devicePixelRatio,1):Math.min(devicePixelRatio,flags.maxDpr,Math.sqrt(flags.pixelBudget/(w*h)));
-    renderer.setPixelRatio(ratioLimit);frames.invalidate();
     canvas.style.imageRendering=pixelStyle?'pixelated':'auto';
-    renderer.setSize(w,h,false);camera.updateProjectionMatrix();change();
+    // Writing the canvas size, even unchanged, reallocates its drawing buffer: a quality change
+    // that keeps the size (the lean switch mid-drag) must not touch it.
+    const size=renderer.getSize(sizeProbe);
+    if(renderer.getPixelRatio()!==ratioLimit || size.x!==w || size.y!==h){
+      renderer.setPixelRatio(ratioLimit);renderer.setSize(w,h,false);
+    }
+    frames.invalidate();camera.updateProjectionMatrix();change();
   }
   // Throttle streaming work during continuous input; rendering uses one quality level.
   controls.addEventListener('start',()=>{
