@@ -8,7 +8,16 @@ async function unpack(task) {
     if(!response.ok) throw Error('HTTP '+response.status);
     stream=response.body;
   }
-  return planar(new DataView(await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
+  const data=new DataView(await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  return firstFrame(data)||{data:planar(data)};
+}
+// The first-frame overview (tools/detail/first_frame.py): 'PKUFRS01', uint32 model count m, m uint32
+// triangle counts in catalog order, then an overview payload. Its rows replace the catalog's.
+function firstFrame(data){
+  if(data.byteLength<12 || String.fromCharCode(...new Uint8Array(data.buffer,data.byteOffset,8))!=='PKUFRS01')return null;
+  const m=data.getUint32(8,true),counts=new Uint32Array(m),offsets=new Uint32Array(m);
+  for(let i=0,offset=0;i<m;i++){counts[i]=data.getUint32(12+4*i,true);offsets[i]=offset;offset+=counts[i]*22;}
+  return {counts,offsets,data:planar(new DataView(data.buffer,data.byteOffset+12+4*m,data.byteLength-12-4*m))};
 }
 // The overview can also ship indexed (tools/detail/overview_pack.py to_indexed): 'PKUIDX01',
 // uint32 triangles n, vertices v, escapes e; int16 x/y/z delta planes of the vertices; 3n uint16
@@ -86,18 +95,38 @@ function dropFins(position,first,count,lo,hi){
     if(area2>1.6 && area2<30 && top>floor && top-Math.min(p[a+1],p[b+1],p[c+1])>2.5){vertical[t]=2;any=true;}
   }
   if(!any)return;
-  const key=v=>p[v*3]+','+p[v*3+1]+','+p[v*3+2];
-  const shape=t=>[0,1,2].map(k=>key(first+t*3+k)).sort().join(';');
+  // Corners are compared by exact position: each one gets the index of the first corner at the
+  // same float32 xyz (hash on the bit patterns, ±0 equal), so shapes and lookups are numbers, not
+  // strings (string keys cost ~1.5 s of the PKU overview decode).
+  const n=count*3,bits=new Uint32Array(p.buffer,p.byteOffset,p.length),id=new Int32Array(n);
+  let size=1;while(size<n*2)size<<=1;
+  const table=new Int32Array(size).fill(-1),mask=size-1;
+  const word=k=>{const b=bits[k];return b===0x80000000?0:b;};
+  for(let i=0;i<n;i++){
+    const k=(first+i)*3,x=word(k),y=word(k+1),z=word(k+2);
+    let h=(Math.imul(x,73856093)^Math.imul(y,19349663)^Math.imul(z,83492791))&mask;
+    for(;;h=(h+1)&mask){
+      const j=table[h];
+      if(j<0){table[h]=i;id[i]=i;break;}
+      const q=(first+j)*3;
+      if(word(q)===x && word(q+1)===y && word(q+2)===z){id[i]=j;break;}
+    }
+  }
   // Zero thickness: the same three corners occur twice among the vertical triangles.
+  const shape=t=>{
+    let a=id[t*3],b=id[t*3+1],c=id[t*3+2],s;
+    if(a>b){s=a;a=b;b=s;}if(b>c){s=b;b=c;c=s;}if(a>b){s=a;a=b;b=s;}
+    return (a*n+b)*n+c;   // < 2^53 while n < 208k corners (one model's overview)
+  };
   const seen=new Map();
   for(let t=0;t<count;t++)if(vertical[t]){const s=shape(t);seen.set(s,(seen.get(s)||0)+1);}
-  const solid=new Set();
-  for(let t=0;t<count;t++)if(!vertical[t] || seen.get(shape(t))<2)for(let k=0;k<3;k++)solid.add(key(first+t*3+k));
+  const solid=new Uint8Array(n);
+  for(let t=0;t<count;t++)if(!vertical[t] || seen.get(shape(t))<2)for(let k=0;k<3;k++)solid[id[t*3+k]]=1;
   for(let t=0;t<count;t++){
     if(vertical[t]!==2 || seen.get(shape(t))<2)continue;
-    const v=first+t*3;let apex=v;
-    for(let k=1;k<3;k++)if(p[(v+k)*3+1]>p[apex*3+1])apex=v+k;
-    if(solid.has(key(apex)))continue;
+    const v=first+t*3;let apex=0;
+    for(let k=1;k<3;k++)if(p[(v+k)*3+1]>p[(v+apex)*3+1])apex=k;
+    if(solid[id[t*3+apex]])continue;
     for(let k=1;k<3;k++)p.copyWithin((v+k)*3,v*3,v*3+3);
   }
 }
@@ -211,7 +240,8 @@ function roofNormals({position,tint}){
 }
 self.onmessage=async ({data:task})=>{
   try {
-    const buffer=await unpack(task);
+    const {data:buffer,counts,offsets}=await unpack(task);
+    if(counts)task.groups=task.groups.map(rows=>rows.map(row=>({...row,count:counts[row.index],offset:offsets[row.index]})));
     if(task.merged) {
       // One set of buffers for every group; each group is a contiguous vertex range.
       const ranges=[];let start=0;
@@ -230,7 +260,8 @@ self.onmessage=async ({data:task})=>{
           const c=p[v+a];if(c<box[a])box[a]=c;if(c>box[a+3])box[a+3]=c;
         }
       });
-      postMessage({key:task.key,batch,ranges,boxes},[...Object.values(batch).map(array=>array.buffer),boxes.buffer]);
+      // A first-frame overview reports its own per-model triangle counts (orbit-scene.js runs).
+      postMessage({key:task.key,batch,ranges,boxes,...counts&&{counts}},[...Object.values(batch).map(array=>array.buffer),boxes.buffer]);
     } else for(const rows of task.groups) {
       const batch=geometry(buffer,rows);
       if(task.roofs)batch.roof=roofNormals(batch);

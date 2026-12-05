@@ -268,7 +268,7 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
     dust=max(dust,packed*(.82+.18*shelter));
     ink=mix(ink,vec3(.80,.82,.85),clamp(dust,0.,1.));
   }
-  float soak=envWeather.y*wet*(.14+.32*slope);
+  float soak=smoothstep(0.,.62,envWeather.y)*wet*(.18+.36*slope);
   ink*=1.-soak;
   vec3 illumination=envSky*(.80+.20*slope)+envBeam*max(0.,dot(normal,envSun))*lightAt(p+shadowLift(normal));
   illumination+=envSky*envWeather.y*wet*smoothstep(.55,1.,slope)*.16;
@@ -277,8 +277,8 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
   vec3 color=ink*illumination+envDark*(.22+.78*skyFace)*vec3(.074,.093,.122);
   color+=vec3(.042,.055,.066)*envWeather.y*wet*(.25+.75*slope);
   if(envDark>.01 && pools>0.){
-    float light=lampPool(p);
-    color+=(vec3(.44,.29,.14)*light+vec3(.39,.34,.22)*light*light)*envDark*pools*(.72+.28*wet);
+    float light=lampPool(p),spread=1.+1.3*smoothstep(250.,1200.,envSpan);
+    color+=(vec3(.44,.29,.14)*light*spread+vec3(.39,.34,.22)*light*light)*envDark*pools*(.72+.28*wet);
   }
   vec3 highlight=max(color-.86,0.);
   color=min(color,.86)+highlight/(1.+highlight*5.);
@@ -311,16 +311,20 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   // photographed wet granite holds ≈ 0.55 of its dry value), walls less so, and the flat
   // surfaces then mirror the bright overcast sky as a soft sheen — that sheen, not grey, is
   // what reads as "wet" from above.
-  float wetness=envWeather.y*wet;
-  float soak=wetness*(.16+.36*slope);
+  // Any steady rain soaks the ground within minutes: drizzle already darkens it most of the way
+  // (light rain at .45 used to leave the paving almost dry-looking on desktop, critique 7 #10).
+  float wetness=smoothstep(0.,.62,envWeather.y)*wet;
+  float soak=wetness*(.24+.46*slope);
   ink=mix(ink,ink*ink*2.1,soak*.35);
   ink*=1.-soak;
   // Puddles gather in the low spots of paving and asphalt (medium/high tier): a broad
   // world-space noise picks them, and they mirror the sky almost fully below.
+  // Only hard surfaces hold puddles (paving and roads pass wet ≥ .8; lawns, roofs and water
+  // less or more): turf soaks them up, and on the lawns they read as patches of snow.
   float puddle=0.;
-  if(rich && envTier>.5 && wetness>.05 && slope>.9){
+  if(rich && envTier>.5 && wetness>.05 && slope>.9 && wet>.75 && wet<.95){
     float px=length(dFdx(p.xz))+length(dFdy(p.xz));
-    puddle=smoothstep(.74,.86,softNoise(p.xz*.23)+.25*softNoise(p.xz*1.1))*smoothstep(.72,1.,envWeather.y)*(1.-smoothstep(.4,1.6,px));
+    puddle=smoothstep(.74,.86,softNoise(p.xz*.23)+.25*softNoise(p.xz*1.1))*smoothstep(.5,1.,envWeather.y)*(1.-smoothstep(.4,1.6,px));
   }
   rough=mix(rough,.22,wetness*.8);f0=mix(f0,.04,wetness*.7);
   float shadow=shadowTaps(p+shadowLift(normal),rich),ao=rich?skyOcclusion(p,normal):1.;
@@ -361,11 +365,20 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   // view grazes), plus the wave pass's puddle glints at night from the lamps.
   float film=wetness*smoothstep(.55,1.,slope);
   color+=envSky*film*(.06+.22*pow(1.-nDotV,3.))*ao*(1.-.5*envDark);
-  if(puddle>0.)color=mix(color,envSky*ao*vec3(1.,1.,1.04)*(1.-.5*envDark)+vec3(.03,.04,.06),puddle*.62);
+  // A puddle seen from 25–60° above mirrors only a few per cent of the sky (water's Fresnel
+  // there is .03–.10) over the dark wet ground below it: a darker, glossy, slightly sky-tinted
+  // patch, brighter only toward grazing views, never the white sky itself.
+  if(puddle>0.){
+    float mirror=.18+.62*pow(1.-nDotV,3.);
+    vec3 water=mix(color*.62,envSky*ao*vec3(.92,.97,1.04)*.82*(1.-.5*envDark),mirror);
+    color=mix(color,water,puddle*.80);
+  }
   color+=vec3(.030,.040,.050)*wetness*(.25+.75*slope)*(1.-film);
   if(envDark>.01 && pools>0.){
-    float light=lampPool(p);
-    vec3 artificial=vec3(.44,.29,.14)*light+vec3(.39,.34,.22)*light*light;
+    // The lamp map is mipmapped: from the overview a 3–5 m pool averages into a pixel and its
+    // peak falls away; the eye still sees each lamp's glow there, so wide views lift it.
+    float light=lampPool(p),spread=1.+1.3*smoothstep(250.,1200.,envSpan);
+    vec3 artificial=vec3(.44,.29,.14)*light*spread+vec3(.39,.34,.22)*light*light;
     // Wet ground throws the lamp light back as a streak toward the viewer.
     artificial*=1.+film*1.2;
     color+=artificial*envDark*pools*(.72+.28*wet);

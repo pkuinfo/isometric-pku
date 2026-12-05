@@ -1,7 +1,7 @@
 import {bounds as cityBounds} from '../../art/environment/city-extent.json';
 import {retry,fetchRetry} from './orbit-retry.js';
 import * as T from 'three';
-import {secondary,refinements,afterPaint,imageTexture} from './orbit-loading.js';
+import {early,secondary,refinements,afterPaint,imageTexture,standIn,upgrades} from './orbit-loading.js';
 import {qualityFlags} from './orbit-quality.js';
 import {tiledMesh} from './orbit-chunks.js';
 import {municipalStreets,campusStreets} from './orbit-road-network.js';
@@ -23,10 +23,12 @@ const asphalt='#6b6d6a', stone='#999791';
 // takes its detail mask from the city map's green channel); paving and bridge decks download
 // after the building appearance and are built once the first frame is on screen (orbit-loading.js).
 export async function loadSurfaceData(){
+  // A wide start view draws its first frame with a lighter encoding of the same map (city-first.webp).
+  const first=standIn('art/environment/city-first.webp');
   const [data,avenue,context]=await Promise.all([
-    fetchRetry('art/3d/surfaces.json'),fetchRetry('data/zhongguancun-avenue.json'),
-    retry(attempt=>imageTexture('art/environment/city-preview.webp?v=16200',attempt?{cache:'reload'}:undefined))]);
-  context.anisotropy=4;environmentUniforms.envCityMap.value=context;
+    fetchRetry('art/3d/surfaces.json',{fetcher:early}),fetchRetry('data/zhongguancun-avenue.json',{fetcher:early}),
+    retry(attempt=>imageTexture(first||'art/environment/city-preview.webp?v=16200',attempt?{cache:'reload'}:undefined))]);
+  context.anisotropy=4;environmentUniforms.envCityMap.value=context;context.userData.standIn=Boolean(first);
   const gz=url=>fetchRetry(url,{read:'blob'}).then(blob=>new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const heavy=secondary.then(()=>Promise.all([gz('art/3d/paving.bin.gz'),gz('art/3d/bridge-decks.bin.gz')]))
     .then(([packed,deckBuffer])=>({packed,deckBuffer}));
@@ -34,7 +36,8 @@ export async function loadSurfaceData(){
 }
 
 // All ground pieces sample the same height function as the camera and contour lines.
-export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,context,heavy}){
+export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,context:firstContext,heavy}){
+  let context=firstContext;
   const {height}=terrain,roads=new T.Group(),sports=new T.Group(),guide=new T.Group(),buffers=new Map();
   scene.add(roads,sports);guide.visible=false;roads.add(guide);
   // The city backdrop is part of the first frame. The road and sports groups exist from the start
@@ -54,6 +57,12 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   const outer=new T.Mesh(backdrop,backdropMaterial);
   outer.renderOrder=-2;scene.add(outer);
   let full=false,retryAfter=0;
+  if(context.userData.standIn)upgrades.then(()=>retry(()=>imageTexture('art/environment/city-preview.webp?v=16200'))).then(tex=>{
+    tex.anisotropy=4;
+    // The 4 m map may already have replaced the stand-in (close range): keep it, the preview waits.
+    if(environmentUniforms.envCityMap.value===context){environmentUniforms.envCityMap.value=tex;refresh();}
+    context.dispose();context=tex;
+  },error=>console.warn('City map',error));
   // The 4 m city map (2.7 MB, ~55 MB of GPU memory) replaces the 13.5 m preview at close range;
   // tiers on the preview atlases (orbit-quality textureSize) only switch when much closer.
   function detail(metresPerPixel){

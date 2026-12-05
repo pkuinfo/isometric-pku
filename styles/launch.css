@@ -88,3 +88,27 @@
   -webkit-backdrop-filter:saturate(1.18) blur(.65px);
   backdrop-filter:saturate(1.18) blur(.65px)
 }
+
+/* Tone of the hour the map opens at (index.html sets launch-night / launch-dusk from the hash or
+   Beijing time), so the card hands off to a night map without a pale-to-navy jump. Night matches
+   the smoked night glass (#2d414d) over the navy map; dusk is a muted warm grey-blue. */
+.launching.launch-night #campus-launch{
+  color:#e4ecef;background:radial-gradient(ellipse at 18% 12%,#3b5470 0,transparent 62%),
+    radial-gradient(ellipse at 86% 74%,#34505a 0,transparent 58%),#2e3e56;
+}
+.launching.launch-dusk #campus-launch{
+  color:#2b3440;background:radial-gradient(ellipse at 18% 12%,#f2d9c4 0,transparent 62%),
+    radial-gradient(ellipse at 86% 74%,#b8c3cf 0,transparent 58%),#d6d6d8;
+}
+.launch-night .first-visit #campus-launch::before,.launch-night.first-visit #campus-launch::before{opacity:.16;filter:blur(12px) saturate(.5) brightness(.55)}
+.launch-night .launch-meter,.launch-night [data-launch-percent]{color:#c9d7dc}
+.launch-night .launch-track{background:#9fb8c43a;border-color:#ffffff40;box-shadow:inset 0 1px 3px #0005}
+.launch-night .launch-track i{background:linear-gradient(180deg,#8fd6c6,#4aa392 65%,#5bb2a0)}
+.launch-night .launch-leaf{filter:brightness(.72) saturate(.8)}
+.launch-night .launch-map::after{background:#05101c80}
+.launching.launch-night:not(.first-visit) .launch-meter{background:#2d414de6;border-color:#a9bfcb55;box-shadow:inset 0 1px #ffffff30,0 3px 16px #0006}
+.launch-dusk .launch-meter,.launch-dusk [data-launch-percent]{color:#3e4a56}
+.launching.launch-dusk:not(.first-visit) .launch-meter{background:#eeeae6da}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  .launching.launch-night:not(.first-visit) .launch-meter{background:#2d414d}
+}
