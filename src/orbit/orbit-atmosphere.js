@@ -19,10 +19,12 @@ function particleTile(size, near, kind, density, dark) {
     ctx.globalAlpha = strength;
     ctx.beginPath();
     if (kind === 'rain' || (rain && i % 3 !== 0)) {
-      const length = (near ? 10 : 5) * strength;
+      // Seen from above, rain is a faint veil of short streaks, not white scratches: the
+      // wet, sky-mirroring ground (orbit-shadow.js) carries the weather, the drops only hint.
+      const length = (near ? 8 : 4) * strength;
       ctx.moveTo(x, y); ctx.lineTo(x + length * .16, y + length);
-      ctx.lineWidth = near ? 1.2 : .85;
-      ctx.strokeStyle = near ? '#e4eff8ae' : dark ? '#b7d2e764' : '#b4cfdc83';
+      ctx.lineWidth = near ? 1 : .75;
+      ctx.strokeStyle = near ? '#e4eff870' : dark ? '#b7d2e748' : '#c2d6e05a';
       ctx.stroke();
     } else {
       ctx.arc(x, y, (kind === 'grains' || kind === 'hail' ? 1.1 : near ? 1.9 : 1.25) * strength, 0, 2 * Math.PI);
@@ -67,8 +69,12 @@ export function createAtmosphere(view, precipitation) {
       physical = enabled;
       sky.hidden = !enabled;
       const profile=weatherTypes[condition];
-      sky.dataset.tone = dark ? 'night' : altitude < 10 ? 'dusk' : profile.snow>.15 ? 'snow' :
-        profile.haze>.7 ? 'fog' : profile.rain>.25 ? 'rain' : profile.cloud>.3 ? 'cloud' : 'clear';
+      // Clear skies pass from the golden hour (warm glow at the sun's side) through the blue
+      // hour (cobalt zenith, an amber band where the sun went down) into night; weather
+      // tones keep their own greys at any hour above the horizon.
+      const overcast=profile.cloud>.3||profile.haze>.7||profile.snow>.15||profile.rain>.25;
+      sky.dataset.tone = dark ? 'night' : altitude < -1.5 && !overcast ? 'blue' : altitude < 8 && !overcast ? 'dusk' :
+        profile.snow>.15 ? 'snow' : profile.haze>.7 ? 'fog' : profile.rain>.25 ? 'rain' : profile.cloud>.3 ? 'cloud' : 'clear';
       sync();
     },
     suspend() { paused = true; sync(); },
