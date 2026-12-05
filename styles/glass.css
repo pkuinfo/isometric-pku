@@ -371,6 +371,12 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 #camera-tools .camera-toggle,.panel-title .sheet-grip,#env-panel .panel-title .sheet-grip,#place-matches{display:none}
 #camera-actions{display:contents}
 .sheet-body{min-width:0}
+/* Search results: under the search pill on desktop (top/left/width set from the pill in orbit.js). */
+.view-root #place-matches:not([hidden]){display:block;position:absolute;z-index:6;max-height:min(60dvh,420px);overflow:auto;overscroll-behavior:contain;background:var(--menu);color:var(--glass-ink);border:1px solid var(--glass-edge);box-shadow:var(--float);border-radius:19px;padding:4px 10px}
+#place-matches button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:0;border-radius:0;width:100%;min-height:40px;background:transparent;color:inherit;font:560 14px var(--font)}
+#place-matches button+button{border-top:1px solid var(--glass-edge)}
+#place-matches small{color:var(--glass-secondary);font-size:11px;flex:none}
+#place-matches p{margin:10px}
 @media (pointer:coarse), (max-width:1024px){
   .view-root{--leading:max(12px,env(safe-area-inset-left));--trailing:max(12px,env(safe-area-inset-right));--top:max(10px,env(safe-area-inset-top));--foot:calc(25px + env(safe-area-inset-bottom))}
   .view-root .map-header{left:var(--leading);right:var(--trailing)}
@@ -426,11 +432,8 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
   .view-root .orientation,.view-root .compass{top:calc(var(--top) + 65px);right:var(--trailing)}
   .view-root:has(#find-place:focus,.place-results:focus-within) .location{top:calc(var(--top) + 60px);bottom:auto;right:var(--trailing);z-index:6}
   .view-root:has(#find-place:focus,.place-results:focus-within) .orientation{visibility:hidden}
-  .view-root #place-matches:not([hidden]){display:block;position:absolute;left:var(--leading);right:var(--trailing);top:calc(var(--top) + 117px);z-index:6;max-height:min(42dvh,calc(var(--visual-height,100dvh) - var(--top) - 128px));overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--menu);color:var(--glass-ink);border:1px solid var(--glass-edge);box-shadow:var(--float);border-radius:19px;padding:4px 10px}
-  #place-matches button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:0;border-radius:0;width:100%;min-height:44px;background:transparent;color:inherit;font:560 15px var(--font)}
-  #place-matches button+button{border-top:1px solid var(--glass-edge)}
-  #place-matches small{color:var(--glass-secondary);font-size:11px;flex:none}
-  #place-matches p{margin:10px}
+  .view-root #place-matches:not([hidden]){left:var(--leading)!important;right:var(--trailing);top:calc(var(--top) + 117px)!important;width:auto!important;max-height:min(42dvh,calc(var(--visual-height,100dvh) - var(--top) - 128px));touch-action:pan-y}
+  #place-matches button{min-height:44px;font-size:15px}
   .view-root:has(#find-place:focus) :is(.camera-toggle,.header-actions,#camera-tools){visibility:hidden}
   .view-root:has(.header-actions [aria-expanded=true]) :is(.location,.camera-toggle,#camera-tools,.header-actions,.map-credit){visibility:hidden}
   .view-root :is(#map-layers,#env-panel){
