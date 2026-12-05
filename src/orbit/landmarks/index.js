@@ -79,10 +79,11 @@ export const REGISTRY=[
   {id:'pku-west-gate',floodlit:.55,view:{azimuth:-62},campus:'pku',replaces:['way/226703926'],load:()=>import('./pku/west-gate.js')},
   {id:'pku-office',view:{azimuth:-90},campus:'pku',replaces:['way/240832216'],load:()=>import('./pku/office.js')},
   {id:'pku-boya',floodlit:1,floodReach:45,view:{azimuth:-45},campus:'pku',replaces:['way/240825562'],load:()=>import('./pku/boya.js')},
-  // 未名湖 opens from its north-west shore (the classic photo), so 博雅塔 stands at the far end
+  // 未名湖 opens from its west-north-west shore (the classic photo), so 博雅塔 stands at the far end
   // with its reflection in the water below it (the planar mirror runs screen-down from the
-  // tower; from the south it fell on the bank). View-only entry: no model, nothing built.
-  {id:'pku-weiming-lake',view:{azimuth:-135,tilt:28},campus:'pku',replaces:[],place:'relation/21716245'},
+  // tower; from the south it fell on the bank). At -111° 湖心岛, 石舫 and the tower line up along the
+  // view (≈ 20 m apart across the screen), so all three fit a portrait phone. View-only entry.
+  {id:'pku-weiming-lake',view:{azimuth:-111,tilt:28,extent:220},campus:'pku',replaces:[],place:'relation/21716245'},
   // Gate and plaque at the centre, the road and the block across 海淀路 below it, only the lower
   // part of the avenue trees behind (critique 8: canopy over 40 % of the phone, blank road band).
   {id:'pku-south-gate',floodlit:.55,view:{azimuth:0,extent:48,low:.02},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
