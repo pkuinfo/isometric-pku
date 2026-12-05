@@ -76,13 +76,20 @@ export const REGISTRY=[
   {id:'pku-west-gate',floodlit:.55,view:{azimuth:-62},campus:'pku',replaces:['way/226703926'],load:()=>import('./pku/west-gate.js')},
   {id:'pku-office',view:{azimuth:-90},campus:'pku',replaces:['way/240832216'],load:()=>import('./pku/office.js')},
   {id:'pku-boya',floodlit:1,floodReach:45,view:{azimuth:-45},campus:'pku',replaces:['way/240825562'],load:()=>import('./pku/boya.js')},
+  // 未名湖 opens from its north-west shore (the classic photo), so 博雅塔 stands at the far end
+  // with its reflection in the water below it (the planar mirror runs screen-down from the
+  // tower; from the south it fell on the bank). View-only entry: no model, nothing built.
+  {id:'pku-weiming-lake',view:{azimuth:-135,tilt:28},campus:'pku',replaces:[],place:'relation/21716245'},
   {id:'pku-south-gate',floodlit:.55,view:{azimuth:0},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
-  {id:'pku-haidian-road',campus:'pku',replaces:[],at:[74,762],radius:212,load:()=>import('./pku/haidian-road.js')},
-  // Default view wide enough to take in the Line 4 exits at the street corners (A north, B/C east).
-  {id:'pku-east-gate',floodlit:.55,view:{azimuth:90,extent:150},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  {id:'pku-haidian-road',campus:'pku',replaces:[],at:[110,790],radius:235,load:()=>import('./pku/haidian-road.js')},
+  // Default view wide enough to take in the Line 4 exits at the street corners (A north, B/C east);
+  // from the north-east, so 方正大厦 across the avenue (east-street.js) stays beside the gate, not in front of it.
+  {id:'pku-east-gate',floodlit:.55,view:{azimuth:125,extent:150},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
   {id:'pku-east-forecourt',campus:'pku',replaces:[],at:[438,133],radius:76,load:()=>import('./pku/east-forecourt.js')},
   // 地铁4号线北京大学东门站 exits A–D (OSM subway_entrance nodes) on both sides of 中关村北大街.
   {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
+  // 中关村北大街 outside 东门: median railing, junction signals, lamps, the blocks across the avenue.
+  {id:'pku-east-street',campus:'pku',replaces:[],at:[520,140],radius:190,load:()=>import('./pku/east-street.js')},
   // 校友桥 (1926 three-arch stone bridge) 10 m inside 西门; the voxel model read as a white plank.
   {id:'pku-alumni-bridge',view:{azimuth:-40},campus:'pku',replaces:['heritage/alumni-bridge'],load:()=>import('./pku/alumni-bridge.js')},
   // Front points: the entrance canopy / plaque bay measured from each module's plan.
@@ -122,6 +129,8 @@ export const REGISTRY=[
   {id:'pku-xueyi',view:{azimuth:0},campus:'pku',replaces:['way/372945805'],load:()=>import('./pku/xueyi.js')},
   {id:'pku-yiyuan',view:{azimuth:90},campus:'pku',replaces:['way/188712163'],load:()=>import('./pku/yiyuan.js')},
   {id:'pku-dorms45',view:{azimuth:0},campus:'pku',replaces:['way/272303341','way/272303337','way/272303338'],load:()=>import('./pku/dorms45.js')},
+  // 28/29/30/32楼 south dorm quarter: typed tile facades, doors with canopies and bike rows (one module, four blocks).
+  {id:'pku-dorms28',view:{azimuth:90,extent:120},campus:'pku',replaces:['way/240832247','way/240832245','way/240832246','way/240825546'],load:()=>import('./pku/dorms28.js')},
   // Ground slab of the 花神庙山门 voxel model cut back to the gate (it overhung 未名湖); y from the model base.
   {id:'pku-huashen-shore',campus:'pku',replaces:[],at:[20,-100],radius:26,
     clip:{model:'heritage/temple-gate',boxes:[[-3.5,-.5,-119,45,2.6,-90.2],[-3.5,-.5,-90.2,19.2,2.6,-79],[30.2,-.5,-90.2,45,2.6,-79]]},load:()=>import('./pku/huashen-shore.js')},
@@ -166,6 +175,7 @@ export const REGISTRY=[
   {id:'thu-sundial',view:{azimuth:0},campus:'thu',replaces:[],place:'node/941370303',at:[1231.22,-974.93],radius:3,load:()=>import('./thu/sundial.js')},
   {id:'thu-west-gate',floodlit:.55,view:{azimuth:-90},campus:'thu',replaces:['way/1369111543'],load:()=>import('./thu/west-gate.js')},
   {id:'thu-west-fuel',campus:'thu',replaces:['way/1058893171'],load:()=>import('./thu/west-fuel.js')},
+  {id:'thu-west-street',campus:'thu',replaces:[],at:[400,-745],radius:120,load:()=>import('./thu/west-street.js')},
   {id:'thu-main-building',view:{azimuth:0},campus:'thu',replaces:['way/79699845'],load:()=>import('./thu/main-building.js')},
   // The 1931 entrance stair faces north into a forecourt that opens west (old-library.js plan):
   // seen from the north-west through the opening.
@@ -472,6 +482,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   const frustum=new T.Frustum(),projection=new T.Matrix4();
   const entries=[];
   for(const spec of REGISTRY){
+    if(!spec.load)continue;   // view-only entries (preferred camera for a place, nothing to build)
     const region=regions.find(r=>r.campus===spec.campus);
     if(!region)continue;
     const rows=spec.replaces.map(id=>region.models.find(m=>m.id===id)).filter(Boolean);
@@ -626,7 +637,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     }else{
       if(!fresh(entry,detail,false)){
         const textureSize=qualityFlags().textureSize,object=build(entry,detail);if(!object)return;
-        object.userData.textureSize=textureSize;
+        object.userData.textureSize=textureSize;object.name=entry.spec.id;
         object.traverse(o=>{if(o.isMesh){if(!o.userData.noShadow)o.layers.enable(2);o.userData.landmark=entry;if(!o.material.transparent)o.renderOrder=OCCLUDERS;}});   // noShadow: alpha-cut decals
         // Attached once its shaders are compiled; a build made at another texture size keeps
         // drawing until then.

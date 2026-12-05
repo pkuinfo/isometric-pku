@@ -356,11 +356,17 @@ export async function loadGeography(folder='art/3d/'){
         // usual 34° pitch). Clear skies turn the lake blue, overcast grey-green (#757775).
         // The orthographic view would spread a mirrored sun over the whole lake, so the
         // diffuse call above carries no specular; the wave pass adds the rippled glitter.
+        // Colour (critique 7 #14, refs/pku-boya-lake/秋季的未名湖和博雅塔.jpg, Weiming_Lake_
+        // Panoramic_View.jpg, thu-misc/The_lotus_pond_in_Tsinghua_University.jpg): under a
+        // clear Beijing sky the open lake is a greyed green-blue (#4a6a72–#5d7a7c), the shaded
+        // and weedy parts olive (#4c5e48), never the saturated teal the old mix gave; the
+        // mirrored sky is desaturated by the turbid water (haze and silt), so its blue is
+        // damped and the body tint carries green over blue.
         float facing=clamp(-envEye.y,0.,1.);
-        float reflectance=.30+.62*pow(1.-facing,5.);
-        vec3 dome=envSky*vec3(.86,1.02,1.30);
-        dome=mix(dome,vec3(dot(dome,vec3(.3,.59,.11))),.35*envWeather.x);
-        vec3 body=lit*vec3(.50,.57,.53);
+        float reflectance=.30+.58*pow(1.-facing,5.);
+        vec3 dome=envSky*vec3(.90,.97,1.02);
+        dome=mix(dome,vec3(dot(dome,vec3(.3,.59,.11))),.38+.30*envWeather.x);
+        vec3 body=lit*vec3(.38,.43,.38);
         vec3 lake=mix(body,dome,reflectance);
         lit=mix(lit,lake,1.-envDark);
       }
