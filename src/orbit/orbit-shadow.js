@@ -251,7 +251,7 @@ vec3 roofStains(vec3 c,vec2 q,float px,float salt){
   float stain=softNoise(q*.11+salt)*.65+softNoise(q*.37+salt*1.7)*.35;
   return c*(1.+(stain-.5)*.26*broad);
 }
-vec3 roofDetail(vec3 membrane,vec2 q,float px,float salt){
+vec3 roofDetail(vec3 membrane,vec2 q,float px,float salt,bool plantOn){
   float fine=1.-smoothstep(.04,.16,px),mid=1.-smoothstep(.18,.9,px),broad=1.-smoothstep(.8,3.,px);
   vec3 c=membrane;
   if(fine>0.)c*=1.+(grainNoise(floor(q*14.)+salt)-.5)*.10*fine;
@@ -271,6 +271,7 @@ vec3 roofDetail(vec3 membrane,vec2 q,float px,float salt){
   float h=grainNoise(id+salt*3.1),h2=grainNoise(id+salt*3.1+17.);
   h=zone>.6?h*.5:h*2.6+.2;
   float plant=0.;vec3 tone=c;
+  if(!plantOn)h=1.;
   if(h<.30){
     // Equipment box: 1.2-3.4 × 0.9-2.2 m, 0.8-1.8 m tall, pale condensers or dark AHUs.
     vec2 size=vec2(.6+1.1*h2,.45+.65*grainNoise(id+salt+5.))*(px<.35?1.:1.15);

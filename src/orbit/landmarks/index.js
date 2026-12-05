@@ -249,7 +249,9 @@ export function landmarkMaterial(opts={}){
     // 10:00 otherwise rendered near-black at every tier, critique 6 #7), ~1 for pale stone.
     fillAmount:{value:opts.fill??((opts.vine||opts.lawn)?0:.3)},
     // Base level of the landmark (anchor.ground): plain flat parts above it are roofs, at it plazas.
-    groundLevel:{value:opts.ground??-1e4}};
+    groundLevel:{value:opts.ground??-1e4},
+    // Smaller plan side of the landmark: pavilions and gates (< 16 m) get no painted roof plant.
+    planSide:{value:opts.planSide??0}};
   const defines={};if(opts.flat)defines.FLAT=1;if(opts.batch)defines.BATCH=1;if(opts.vine)defines.VINE=1;if(opts.lawn)defines.LAWN=1;
   return new T.ShaderMaterial({uniforms,vertexColors:true,side:opts.side??T.FrontSide,defines,
     vertexShader:`
@@ -270,7 +272,7 @@ export function landmarkMaterial(opts={}){
       }`,
     fragmentShader:`
       ${shadowGLSL}
-      uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow,fillAmount,groundLevel;uniform vec3 tintColor;uniform vec3 flood;
+      uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow,fillAmount,groundLevel,planSide;uniform vec3 tintColor;uniform vec3 flood;
       varying vec3 world,vNormal,vColor,vLocal;varying vec2 vUv;varying float vGlow;
       void main(){
         vec3 ink=vColor*tintColor;float lit=0.;
@@ -322,7 +324,7 @@ export function landmarkMaterial(opts={}){
         if(hasMap<.5 && glassy<.5 && n.y>.92 && envPhysical>.5 && groundLevel>-1e3){
           float chroma=max(max(ink.r,ink.g),ink.b)-min(min(ink.r,ink.g),ink.b),l=dot(ink,vec3(.3,.59,.11));
           float px=max(length(dFdx(vLocal.xz)),length(dFdy(vLocal.xz))),above=world.y-groundLevel;
-          if(above>2.5 && chroma<.045 && l>.2 && l<.86)ink=roofDetail(ink,vLocal.xz,px,fract(groundLevel*.37)*50.);
+          if(above>2.5 && chroma<.045 && l>.2 && l<.86)ink=roofDetail(ink,vLocal.xz,px,fract(groundLevel*.37)*50.,planSide>=16.);
           else if(above>-1. && above<.9 && chroma<.16 && l>.25 && l<.92)ink=plazaDetail(ink,vLocal.xz,px);
         }
         #endif
@@ -568,7 +570,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     const size=flags.textureSize,paints=[];
     return {THREE:T,detail,budget:BUDGET[detail],anchor:entry.anchor,ground,textureSize:size,paints,
       // Gates lit by ground floodlights at night (registry `floodlit`) get the uplight term.
-      material:opts=>landmarkMaterial({ground:entry.anchor.ground,...(entry.spec.floodlit?{flood:{strength:entry.spec.floodlit,base:entry.anchor.ground,reach:entry.spec.floodReach}}:{}),...opts}),
+      material:opts=>landmarkMaterial({ground:entry.anchor.ground,planSide:Math.min(entry.anchor.size.x,entry.anchor.size.z),...(entry.spec.floodlit?{flood:{strength:entry.spec.floodlit,base:entry.anchor.ground,reach:entry.spec.floodReach}}:{}),...opts}),
       merge:mergeParts,dispose:disposeObject,
       canvas(w,h,draw){
         const scale=Math.min(1,size/Math.max(w,h));
