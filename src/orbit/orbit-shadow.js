@@ -226,7 +226,11 @@ vec3 slabDetail(vec3 base,vec2 p,vec2 size,float joint,float px,float bond){
   float tone=(grainNoise(id)-.5)*.12+(grainNoise(id+31.)-.5)*.05;
   if(fine<=0.)return base*(1.+tone*broad);
   vec2 edge=min(f,1.-f)*size;
-  float seam=1.-smoothstep(joint*.5,joint*1.6,min(edge.x,edge.y));
+  // A 1 cm joint under a 5–12 cm pixel was point-sampled: foreshortened walks aliased into hard
+  // stripes (the "pylons" either side of 清华西门 at 25° pitch). Widen it to the footprint and fade
+  // it by the share of the pixel it really covers.
+  float w=max(joint,px*.8);
+  float seam=(1.-smoothstep(w*.5,w*1.6,min(edge.x,edge.y)))*min(1.,joint*1.6/w);
   float speck=(grainNoise(floor(p*40.))-.5)*.05;
   vec3 colour=base*(1.+tone*broad+speck*fine);
   return colour*(1.-.26*seam*fine);
