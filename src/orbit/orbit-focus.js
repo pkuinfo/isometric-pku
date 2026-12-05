@@ -102,6 +102,8 @@ export function occlusion(field,box,a,t,trees=true,entrance=null){
 
 // Searched places never open steeper than this: at 45–55° a small hall was all roof.
 export const FOCUS_MAX_PITCH=35;
+// The lowest pitch the orbit controls allow (orbit.js maxPolarAngle 70°): wide low halls open here.
+export const FOCUS_MIN_PITCH=20;
 // Default pitch of a searched building: low enough that the front is most of the picture.
 export const FRONT_PITCH=24;
 
