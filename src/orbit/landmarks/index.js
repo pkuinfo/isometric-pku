@@ -131,6 +131,11 @@ export const REGISTRY=[
   {id:'pku-changchunxin-54',view:{azimuth:0},campus:'pku',replaces:['way/849765897'],load:()=>import('./pku/changchunxin.js').then(m=>({default:m.BARS_SPEC[3]}))},
   {id:'pku-changchunxin-55',view:{azimuth:0},campus:'pku',replaces:['way/849765900'],load:()=>import('./pku/changchunxin.js').then(m=>({default:m.BARS_SPEC[4]}))},
   {id:'pku-changchunxin-56',view:{azimuth:0},campus:'pku',replaces:['way/849765901'],load:()=>import('./pku/changchunxin.js').then(m=>({default:m.BARS_SPEC[5]}))},
+  // 理科楼群: one module, one landmark per building (LIKE_SPEC order 一, 二, 三, 五).
+  {id:'pku-like-1',view:{azimuth:-90},campus:'pku',replaces:['relation/13059307'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[0]}))},
+  {id:'pku-like-2',view:{azimuth:90},campus:'pku',replaces:['relation/14962081'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[1]}))},
+  {id:'pku-like-3',view:{azimuth:-90},campus:'pku',replaces:['relation/11975585'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[2]}))},
+  {id:'pku-like-5',view:{azimuth:0},campus:'pku',replaces:['relation/3249764'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[3]}))},
   {id:'pku-shaoyuan-sign',view:{azimuth:90},campus:'pku',replaces:[],place:'way/240832237',at:[-320.6,322.7],radius:5,load:()=>import('./pku/shaoyuan-sign.js')},
   {id:'thu-second-gate',floodlit:.55,view:{azimuth:0},campus:'thu',replaces:['way/993282841'],load:()=>import('./thu/second-gate.js')},
   {id:'thu-auditorium',view:{azimuth:0},campus:'thu',replaces:['way/33457842'],load:()=>import('./thu/auditorium.js')},
