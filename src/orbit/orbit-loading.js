@@ -2,6 +2,7 @@
 // the first frame (terrain + both campus overviews) downloads alone; everything else waits
 // for `critical` (its downloads) or `painted` (its CPU work) instead of slowing the first frame.
 import * as T from 'three';
+import firstFrameFiles from '../../art/first-frame.json';
 
 // index.html starts the first-frame downloads while the bundles load (list in tools/build-ui.mjs).
 // Each early response is handed out once; later requests for the same URL go to the network.
@@ -10,6 +11,18 @@ export function early(url,init){
   const response=started?.get(url);
   if(response){started.delete(url);return response;}
   return fetch(url,init);
+}
+
+// Versioned URL of a first-frame derivative (tools/detail/first_frame.py, listed in art/first-frame.json).
+export function firstFrameURL(path){
+  const revision=firstFrameFiles[path]?.revision;
+  return revision?path+'?v='+revision:path;
+}
+// A wide start view (index.html: no `place` or `at`) draws its first frame from smaller stand-ins and
+// swaps in the full files after the appearance atlases. The stand-in's URL when index.html started it.
+export function standIn(path){
+  const url=firstFrameURL(path);
+  return globalThis.campusEarly?.has(url)?url:null;
 }
 
 function gate(){
@@ -24,6 +37,8 @@ export const critical=criticalGate.promise;
 export const secondary=secondaryGate.promise;
 export const painted=paintedGate.promise;
 export function secondaryLoaded(){secondaryGate.open();}
+// Full files that replace first-frame stand-ins: after the appearance atlases, once the frame is up.
+export const upgrades=secondary.then(()=>afterPaint());
 // Close-range refinements (full-resolution atlases, the 4 m city map) wait until the paving,
 // pavement and tree downloads have settled, then go out at low priority.
 const refinementGate=gate();
