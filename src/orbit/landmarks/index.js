@@ -100,6 +100,8 @@ export const REGISTRY=[
   {id:'pku-qiudeba',view:{azimuth:180},campus:'pku',replaces:[],at:[432.7,515],radius:58,
     clip:{model:'way/33457546',boxes:[[392.5,21.3,458,473,40,572]]},load:()=>import('./pku/qiudeba.js')},
   {id:'pku-sanjiao',view:{azimuth:-55},campus:'pku',replaces:['way/240825556'],load:()=>import('./pku/sanjiao.js')},
+  // 三角地 (OSM garden way/1100981978): kerbed island of pines with its rubble wall; trees in data/photo-trees.json.
+  {id:'pku-sanjiaodi',view:{azimuth:-30,extent:80},campus:'pku',replaces:[],place:'way/1100981978',at:[30.2,444.6],radius:16,load:()=>import('./pku/sanjiaodi.js')},
   {id:'pku-jingyuan',campus:'pku',replaces:[],at:[-163,180],radius:78,load:()=>import('./pku/jingyuan.js')},
   {id:'pku-jingyuan-court-0',view:{azimuth:90},campus:'pku',replaces:['way/272364819'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[0]}))},
   {id:'pku-jingyuan-court-1',view:{azimuth:90},campus:'pku',replaces:['way/272364820'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[1]}))},
