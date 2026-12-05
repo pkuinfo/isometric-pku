@@ -60,6 +60,9 @@ void main(){
   float leaf,spring,autumn,flower,bud;season(species,leaf,spring,autumn,flower,bud);
   // The shadow pass thins cards and twigs to half: the dappled shadow reads the same at a
   // fraction of the alpha-tested fill.
+  // Conifers (油松, 白皮松, 桧柏, 雪松) are dense evergreen masses: thinned to the medium/low share of
+  // cards they turned into a red trunk in a grey-green haze. They keep ≈ 45 % more cards.
+  if(species>4.5&&species<8.5)detail=min(1.,detail*1.45);
   float order=drop/255.,visible=1.;detail*=1.-.5*treeDepth;
   if(kind>.5&&kind<1.5)visible=step(order+.002,detail*leaf);
   else if(kind>1.5&&kind<2.5)visible=step(.3,leaf);
