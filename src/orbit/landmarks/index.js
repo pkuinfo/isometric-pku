@@ -67,16 +67,19 @@ Add `landmarks=0` to the URL hash to compare against the raw voxels.
 */
 
 export const REGISTRY=[
-  {id:'pku-west-gate',floodlit:.55,view:{azimuth:-90},campus:'pku',replaces:['way/226703926'],load:()=>import('./pku/west-gate.js')},
+  // 14° off the axis: 校友桥 behind the gate then shows its vaults and balustrade instead of a plank.
+  {id:'pku-west-gate',floodlit:.55,view:{azimuth:-76},campus:'pku',replaces:['way/226703926'],load:()=>import('./pku/west-gate.js')},
   {id:'pku-office',view:{azimuth:-90},campus:'pku',replaces:['way/240832216'],load:()=>import('./pku/office.js')},
   {id:'pku-boya',view:{azimuth:-45},campus:'pku',replaces:['way/240825562'],load:()=>import('./pku/boya.js')},
   {id:'pku-south-gate',floodlit:.55,view:{azimuth:0},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
   {id:'pku-haidian-road',campus:'pku',replaces:[],at:[74,762],radius:212,load:()=>import('./pku/haidian-road.js')},
-  {id:'pku-east-gate',floodlit:.55,view:{azimuth:90},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  // Default view wide enough to take in the Line 4 exits at the street corners (A north, B/C east).
+  {id:'pku-east-gate',floodlit:.55,view:{azimuth:90,extent:150},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  {id:'pku-east-forecourt',campus:'pku',replaces:[],at:[438,133],radius:76,load:()=>import('./pku/east-forecourt.js')},
   // 地铁4号线北京大学东门站 exits A–D (OSM subway_entrance nodes) on both sides of 中关村北大街.
   {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
   // 校友桥 (1926 three-arch stone bridge) 10 m inside 西门; the voxel model read as a white plank.
-  {id:'pku-alumni-bridge',view:{azimuth:-90},campus:'pku',replaces:['heritage/alumni-bridge'],load:()=>import('./pku/alumni-bridge.js')},
+  {id:'pku-alumni-bridge',view:{azimuth:-40},campus:'pku',replaces:['heritage/alumni-bridge'],load:()=>import('./pku/alumni-bridge.js')},
   {id:'pku-library',view:{azimuth:90},campus:'pku',replaces:[],at:[20,152.5],radius:36,
     clip:{model:'relation/3249649',boxes:[[-5,24.9,119.5,36.3,33.5,185.6],[37.45,4.3,137.8,43.5,8.2,167.2]]},load:()=>import('./pku/library.js')},
   {id:'pku-centennial-hall',view:{azimuth:47},campus:'pku',replaces:['way/188711087'],load:()=>import('./pku/centennial-hall.js')},
