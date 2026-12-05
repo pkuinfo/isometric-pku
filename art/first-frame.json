@@ -1,0 +1,50 @@
+{
+ "art/3d/campus-first.bin.gz": {
+  "revision": "fef7eb6003a85723",
+  "scale": 0.06,
+  "sha": "95240db68e39c2dd",
+  "source": "art/3d/catalog.json",
+  "triangles": 29177
+ },
+ "art/3d/geography-first.webp": {
+  "revision": "196b61d0c6010a53",
+  "sha": "5616a4f74312468a",
+  "source": "art/3d/geography.webp",
+  "stride": 4
+ },
+ "art/3d/sinolc-first.webp": {
+  "revision": "eea088df6dbe413e",
+  "sha": "0cc3fa6020fd0118",
+  "source": "art/3d/sinolc.webp",
+  "stride": 4
+ },
+ "art/3d/terrain-delta.dat": {
+  "revision": "728b6ab0cd5db4f4",
+  "sha": "aa4312e76a170ebc",
+  "source": "art/3d/terrain.dat"
+ },
+ "art/environment/city-first.webp": {
+  "quality": 80,
+  "revision": "310bc7d392904d13",
+  "scale": 0.5,
+  "sha": "0e58471ea849cd57",
+  "source": "art/environment/city-preview.webp"
+ },
+ "art/tsinghua/geography-first.webp": {
+  "revision": "333e2278e7405dc2",
+  "sha": "0cb1b29662bbbfe5",
+  "source": "art/tsinghua/geography.webp",
+  "stride": 4
+ },
+ "art/tsinghua/sinolc-first.webp": {
+  "revision": "583a8f3609a0c6dd",
+  "sha": "657f6b511a7fb25b",
+  "source": "art/tsinghua/sinolc.webp",
+  "stride": 4
+ },
+ "art/tsinghua/terrain-delta.dat": {
+  "revision": "efbaf5ba8fd248d2",
+  "sha": "f39c41cf124ed50b",
+  "source": "art/tsinghua/terrain.dat"
+ }
+}

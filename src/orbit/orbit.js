@@ -16,7 +16,7 @@ import {makeLabels} from './orbit-labels.js';
 import {OrbitControls} from '../../vendor/OrbitControls.js';
 import {createArchitecture,addTrees,loadOverview} from './orbit-scene.js';
 import {createLandmarks,landmarkView,REGISTRY} from './landmarks/index.js';
-import {heightField,clearView,occlusion,FOCUS_MAX_PITCH} from './orbit-focus.js';
+import {heightField,clearView,occlusion,frontFrame,FOCUS_MAX_PITCH,FRONT_PITCH} from './orbit-focus.js';
 import {createStreetLife} from './orbit-street-life.js';
 import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange,initQuality,qualityOverride,createGovernor} from './orbit-quality.js';
 import {retry,fetchRetry,contextGuard} from './orbit-retry.js';
@@ -47,9 +47,9 @@ function unavailable(reason){
   const again=load=>retry(load,{tries:2,onRetry:(error,n)=>console.warn('Retrying map data',n,error?.message||error)});
   const catalogRequest=fetchRetry('art/3d/catalog.json',{options:{cache:'no-cache'},fetcher:early});
   const resources=[loadOverview('art/3d/',catalogRequest),again(()=>loadGeography()),
-    fetchRetry('data/heritage-trees.json'),fetchRetry('data/map-names.json'),
+    fetchRetry('data/heritage-trees.json',{fetcher:early}),fetchRetry('data/map-names.json',{fetcher:early}),
     again(()=>loadGeography('art/tsinghua/')),loadOverview('art/tsinghua/',regionJSON('catalog')),regionJSON('places'),
-    fetchRetry('art/environment/scene.json?v=20261203s'),fetchRetry('art/environment/water-tiles.json'),
+    fetchRetry('art/environment/scene.json?v=20261203s',{fetcher:early}),fetchRetry('art/environment/water-tiles.json',{fetcher:early}),
     again(()=>loadSurfaceData())];
   let completed=0;
   const [pkuOverview,pku,historic,names,thu,thuOverview,thuPlaces,environmentData,waterTiles,surfaceData]=await Promise.all(
@@ -230,7 +230,7 @@ function unavailable(reason){
     const waveStrength=ready && !baking && quality.tier!=='low' && layers.envPhysical.value && layers.water.value && layers.envIce.value<.5 &&
       span()<850 && waterPass.eligible(camera)?1-T.MathUtils.smoothstep(span(),600,850):0;
     waterPass.present(camera,frame,waveStrength);
-    pins.render(camera,view,span(),selected,layerState);
+    layerState.center=controls.target;pins.render(camera,view,span(),selected,layerState);
     if(!canvas.dataset.ready){
       canvas.dataset.ready='true';status.textContent='';
       onFirstFrame?.(true);firstFramePainted();
@@ -244,7 +244,7 @@ function unavailable(reason){
     const heading=deg(controls.getAzimuthalAngle()),pitch=90-deg(controls.getPolarAngle());
     const northAngle=deg(Math.atan2(Math.sin(rad(heading)),Math.sin(rad(pitch))*Math.cos(rad(heading))));
     el('north').style.transform='rotate('+northAngle+'deg)';
-    el('angle').value=Math.round(pitch)+'°';
+    {const a=el('angle'),tilt=Math.round(pitch)+'°';if(a.value!==tilt){a.value=tilt;a.setAttribute('aria-label','俯角 '+tilt);a.title='俯角 '+tilt+'（视线与地面的夹角）';}}
     // The sky wash stands for distant air over the city: at close range the top of the
     // frame is the next street, not the horizon, so the wash thins out (and hides nothing).
     const wash=pixelStyle?'':(.12+.88*T.MathUtils.smoothstep(span(),220,1500)).toFixed(2);
@@ -340,6 +340,17 @@ function unavailable(reason){
     landmarkBoxes??=REGISTRY.flatMap(spec=>spec.replaces.map(id=>byId.get(id)).filter(Boolean).map(m=>({id:m.id,bounds:m.bounds})));
     return {boxes:landmarkBoxes,trees:treeCrowns};
   };
+  // Path-facing front doors of ordinary buildings (tools/detail/fronts.mjs), fetched on the first search.
+  let fronts=null,frontsRequest=null;
+  function buildingFront(id){
+    if(fronts)return fronts[id]||null;
+    frontsRequest??=fetchRetry('data/building-fronts.json').then(data=>{
+      fronts=data;
+      // A place opened before the doors arrived is framed again, unless the camera moved since.
+      if(refocus && selected===refocus.id && refocus.view?.equals(camera.position) && camera.zoom===refocus.zoom)focus(refocus.id);
+    },()=>{fronts={};});
+    return undefined;
+  }
   function focus(id){
     if(id==='thu/avenue'){campusView('avenue');return;}
     const p=places.get(id),members=p?.bounds?p.members.map(i=>byId.get(i)).filter(Boolean):null;
@@ -362,31 +373,51 @@ function unavailable(reason){
     // part of the screen, with a little of their surroundings.
     let extent=Math.max(22,1.24*w/aspect,1.2*(w*.48+h*.85));
     if(!m && !spec)extent=id==='relation/21716245'?320:135;
-    // Landmarks open on their front (gates from the street side), see landmarks/index.js `view`.
+    // Landmarks open on their front (gates from the street side), see landmarks/index.js `view`;
+    // other buildings on their path-facing door (data/building-fronts.json).
     const preferred=landmarkView(id) || (members?.length?landmarkView(members[0].id):null);
-    // Without a registry view, buildings open from the south: most campus buildings face south.
-    let azimuth=preferred?preferred.azimuth:m || spec?0:deg(controls.getAzimuthalAngle()),pitch=preferred?preferred.tilt:m || spec?30:Math.min(45,90-deg(controls.getPolarAngle()));
+    const door=!preferred && m && !members?buildingFront(id):null;
+    // Without either, buildings open from the south: most campus buildings face south.
+    let azimuth=preferred?preferred.azimuth:door?door[2]:m || spec?0:deg(controls.getAzimuthalAngle()),pitch=preferred?preferred.tilt:m || spec?FRONT_PITCH:Math.min(45,90-deg(controls.getPolarAngle()));
+    let entrance=preferred?.front || (door?door.slice(0,2):null);
     // Rebuilt landmarks are often taller than the voxel box they replace (gates with roofs).
     if(preferred)extent=Math.max(extent,30);
     if(preferred?.extent)extent=preferred.extent;
+    let target=center;
     if((m || spec) && !pixelStyle){
       const meshes=[architecture?.surfaces(),thuArchitecture?.surfaces()].filter(Boolean);
-      // A deep link focuses before the overview meshes have decoded: choose again (before the
-      // first frame is drawn) once they have, unless the camera was moved in between.
-      refocus=meshes.length<2?{id}:null;
+      // A deep link focuses before the overview meshes (or the doors) have arrived: choose again
+      // (before the first frame is drawn) once they have, unless the camera was moved in between.
+      refocus=meshes.length<2 || door===undefined?{id}:null;
       const field=heightField({meshes,...occluders()},(box[0]+box[3])/2,(box[2]+box[5])/2,Math.min(260,Math.max(90,extent*1.6)),new Set([id,...(members||[]).map(r=>r.id)]));
-      // A landmark's front is known: turn only a little. Other buildings may turn all the way round.
-      // Pitch stays at most 35° so facades read; steeper views only showed the roof.
-      const best=clearView(field,box,azimuth,clamp(pitch,25,FOCUS_MAX_PITCH),{turn:true,maxPitch:FOCUS_MAX_PITCH,turnLimit:preferred?45:180});
+      const known=!!(preferred || door);
+      if(!known && m){
+        // No known front: the longer side that faces the most open ground (a street, a lawn), south first.
+        const long=box[3]-box[0]>=box[5]-box[2]?[0,180]:[-90,90];
+        azimuth=long.map(a=>[a,occlusion(field,box,a,pitch,false)+(a===0 || a===-90?0:.04)]).sort((x,y)=>x[1]-y[1])[0][0];
+      }
+      // A known front turns only a little and is never given up for a tree (crowns in the way are
+      // cut below); other buildings may turn all the way round. Pitch stays at most 35° so facades read.
+      const best=clearView(field,box,azimuth,clamp(pitch,FRONT_PITCH-2,FOCUS_MAX_PITCH),
+        {turn:true,maxPitch:FOCUS_MAX_PITCH,turnLimit:preferred?30:known?45:90,trees:!known,entrance});
+      // Turned away from a known door: frame the side now facing the camera instead.
+      if(Math.abs(best.azimuth-azimuth)>20)entrance=null;
       azimuth=best.azimuth;pitch=best.pitch;
-      // Crowns that still hide it are left out while the view stays on it.
-      if(best.hidden-occlusion(field,box,azimuth,pitch,false)>.08){
+      const band=freeBand(),frame=frontFrame(box,azimuth,pitch,{entrance,aspect:view.clientWidth/view.clientHeight,
+        free:band.free,shift:(band.bottom-band.top)/2/band.height,extent:preferred?.extent||0,least:preferred?30:22});
+      extent=frame.extent;target=new T.Vector3(...frame.target);
+      layerState.focusPin=preferred?.front?{id,pt:new T.Vector3(frame.entrance[0],box[4]+1.3,frame.entrance[1])}:null;
+      // Crowns between the entrance and the camera are left out while the view stays on it; trees
+      // beside the door (they frame every photo) stay.
+      const withTrees=occlusion(field,box,azimuth,pitch,true,frame.entrance);
+      if(withTrees-occlusion(field,box,azimuth,pitch,false,frame.entrance)>.05){
         const a=rad(azimuth);
-        treeCut={id,x:(box[0]+box[3])/2,z:(box[2]+box[5])/2,dx:Math.sin(a),dz:Math.cos(a),r:Math.max(4,.35*w),length:45};
+        treeCut={id,x:frame.entrance[0],z:frame.entrance[1],dx:Math.sin(a),dz:Math.cos(a),r:clamp(.3*frame.width,4,14),
+          length:clamp(16/Math.tan(rad(pitch)),25,60)};
         trees.cut(treeCut);
       }
     }
-    setView(center,azimuth,pitch,extent);
+    setView(target,azimuth,pitch,extent);
     if(refocus){refocus.view=camera.position.clone();refocus.zoom=camera.zoom;}
   }
   // Both campuses' built-up cores (world m, +x east, +z south): 燕园 and the Tsinghua campus,
@@ -493,8 +524,8 @@ function unavailable(reason){
     }
     scheduleDetails();refresh();
   }
-  architecture=createArchitecture(architectureGroup,pkuOverview,refresh,overviewReady,unavailable,pku.thematic,'art/3d/',active);
-  thuArchitecture=createArchitecture(architectureGroup,thuOverview,refresh,overviewReady,unavailable,thu.thematic,'art/tsinghua/',active);
+  architecture=createArchitecture(architectureGroup,pkuOverview,refresh,overviewReady,unavailable,pku.thematic,'art/3d/',active,id=>places.get(id)?.name);
+  thuArchitecture=createArchitecture(architectureGroup,thuOverview,refresh,overviewReady,unavailable,thu.thematic,'art/tsinghua/',active,id=>places.get(id)?.name);
   landmarks=createLandmarks(architectureGroup,[{campus:'pku',models:catalog.models,architecture},{campus:'thu',models:thuCatalog.models,architecture:thuArchitecture}],terrain.height,refresh,()=>env.invalidate());
   streetLife=createStreetLife(scene,[{campus:'pku',architecture},{campus:'thu',architecture:thuArchitecture}],terrain.height,refresh);
   if(new URLSearchParams(location.hash.slice(1)).get('debug')==='1')window.__iso={architecture,thuArchitecture,landmarks,streetLife,scene,camera};
@@ -645,7 +676,11 @@ function unavailable(reason){
   const isLandmark=id=>!!REGISTRY.find(r=>r.place===id || r.replaces.includes(id) || r.clip?.model===id) ||
     !!places.get(id)?.members?.some(m=>REGISTRY.some(r=>r.replaces.includes(m)));
   const searchPlaces=createPlaceSearch(allOptions.map(o=>places.get(o.value)||{id:o.value,name:o.textContent}),
-    {landmark:isLandmark,featured:p=>featured.has(p.id) || !!p.major});
+    {landmark:isLandmark,featured:p=>featured.has(p.id) || !!p.major,locate:p=>{const m=byId.get(p.id),a=m?m.origin:pins.anchor(p);return m?[a[0],a[2]]:[a.x,a.z];}});
+  // The campus in view: inside the Tsinghua hull, else 燕园 (critique 7 #8: 图书馆 typed over PKU listed six Tsinghua libraries).
+  const inHull=(hull,x,z)=>{let inside=false;for(let i=0,j=hull.length-1;i<hull.length;j=i++){const [xi,zi]=hull[i],[xj,zj]=hull[j];if((zi>z)!==(zj>z) && x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside;}return inside;};
+  const searchContext=()=>{const {x,z}=controls.target;return {campus:inHull(THU_HULL,x,z)?'thu':'pku',at:[x,z]};};
+  const CAMPUS_TAG={thu:'清华',pku:'北大'};
   const compactSearch=matchMedia('(max-width:730px) and ((min-height:501px) or (orientation:portrait))');
   const matches=el('place-matches');
   const groupFor=new Map(allOptions.map(o=>[o,o.parentElement]));
@@ -658,18 +693,28 @@ function unavailable(reason){
   }
   function filter(){
     const term=search.value.trim().toLowerCase();
-    const hits=term?searchPlaces(term).map(p=>optionFor.get(p.id)):allOptions;
-    if(compactSearch.matches && !matches.hidden)matches.hidden=!term;
-    if(compactSearch.matches && term && document.activeElement===search){
+    const context=searchContext();
+    const hits=term?searchPlaces(term,context).map(p=>optionFor.get(p.id)):allOptions;
+    if(!matches.hidden)matches.hidden=!term;
+    // The result list shows on every width (desktop showed none, only the reordered select).
+    if(term && document.activeElement===search){
       matches.replaceChildren();
       for(const option of hits.slice(0,8)){
         const result=document.createElement('button'),district=document.createElement('small');
         result.type='button';result.append(option.textContent);
-        district.textContent=groupFor.get(option).label;result.append(district);
+        // The other campus says so: 图书馆 · 清华.
+        const campus=places.get(option.value)?.campus==='thu'?'thu':'pku',group=groupFor.get(option).label;
+        district.textContent=campus===context.campus || group.includes(CAMPUS_TAG[campus])?group:group+' · '+CAMPUS_TAG[campus];
+        result.append(district);
         result.onclick=()=>selectMatch(option);matches.append(result);
       }
       if(!hits.length){
         const empty=document.createElement('p');empty.textContent='没有匹配的地点';matches.append(empty);
+      }
+      if(!compactSearch.matches){
+        const pill=search.closest('.location');
+        matches.style.top=pill.offsetTop+pill.offsetHeight+8+'px';matches.style.left=pill.offsetLeft+'px';
+        matches.style.width=Math.max(pill.offsetWidth,300)+'px';
       }
       matches.hidden=false;
     }

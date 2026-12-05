@@ -16,10 +16,14 @@ A landmark module lives in src/orbit/landmarks/<campus>/<name>.js and exports de
                                    // once the landmark is built (anchor = first id)
     // Registry-only fields for landmarks without a voxel model: at:[x,z], radius, place:'node/…'
     // floodlit: 0-1 strength of warm ground floodlights washing up the walls at night (gates that
-    //   are lit in night photos; strength is an estimate). Registry-only.
-    // view:{azimuth, tilt?, extent?}: camera used when the place is opened from search, the place
-    //   list or a #place= hash (azimuth 0 = camera south looking north, -90 = camera west), so
-    //   gates and halls open on their street / front side. Registry-only.
+    //   are lit in night photos; strength is an estimate). Registry-only. floodReach: metres over
+    //   which the wash fades up the walls (default 5.5; tall floodlit towers and halls more).
+    // view:{azimuth, tilt?, extent?, front?}: camera used when the place is opened from search, the
+    //   place list or a #place= hash (azimuth 0 = camera south looking north, -90 = camera west), so
+    //   gates and halls open on their street / front side. front:[x,z] = the main entrance (world m,
+    //   from photos), framed in the lower middle of the screen; without it the view ray from the
+    //   box centre meets the box edge, which is right for plain blocks but not rotated or L-shaped
+    //   plans. Registry-only.
     // Partial rebuilds keep the voxel model and cut boxes out of it instead:
     //   clip:{model:'relation/…', boxes:[[x0,y0,z0,x1,y1,z1],…]}  (world x/z, y above the model's
     //   base = anchor.ground; ≤ 8 boxes in all
@@ -71,7 +75,7 @@ export const REGISTRY=[
   // 28° off the bridge axis: 校友桥 behind the gate then shows its vaults and balustrade, not a plank.
   {id:'pku-west-gate',floodlit:.55,view:{azimuth:-62},campus:'pku',replaces:['way/226703926'],load:()=>import('./pku/west-gate.js')},
   {id:'pku-office',view:{azimuth:-90},campus:'pku',replaces:['way/240832216'],load:()=>import('./pku/office.js')},
-  {id:'pku-boya',view:{azimuth:-45},campus:'pku',replaces:['way/240825562'],load:()=>import('./pku/boya.js')},
+  {id:'pku-boya',floodlit:1,floodReach:45,view:{azimuth:-45},campus:'pku',replaces:['way/240825562'],load:()=>import('./pku/boya.js')},
   // 未名湖 opens from its north-west shore (the classic photo), so 博雅塔 stands at the far end
   // with its reflection in the water below it (the planar mirror runs screen-down from the
   // tower; from the south it fell on the bank). View-only entry: no model, nothing built.
@@ -88,9 +92,10 @@ export const REGISTRY=[
   {id:'pku-east-street',campus:'pku',replaces:[],at:[520,140],radius:190,load:()=>import('./pku/east-street.js')},
   // 校友桥 (1926 three-arch stone bridge) 10 m inside 西门; the voxel model read as a white plank.
   {id:'pku-alumni-bridge',view:{azimuth:-40},campus:'pku',replaces:['heritage/alumni-bridge'],load:()=>import('./pku/alumni-bridge.js')},
-  {id:'pku-library',view:{azimuth:90},campus:'pku',replaces:[],at:[20,152.5],radius:36,
+  // Front points: the entrance canopy / plaque bay measured from each module's plan.
+  {id:'pku-library',view:{azimuth:90,tilt:22,front:[43.5,152.5]},campus:'pku',replaces:[],at:[20,152.5],radius:36,
     clip:{model:'relation/3249649',boxes:[[-5,24.9,119.5,36.3,33.5,185.6],[37.45,4.3,137.8,43.5,8.2,167.2]]},load:()=>import('./pku/library.js')},
-  {id:'pku-centennial-hall',view:{azimuth:47},campus:'pku',replaces:['way/188711087'],load:()=>import('./pku/centennial-hall.js')},
+  {id:'pku-centennial-hall',view:{azimuth:47,front:[51.7,390]},campus:'pku',replaces:['way/188711087'],load:()=>import('./pku/centennial-hall.js')},
   {id:'pku-huabiao',view:{azimuth:-90},campus:'pku',replaces:['node/4754165059','node/8074560691'],load:()=>import('./pku/huabiao.js')},
   {id:'pku-qiudeba',view:{azimuth:180},campus:'pku',replaces:[],at:[432.7,515],radius:58,
     clip:{model:'way/33457546',boxes:[[392.5,21.3,458,473,40,572]]},load:()=>import('./pku/qiudeba.js')},
@@ -102,7 +107,7 @@ export const REGISTRY=[
   {id:'pku-jingyuan-court-3',view:{azimuth:-90},campus:'pku',replaces:['way/272364822'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[3]}))},
   {id:'pku-jingyuan-court-4',view:{azimuth:-90},campus:'pku',replaces:['way/272364823'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[4]}))},
   {id:'pku-jingyuan-court-5',view:{azimuth:-90},campus:'pku',replaces:['way/272364824'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[5]}))},
-  {id:'pku-lijiao',view:{azimuth:-90},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
+  {id:'pku-lijiao',view:{azimuth:-90,tilt:21,front:[228,193]},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
   {id:'pku-waiwen',view:{azimuth:0},campus:'pku',replaces:['way/240832215'],load:()=>import('./pku/waiwen.js')},
   {id:'pku-huaxue-north',view:{azimuth:180},campus:'pku',replaces:['way/226704221'],load:()=>import('./pku/huaxue-north.js')},
   {id:'pku-minzhu',view:{azimuth:-90},campus:'pku',replaces:['way/240832218'],load:()=>import('./pku/minzhu.js')},
@@ -162,8 +167,9 @@ export const REGISTRY=[
   {id:'pku-shaoyuan-sign',view:{azimuth:90},campus:'pku',replaces:[],place:'way/240832237',at:[-320.6,322.7],radius:5,load:()=>import('./pku/shaoyuan-sign.js')},
   // The two 招生办公室 (way/937833951/52, low grey houses under cedars) are rebuilt with the gate.
   {id:'thu-second-gate',floodlit:.55,view:{azimuth:0},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
-  {id:'thu-auditorium',view:{azimuth:0},campus:'thu',replaces:['way/33457842'],load:()=>import('./thu/auditorium.js')},
-  {id:'thu-xuetang',view:{azimuth:-60},campus:'thu',replaces:['way/83805067'],load:()=>import('./thu/xuetang.js')},
+  {id:'thu-auditorium',floodlit:.75,floodReach:14,view:{azimuth:0},campus:'thu',replaces:['way/33457842'],load:()=>import('./thu/auditorium.js')},
+  // Front = the south-west corner pavilion with the 清華學堂 plaque, the view of every photo.
+  {id:'thu-xuetang',view:{azimuth:-35,front:[1273.2,-997]},campus:'thu',replaces:['way/83805067'],load:()=>import('./thu/xuetang.js')},
   {id:'thu-gongzi-hall',view:{azimuth:0},campus:'thu',replaces:['way/659826161'],load:()=>import('./thu/gongzi-hall.js')},
   {id:'thu-gongzi-gate',view:{azimuth:0},campus:'thu',replaces:[],place:'node/9731738269',at:[1104.8,-1002.4],radius:16,load:()=>import('./thu/gongzi-gate.js')},
   {id:'thu-sundial',view:{azimuth:0},campus:'thu',replaces:[],place:'node/941370303',at:[1231.22,-974.93],radius:3,load:()=>import('./thu/sundial.js')},
@@ -171,7 +177,9 @@ export const REGISTRY=[
   {id:'thu-west-fuel',campus:'thu',replaces:['way/1058893171'],load:()=>import('./thu/west-fuel.js')},
   {id:'thu-west-street',campus:'thu',replaces:[],at:[400,-745],radius:120,load:()=>import('./thu/west-street.js')},
   {id:'thu-main-building',view:{azimuth:0},campus:'thu',replaces:['way/79699845'],load:()=>import('./thu/main-building.js')},
-  {id:'thu-old-library',campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
+  // The 1931 entrance stair faces north into a forecourt that opens west (old-library.js plan):
+  // seen from the north-west through the opening.
+  {id:'thu-old-library',view:{azimuth:-125,front:[1223,-1297]},campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
   {id:'thu-new-xuetang',view:{azimuth:-90},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
   {id:'thu-gongzi-precinct',view:{azimuth:0},campus:'thu',replaces:['way/856849934','way/1059165152','way/1059165153','way/1059165154','way/1059165155','way/1059165156','way/1059165157','way/1059165158','way/1059165159','way/1059165160','way/1059165161','way/1059165162','way/1059165163','way/1059165164','way/1059165165','way/1059165166','way/1059165167'],load:()=>import('./thu/gongzi-precinct.js')},
   {id:'thu-main-wings',view:{azimuth:0},campus:'thu',replaces:['way/79699846','way/84653294','way/79699857','way/79699868','way/743595593','way/84653292','way/743595592','way/79699858'],load:()=>import('./thu/main-wings.js')},
@@ -235,7 +243,7 @@ export function landmarkMaterial(opts={}){
     // Map alpha < 1 is painted glass by convention (lib/facade.js glass()); it glows unless the map is a cut-out.
     glow:{value:opts.glow??(opts.alphaTest?0:1)},
     hiddenTex:{value:opts.hidden||null},hiddenCount:{value:opts.hiddenCount||1},
-    flood:{value:new T.Vector2(opts.flood?.strength??0,opts.flood?.base??0)},
+    flood:{value:new T.Vector3(opts.flood?.strength??0,opts.flood?.base??0,opts.flood?.reach??5.5)},
     // Ground/facade bounce on vertical faces (surfaceLightFill `fill`): 0 = the matte foliage/sign
     // response, .3 = what the voxel buildings get (the default for masonry: a shaded brick front at
     // 10:00 otherwise rendered near-black at every tier, critique 6 #7), ~1 for pale stone.
@@ -260,7 +268,7 @@ export function landmarkMaterial(opts={}){
       }`,
     fragmentShader:`
       ${shadowGLSL}
-      uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow,fillAmount;uniform vec3 tintColor;uniform vec2 flood;
+      uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow,fillAmount;uniform vec3 tintColor;uniform vec3 flood;
       varying vec3 world,vNormal,vColor;varying vec2 vUv;varying float vGlow;
       void main(){
         vec3 ink=vColor*tintColor;float lit=0.;
@@ -318,7 +326,7 @@ export function landmarkMaterial(opts={}){
         // Floodlit gates: warm light from ground lamps washes up the walls and columns.
         if(flood.x>0. && envDark>0.){
           float rise=max(0.,world.y-flood.y);
-          c+=flood.x*envDark*ink*vec3(1.,.70,.40)*exp(-rise/5.5)*(abs(n.y)<.5?1.:.35);
+          c+=flood.x*envDark*ink*vec3(1.,.70,.40)*exp(-rise/flood.z)*(abs(n.y)<.5?1.:.35);
         }
         #endif
         c+=vGlow*envDark*vec3(.80,.56,.28);
@@ -373,7 +381,7 @@ function bake(object,slot){
     const g=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry,u=mesh.material.uniforms||{};
     const P=g.attributes.position,C=g.attributes.color,UV=g.attributes.uv;
     const map=u.hasMap?.value>.5?u.map.value:null,avg=map?textureAverager(map):null;
-    const tint=u.tintColor?.value||{x:1,y:1,z:1},gl=u.glow?.value||0;
+    const tint=u.tintColor?.value||{x:1,y:1,z:1},gl=u.glow?.value||0,flood=u.flood?.value;
     for(let i=0;i+2<P.count;i+=3){
       let t=[1,1,1,1];
       if(avg&&UV){
@@ -383,7 +391,10 @@ function bake(object,slot){
       for(let k=i;k<i+3;k++){
         p.fromBufferAttribute(P,k).applyMatrix4(mesh.matrixWorld);pos.push(p.x,p.y,p.z);
         const r=C?C.getX(k):1,gg=C?C.getY(k):1,b=C?C.getZ(k):1;
-        col.push(r*tint.x*t[0],gg*tint.y*t[1],b*tint.z*t[2]);glow.push(gl*(1-t[3]));slots.push(slot);
+        col.push(r*tint.x*t[0],gg*tint.y*t[1],b*tint.z*t[2]);
+        // Floodlit landmarks keep their uplight in the overview batch, as glow (warm, additive).
+        const wash=flood?.x>0?flood.x*Math.exp(-Math.max(0,p.y-flood.y)/flood.z)*(.3*r*tint.x*t[0]+.59*gg*tint.y*t[1]+.11*b*tint.z*t[2])*1.1:0;
+        glow.push(gl*(1-t[3])+wash);slots.push(slot);
       }
     }
   });
@@ -541,7 +552,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     const size=flags.textureSize,paints=[];
     return {THREE:T,detail,budget:BUDGET[detail],anchor:entry.anchor,ground,textureSize:size,paints,
       // Gates lit by ground floodlights at night (registry `floodlit`) get the uplight term.
-      material:entry.spec.floodlit?opts=>landmarkMaterial({flood:{strength:entry.spec.floodlit,base:entry.anchor.ground},...opts}):landmarkMaterial,
+      material:entry.spec.floodlit?opts=>landmarkMaterial({flood:{strength:entry.spec.floodlit,base:entry.anchor.ground,reach:entry.spec.floodReach},...opts}):landmarkMaterial,
       merge:mergeParts,dispose:disposeObject,
       canvas(w,h,draw){
         const scale=Math.min(1,size/Math.max(w,h));

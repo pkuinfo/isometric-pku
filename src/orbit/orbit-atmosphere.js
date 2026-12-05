@@ -19,12 +19,13 @@ function particleTile(size, near, kind, density, dark) {
     ctx.globalAlpha = strength;
     ctx.beginPath();
     if (kind === 'rain' || (rain && i % 3 !== 0)) {
-      // Seen from above, rain is a faint veil of short streaks, not white scratches: the
-      // wet, sky-mirroring ground (orbit-shadow.js) carries the weather, the drops only hint.
-      const length = (near ? 8 : 4) * strength;
+      // Seen from above, rain is a veil of short streaks, not white scratches: the wet,
+      // darkened ground (orbit-shadow.js) carries the weather. The streaks must still read on a
+      // desktop screen in light rain (critique 7 #10), so they are a little longer and firmer.
+      const length = (near ? 10 : 6) * strength;
       ctx.moveTo(x, y); ctx.lineTo(x + length * .16, y + length);
-      ctx.lineWidth = near ? 1 : .75;
-      ctx.strokeStyle = near ? '#e4eff870' : dark ? '#b7d2e748' : '#c2d6e05a';
+      ctx.lineWidth = near ? 1.1 : .9;
+      ctx.strokeStyle = near ? '#eaf3f986' : dark ? '#bdd6e85c' : '#cbdce672';
       ctx.stroke();
     } else {
       ctx.arc(x, y, (kind === 'grains' || kind === 'hail' ? 1.1 : near ? 1.9 : 1.25) * strength, 0, 2 * Math.PI);
@@ -49,7 +50,7 @@ export function createAtmosphere(view, precipitation) {
       const key = weather + (dark ? '-night' : '');
       if (precipitation.dataset.tile !== key) {
         if (!tiles.has(key)) tiles.set(key, [331, 463].map((size, i) =>
-          particleTile(size, i === 1, particles, .45 + 3.6*Math.max(rain*rain,snow*snow), dark)));
+          particleTile(size, i === 1, particles, (particles === 'rain' ? .75 : .45) + 3.6*Math.max(rain*rain,snow*snow), dark)));
         const [far, near] = tiles.get(key);
         precipitation.style.setProperty('--far-particles', far);
         precipitation.style.setProperty('--near-particles', near);
