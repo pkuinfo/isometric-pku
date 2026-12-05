@@ -59,7 +59,8 @@ export function heightField(sources,cx,cz,radius,exclude){
 
 // Fraction (0-1) of the target hidden from a camera at azimuth a / pitch t (degrees; azimuth 0 =
 // camera south of the target looking north). box = [x0,y0,z0,x1,y1,z1] of the target.
-export function occlusion(field,box,a,t,trees=true){
+// entrance [x,z]: the door the frame is built around; rays from it weigh most.
+export function occlusion(field,box,a,t,trees=true,entrance=null){
   const r=Math.PI/180,ca=Math.cos(t*r);
   const v=[Math.sin(a*r)*ca,Math.sin(t*r),Math.cos(a*r)*ca];
   const [bx0,by0,bz0,bx1,by1,bz1]=box,h=Math.max(1,by1-by0);
@@ -75,6 +76,10 @@ export function occlusion(field,box,a,t,trees=true){
   };
   wall(0,1,bx0,bz1,bx1,bz1);wall(0,-1,bx0,bz0,bx1,bz0);wall(1,0,bx1,bz0,bx1,bz1);wall(-1,0,bx0,bz0,bx0,bz1);
   for(let i=0;i<3;i++)for(let j=0;j<3;j++)samples.push([bx0+(bx1-bx0)*(i+.5)/3,by1+.3,bz0+(bz1-bz0)*(j+.5)/3,.35]);
+  if(entrance)for(const s of [-3,0,3])for(const y of [1.2,3.5,Math.min(h,8)]){
+    const x=entrance[0]+v[2]*s+v[0]*.8,z=entrance[1]-v[0]*s+v[2]*.8;
+    samples.push([x,by0+y,z,3]);
+  }
   const {n,x0,z0,solid,crown,crownLow}=field;
   let peak=-1e4;for(let k=0;k<solid.length;k++){if(solid[k]>peak)peak=solid[k];if(crown[k]>peak)peak=crown[k];}
   const step=CELL*.7/Math.max(.2,Math.hypot(v[0],v[2]));
@@ -97,20 +102,60 @@ export function occlusion(field,box,a,t,trees=true){
 
 // Searched places never open steeper than this: at 45–55° a small hall was all roof.
 export const FOCUS_MAX_PITCH=35;
+// Default pitch of a searched building: low enough that the front is most of the picture.
+export const FRONT_PITCH=24;
 
 // Best (azimuth, pitch) near the preferred one. Occluders are avoided by turning first (pitch is
 // capped low so facades stay readable), up to turnLimit degrees either way.
-export function clearView(field,box,azimuth,pitch,{turn=true,maxPitch=FOCUS_MAX_PITCH,turnLimit=45}={}){
+// trees:false when crowns in the way are cut anyway (a known front is not given up for a tree).
+export function clearView(field,box,azimuth,pitch,{turn=true,maxPitch=FOCUS_MAX_PITCH,turnLimit=45,trees=true,entrance=null}={}){
   const turns=turn?[0,-15,15,-30,30,-45,45,-60,60,-75,75,-90,90,-120,120,-150,150,180].filter(d=>Math.abs(d)<=turnLimit):[0];
   const pitches=[pitch];for(let t=Math.ceil((pitch+1)/5)*5;t<=maxPitch;t+=5)pitches.push(t);
-  let best={azimuth,pitch,hidden:occlusion(field,box,azimuth,pitch),cost:0};
+  let best={azimuth,pitch,hidden:occlusion(field,box,azimuth,pitch,trees,entrance),cost:0};
   best.cost=best.hidden;
   if(best.hidden<.08)return best;
   for(const da of turns)for(const t of pitches){
     if(!da && t===pitch)continue;
-    const hidden=occlusion(field,box,azimuth+da,t);
+    const hidden=occlusion(field,box,azimuth+da,t,trees,entrance);
     const cost=hidden+.0045*Math.abs(da)+.006*(t-pitch);
     if(cost<best.cost)best={azimuth:azimuth+da,pitch:t,hidden,cost};
   }
   return best;
+}
+
+// Searched places open the way students photograph them: from the forecourt, the entrance in the
+// lower-middle of the free band with the façade above it and the roof behind, not the box centre in
+// the middle of the screen (critique 7 #1: 理教, 图书馆, 清华学堂 opened on their roofs).
+// box = [x0,y0,z0,x1,y1,z1]; azimuth / pitch in degrees (orbit convention); entrance = [x,z] or null
+// (then the point where the view ray from the box centre leaves the box, or the centre of a small
+// object); aspect = width / height; free = share of the height between the header and the search bar,
+// shift = that band's centre above the view centre (fraction of the height); low = how far below the
+// band centre the entrance sits (fraction of the band); least = smallest extent. Returns the orbit target and extent.
+export function frontFrame(box,azimuth,pitch,{entrance=null,aspect=1,free=1,shift=0,low=.22,extent:fixed=0,least=22}={}){
+  const r=azimuth*Math.PI/180,t=pitch*Math.PI/180,dx=Math.sin(r),dz=Math.cos(r),rx=Math.cos(r),rz=-Math.sin(r);
+  const cx=(box[0]+box[3])/2,cz=(box[2]+box[5])/2,hx=(box[3]-box[0])/2,hz=(box[5]-box[2])/2;
+  let ex=cx,ez=cz;
+  if(entrance){[ex,ez]=entrance;}
+  else if(Math.max(hx,hz)>10.5){
+    // Axis-aligned boxes over-reach rotated plans along a diagonal: stop a little short of the edge.
+    const s=.92*Math.min(Math.abs(dx)>1e-3?hx/Math.abs(dx):1e9,Math.abs(dz)>1e-3?hz/Math.abs(dz):1e9);
+    ex=cx+dx*s;ez=cz+dz*s;
+  }
+  let x0=0,x1=0,top=0;
+  for(const x of [box[0],box[3]])for(const z of [box[2],box[5]])for(const y of [box[1],box[4]]){
+    const px=x-ex,pz=z-ez,sx=px*rx+pz*rz;
+    x0=Math.min(x0,sx);x1=Math.max(x1,sx);
+    top=Math.max(top,-(px*dx+pz*dz)*Math.sin(t)+(y-box[1])*Math.cos(t));
+  }
+  // Wide fronts may overflow a portrait phone's sides; a long range seen from a door near one end
+  // (清华学堂's corner pavilion, the old library's stair) is framed on the door, not the whole range.
+  // The whole building fits above the entrance unless that would shrink the façade too far.
+  const width=Math.min(x1-x0,entrance?90:1e9);
+  const byWidth=1.08*width/Math.max(aspect,.8),byHeight=top/((.47+low)*free);
+  const extent=fixed || Math.max(least,byWidth,Math.min(byHeight,1.5*Math.max(byWidth,40)));
+  // The building's middle pulls the frame sideways, but the entrance stays in the middle third.
+  const seen=extent*aspect,side=Math.max(-seen/6,Math.min(seen/6,(x0+x1)/2));
+  // Ground point under the band position: the entrance is u metres in front of the target.
+  const u=(low*free-shift)*extent/Math.max(.2,Math.sin(t));
+  return {target:[ex-dx*u+rx*side,box[1],ez-dz*u+rz*side],extent,entrance:[ex,ez],width:x1-x0};
 }

@@ -16,7 +16,7 @@ import {makeLabels} from './orbit-labels.js';
 import {OrbitControls} from '../../vendor/OrbitControls.js';
 import {createArchitecture,addTrees,loadOverview} from './orbit-scene.js';
 import {createLandmarks,landmarkView,REGISTRY} from './landmarks/index.js';
-import {heightField,clearView,occlusion,FOCUS_MAX_PITCH} from './orbit-focus.js';
+import {heightField,clearView,occlusion,frontFrame,FOCUS_MAX_PITCH,FRONT_PITCH} from './orbit-focus.js';
 import {createStreetLife} from './orbit-street-life.js';
 import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange,initQuality,qualityOverride,createGovernor} from './orbit-quality.js';
 import {retry,fetchRetry,contextGuard} from './orbit-retry.js';
@@ -340,6 +340,17 @@ function unavailable(reason){
     landmarkBoxes??=REGISTRY.flatMap(spec=>spec.replaces.map(id=>byId.get(id)).filter(Boolean).map(m=>({id:m.id,bounds:m.bounds})));
     return {boxes:landmarkBoxes,trees:treeCrowns};
   };
+  // Path-facing front doors of ordinary buildings (tools/detail/fronts.mjs), fetched on the first search.
+  let fronts=null,frontsRequest=null;
+  function buildingFront(id){
+    if(fronts)return fronts[id]||null;
+    frontsRequest??=fetchRetry('data/building-fronts.json').then(data=>{
+      fronts=data;
+      // A place opened before the doors arrived is framed again, unless the camera moved since.
+      if(refocus && selected===refocus.id && refocus.view?.equals(camera.position) && camera.zoom===refocus.zoom)focus(refocus.id);
+    },()=>{fronts={};});
+    return undefined;
+  }
   function focus(id){
     if(id==='thu/avenue'){campusView('avenue');return;}
     const p=places.get(id),members=p?.bounds?p.members.map(i=>byId.get(i)).filter(Boolean):null;
@@ -362,31 +373,50 @@ function unavailable(reason){
     // part of the screen, with a little of their surroundings.
     let extent=Math.max(22,1.24*w/aspect,1.2*(w*.48+h*.85));
     if(!m && !spec)extent=id==='relation/21716245'?320:135;
-    // Landmarks open on their front (gates from the street side), see landmarks/index.js `view`.
+    // Landmarks open on their front (gates from the street side), see landmarks/index.js `view`;
+    // other buildings on their path-facing door (data/building-fronts.json).
     const preferred=landmarkView(id) || (members?.length?landmarkView(members[0].id):null);
-    // Without a registry view, buildings open from the south: most campus buildings face south.
-    let azimuth=preferred?preferred.azimuth:m || spec?0:deg(controls.getAzimuthalAngle()),pitch=preferred?preferred.tilt:m || spec?30:Math.min(45,90-deg(controls.getPolarAngle()));
+    const door=!preferred && m && !members?buildingFront(id):null;
+    // Without either, buildings open from the south: most campus buildings face south.
+    let azimuth=preferred?preferred.azimuth:door?door[2]:m || spec?0:deg(controls.getAzimuthalAngle()),pitch=preferred?preferred.tilt:m || spec?FRONT_PITCH:Math.min(45,90-deg(controls.getPolarAngle()));
+    let entrance=preferred?.front || (door?door.slice(0,2):null);
     // Rebuilt landmarks are often taller than the voxel box they replace (gates with roofs).
     if(preferred)extent=Math.max(extent,30);
     if(preferred?.extent)extent=preferred.extent;
+    let target=center;
     if((m || spec) && !pixelStyle){
       const meshes=[architecture?.surfaces(),thuArchitecture?.surfaces()].filter(Boolean);
-      // A deep link focuses before the overview meshes have decoded: choose again (before the
-      // first frame is drawn) once they have, unless the camera was moved in between.
-      refocus=meshes.length<2?{id}:null;
+      // A deep link focuses before the overview meshes (or the doors) have arrived: choose again
+      // (before the first frame is drawn) once they have, unless the camera was moved in between.
+      refocus=meshes.length<2 || door===undefined?{id}:null;
       const field=heightField({meshes,...occluders()},(box[0]+box[3])/2,(box[2]+box[5])/2,Math.min(260,Math.max(90,extent*1.6)),new Set([id,...(members||[]).map(r=>r.id)]));
-      // A landmark's front is known: turn only a little. Other buildings may turn all the way round.
-      // Pitch stays at most 35° so facades read; steeper views only showed the roof.
-      const best=clearView(field,box,azimuth,clamp(pitch,25,FOCUS_MAX_PITCH),{turn:true,maxPitch:FOCUS_MAX_PITCH,turnLimit:preferred?45:180});
+      const known=!!(preferred || door);
+      if(!known && m){
+        // No known front: the longer side that faces the most open ground (a street, a lawn), south first.
+        const long=box[3]-box[0]>=box[5]-box[2]?[0,180]:[-90,90];
+        azimuth=long.map(a=>[a,occlusion(field,box,a,pitch,false)+(a===0 || a===-90?0:.04)]).sort((x,y)=>x[1]-y[1])[0][0];
+      }
+      // A known front turns only a little and is never given up for a tree (crowns in the way are
+      // cut below); other buildings may turn all the way round. Pitch stays at most 35° so facades read.
+      const best=clearView(field,box,azimuth,clamp(pitch,FRONT_PITCH-2,FOCUS_MAX_PITCH),
+        {turn:true,maxPitch:FOCUS_MAX_PITCH,turnLimit:preferred?30:known?45:90,trees:!known,entrance});
+      // Turned away from a known door: frame the side now facing the camera instead.
+      if(Math.abs(best.azimuth-azimuth)>20)entrance=null;
       azimuth=best.azimuth;pitch=best.pitch;
-      // Crowns that still hide it are left out while the view stays on it.
-      if(best.hidden-occlusion(field,box,azimuth,pitch,false)>.08){
+      const band=freeBand(),frame=frontFrame(box,azimuth,pitch,{entrance,aspect:view.clientWidth/view.clientHeight,
+        free:band.free,shift:(band.bottom-band.top)/2/band.height,extent:preferred?.extent||0,least:preferred?30:22});
+      extent=frame.extent;target=new T.Vector3(...frame.target);
+      // Crowns between the entrance and the camera are left out while the view stays on it; trees
+      // beside the door (they frame every photo) stay.
+      const withTrees=occlusion(field,box,azimuth,pitch,true,frame.entrance);
+      if(withTrees-occlusion(field,box,azimuth,pitch,false,frame.entrance)>.05){
         const a=rad(azimuth);
-        treeCut={id,x:(box[0]+box[3])/2,z:(box[2]+box[5])/2,dx:Math.sin(a),dz:Math.cos(a),r:Math.max(4,.35*w),length:45};
+        treeCut={id,x:frame.entrance[0],z:frame.entrance[1],dx:Math.sin(a),dz:Math.cos(a),r:clamp(.3*frame.width,4,14),
+          length:clamp(16/Math.tan(rad(pitch)),25,60)};
         trees.cut(treeCut);
       }
     }
-    setView(center,azimuth,pitch,extent);
+    setView(target,azimuth,pitch,extent);
     if(refocus){refocus.view=camera.position.clone();refocus.zoom=camera.zoom;}
   }
   // Both campuses' built-up cores (world m, +x east, +z south): 燕园 and the Tsinghua campus,

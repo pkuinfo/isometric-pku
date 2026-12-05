@@ -17,9 +17,12 @@ A landmark module lives in src/orbit/landmarks/<campus>/<name>.js and exports de
     // Registry-only fields for landmarks without a voxel model: at:[x,z], radius, place:'node/…'
     // floodlit: 0-1 strength of warm ground floodlights washing up the walls at night (gates that
     //   are lit in night photos; strength is an estimate). Registry-only.
-    // view:{azimuth, tilt?, extent?}: camera used when the place is opened from search, the place
-    //   list or a #place= hash (azimuth 0 = camera south looking north, -90 = camera west), so
-    //   gates and halls open on their street / front side. Registry-only.
+    // view:{azimuth, tilt?, extent?, front?}: camera used when the place is opened from search, the
+    //   place list or a #place= hash (azimuth 0 = camera south looking north, -90 = camera west), so
+    //   gates and halls open on their street / front side. front:[x,z] = the main entrance (world m,
+    //   from photos), framed in the lower middle of the screen; without it the view ray from the
+    //   box centre meets the box edge, which is right for plain blocks but not rotated or L-shaped
+    //   plans. Registry-only.
     // Partial rebuilds keep the voxel model and cut boxes out of it instead:
     //   clip:{model:'relation/…', boxes:[[x0,y0,z0,x1,y1,z1],…]}  (world x/z, y above the model's
     //   base = anchor.ground; ≤ 8 boxes in all
@@ -81,9 +84,10 @@ export const REGISTRY=[
   {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
   // 校友桥 (1926 three-arch stone bridge) 10 m inside 西门; the voxel model read as a white plank.
   {id:'pku-alumni-bridge',view:{azimuth:-40},campus:'pku',replaces:['heritage/alumni-bridge'],load:()=>import('./pku/alumni-bridge.js')},
-  {id:'pku-library',view:{azimuth:90},campus:'pku',replaces:[],at:[20,152.5],radius:36,
+  // Front points: the entrance canopy / plaque bay measured from each module's plan.
+  {id:'pku-library',view:{azimuth:90,tilt:22,front:[43.5,152.5]},campus:'pku',replaces:[],at:[20,152.5],radius:36,
     clip:{model:'relation/3249649',boxes:[[-5,24.9,119.5,36.3,33.5,185.6],[37.45,4.3,137.8,43.5,8.2,167.2]]},load:()=>import('./pku/library.js')},
-  {id:'pku-centennial-hall',view:{azimuth:47},campus:'pku',replaces:['way/188711087'],load:()=>import('./pku/centennial-hall.js')},
+  {id:'pku-centennial-hall',view:{azimuth:47,front:[51.7,390]},campus:'pku',replaces:['way/188711087'],load:()=>import('./pku/centennial-hall.js')},
   {id:'pku-huabiao',view:{azimuth:-90},campus:'pku',replaces:['node/4754165059','node/8074560691'],load:()=>import('./pku/huabiao.js')},
   {id:'pku-qiudeba',view:{azimuth:180},campus:'pku',replaces:[],at:[432.7,515],radius:58,
     clip:{model:'way/33457546',boxes:[[392.5,21.3,458,473,40,572]]},load:()=>import('./pku/qiudeba.js')},
@@ -95,7 +99,7 @@ export const REGISTRY=[
   {id:'pku-jingyuan-court-3',view:{azimuth:-90},campus:'pku',replaces:['way/272364822'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[3]}))},
   {id:'pku-jingyuan-court-4',view:{azimuth:-90},campus:'pku',replaces:['way/272364823'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[4]}))},
   {id:'pku-jingyuan-court-5',view:{azimuth:-90},campus:'pku',replaces:['way/272364824'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[5]}))},
-  {id:'pku-lijiao',view:{azimuth:-90},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
+  {id:'pku-lijiao',view:{azimuth:-90,tilt:21,front:[228,193]},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
   {id:'pku-waiwen',view:{azimuth:0},campus:'pku',replaces:['way/240832215'],load:()=>import('./pku/waiwen.js')},
   {id:'pku-huaxue-north',view:{azimuth:180},campus:'pku',replaces:['way/226704221'],load:()=>import('./pku/huaxue-north.js')},
   {id:'pku-minzhu',view:{azimuth:-90},campus:'pku',replaces:['way/240832218'],load:()=>import('./pku/minzhu.js')},
@@ -154,14 +158,17 @@ export const REGISTRY=[
   // The two 招生办公室 (way/937833951/52, low grey houses under cedars) are rebuilt with the gate.
   {id:'thu-second-gate',floodlit:.55,view:{azimuth:0},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
   {id:'thu-auditorium',view:{azimuth:0},campus:'thu',replaces:['way/33457842'],load:()=>import('./thu/auditorium.js')},
-  {id:'thu-xuetang',view:{azimuth:-60},campus:'thu',replaces:['way/83805067'],load:()=>import('./thu/xuetang.js')},
+  // Front = the south-west corner pavilion with the 清華學堂 plaque, the view of every photo.
+  {id:'thu-xuetang',view:{azimuth:-35,front:[1273.2,-997]},campus:'thu',replaces:['way/83805067'],load:()=>import('./thu/xuetang.js')},
   {id:'thu-gongzi-hall',view:{azimuth:0},campus:'thu',replaces:['way/659826161'],load:()=>import('./thu/gongzi-hall.js')},
   {id:'thu-gongzi-gate',view:{azimuth:0},campus:'thu',replaces:[],place:'node/9731738269',at:[1104.8,-1002.4],radius:16,load:()=>import('./thu/gongzi-gate.js')},
   {id:'thu-sundial',view:{azimuth:0},campus:'thu',replaces:[],place:'node/941370303',at:[1231.22,-974.93],radius:3,load:()=>import('./thu/sundial.js')},
   {id:'thu-west-gate',floodlit:.55,view:{azimuth:-90},campus:'thu',replaces:['way/1369111543'],load:()=>import('./thu/west-gate.js')},
   {id:'thu-west-fuel',campus:'thu',replaces:['way/1058893171'],load:()=>import('./thu/west-fuel.js')},
   {id:'thu-main-building',view:{azimuth:0},campus:'thu',replaces:['way/79699845'],load:()=>import('./thu/main-building.js')},
-  {id:'thu-old-library',campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
+  // The 1931 entrance stair faces north into a forecourt that opens west (old-library.js plan):
+  // seen from the north-west through the opening.
+  {id:'thu-old-library',view:{azimuth:-125,front:[1223,-1297]},campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
   {id:'thu-new-xuetang',view:{azimuth:-90},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
   {id:'thu-gongzi-precinct',view:{azimuth:0},campus:'thu',replaces:['way/856849934','way/1059165152','way/1059165153','way/1059165154','way/1059165155','way/1059165156','way/1059165157','way/1059165158','way/1059165159','way/1059165160','way/1059165161','way/1059165162','way/1059165163','way/1059165164','way/1059165165','way/1059165166','way/1059165167'],load:()=>import('./thu/gongzi-precinct.js')},
   {id:'thu-main-wings',view:{azimuth:0},campus:'thu',replaces:['way/79699846','way/84653294','way/79699857','way/79699868','way/743595593','way/84653292','way/743595592','way/79699858'],load:()=>import('./thu/main-wings.js')},
