@@ -43,7 +43,9 @@ ctx passed to build():
                  {map?:Texture, color?:hex (multiplies vertex colour), snow?:0-1 (how much snow
                  settles, default .9), wet?:0-1, alphaTest?:0-1 (discard from map alpha),
                  side?:THREE side, flat?:bool (derive normals from screen derivatives
-                 instead of the normal attribute), glow?:0-1 (night window light from map alpha)}
+                 instead of the normal attribute), glow?:0-1 (night window light from map alpha),
+                 fill?:0-2 (bounce light on shaded vertical faces; default 0 like foliage, the voxel
+                 buildings use .3, pale granite gates ≈ 1 so shade stays pale as in photos)}
                  Geometry must carry position, normal, color (rgb, display sRGB) and uv.
   merge(parts,material) → Mesh: parts = [{geometry, color?:hex, matrix?:Matrix4}] merged into a
                  single draw, shadow-casting (layer 2) and pickable. Dispose with ctx.dispose(obj).
@@ -71,6 +73,10 @@ export const REGISTRY=[
   {id:'pku-south-gate',floodlit:.55,view:{azimuth:0},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
   {id:'pku-haidian-road',campus:'pku',replaces:[],at:[74,762],radius:212,load:()=>import('./pku/haidian-road.js')},
   {id:'pku-east-gate',floodlit:.55,view:{azimuth:90},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  // 地铁4号线北京大学东门站 exits A–D (OSM subway_entrance nodes) on both sides of 中关村北大街.
+  {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
+  // 校友桥 (1926 three-arch stone bridge) 10 m inside 西门; the voxel model read as a white plank.
+  {id:'pku-alumni-bridge',view:{azimuth:-90},campus:'pku',replaces:['heritage/alumni-bridge'],load:()=>import('./pku/alumni-bridge.js')},
   {id:'pku-library',view:{azimuth:90},campus:'pku',replaces:[],at:[20,152.5],radius:36,
     clip:{model:'relation/3249649',boxes:[[-5,24.9,119.5,36.3,33.5,185.6],[37.45,4.3,137.8,43.5,8.2,167.2]]},load:()=>import('./pku/library.js')},
   {id:'pku-centennial-hall',view:{azimuth:47},campus:'pku',replaces:['way/188711087'],load:()=>import('./pku/centennial-hall.js')},
@@ -137,7 +143,8 @@ export const REGISTRY=[
   {id:'pku-like-3',view:{azimuth:-90},campus:'pku',replaces:['relation/11975585'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[2]}))},
   {id:'pku-like-5',view:{azimuth:0},campus:'pku',replaces:['relation/3249764'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[3]}))},
   {id:'pku-shaoyuan-sign',view:{azimuth:90},campus:'pku',replaces:[],place:'way/240832237',at:[-320.6,322.7],radius:5,load:()=>import('./pku/shaoyuan-sign.js')},
-  {id:'thu-second-gate',floodlit:.55,view:{azimuth:0},campus:'thu',replaces:['way/993282841'],load:()=>import('./thu/second-gate.js')},
+  // The two 招生办公室 (way/937833951/52, low grey houses under cedars) are rebuilt with the gate.
+  {id:'thu-second-gate',floodlit:.55,view:{azimuth:0},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
   {id:'thu-auditorium',view:{azimuth:0},campus:'thu',replaces:['way/33457842'],load:()=>import('./thu/auditorium.js')},
   {id:'thu-xuetang',view:{azimuth:-60},campus:'thu',replaces:['way/83805067'],load:()=>import('./thu/xuetang.js')},
   {id:'thu-gongzi-hall',view:{azimuth:0},campus:'thu',replaces:['way/659826161'],load:()=>import('./thu/gongzi-hall.js')},
@@ -188,6 +195,11 @@ export const REGISTRY=[
 
 const BUDGET=[8000,20000,40000];
 
+// Mapped trees that stand where a landmark shows the place has none: [x, z, radius] in world metres
+// (orbit-trees.js drops crowns inside). 东门: the only tree on the gate axis sits in the 4 m
+// carriageway between the central pylons (refs/pku-east-gate/east_gate_wide.jpg shows open road).
+export const TREE_HOLDOUTS=[[453.4,134.8,7]];
+
 // Preferred camera for a place id (voxel model, clipped model or place node of a landmark).
 export function landmarkView(id){
   const spec=REGISTRY.find(r=>r.view && (r.replaces.includes(id) || r.place===id || r.clip?.model===id));
@@ -201,7 +213,10 @@ export function landmarkMaterial(opts={}){
     // Map alpha < 1 is painted glass by convention (lib/facade.js glass()); it glows unless the map is a cut-out.
     glow:{value:opts.glow??(opts.alphaTest?0:1)},
     hiddenTex:{value:opts.hidden||null},hiddenCount:{value:opts.hiddenCount||1},
-    flood:{value:new T.Vector2(opts.flood?.strength??0,opts.flood?.base??0)}};
+    flood:{value:new T.Vector2(opts.flood?.strength??0,opts.flood?.base??0)},
+    // Ground/facade bounce on vertical faces (surfaceLightFill `fill`): 0 = the matte foliage/sign
+    // response, .3 = what the voxel buildings get, ~1 for pale stone next to pale paving.
+    fillAmount:{value:opts.fill??0}};
   const defines={};if(opts.flat)defines.FLAT=1;if(opts.batch)defines.BATCH=1;if(opts.vine)defines.VINE=1;if(opts.lawn)defines.LAWN=1;
   return new T.ShaderMaterial({uniforms,vertexColors:true,side:opts.side??T.FrontSide,defines,
     vertexShader:`
@@ -222,7 +237,7 @@ export function landmarkMaterial(opts={}){
       }`,
     fragmentShader:`
       ${shadowGLSL}
-      uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow;uniform vec3 tintColor;uniform vec2 flood;
+      uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow,fillAmount;uniform vec3 tintColor;uniform vec2 flood;
       varying vec3 world,vNormal,vColor;varying vec2 vUv;varying float vGlow;
       void main(){
         vec3 ink=vColor*tintColor;float lit=0.;
@@ -261,7 +276,8 @@ export function landmarkMaterial(opts={}){
         #else
         vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
         #endif
-        vec3 c=sceneLight(ink,world+n*.14+envSun*.4,n,snowCover,wetness,.12);   // normal + sunward offset against self-shadow acne
+        // sceneLight() with the material's own fill term; normal + sunward offset against self-shadow acne.
+        vec3 c=surfaceLightFill(ink,world+n*.14+envSun*.4,n,snowCover,wetness,.12,.86,.02,fillAmount,false);
         #ifndef BATCH
         // Night: the same rooms-on-a-hash window light as the voxel buildings (orbit-scene.js),
         // on painted glass (map alpha < 1, scaled by the module's glow) and untextured glass.
