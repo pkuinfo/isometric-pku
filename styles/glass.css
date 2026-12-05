@@ -47,6 +47,12 @@ header .campus-picker #campus-view,header .campus-picker #pixel-campus{appearanc
 .view-root .orientation{display:flex;flex-direction:column;align-items:center;gap:0;width:46px;padding:2px 0 5px;border-radius:23px}
 .view-root #north{width:42px;height:42px;border-radius:50%;background:transparent;border:0;box-shadow:none;color:var(--ink)}
 .orientation #angle{font:600 10.5px/1 var(--font);letter-spacing:.01em;padding:0;background:transparent;color:var(--muted-ink);font-variant-numeric:tabular-nums}
+/* The pitch reads as a tilt, not a heading: an angle glyph (ground line, sight line, arc) before the
+   number, under a hairline that separates it from the rose. */
+.orientation #angle{display:inline-flex;align-items:center;gap:2px;width:auto;margin-top:1px;padding:3px 1px 0;border-top:.5px solid color-mix(in srgb,currentColor 35%,transparent)}
+.orientation #angle::before{content:"";width:9px;height:8px;flex:none;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M1 7h7.3M1 7l5.6-5.6'/%3E%3Cpath d='M5.2 7a4.2 4.2 0 0 0-1.2-3' stroke-width='1'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M1 7h7.3M1 7l5.6-5.6'/%3E%3Cpath d='M5.2 7a4.2 4.2 0 0 0-1.2-3' stroke-width='1'/%3E%3C/svg%3E") center/contain no-repeat}
 .view-root .zoom{left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 30px);transform:translateX(-50%);padding:4px;gap:1px;border-radius:999px;height:50px;z-index:3;white-space:nowrap}
 .view-root .zoom button,.view-root .zoom #fit,.view-root .zoom #human{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:39px;padding:0 8px;border:0;background:transparent;color:var(--ink);border-radius:99px;height:40px;font:600 13px var(--font)}
 .view-root .drag-mode{border-right:1px solid #647e7036;padding-right:5px;margin-right:3px}
