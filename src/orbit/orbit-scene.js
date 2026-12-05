@@ -12,7 +12,7 @@ import {fastBounds} from './geometry-bounds.js';
 // Crisp window outlines on the overview mesh (see the OVERVIEW block): every tier but low,
 // whether or not the governor has shed the other surface detail.
 const crispFacades=()=>quality.tier!=='low';
-import {early,critical,imageTexture,refinements} from './orbit-loading.js';
+import {early,critical,imageTexture,refinements,standIn,upgrades} from './orbit-loading.js';
 import {retry,fetchRetry,backoff} from './orbit-retry.js';
 
 // The atlases and their face layout (tools/detail/appearance_faces.py) change together: one
@@ -34,20 +34,32 @@ async function facadeTextures(folder,revision,suffix,priority){
 
 // Start both campus overviews as soon as their catalog revision is known (index.html usually
 // started them already). A Blob can cross the worker boundary without a second JS byte array.
+const WORKER='orbit-worker.js?v=overview10';
 export async function loadOverview(folder,catalogRequest){
+  // The geometry worker starts with the downloads (index.html starts one per campus): on a slow
+  // link its script would otherwise be requested only once the overview had arrived. A script
+  // that fails before createArchitecture listens is noted (`failed`); that worker is replaced there.
+  let worker=globalThis.campusWorkers?.pop()||null;
+  if(!worker && typeof Worker==='function'){
+    worker=new Worker(WORKER);worker.onerror=e=>{e.preventDefault?.();worker.failed=true;};
+  }
   const catalog=await catalogRequest;
   const revision=catalog.geometryRevision?'?v='+encodeURIComponent(catalog.geometryRevision):'';
   const meshURL=folder+'campus.bin.gz'+revision;
   // A truncated transfer rejects fetch or blob() with TypeError; retries request a fresh copy
   // before failing launch. The first attempt claims the download index.html started (early()).
   const reload=()=>fetchRetry(meshURL,{read:'blob',options:{cache:'reload'},tries:3});
-  const geometry=fetchRetry(meshURL,{read:'blob',fetcher:early}).then(blob=>({blob}),error=>({error}));
+  // A wide start view draws the first frame from a quarter-budget overview (tools/detail/first_frame.py,
+  // PKU only: Tsinghua's is small) when index.html started it; the full one replaces it (createArchitecture).
+  const first=standIn(folder+'campus-first.bin.gz');
+  const geometry=fetchRetry(first||meshURL,{read:'blob',fetcher:early}).then(blob=>({blob}),error=>({error}));
+  const full=first?()=>fetchRetry(meshURL,{read:'blob',tries:3}):null;
   // The overview draws without its appearance atlases. They download after the first-frame files,
   // and only once the campus is in view (createArchitecture).
   const appearance=()=>facadeTextures(folder,revision,'-preview')
     .then(atlas=>({atlas,full:false}),()=>facadeTextures(folder,revision,'').then(atlas=>({atlas,full:true})))
     .catch(error=>{console.warn('Building appearance',folder,error);return null;});
-  return {catalog,geometry,appearance,revision,reload};
+  return {catalog,geometry,appearance,revision,reload,full,worker};
 }
 
 export function createArchitecture(scene,overview,refresh,onReady,onFailure,thematic,folder,active) {
@@ -398,7 +410,13 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   // Each model's overview vertices are one contiguous run of the merged buffer (rows in group order,
   // as orbit-worker.js lays them out): [first vertex, count] per model, so collapsing one for a
   // landmark touches only its own vertices instead of scanning all ~1.8 M owners (≈ 20 ms each).
-  const runs=new Map();{let first=0;for(const rows of groups.values())for(const row of rows){runs.set(row.index,[first,row.count*3]);first+=row.count*3;}}
+  // A first-frame overview carries its own triangle count per model (orbit-worker.js firstFrame).
+  const runs=new Map();
+  function layoutRuns(count=i=>models[i].count){
+    runs.clear();let first=0;
+    for(const rows of groups.values())for(const row of rows){const n=count(row.index);runs.set(row.index,[first,n*3]);first+=n*3;}
+  }
+  layoutRuns();
   // Only the model's run is re-uploaded (a whole-buffer upload is ~20 MB).
   function upload(attr,i){const [first,count]=runs.get(i);attr.addUpdateRange(first*3,count*3);attr.needsUpdate=true;}
   function collapse(i,on){
@@ -483,6 +501,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   function retryBase(reason){
     if(disposed || overviewReady)return;
     if(++baseTries>=3){console.error(folder+'campus.bin.gz',reason);onFailure();return;}
+    overview.full=null;   // the retry downloads the full overview itself
     console.warn('Retrying overview',folder,reason);
     setTimeout(()=>{
       if(disposed)return;
@@ -491,7 +510,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     },backoff(baseTries));
   }
   function startWorker(){
-    worker=new Worker('orbit-worker.js?v=overview9');
+    if(overview.worker?.failed)overview.worker.terminate();
+    worker=overview.worker && !overview.worker.failed?overview.worker:new Worker(WORKER);overview.worker=null;
     worker.onmessage=received;
     worker.onerror=e=>{
       e.preventDefault?.();worker.terminate();
@@ -501,6 +521,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         if(disposed)return;
         startWorker();pending.clear();
         if(!overviewReady && baseTask)worker.postMessage(baseTask);else pump();
+        if(fullRequested && !fullDone)upgrades.then(requestFull);
       },backoff(workerTries));
     };
   }
@@ -509,6 +530,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     if(disposed)return;
     if(data.error){
       if(data.key==='base'){retryBase(data.error);return;}
+      if(data.key==='full'){fullFailed(data.error);return;}
       const i=data.key,tries=(attempts.get(i)||0)+1;
       attempts.set(i,tries);failed.add(i);pending.delete(i);
       if(tries<3)setTimeout(()=>{failed.delete(i);pump();},tries*1200);
@@ -516,6 +538,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     }
     if(data.batch){
       if(data.key==='base'){scene.remove(warm);warmGeometry.dispose();}
+      if(data.key==='full'){replaceOverview(data);return;}
+      if(data.key==='base' && data.counts)layoutRuns(i=>data.counts[i]);
       if(data.key==='base' && data.ranges)overviewChunks(data.batch,data.ranges,data.boxes);
       else if(data.key==='base'){const m=mesh(data.batch,farMat);farMeshes.push(m);}
       else if(desired.includes(data.key) || ahead.includes(data.key)){
@@ -528,10 +552,37 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       refresh();
     }
     if(data.done){
-      if(data.key==='base'){if(!overviewReady){overviewReady=true;onReady();}}
+      if(data.key==='full')return;
+      if(data.key==='base'){
+        if(!overviewReady){overviewReady=true;onReady();}
+        if(overview.full && !fullRequested){fullRequested=true;upgrades.then(requestFull);}
+      }
       else pending.delete(data.key);
       pump();
     }
+  }
+  // The full overview replaces the first-frame one: same tiles, rebuilt from the new buffers.
+  let fullRequested=false,fullDone=false,fullTries=0;
+  function requestFull(){
+    if(disposed)return;
+    overview.full().then(blob=>{if(!disposed)worker.postMessage({key:'full',compressed:blob,groups:[...groups.values()],merged:true});},fullFailed);
+  }
+  function fullFailed(error){
+    if(disposed)return;
+    if(++fullTries<3)setTimeout(requestFull,backoff(fullTries));
+    else console.warn('Full overview',folder,error?.message||error);
+  }
+  function replaceOverview({batch,ranges,boxes}){
+    if(disposed || !batch || fullDone)return;
+    fullDone=true;
+    for(const m of farMeshes){scene.remove(m);m.geometry.dispose();}
+    farMeshes.length=0;
+    if(wholeFar){scene.remove(wholeFar);wholeFar.geometry.dispose();wholeFar=null;}
+    collapsed.clear();clipCollapsed.clear();
+    layoutRuns();
+    overviewChunks(batch,ranges,boxes);
+    wholeFar.visible=wideView;for(const m of farMeshes)m.visible=!wideView;
+    refresh();
   }
   startWorker();
   overview.geometry.then(({blob,error})=>{
