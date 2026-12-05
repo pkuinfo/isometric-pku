@@ -5,6 +5,7 @@ import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
 import {qualityFlags,onQualityChange} from './orbit-quality.js';
 import {OCCLUDERS} from './orbit-warm.js';
 import {orbit as treesOnPavement} from '../../data/tree-clearance.json';
+import {TREE_HOLDOUTS} from './landmarks/index.js';
 
 // Species-specific trees (tools/detail/tree_species.py). Every tree is drawn as an opaque
 // far hull; the trees nearest the camera target swap to a card template with a branch
@@ -190,8 +191,9 @@ function coarseIndex(g){
 export function addTrees(scene,trees,refresh,height,forms,onReady){
   const group=new T.Group();scene.add(group);
   const excluded=new Set(treesOnPavement.map(([x,z])=>x+','+z));
+  const held=t=>TREE_HOLDOUTS.some(([x,z,r])=>(t[1]-x)**2+(t[2]-z)**2<r*r);
   const kept=[],formOf=[];
-  trees.forEach((t,i)=>{if(!excluded.has(t[1]+','+t[2])){kept.push(t);formOf.push(Number(forms[i])||0);}});
+  trees.forEach((t,i)=>{if(!excluded.has(t[1]+','+t[2]) && !held(t)){kept.push(t);formOf.push(Number(forms[i])||0);}});
   const speciesOf=new Uint8Array(kept.length),paintOf=new Uint8Array(kept.length);
   const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide,defines:{INSTANCED:1}});
   const farMaterial=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide});

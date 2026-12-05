@@ -73,6 +73,8 @@ export const REGISTRY=[
   {id:'pku-south-gate',floodlit:.55,view:{azimuth:0},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
   {id:'pku-haidian-road',campus:'pku',replaces:[],at:[74,762],radius:212,load:()=>import('./pku/haidian-road.js')},
   {id:'pku-east-gate',floodlit:.55,view:{azimuth:90},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  // 地铁4号线北京大学东门站 exits A–D (OSM subway_entrance nodes) on both sides of 中关村北大街.
+  {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
   {id:'pku-library',view:{azimuth:90},campus:'pku',replaces:[],at:[20,152.5],radius:36,
     clip:{model:'relation/3249649',boxes:[[-5,24.9,119.5,36.3,33.5,185.6],[37.45,4.3,137.8,43.5,8.2,167.2]]},load:()=>import('./pku/library.js')},
   {id:'pku-centennial-hall',view:{azimuth:47},campus:'pku',replaces:['way/188711087'],load:()=>import('./pku/centennial-hall.js')},
@@ -181,6 +183,11 @@ export const REGISTRY=[
 ];
 
 const BUDGET=[8000,20000,40000];
+
+// Mapped trees that stand where a landmark shows the place has none: [x, z, radius] in world metres
+// (orbit-trees.js drops crowns inside). 东门: the only tree on the gate axis sits in the 4 m
+// carriageway between the central pylons (refs/pku-east-gate/east_gate_wide.jpg shows open road).
+export const TREE_HOLDOUTS=[[453.4,134.8,7]];
 
 // Preferred camera for a place id (voxel model, clipped model or place node of a landmark).
 export function landmarkView(id){
