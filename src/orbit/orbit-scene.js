@@ -62,7 +62,19 @@ export async function loadOverview(folder,catalogRequest){
   return {catalog,geometry,appearance,revision,reload,full,worker};
 }
 
-export function createArchitecture(scene,overview,refresh,onReady,onFailure,thematic,folder,active) {
+// Share of rooms lit on an evening (≈ 19–23 h), by what the building is used for: student
+// dormitories are mostly lit, teaching buildings and libraries hold evening classes and
+// readers, canteens and hospitals fewer, offices and labs sparse, gyms and stores dark.
+// Estimates from night photos of both campuses; names are the place catalogue's.
+export function eveningOccupancy(name=''){
+  if(/宿舍|公寓|^\d+[A-Z]?(、\d+)*号?楼$|^\d+$|[甲乙]楼$|^\d+[甲乙]楼$|斋$|勺园\d|畅春|朗润园\d|燕东园|蓝旗营|双清|紫荆|中关园|^(西|中|东|南|西南|西北|东南)\d+楼?$/.test(name))return .72;
+  if(/教学楼|图书馆|教室|学堂|讲堂|书院|学苑|阅览/.test(name))return .55;
+  if(/餐厅|食堂|医院|宾馆|大厦|中心|超市|家园/.test(name))return .42;
+  if(/体育|游泳|篮球|射击|仓|库|厂|站|浴室|太平间|山门|塔|亭/.test(name))return .12;
+  return .30;
+}
+
+export function createArchitecture(scene,overview,refresh,onReady,onFailure,thematic,folder,active,nameOf=()=>'') {
   const {catalog,revision}=overview;
   const models=catalog.models;
   const updateSigns=buildingSigns(scene,catalog,folder,thematic,refresh);
@@ -75,7 +87,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   const atlasAnisotropy=()=>(quality.tier==='low'?1:4);
   const palette=loader.load('art/3d/materials-preview.webp',refresh);
   palette.anisotropy=atlasAnisotropy();
-  const finishes=new T.DataTexture(Uint8Array.from(models,m=>wallFinish[m.id]||0),models.length,1,T.RedFormat);
+  // R: wall finish class, G: evening room occupancy (eveningOccupancy) for the night windows.
+  const finishes=new T.DataTexture(Uint8Array.from(models.flatMap(m=>[wallFinish[m.id]||0,Math.round(255*eveningOccupancy(nameOf(m.id)))])),models.length,1,T.RGFormat);
   finishes.needsUpdate=true;
   let masonryPending=false;
   const common={...thematic,...materialUniforms,...facadeUniforms(models,folder),finishes:{value:finishes},masonry:{value:palette},masonryReady:{value:0},palette:{value:palette},paletteNormal:{value:palette},paletteDetail:{value:0},visibility:{value:visibility},count:{value:models.length},
@@ -114,14 +127,19 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     }
     common.faceColour.value=colour;common.faceMask.value=mask;common.faceReady.value=1;
   }
-  function material(coarse) {
+  // solid: the same shader without its two discards (clip boxes, near/far dither fade). A shader
+  // that can discard loses early depth on many GPUs: every hidden wall behind the front one is then
+  // shaded in full (≈ 3–4 ms of a 24 ms frame at 未名湖 on a GTX 750 Ti). Meshes that are neither
+  // fading nor clipped draw with it (syncSolid below); the result is the same pixels.
+  function material(coarse,solid=false) {
     // Tsinghua's near models are the overview plus one glass colour of panes on plain walls
     // (tools/tsinghua/architecture.py): its overview redraws the atlas panes sharp (PANES below).
     const defines=coarse?(folder.includes('tsinghua')?{OVERVIEW:1,PANES:1}:{OVERVIEW:1}):{};
+    if(solid)defines.SOLID=1;
     return new T.ShaderMaterial({side:T.DoubleSide, uniforms:common, defines,
       vertexShader:`
         attribute vec4 tint; attribute float owner;
-        uniform sampler2D visibility,finishes,boxTexture; varying float nearWeight; uniform float count; varying float finish,aboveBase;
+        uniform sampler2D visibility,finishes,boxTexture; varying float nearWeight; uniform float count; varying float finish,aboveBase,occupancy;
         #ifdef OVERVIEW
         varying vec3 localBox,boxSize;
         #else
@@ -137,7 +155,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           facadeFetch(owner,count);
           #endif
           nearWeight=texture2D(visibility,vec2((owner+.5)/count,.5)).r;
-          finish=texture2D(finishes,vec2((owner+.5)/count,.5)).r*255.;
+          vec2 finishRow=texture2D(finishes,vec2((owner+.5)/count,.5)).rg;
+          finish=finishRow.r*255.;occupancy=finishRow.g;
           aboveBase=position.y-texture2D(boxTexture,vec2(.25,(owner+.5)/count)).y;
           #ifdef OVERVIEW
             if(nearWeight>=1.){gl_Position=vec4(3.,3.,3.,1.);return;}
@@ -162,7 +181,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         #ifdef FACADES
         ${facadeFragmentGLSL}
         #endif
-        varying vec3 world; varying vec4 paint;varying float finish,aboveBase; uniform sampler2D districtTex,masonry;uniform float masonryReady;
+        varying vec3 world; varying vec4 paint;varying float finish,aboveBase,occupancy; uniform sampler2D districtTex,masonry;uniform float masonryReady;
         varying float nearWeight,vOwner;
         uniform vec3 clipLo[8],clipHi[8];uniform float clipOwner[8];uniform int clipCount;
         #ifdef OVERVIEW
@@ -170,10 +189,12 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         #endif
         uniform bool districtView;uniform int activeZone;uniform vec4 bounds;uniform vec3 zoneColors[12];
         void main(){
+          #ifndef SOLID
           for(int i=0;i<8;i++){
             if(i>=clipCount)break;
             if(abs(vOwner-clipOwner[i])<.5 && all(greaterThan(world,clipLo[i])) && all(lessThan(world,clipHi[i])))discard;
           }
+          #endif
           vec3 n=normalize(cross(dFdx(world),dFdy(world)));
           // Shadow lookups on a smoothed roof step off the stairs (10 cm voxel steps otherwise
           // shadow each other); sceneLight adds the texel-sized normal offset for every surface.
@@ -191,6 +212,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           vec3 rgb=paint.rgb*(1.-.28*tiled);
           float glass=sw==12.?1.:0.;
           vec3 a=abs(n);
+          #ifndef SOLID
           if(nearWeight>0. && nearWeight<1.){
             float sampleRank=fract(dot(mod(floor(gl_FragCoord.xy),4.),vec2(.3125,.25))+.03125);
             #ifdef OVERVIEW
@@ -199,6 +221,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             if(sampleRank>=nearWeight)discard;
             #endif
           }
+          #endif
           #ifdef OVERVIEW
           // Tile roofs darken by the groove shade of the smoothed near roofs, so a roof keeps its
           // tone when the detailed model takes over. The atlas has the near colours baked in
@@ -264,7 +287,12 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // the pale wall colour: from the air a roof is never the brightest surface (critique 5
           // #1; aerials ≈ #6a6a66–#8b8a84). A hash and a fract, no texture fetch; the grain fades
           // with distance. Dark roofs (l < .3) already read right and keep their colour.
-          if(n.y>.9 && aboveBase>3.5 && (sw==11.||sw==7.||sw==2.||sw==13.)){
+          // Flat lids in the tile class 6 (Tsinghua's footprint models, PKU's city blocks such as
+          // 方正大厦 and 物理学院楼) carry the orthophoto's sunlit roof mean (≈ #C3BCAD) and read as
+          // blank cream boxes beside the landmarks (critique 7 #6): grey ones take the membrane too;
+          // coloured glazed tile (chroma) keeps its hue.
+          float roofChroma=max(max(rgb.r,rgb.g),rgb.b)-min(min(rgb.r,rgb.g),rgb.b);
+          if(n.y>.9 && aboveBase>3.5 && (sw==11.||sw==7.||sw==2.||sw==13.||sw==6. && roofChroma<.13)){
             float l=dot(rgb,vec3(.3,.59,.11));
             float fp=max(length(dFdx(world.xz)),length(dFdy(world.xz)));
             float fade=1.-smoothstep(.3,1.2,fp);
@@ -316,19 +344,58 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           outColor=facadeGlass(outColor,world,n,fac,envSky,envBeam,envSun,envDark,envPhysical);
           if(fac.lit>=0.)glass=0.;
           #endif
-          if(envPhysical>.5 && envDark>.0 && glass>.001 && abs(n.y)<.4){
+          // Night windows: rooms lit on a hash at the building's evening occupancy (dorms bright,
+          // offices sparse). Farther out a pane is under a pixel and the atlas mask averages to
+          // little or nothing, so walls take the mean pane share above the ground floor and the
+          // occupancy, a touch brighter: the warm speckle of a campus at night from the air.
+          float distant=smoothstep(180.,850.,envSpan);
+          float paneShare=max(glass,distant*.34*smoothstep(1.,3.,aboveBase));
+          if(envPhysical>.5 && envDark>.0 && paneShare>.001 && abs(n.y)<.4){
             vec2 room=floor(vec2(dot(world.xz,vec2(.73,.68))/3.5,world.y/3.2));
-            float occupied=step(.49,fract(sin(dot(room,vec2(17.13,87.31)))*17319.7));
-            float distant=smoothstep(180.,850.,envSpan);
+            float occupied=step(1.-occupancy,fract(sin(dot(room,vec2(17.13,87.31)))*17319.7));
             float warmth=fract(sin(dot(room,vec2(4.31,29.73)))*1457.);
             vec3 windowLight=mix(vec3(.63,.39,.19),vec3(.52,.46,.33),warmth);
-            outColor+=glass*envDark*mix(occupied,.30,distant)*windowLight;
+            // Rooms stay a speckle while one spans ≥ 3 px (well into the overview), then blur to the mean.
+            float blur=1.-smoothstep(1.5,3.,3.2/max(footprint,1e-3));
+            outColor+=paneShare*envDark*mix(occupied,occupancy,blur)*(1.+2.3*distant)*windowLight;
           }
           gl_FragColor=vec4(outColor,frameAlpha(world.y));
         }`});
   }
-  const farMat=material(true), nearMat=material(false);
-  facadeDefines(nearMat);
+  const farMat=material(true), nearMat=material(false), farSolid=material(true,true), nearSolid=material(false,true);
+  facadeDefines(nearMat);facadeDefines(nearSolid);
+  // The solid programs compile in the background once the overview is up; until then every mesh
+  // keeps the discarding shader.
+  let solidReady=false,solidWarming=false,farOwners=null;
+  function warmSolid(){
+    if(solidWarming || disposed)return;solidWarming=true;
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(9),3));
+    g.setAttribute('tint',new T.Uint8BufferAttribute(new Uint8Array(12),4,true));
+    g.setAttribute('owner',new T.Float32BufferAttribute(new Float32Array(3),1));
+    g.setAttribute('roofNormal',new T.Int8BufferAttribute(new Int8Array(12),4,true));
+    const probe=new T.Group();probe.add(new T.Mesh(g,nearSolid),new T.Mesh(g,farSolid));
+    for(const m of probe.children)m.frustumCulled=false;
+    attachWhenCompiled(probe,()=>{g.dispose();if(disposed)return;solidReady=true;syncSolid();refresh();});
+  }
+  const clipOwners=()=>new Set(clips.map(c=>c.owner));
+  // Pick the discarding or the solid shader per mesh: discard is needed only while a model fades
+  // between its near and overview meshes, and for models with clip boxes.
+  function syncSolid(){
+    if(!solidReady)return;
+    const clipped=clipOwners(),fading=new Set();
+    for(const i of blends.keys())fading.add(i);
+    for(const [i,m] of near){
+      const mat=!fading.has(i) && mask[i]===255 && !clipped.has(i)?nearSolid:nearMat;
+      if(m.material!==mat){m.material=mat;for(const child of m.children)if(child.material===nearMat||child.material===nearSolid)child.material=mat;}
+    }
+    if(farOwners)for(const [r,m] of farMeshes.entries()){
+      const owners=farOwners[r];let solid=true;
+      if(owners)for(const i of owners)if(fading.has(i) || clipped.has(i)){solid=false;break;}
+      m.material=owners&&solid?farSolid:farMat;
+    }
+    if(wholeFar)wholeFar.material=!fading.size && !clipped.size?farSolid:farMat;
+  }
   // A degenerate stand-in lets orbit.js compile the overview shader while the meshes decode.
   const warmGeometry=new T.BufferGeometry();
   warmGeometry.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(9),3));
@@ -393,6 +460,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       part.boundingSphere=box.getBoundingSphere(new T.Sphere());
       const m=new T.Mesh(part,farMat);m.renderOrder=OCCLUDERS;m.layers.enable(2);scene.add(m);farMeshes.push(m);
     }
+    // Ranges follow the 180 m groups in order (orbit-worker.js): the models each tile holds.
+    const rows=[...groups.values()];
+    if(rows.length===ranges.length)farOwners=rows.map(list=>list.map(row=>row.index));
     if(boxes){
       g.boundingBox=new T.Box3();
       for(const m of farMeshes)g.boundingBox.union(m.geometry.boundingBox);
@@ -461,13 +531,13 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       mask[i]=Math.round(b.from+(b.to-b.from)*t);
       if(t===1){blends.delete(i);if(!b.to && near.has(i))near.get(i).visible=false;}
     }
-    visibility.needsUpdate=true;refresh();
+    visibility.needsUpdate=true;syncSolid();refresh();
     if(blends.size)fadeFrame=requestAnimationFrame(blendStep);
   }
   function setLevel(i,on){
     const to=on?255:0;
     if(blends.get(i)?.to===to || (!blends.has(i)&&mask[i]===to))return;
-    blends.set(i,{from:mask[i],to,start:performance.now()});
+    blends.set(i,{from:mask[i],to,start:performance.now()});syncSolid();
     if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);
   }
   function syncParts(){
@@ -548,13 +618,14 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         m.visible=want && !parts.showing(data.key);if(want)setLevel(data.key,true);
         const props=entranceGeometry(models[data.key],data.key,folder);
         if(props){const p=new T.Mesh(props,nearMat);p.renderOrder=OCCLUDERS;m.add(p);}
+        syncSolid();
       }
       refresh();
     }
     if(data.done){
       if(data.key==='full')return;
       if(data.key==='base'){
-        if(!overviewReady){overviewReady=true;onReady();}
+        if(!overviewReady){overviewReady=true;onReady();warmSolid();}
         if(overview.full && !fullRequested){fullRequested=true;upgrades.then(requestFull);}
       }
       else pending.delete(data.key);
@@ -582,6 +653,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     layoutRuns();
     overviewChunks(batch,ranges,boxes);
     wholeFar.visible=wideView;for(const m of farMeshes)m.visible=!wideView;
+    syncSolid();
     refresh();
   }
   startWorker();
@@ -751,7 +823,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         collapse(i,true);
       }
       else{replaced.delete(i);mask[i]=0;collapse(i,false);}
-      visibility.needsUpdate=true;refresh();reselect();return true;
+      visibility.needsUpdate=true;syncSolid();refresh();reselect();return true;
     },
     // Cut world boxes [[x0,y0,z0,x1,y1,z1],…] out of model `id` (on=false restores). Max 8 boxes in all.
     clip(id,list,on){
@@ -761,13 +833,13 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       if(on)for(const box of list)clips.push({owner:i,box});
       if(clips.length>8)console.warn('Too many clip boxes',clips.length);
       clips.slice(0,8).forEach((c,k)=>{common.clipLo.value[k].fromArray(c.box,0);common.clipHi.value[k].fromArray(c.box,3);common.clipOwner.value[k]=c.owner;});
-      common.clipCount.value=Math.min(8,clips.length);clipCollapse(i);refresh();return true;
+      common.clipCount.value=Math.min(8,clips.length);clipCollapse(i);syncSolid();refresh();return true;
     },
     pick(ray){
       const hits=ray.intersectObjects([...near.values()].filter(m=>m.visible).concat(parts.meshes(),farMeshes),false);
       for(const hit of hits){
         const i=hit.object.geometry.getAttribute('owner').getX(hit.face.a);
-        if(hit.object.material===farMat && mask[i])continue;
+        if((hit.object.material===farMat||hit.object.material===farSolid) && mask[i])continue;
         return {id:models[i].id,distance:hit.distance};
       }
     }
