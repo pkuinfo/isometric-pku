@@ -2,7 +2,8 @@ import {detailTexture} from './orbit-materials.js';
 import {retry,fetchRetry} from './orbit-retry.js';
 import * as T from 'three';
 import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
-import {early,imageTexture} from './orbit-loading.js';
+import {early,imageTexture,secondary} from './orbit-loading.js';
+import {warm} from './orbit-warm.js';
 
 export async function loadGeography(folder='art/3d/'){
   // First-frame files: claimed from the downloads index.html started (early()), then retried.
@@ -61,7 +62,8 @@ export async function loadGeography(folder='art/3d/'){
     zoneColors:{value:Array.from({length:12},()=>new T.Vector3(1,1,1))},sceneClass:{value:sceneClass},sino:{value:sino},evidence:{value:evidence},compareWater:{value:false},satellite:{value:empty},baseline:{value:0},outlines:{value:true},cover:{value:cover},chm:{value:empty},bounds:{value:new T.Vector4(west,north,east-west,south-north)},
     base:{value:info.datum},roads:{value:true},water:{value:true},green:{value:true},canopyHeights:{value:false},
     contours:{value:false},interval:{value:1}};
-  const mat=new T.ShaderMaterial({uniforms,defines:folder==='art/tsinghua/'?{REGIONAL:1}:{},vertexShader:`
+  const defines=folder==='art/tsinghua/'?{REGIONAL:1}:{};
+  const mat=new T.ShaderMaterial({uniforms,defines,vertexShader:`
     uniform vec4 bounds;varying vec3 ground,smoothNormal;varying vec2 mapUV;
     void main(){ground=position;smoothNormal=normal;mapUV=(position.xz-bounds.xy)/bounds.zw;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
   `,fragmentShader:`
@@ -73,7 +75,9 @@ export async function loadGeography(folder='art/3d/'){
     float noise(vec2 xy){vec3 q=fract(vec3(xy.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
     void main(){
       vec4 layers=floor(texture2D(cover,mapUV)*255.+.5);
+      #ifndef SOLID
       if(layers.a<1.)discard;
+      #endif
       // Close up, the 1 m class grid reads as stair-steps along lawn, path and shore edges.
       // Re-pick the class by kind (water, lawn, sports, other): the kind with the largest
       // quadratic B-spline share over the 3 × 3 cells around the pixel wins. That share is C1, so
@@ -385,6 +389,28 @@ export async function loadGeography(folder='art/3d/'){
     geometry.boundingSphere=geometry.boundingBox.getBoundingSphere(new T.Sphere());
     const chunk=new T.Mesh(geometry,mat);chunks.push(chunk);mesh.add(chunk);
   }
+  // Chunks wholly inside the mapped ground draw with the same shader minus its discard: a shader
+  // that can discard loses early depth, so the ground behind every building and tree was shaded
+  // in full (≈ 2–4 ms a frame in close views on a GTX 750 Ti). Edge chunks keep the discard.
+  const solidMat=new T.ShaderMaterial({uniforms,defines:{...defines,SOLID:1},vertexShader:mat.vertexShader,fragmentShader:mat.fragmentShader});
+  const chunkTiles=[];
+  for(let j=0;j<info.rows-1;j+=tile)for(let i=0;i<info.cols-1;i+=tile)chunkTiles.push([i,j,Math.min(i+tile,info.cols-1),Math.min(j+tile,info.rows-1)]);
+  secondary.then(()=>coverageBlocks(cover.image)).then(blocks=>{
+    if(!blocks)return;
+    const solid=chunkTiles.map(([i0,j0,i1,j1])=>{
+      // Grid cells → cover texels (one texel margin for filtering) → 16-texel blocks.
+      const x0=Math.max(0,Math.floor(i0/(info.cols-1)*blocks.width)-1),x1=Math.min(blocks.width-1,Math.ceil(i1/(info.cols-1)*blocks.width)+1);
+      const y0=Math.max(0,Math.floor(j0/(info.rows-1)*blocks.height)-1),y1=Math.min(blocks.height-1,Math.ceil(j1/(info.rows-1)*blocks.height)+1);
+      for(let by=y0>>4;by<=y1>>4;by++)for(let bx=x0>>4;bx<=x1>>4;bx++)if(!blocks.full[by*blocks.cols+bx])return false;
+      return true;
+    });
+    if(!solid.some(Boolean))return;
+    const probe=new T.Mesh(new T.BufferGeometry(),solidMat);
+    probe.geometry.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(9),3));
+    probe.geometry.setAttribute('normal',new T.Float32BufferAttribute(new Float32Array(9),3));
+    probe.frustumCulled=false;
+    warm(probe,()=>{probe.geometry.dispose();chunks.forEach((c,k)=>{if(solid[k])c.material=solidMat;});invalidate();});
+  }).catch(error=>console.warn('Ground coverage',error));
   const wholeGeometry=new T.BufferGeometry();wholeGeometry.setAttribute('position',position);wholeGeometry.setAttribute('normal',normal);wholeGeometry.setIndex(index);
   wholeGeometry.boundingBox=chunks.reduce((box,c)=>box.union(c.geometry.boundingBox),new T.Box3());
   wholeGeometry.boundingSphere=wholeGeometry.boundingBox.getBoundingSphere(new T.Sphere());
@@ -428,4 +454,26 @@ export async function loadGeography(folder='art/3d/'){
     if((key==='contours'||key==='districtView') && value)loadLayer('districtTex','districts.png');
     uniforms[key].value=value;
   }};
+}
+
+// Which 16 × 16 texel blocks of the ground cover are mapped everywhere (alpha ≥ 1)? Read back in
+// 128-row strips between tasks so neither memory (a full read is 30–40 MB) nor the main thread
+// spikes. Returns null where the image cannot be read.
+async function coverageBlocks(image){
+  const width=image?.width,height=image?.height;
+  if(!width || !height || typeof OffscreenCanvas!=='function')return null;
+  const cols=Math.ceil(width/16),rows=Math.ceil(height/16),full=new Uint8Array(cols*rows).fill(1);
+  const strip=128,canvas=new OffscreenCanvas(width,strip),ctx=canvas.getContext('2d',{willReadFrequently:true});
+  if(!ctx)return null;
+  for(let y=0;y<height;y+=strip){
+    const h=Math.min(strip,height-y);
+    ctx.clearRect(0,0,width,strip);ctx.drawImage(image,0,y,width,h,0,0,width,h);
+    const data=ctx.getImageData(0,0,width,h).data;
+    for(let r=0;r<h;r++){
+      const row=((y+r)>>4)*cols,base=r*width*4;
+      for(let x=0;x<width;x++)if(data[base+x*4+3]<1)full[row+(x>>4)]=0;
+    }
+    await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  return {width,height,cols,full};
 }

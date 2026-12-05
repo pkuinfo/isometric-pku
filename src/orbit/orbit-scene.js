@@ -115,10 +115,15 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     }
     common.faceColour.value=colour;common.faceMask.value=mask;common.faceReady.value=1;
   }
-  function material(coarse) {
+  // solid: the same shader without its two discards (clip boxes, near/far dither fade). A shader
+  // that can discard loses early depth on many GPUs: every hidden wall behind the front one is then
+  // shaded in full (≈ 3–4 ms of a 24 ms frame at 未名湖 on a GTX 750 Ti). Meshes that are neither
+  // fading nor clipped draw with it (syncSolid below); the result is the same pixels.
+  function material(coarse,solid=false) {
     // Tsinghua's near models are the overview plus one glass colour of panes on plain walls
     // (tools/tsinghua/architecture.py): its overview redraws the atlas panes sharp (PANES below).
     const defines=coarse?(folder.includes('tsinghua')?{OVERVIEW:1,PANES:1}:{OVERVIEW:1}):{};
+    if(solid)defines.SOLID=1;
     return new T.ShaderMaterial({side:T.DoubleSide, uniforms:common, defines,
       vertexShader:`
         attribute vec4 tint; attribute float owner;
@@ -172,10 +177,12 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         #endif
         uniform bool districtView;uniform int activeZone;uniform vec4 bounds;uniform vec3 zoneColors[12];
         void main(){
+          #ifndef SOLID
           for(int i=0;i<8;i++){
             if(i>=clipCount)break;
             if(abs(vOwner-clipOwner[i])<.5 && all(greaterThan(world,clipLo[i])) && all(lessThan(world,clipHi[i])))discard;
           }
+          #endif
           vec3 n=normalize(cross(dFdx(world),dFdy(world)));
           // Shadow lookups on a smoothed roof step off the stairs (10 cm voxel steps otherwise
           // shadow each other); sceneLight adds the texel-sized normal offset for every surface.
@@ -193,6 +200,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           vec3 rgb=paint.rgb*(1.-.28*tiled);
           float glass=sw==12.?1.:0.;
           vec3 a=abs(n);
+          #ifndef SOLID
           if(nearWeight>0. && nearWeight<1.){
             float sampleRank=fract(dot(mod(floor(gl_FragCoord.xy),4.),vec2(.3125,.25))+.03125);
             #ifdef OVERVIEW
@@ -201,6 +209,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             if(sampleRank>=nearWeight)discard;
             #endif
           }
+          #endif
           #ifdef OVERVIEW
           // Tile roofs darken by the groove shade of the smoothed near roofs, so a roof keeps its
           // tone when the detailed model takes over. The atlas has the near colours baked in
@@ -341,8 +350,40 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           gl_FragColor=vec4(outColor,frameAlpha(world.y));
         }`});
   }
-  const farMat=material(true), nearMat=material(false);
-  facadeDefines(nearMat);
+  const farMat=material(true), nearMat=material(false), farSolid=material(true,true), nearSolid=material(false,true);
+  facadeDefines(nearMat);facadeDefines(nearSolid);
+  // The solid programs compile in the background once the overview is up; until then every mesh
+  // keeps the discarding shader.
+  let solidReady=false,solidWarming=false,farOwners=null;
+  function warmSolid(){
+    if(solidWarming || disposed)return;solidWarming=true;
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(9),3));
+    g.setAttribute('tint',new T.Uint8BufferAttribute(new Uint8Array(12),4,true));
+    g.setAttribute('owner',new T.Float32BufferAttribute(new Float32Array(3),1));
+    g.setAttribute('roofNormal',new T.Int8BufferAttribute(new Int8Array(12),4,true));
+    const probe=new T.Group();probe.add(new T.Mesh(g,nearSolid),new T.Mesh(g,farSolid));
+    for(const m of probe.children)m.frustumCulled=false;
+    attachWhenCompiled(probe,()=>{g.dispose();if(disposed)return;solidReady=true;syncSolid();refresh();});
+  }
+  const clipOwners=()=>new Set(clips.map(c=>c.owner));
+  // Pick the discarding or the solid shader per mesh: discard is needed only while a model fades
+  // between its near and overview meshes, and for models with clip boxes.
+  function syncSolid(){
+    if(!solidReady)return;
+    const clipped=clipOwners(),fading=new Set();
+    for(const i of blends.keys())fading.add(i);
+    for(const [i,m] of near){
+      const mat=!fading.has(i) && mask[i]===255 && !clipped.has(i)?nearSolid:nearMat;
+      if(m.material!==mat){m.material=mat;for(const child of m.children)if(child.material===nearMat||child.material===nearSolid)child.material=mat;}
+    }
+    if(farOwners)for(const [r,m] of farMeshes.entries()){
+      const owners=farOwners[r];let solid=true;
+      if(owners)for(const i of owners)if(fading.has(i) || clipped.has(i)){solid=false;break;}
+      m.material=owners&&solid?farSolid:farMat;
+    }
+    if(wholeFar)wholeFar.material=!fading.size && !clipped.size?farSolid:farMat;
+  }
   // A degenerate stand-in lets orbit.js compile the overview shader while the meshes decode.
   const warmGeometry=new T.BufferGeometry();
   warmGeometry.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(9),3));
@@ -407,6 +448,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       part.boundingSphere=box.getBoundingSphere(new T.Sphere());
       const m=new T.Mesh(part,farMat);m.renderOrder=OCCLUDERS;m.layers.enable(2);scene.add(m);farMeshes.push(m);
     }
+    // Ranges follow the 180 m groups in order (orbit-worker.js): the models each tile holds.
+    const rows=[...groups.values()];
+    if(rows.length===ranges.length)farOwners=rows.map(list=>list.map(row=>row.index));
     if(boxes){
       g.boundingBox=new T.Box3();
       for(const m of farMeshes)g.boundingBox.union(m.geometry.boundingBox);
@@ -469,13 +513,13 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       mask[i]=Math.round(b.from+(b.to-b.from)*t);
       if(t===1){blends.delete(i);if(!b.to && near.has(i))near.get(i).visible=false;}
     }
-    visibility.needsUpdate=true;refresh();
+    visibility.needsUpdate=true;syncSolid();refresh();
     if(blends.size)fadeFrame=requestAnimationFrame(blendStep);
   }
   function setLevel(i,on){
     const to=on?255:0;
     if(blends.get(i)?.to===to || (!blends.has(i)&&mask[i]===to))return;
-    blends.set(i,{from:mask[i],to,start:performance.now()});
+    blends.set(i,{from:mask[i],to,start:performance.now()});syncSolid();
     if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);
   }
   function syncParts(){
@@ -550,11 +594,12 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         m.visible=want && !parts.showing(data.key);if(want)setLevel(data.key,true);
         const props=entranceGeometry(models[data.key],data.key,folder);
         if(props){const p=new T.Mesh(props,nearMat);p.renderOrder=OCCLUDERS;m.add(p);}
+        syncSolid();
       }
       refresh();
     }
     if(data.done){
-      if(data.key==='base'){if(!overviewReady){overviewReady=true;onReady();}}
+      if(data.key==='base'){if(!overviewReady){overviewReady=true;onReady();warmSolid();}}
       else pending.delete(data.key);
       pump();
     }
@@ -726,7 +771,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         collapse(i,true);
       }
       else{replaced.delete(i);mask[i]=0;collapse(i,false);}
-      visibility.needsUpdate=true;refresh();reselect();return true;
+      visibility.needsUpdate=true;syncSolid();refresh();reselect();return true;
     },
     // Cut world boxes [[x0,y0,z0,x1,y1,z1],…] out of model `id` (on=false restores). Max 8 boxes in all.
     clip(id,list,on){
@@ -736,13 +781,13 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       if(on)for(const box of list)clips.push({owner:i,box});
       if(clips.length>8)console.warn('Too many clip boxes',clips.length);
       clips.slice(0,8).forEach((c,k)=>{common.clipLo.value[k].fromArray(c.box,0);common.clipHi.value[k].fromArray(c.box,3);common.clipOwner.value[k]=c.owner;});
-      common.clipCount.value=Math.min(8,clips.length);clipCollapse(i);refresh();return true;
+      common.clipCount.value=Math.min(8,clips.length);clipCollapse(i);syncSolid();refresh();return true;
     },
     pick(ray){
       const hits=ray.intersectObjects([...near.values()].filter(m=>m.visible).concat(parts.meshes(),farMeshes),false);
       for(const hit of hits){
         const i=hit.object.geometry.getAttribute('owner').getX(hit.face.a);
-        if(hit.object.material===farMat && mask[i])continue;
+        if((hit.object.material===farMat||hit.object.material===farSolid) && mask[i])continue;
         return {id:models[i].id,distance:hit.distance};
       }
     }
