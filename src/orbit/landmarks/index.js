@@ -151,6 +151,7 @@ export const REGISTRY=[
   {id:'thu-gongzi-gate',view:{azimuth:0},campus:'thu',replaces:[],place:'node/9731738269',at:[1104.8,-1002.4],radius:16,load:()=>import('./thu/gongzi-gate.js')},
   {id:'thu-sundial',view:{azimuth:0},campus:'thu',replaces:[],place:'node/941370303',at:[1231.22,-974.93],radius:3,load:()=>import('./thu/sundial.js')},
   {id:'thu-west-gate',floodlit:.55,view:{azimuth:-90},campus:'thu',replaces:['way/1369111543'],load:()=>import('./thu/west-gate.js')},
+  {id:'thu-west-fuel',campus:'thu',replaces:['way/1058893171'],load:()=>import('./thu/west-fuel.js')},
   {id:'thu-main-building',view:{azimuth:0},campus:'thu',replaces:['way/79699845'],load:()=>import('./thu/main-building.js')},
   {id:'thu-old-library',campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
   {id:'thu-new-xuetang',view:{azimuth:-90},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
