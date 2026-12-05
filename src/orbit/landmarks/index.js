@@ -18,12 +18,15 @@ A landmark module lives in src/orbit/landmarks/<campus>/<name>.js and exports de
     // floodlit: 0-1 strength of warm ground floodlights washing up the walls at night (gates that
     //   are lit in night photos; strength is an estimate). Registry-only. floodReach: metres over
     //   which the wash fades up the walls (default 5.5; tall floodlit towers and halls more).
-    // view:{azimuth, tilt?, extent?, front?}: camera used when the place is opened from search, the
+    // view:{azimuth, tilt?, extent?, front?, low?}: camera used when the place is opened from search, the
     //   place list or a #place= hash (azimuth 0 = camera south looking north, -90 = camera west), so
     //   gates and halls open on their street / front side. front:[x,z] = the main entrance (world m,
     //   from photos), framed in the lower middle of the screen; without it the view ray from the
     //   box centre meets the box edge, which is right for plain blocks but not rotated or L-shaped
-    //   plans. Registry-only.
+    //   plans. tilt: 20-35° (20 for low, broad halls whose roof would fill the frame); extent:
+    //   fixed frame height in m (a tight frame crops a wide flat roof at the top); low: where the
+    //   entrance sits below the free band's centre (fraction of the band, default .22; negative
+    //   puts it above, leaving the foreground: 博雅塔 over the lake). Registry-only.
     // Partial rebuilds keep the voxel model and cut boxes out of it instead:
     //   clip:{model:'relation/…', boxes:[[x0,y0,z0,x1,y1,z1],…]}  (world x/z, y above the model's
     //   base = anchor.ground; ≤ 8 boxes in all
@@ -82,9 +85,9 @@ export const REGISTRY=[
   {id:'pku-weiming-lake',view:{azimuth:-135,tilt:28},campus:'pku',replaces:[],place:'relation/21716245'},
   {id:'pku-south-gate',floodlit:.55,view:{azimuth:0},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
   {id:'pku-haidian-road',campus:'pku',replaces:[],at:[110,790],radius:235,load:()=>import('./pku/haidian-road.js')},
-  // Default view wide enough to take in the Line 4 exits at the street corners (A north, B/C east);
-  // from the north-east, so 方正大厦 across the avenue (east-street.js) stays beside the gate, not in front of it.
-  {id:'pku-east-gate',floodlit:.55,view:{azimuth:125,extent:150},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  // From the avenue, a little south of east (pku_eastgate_ref.jpg: pylons and plaques in front, 理科楼
+  // behind), close enough that the gate spans the phone; the extent-150 frame was roofs and road.
+  {id:'pku-east-gate',floodlit:.55,view:{azimuth:100,tilt:21,extent:70},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
   {id:'pku-east-forecourt',campus:'pku',replaces:[],at:[438,133],radius:76,load:()=>import('./pku/east-forecourt.js')},
   // 地铁4号线北京大学东门站 exits A–D (OSM subway_entrance nodes) on both sides of 中关村北大街.
   {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
@@ -107,7 +110,9 @@ export const REGISTRY=[
   {id:'pku-jingyuan-court-3',view:{azimuth:-90},campus:'pku',replaces:['way/272364822'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[3]}))},
   {id:'pku-jingyuan-court-4',view:{azimuth:-90},campus:'pku',replaces:['way/272364823'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[4]}))},
   {id:'pku-jingyuan-court-5',view:{azimuth:-90},campus:'pku',replaces:['way/272364824'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[5]}))},
-  {id:'pku-lijiao',view:{azimuth:-90,tilt:21,front:[228,193]},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
+  // West front at 20° and a tight frame: the glass entrance and the grey-brown wall fill the picture,
+  // the roof only shows at the top.
+  {id:'pku-lijiao',view:{azimuth:-90,tilt:20,extent:56,front:[228,193]},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
   {id:'pku-waiwen',view:{azimuth:0},campus:'pku',replaces:['way/240832215'],load:()=>import('./pku/waiwen.js')},
   {id:'pku-huaxue-north',view:{azimuth:180},campus:'pku',replaces:['way/226704221'],load:()=>import('./pku/huaxue-north.js')},
   {id:'pku-minzhu',view:{azimuth:-90},campus:'pku',replaces:['way/240832218'],load:()=>import('./pku/minzhu.js')},
@@ -177,10 +182,14 @@ export const REGISTRY=[
   {id:'thu-west-fuel',campus:'thu',replaces:['way/1058893171'],load:()=>import('./thu/west-fuel.js')},
   {id:'thu-west-street',campus:'thu',replaces:[],at:[400,-745],radius:120,load:()=>import('./thu/west-street.js')},
   {id:'thu-main-building',view:{azimuth:0},campus:'thu',replaces:['way/79699845'],load:()=>import('./thu/main-building.js')},
-  // The 1931 entrance stair faces north into a forecourt that opens west (old-library.js plan):
-  // seen from the north-west through the opening.
-  {id:'thu-old-library',view:{azimuth:-125,front:[1223,-1297]},campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
-  {id:'thu-new-xuetang',view:{azimuth:-90},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
+  // The search frame looks at the 45° corner where 杨廷宝's 1931 block joins Murphy's east wing (the
+  // south-west-facing diagonal of the plan, "城堡式塔楼衔接", tsinghua.edu.cn/info/1182/128310), from the
+  // south-west, wide and with the entrance above centre so 大礼堂 stands in the foreground (critique 8:
+  // the north-west frame over the north bar was half roof and lost 大礼堂).
+  {id:'thu-old-library',view:{azimuth:-35,tilt:21,extent:150,low:-.08,front:[1280,-1274]},campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
+  // West plaza front: the gold-framed lobby (new-xuetang.js ex = cx-R) at 20°, framed tight so the drum
+  // wall fills the frame and the flat drum roof is cropped (at 30° it was half the picture).
+  {id:'thu-new-xuetang',view:{azimuth:-90,tilt:20,extent:78,front:[1613.5,-926]},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
   {id:'thu-gongzi-precinct',view:{azimuth:0},campus:'thu',replaces:['way/856849934','way/1059165152','way/1059165153','way/1059165154','way/1059165155','way/1059165156','way/1059165157','way/1059165158','way/1059165159','way/1059165160','way/1059165161','way/1059165162','way/1059165163','way/1059165164','way/1059165165','way/1059165166','way/1059165167'],load:()=>import('./thu/gongzi-precinct.js')},
   {id:'thu-main-wings',view:{azimuth:0},campus:'thu',replaces:['way/79699846','way/84653294','way/79699857','way/79699868','way/743595593','way/84653292','way/743595592','way/79699858'],load:()=>import('./thu/main-wings.js')},
   {id:'thu-zijing',view:{azimuth:20},campus:'thu',replaces:['way/79696972','way/79696973','way/79696974','way/79696964','way/79696965','way/79696966','way/79696968','way/79696969','way/79696955','way/79696956','way/79696957','way/79696958','way/79696959'],load:()=>import('./thu/zijing.js')},
@@ -197,7 +206,9 @@ export const REGISTRY=[
   {id:'thu-guanchou-front',campus:'thu',replaces:[],at:[1079,-1508],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.GUANCHOU}))},
   {id:'thu-qingfen-front',campus:'thu',replaces:[],at:[1512,-1398],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.QINGFEN}))},
   {id:'thu-taoli-front',campus:'thu',replaces:[],at:[1396,-1969],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.TAOLI}))},
-  {id:'thu-sixth-teaching',view:{azimuth:0},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
+  // From the north-east down the passage between A and B (6jiao.jpg, 6jiao_bridge.jpg: B's wedge tip
+  // with fins on the right, glass sky-bridges over the passage), low and tight to crop the flat roofs.
+  {id:'thu-sixth-teaching',view:{azimuth:135,tilt:20,extent:72,front:[1719,-1100]},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
   {id:'thu-north-library',view:{azimuth:180},campus:'thu',replaces:['way/852646108'],load:()=>import('./thu/north-library.js')},
   {id:'thu-gymnasium',view:{azimuth:0},campus:'thu',replaces:['way/83799756'],load:()=>import('./thu/gymnasium.js')},
   {id:'thu-art-academy',view:{azimuth:0},campus:'thu',replaces:['relation/19719020'],load:()=>import('./thu/art-academy.js')},
