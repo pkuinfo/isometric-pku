@@ -675,7 +675,11 @@ function unavailable(reason){
   const isLandmark=id=>!!REGISTRY.find(r=>r.place===id || r.replaces.includes(id) || r.clip?.model===id) ||
     !!places.get(id)?.members?.some(m=>REGISTRY.some(r=>r.replaces.includes(m)));
   const searchPlaces=createPlaceSearch(allOptions.map(o=>places.get(o.value)||{id:o.value,name:o.textContent}),
-    {landmark:isLandmark,featured:p=>featured.has(p.id) || !!p.major});
+    {landmark:isLandmark,featured:p=>featured.has(p.id) || !!p.major,locate:p=>{const m=byId.get(p.id),a=m?m.origin:pins.anchor(p);return m?[a[0],a[2]]:[a.x,a.z];}});
+  // The campus in view: inside the Tsinghua hull, else 燕园 (critique 7 #8: 图书馆 typed over PKU listed six Tsinghua libraries).
+  const inHull=(hull,x,z)=>{let inside=false;for(let i=0,j=hull.length-1;i<hull.length;j=i++){const [xi,zi]=hull[i],[xj,zj]=hull[j];if((zi>z)!==(zj>z) && x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside;}return inside;};
+  const searchContext=()=>{const {x,z}=controls.target;return {campus:inHull(THU_HULL,x,z)?'thu':'pku',at:[x,z]};};
+  const CAMPUS_TAG={thu:'清华',pku:'北大'};
   const compactSearch=matchMedia('(max-width:730px) and ((min-height:501px) or (orientation:portrait))');
   const matches=el('place-matches');
   const groupFor=new Map(allOptions.map(o=>[o,o.parentElement]));
@@ -688,18 +692,28 @@ function unavailable(reason){
   }
   function filter(){
     const term=search.value.trim().toLowerCase();
-    const hits=term?searchPlaces(term).map(p=>optionFor.get(p.id)):allOptions;
-    if(compactSearch.matches && !matches.hidden)matches.hidden=!term;
-    if(compactSearch.matches && term && document.activeElement===search){
+    const context=searchContext();
+    const hits=term?searchPlaces(term,context).map(p=>optionFor.get(p.id)):allOptions;
+    if(!matches.hidden)matches.hidden=!term;
+    // The result list shows on every width (desktop showed none, only the reordered select).
+    if(term && document.activeElement===search){
       matches.replaceChildren();
       for(const option of hits.slice(0,8)){
         const result=document.createElement('button'),district=document.createElement('small');
         result.type='button';result.append(option.textContent);
-        district.textContent=groupFor.get(option).label;result.append(district);
+        // The other campus says so: 图书馆 · 清华.
+        const campus=places.get(option.value)?.campus==='thu'?'thu':'pku',group=groupFor.get(option).label;
+        district.textContent=campus===context.campus || group.includes(CAMPUS_TAG[campus])?group:group+' · '+CAMPUS_TAG[campus];
+        result.append(district);
         result.onclick=()=>selectMatch(option);matches.append(result);
       }
       if(!hits.length){
         const empty=document.createElement('p');empty.textContent='没有匹配的地点';matches.append(empty);
+      }
+      if(!compactSearch.matches){
+        const pill=search.closest('.location');
+        matches.style.top=pill.offsetTop+pill.offsetHeight+8+'px';matches.style.left=pill.offsetLeft+'px';
+        matches.style.width=Math.max(pill.offsetWidth,300)+'px';
       }
       matches.hidden=false;
     }
