@@ -405,6 +405,16 @@ vec3 sceneLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pool
   // Foliage, signs and landmark parts: matte, no occlusion taps (leaf cards overdraw a lot).
   return surfaceLightFill(ink,p,normal,snowCover,wet,pools,.86,.02,0.,false);
 }
+// The city around the modelled campuses, shaded once for every layer that draws it (the
+// backdrop plane, the terrain outside the campus detail, municipal street meshes fading out):
+// with separate lighting the terrain's lobed outline and the street ends showed as hard tonal
+// steps wherever weather, snow or night pulled the layers apart (critique 8 #3).
+vec3 cityGround(vec3 c,vec3 p,vec3 n,bool roads){
+  vec3 lit=sceneLight(cityInk(c,roads),p,n,.35,.65,0.);
+  // Streets outside the campus lamp map: a sodium-white glow along the road ink at night.
+  if(envDark>.01 && envPhysical>.5)lit+=envDark*(roads?c.r:0.)*(.50+.50*c.g)*vec3(.30,.21,.12)*(.55+.45*smoothstep(400.,1600.,envSpan));
+  return lit;
+}
 vec3 leafColor(vec3 ink,float form,float variant){
   bool evergreen=form>.5 && form<2.5;
   if(evergreen)return mix(ink,vec3(.23,.38,.30),.35+.16*(1.-envPhenology.x));

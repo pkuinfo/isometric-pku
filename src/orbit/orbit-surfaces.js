@@ -52,8 +52,7 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
     fragmentShader:`${shadowGLSL}
       uniform bool roads,waterMask;varying vec3 p;
       void main(){vec3 c=citySample(p);
-        vec3 ink=sceneLight(cityInk(c,roads),p,vec3(0.,1.,0.),.35,.5,0.);
-        gl_FragColor=vec4(mix(envHaze,ink,c.b),waterMask?.97:1.);}`});
+        gl_FragColor=vec4(mix(envHaze,cityGround(c,p,vec3(0.,1.,0.),roads),c.b),waterMask?.97:1.);}`});
   const outer=new T.Mesh(backdrop,backdropMaterial);
   outer.renderOrder=-2;scene.add(outer);
   let full=false,retryAfter=0;
@@ -109,10 +108,14 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
           if(i>0 && k>.5)color=mix(color,zoneColors[i-1],activeZone==0 || activeZone==i?.5:.15);
         }}
       vec3 city=citySample(p);
-      if(envPhysical>.5)color=mix(campusInk(city,true),color,smoothstep(.05,.98,city.g));
+      float inCampus=smoothstep(.05,.98,city.g);
+      if(envPhysical>.5)color=mix(campusInk(city,true),color,inCampus);
       vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(n.y<0.)n=-n;
+      vec3 lit=surfaceLight(color,p,n,.42,.82,1.,asphalt?.90:.78,.02);
+      // Streets running out of the campus fade into the city plane's own shading (cityGround).
+      if(envPhysical>.5 && inCampus<1.)lit=mix(cityGround(city,p,n,true),lit,inCampus);
       // Flat paving is marked .97 in the water capture: water must not mirror it (orbit-water).
-      gl_FragColor=vec4(surfaceLight(color,p,n,.42,.82,1.,asphalt?.90:.78,.02),waterMask && k>.5 && k<4.5?.97:1.);
+      gl_FragColor=vec4(lit,waterMask && k>.5 && k<4.5?.97:1.);
     }`});
   function profile(points,maxStep=2.4){
     const out=[];let total=0;
