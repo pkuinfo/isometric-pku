@@ -131,6 +131,11 @@ export const REGISTRY=[
   {id:'pku-changchunxin-54',view:{azimuth:0},campus:'pku',replaces:['way/849765897'],load:()=>import('./pku/changchunxin.js').then(m=>({default:m.BARS_SPEC[3]}))},
   {id:'pku-changchunxin-55',view:{azimuth:0},campus:'pku',replaces:['way/849765900'],load:()=>import('./pku/changchunxin.js').then(m=>({default:m.BARS_SPEC[4]}))},
   {id:'pku-changchunxin-56',view:{azimuth:0},campus:'pku',replaces:['way/849765901'],load:()=>import('./pku/changchunxin.js').then(m=>({default:m.BARS_SPEC[5]}))},
+  // 理科楼群: one module, one landmark per building (LIKE_SPEC order 一, 二, 三, 五).
+  {id:'pku-like-1',view:{azimuth:-45},campus:'pku',replaces:['relation/13059307'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[0]}))},
+  {id:'pku-like-2',view:{azimuth:90},campus:'pku',replaces:['relation/14962081'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[1]}))},
+  {id:'pku-like-3',view:{azimuth:-90},campus:'pku',replaces:['relation/11975585'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[2]}))},
+  {id:'pku-like-5',view:{azimuth:0},campus:'pku',replaces:['relation/3249764'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[3]}))},
   {id:'pku-shaoyuan-sign',view:{azimuth:90},campus:'pku',replaces:[],place:'way/240832237',at:[-320.6,322.7],radius:5,load:()=>import('./pku/shaoyuan-sign.js')},
   {id:'thu-second-gate',floodlit:.55,view:{azimuth:0},campus:'thu',replaces:['way/993282841'],load:()=>import('./thu/second-gate.js')},
   {id:'thu-auditorium',view:{azimuth:0},campus:'thu',replaces:['way/33457842'],load:()=>import('./thu/auditorium.js')},
@@ -175,6 +180,9 @@ export const REGISTRY=[
   {id:'thu-east-field',view:{azimuth:-90,tilt:26},campus:'thu',replaces:['way/84832395','way/1341534349','way/80716194','way/1341534350'],at:[1890,-1383],radius:95,load:()=>import('./thu/east-field.js')},
   {id:'thu-dianji',view:{azimuth:-90},campus:'thu',replaces:['way/85379553'],load:()=>import('./thu/dianji.js')},
   {id:'thu-tumu',view:{azimuth:180},campus:'thu',replaces:['way/83990426'],load:()=>import('./thu/tumu.js')},
+  {id:'thu-lee-shau-kee',view:{azimuth:-45,extent:130},campus:'thu',replaces:['relation/10327870'],load:()=>import('./thu/lee-shau-kee.js')},
+  {id:'thu-yifu-library',view:{azimuth:0},campus:'thu',replaces:['relation/20779764'],load:()=>import('./thu/yifu-library.js')},
+  {id:'thu-architecture-hall',view:{azimuth:0,extent:120},campus:'thu',replaces:['way/80342017'],load:()=>import('./thu/architecture-hall.js')},
   {id:'thu-zhaolan',view:{azimuth:0},campus:'thu',replaces:['way/1378009826','way/1378009799','way/1378009800','way/1378009813','way/1378009814','way/1378009815','way/1378009823','way/1378009824','way/1378009827','way/1378009828','way/1378009829','way/1378009830'],load:()=>import('./thu/zhaolan.js')},
 ];
 
