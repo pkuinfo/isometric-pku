@@ -75,7 +75,7 @@ def model_roads():
     overlays.append(Polygon([(w,z) for z,w,_,_ in sec]+[(e,z) for z,_,_,e in reversed(sec)]))
     verge=np.array(avenue['junction']['verges'])
     # Street-tree pits (tools/detail/street_trees.py): 1.5 m squares cut into the sidewalk.
-    pits=[box(x-.75,z-.75,x+.75,z+.75) for _,x,z,_ in read('art/environment/scene.json').get('streetTrees',[])]
+    pits=[box(x-.75,z-.75,x+.75,z+.75) for key in ('streetTrees','avenueTrees') for _,x,z,_ in read('art/environment/scene.json').get(key,[])]
     pit_area=union_all(pits) if pits else None
     beds.extend(pits)
     for a,b in zip(sec,sec[1:]):
@@ -168,7 +168,7 @@ def publish(refresh=False):
     previous=read(OUTPUT) if OUTPUT.exists() else {'orbit':[],'sprites':[]}
     roads=model_roads()
     sources=[read('art/3d/geography.json')['trees'],read('art/tsinghua/geography.json')['trees'],
-             read('art/environment/scene.json')['extraTrees'],read('art/environment/scene.json').get('streetTrees',[])]
+             read('art/environment/scene.json')['extraTrees'],read('art/environment/scene.json').get('streetTrees',[]),read('art/environment/scene.json').get('avenueTrees',[])]
     excluded=set()
     for name,group in zip(('PKU','THU','additional mapped','street rows'),sources):
         flags=inspect(group,roads)
