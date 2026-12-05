@@ -75,6 +75,8 @@ export const REGISTRY=[
   {id:'pku-east-gate',floodlit:.55,view:{azimuth:90},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
   // 地铁4号线北京大学东门站 exits A–D (OSM subway_entrance nodes) on both sides of 中关村北大街.
   {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
+  // 校友桥 (1926 three-arch stone bridge) 10 m inside 西门; the voxel model read as a white plank.
+  {id:'pku-alumni-bridge',view:{azimuth:-90},campus:'pku',replaces:['heritage/alumni-bridge'],load:()=>import('./pku/alumni-bridge.js')},
   {id:'pku-library',view:{azimuth:90},campus:'pku',replaces:[],at:[20,152.5],radius:36,
     clip:{model:'relation/3249649',boxes:[[-5,24.9,119.5,36.3,33.5,185.6],[37.45,4.3,137.8,43.5,8.2,167.2]]},load:()=>import('./pku/library.js')},
   {id:'pku-centennial-hall',view:{azimuth:47},campus:'pku',replaces:['way/188711087'],load:()=>import('./pku/centennial-hall.js')},
