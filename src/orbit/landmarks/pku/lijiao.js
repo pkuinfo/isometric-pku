@@ -15,6 +15,7 @@ import {atlas} from '../lib/paint.js';
 import {box,sphere} from '../lib/geometry.js';
 import {tiles,floor,ring} from '../lib/facade.js';
 import {metres,elevation,brickWall,pane,letters,plate,band,eave} from '../lib/campus.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 
 const CX=264.6,CZ=193.2,SKEW=.045;
 const BRICK=[148,145,140],PIER='#d4cbb6',WHITE='#ecebe6',SOFFIT='#cdb27a';
@@ -95,7 +96,12 @@ export default {
     plain.push(...eave(outer,cy,cy+.55,1.5,WHITE,SOFFIT,[court]));
     plain.push(band(court,cy-.4,cy+.55,'#8d8984',true));
     walls.push(floor(court[0][0],court[2][1],court[1][0],court[0][1],cy-.4,11,11,uvAtrium));
-    plain.push(plate([[-W+2,D-2],[W-2,D-2],[W-2,-D+2],[-W+2,-D+2]],cy+.6,'#b7b5af',[[[-24,21.4],[20.6,21.4],[20.6,-23.2],[-24,-23.2]]]));
+    // Membrane roof ring round the atrium with its plant (lib/roof.js; critique 5 #1 — it was a
+    // cream slab 15 m wide); a low parapet lip on the inner edge.
+    const ringOut=[[-W+2,D-2],[W-2,D-2],[W-2,-D+2],[-W+2,-D+2]],ringIn=[[-24,21.4],[20.6,21.4],[20.6,-23.2],[-24,-23.2]];
+    const decks=[deck(ringOut,cy+.6,[ringIn])];
+    plain.push(band(ringIn,cy+.6,cy+1.1,'#9a9690',true),band(ringIn,cy+.6,cy+1.1,'#9a9690'));
+    plain.push(...gear(ringOut,cy+.6,{detail,seed:3,avoid:[[-25,-24.2,21.6,22.4]]}));
     if(detail>0){
       // Entrance canopy, steps and cheek walls; plinth course; boulder; low hedges.
       plain.push(box(E1-E0+.6,.35,3.6,'#2a2e31',(E0+E1)/2,4.6,D-ER+1.8));
@@ -110,6 +116,7 @@ export default {
     }
     group.add(ctx.merge(walls,ctx.material({map:A.texture(),snow:.3,glow:.85,flat:true})));
     group.add(ctx.merge(plain,ctx.material({snow:.8,flat:true})));
+    group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 };

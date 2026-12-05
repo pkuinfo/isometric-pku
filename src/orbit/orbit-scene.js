@@ -246,6 +246,21 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             materialDamp=1.-.8*match;
           }
           #endif
+          // Flat roofs of the voxel buildings (concrete 11, membrane 7, render 2 and panel 13 tops
+          // above the ground floor) take a grey membrane with roll seams and weathering instead of
+          // the pale wall colour: from the air a roof is never the brightest surface (critique 5
+          // #1; aerials ≈ #6a6a66–#8b8a84). A hash and a fract, no texture fetch; the grain fades
+          // with distance. Dark roofs (l < .3) already read right and keep their colour.
+          if(n.y>.9 && aboveBase>3.5 && (sw==11.||sw==7.||sw==2.||sw==13.)){
+            float l=dot(rgb,vec3(.3,.59,.11));
+            float fp=max(length(dFdx(world.xz)),length(dFdy(world.xz)));
+            float fade=1.-smoothstep(.3,1.2,fp);
+            float grain=fract(sin(dot(floor(world.xz*1.5),vec2(12.9898,78.233)))*43758.5453);
+            float stain=fract(sin(dot(floor(world.xz*.15),vec2(39.3467,11.135)))*23421.63);
+            vec3 membrane=vec3(.43,.43,.42)*(.80+.30*min(l,1.))*(1.+(grain-.5)*.12*fade+(stain-.5)*.10);
+            membrane+=step(.95,fract(world.z))*.05*fade;
+            rgb=mix(rgb,membrane,smoothstep(.30,.45,l));
+          }
           vec3 baseColour=rgb;
           vec2 uv=a.y>max(a.x,a.z)?world.xz:(a.x>a.z?vec2(world.z,-world.y):vec2(world.x,-world.y));
           float footprint=max(length(dFdx(uv)),length(dFdy(uv)));
