@@ -36,11 +36,13 @@ async function facadeTextures(folder,revision,suffix,priority){
 // started them already). A Blob can cross the worker boundary without a second JS byte array.
 const WORKER='orbit-worker.js?v=overview10';
 export async function loadOverview(folder,catalogRequest){
-  // The geometry worker starts with the downloads: on a slow link its script would otherwise be
-  // requested only once the overview had arrived (one more round trip before the first frame).
-  const worker=typeof Worker==='function'?new Worker(WORKER):null;
-  // A script that fails before createArchitecture listens is noted; that worker is replaced there.
-  if(worker)worker.onerror=e=>{e.preventDefault?.();worker.failed=true;};
+  // The geometry worker starts with the downloads (index.html starts one per campus): on a slow
+  // link its script would otherwise be requested only once the overview had arrived. A script
+  // that fails before createArchitecture listens is noted (`failed`); that worker is replaced there.
+  let worker=globalThis.campusWorkers?.pop()||null;
+  if(!worker && typeof Worker==='function'){
+    worker=new Worker(WORKER);worker.onerror=e=>{e.preventDefault?.();worker.failed=true;};
+  }
   const catalog=await catalogRequest;
   const revision=catalog.geometryRevision?'?v='+encodeURIComponent(catalog.geometryRevision):'';
   const meshURL=folder+'campus.bin.gz'+revision;

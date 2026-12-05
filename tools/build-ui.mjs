@@ -50,10 +50,11 @@ const meshURLs = await Promise.all(['art/3d/', 'art/tsinghua/'].map(async folder
   return folder + 'campus.bin.gz' + (geometryRevision ? '?v=' + encodeURIComponent(geometryRevision) : '');
 }));
 const early = {
+  // Meshes, terrain and rasters (`big`, `wide` / `close`) wait for the 3D scripts (index.html).
+  big: [meshURLs[1], ...['art/3d/', 'art/tsinghua/'].map(folder => versioned(folder + 'terrain-delta.dat'))],
   all: [
-    meshURLs[1],
     ...['art/3d/', 'art/tsinghua/'].flatMap(folder => [
-      [folder + 'catalog.json', 'no-cache'], versioned(folder + 'terrain-delta.dat'), folder + 'geography.json',
+      [folder + 'catalog.json', 'no-cache'], folder + 'geography.json',
       folder + 'water-evidence.webp', folder + 'sentinel-scl.png', folder + 'sports-cover.png',
     ]),
     ['art/tsinghua/places.json', 'no-cache'], 'art/3d/surfaces.json', 'art/environment/scene.json?v=20261203s',
@@ -78,6 +79,8 @@ const orbitChunks = new Set(chunkNames.filter(name => /^orbit(?:-view)?-[a-z0-9]
 if (orbitChunks.size !== 2) throw Error('Expected the orbit and orbit-view chunks, found ' + [...orbitChunks]);
 for (const name of orbitChunks) for (const dep of imports(name)) orbitChunks.add(dep);
 early.modules = [...orbitChunks].sort().map(name => './app/chunks/' + name);
+// The overview geometry workers (src/orbit/orbit-scene.js WORKER), one per campus.
+early.worker = (await readFile('src/orbit/orbit-scene.js', 'utf8')).match(/const WORKER='([^']+)'/)[1];
 const html = await readFile('index.html', 'utf8');
 const earlyList = /const early=\{[^\n]*\};/;
 if (!earlyList.test(html)) throw Error('Missing early download list in index.html');

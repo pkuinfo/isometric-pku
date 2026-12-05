@@ -8,7 +8,7 @@ swaps in the full files once that frame is on screen (src/orbit/orbit-loading.js
 - `art/3d/campus-first.bin.gz`: the PKU overview simplified to a quarter of its triangle budget
   (overview_simplify.mjs, OVERVIEW_SCALE): 'PKUFRS01', uint32 model count m, m uint32 triangle
   counts (catalog order), then an overview payload (overview_pack layouts), gzip as a whole.
-- `art/environment/city-first.webp`: the 13.5 m city map at WebP quality CITY_QUALITY.
+- `art/environment/city-first.webp`: the 13.5 m city map at half size (27 m), WebP quality CITY_QUALITY.
 
 Every view also reads `<campus>/terrain-delta.dat` instead of terrain.dat (which the Python tools
 keep using): the same int16 grid as 2-D differences (x[j,i] − x[j,i−1] − x[j−1,i] + x[j−1,i−1],
@@ -36,9 +36,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 from overview_pack import RECORD, compress, to_indexed, to_planes  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-STRIDE = {'art/3d': 3, 'art/tsinghua': 4}
-CITY_QUALITY = 60
-MESH_SCALE = .12
+STRIDE = {'art/3d': 4, 'art/tsinghua': 4}
+CITY_QUALITY = 80
+MESH_SCALE = .06
 MANIFEST = ROOT / 'art/first-frame.json'
 
 
@@ -76,9 +76,10 @@ def terrain(folder, entries):
 def city(entries):
     source, target = 'art/environment/city-preview.webp', 'art/environment/city-first.webp'
     buffer = io.BytesIO()
-    Image.open(ROOT / source).convert('RGB').save(buffer, 'WEBP', quality=CITY_QUALITY, method=6)
+    image = Image.open(ROOT / source).convert('RGB')
+    image.resize((image.width // 2, image.height // 2), Image.LANCZOS).save(buffer, 'WEBP', quality=CITY_QUALITY, method=6)
     (ROOT / target).write_bytes(buffer.getvalue())
-    entries[target] = {'source': source, 'sha': sha(source), 'quality': CITY_QUALITY}
+    entries[target] = {'source': source, 'sha': sha(source), 'quality': CITY_QUALITY, 'scale': .5}
 
 
 def mesh(entries):
