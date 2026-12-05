@@ -10,7 +10,9 @@ import {walls,cap,coping,rect} from '../lib/massing.js';
 // white piers in front of a continuous glazed clerestory; a low silver dome; and the huge white
 // concrete double arch spanning east–west over the dome, its two ribs ≈ 8 m apart, linked by
 // cross-members and glazing. Dome rise (to the 29 m published crown) and drum heights are estimates.
-const SILVER=0xc4c8cb,WHITE=0xefeee9,GLASS=0x4d6676;
+// Podium deck: the aerial shows a mid grey standing-seam roof, darker than the dome (0xa9adb0 here;
+// the earlier 0xc4c8cb rendered as a white slab, critique 5 #1); the dome keeps the lighter silver.
+const SILVER=0xc4c8cb,DECK=0xa9adb0,WHITE=0xefeee9,GLASS=0x4d6676;
 
 export default {
   id:'thu-gymnasium',campus:'thu',replaces:['way/83799756'],
@@ -19,8 +21,11 @@ export default {
     const seg=detail>1?64:detail?40:24,PH=6,R=36;
     // Podium with standing-seam roof terraces and a white upper band.
     const pod=rect(-51,-46.5,51,46.5);
-    plain.push(walls(pod,0,PH,{color:0xd9d9d5}),cap(pod,PH,SILVER),...coping(pod,PH,.5,WHITE,.1));
-    if(detail>1)for(let x=-50;x<=50;x+=2.5)plain.push(box(.08,.08,92,0xaeb3b6,x,PH,0));
+    plain.push(walls(pod,0,PH,{color:0xd9d9d5}),cap(pod,PH,DECK),...coping(pod,PH,.5,WHITE,.1));
+    if(detail>0)for(let x=-50;x<=50;x+=detail>1?2.5:5)plain.push(box(.08,.08,92,0x8e9396,x,PH,0));
+    // Plant on the podium corners (aerial: air handlers and a lift head on the north side).
+    if(detail>0)for(const [x,z] of [[-44,-40],[44,-40]])plain.push(box(3.2,2.6,3.0,0xc6c3bc,x,PH,z),box(3.5,.18,3.3,0x9c9993,x,PH+2.6,z));
+    if(detail>0)for(let i=0;i<4;i++)plain.push(box(2.4,1.2,1.4,0xb5b7b5,-30+i*4,PH,-42),box(2.4,1.2,1.4,0xb5b7b5,18+i*4,PH,-42));
     // South front: central entrance block, two broad flights rising to the podium deck.
     plain.push(box(14,PH,8,0xe2e1dc,0,0,50.5),box(15,.5,9,WHITE,0,PH,50.5),box(10,3.2,.1,GLASS,0,0,54.56));
     for(const s of [-1,1]){

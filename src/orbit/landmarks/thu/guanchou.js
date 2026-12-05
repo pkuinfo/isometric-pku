@@ -1,5 +1,6 @@
 import {box,cylinder,part,pose} from '../lib/geometry.js';
 import {walls,cap,coping,rect,bayTexture,brickFill,glass,signTexture,panel} from '../lib/massing.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 
 // 观畴园 (清华大学饮食广场, 3 floors, 13 250 m², north of the 西大操场; tsinghua.edu.cn/ysfwzx).
 // From 清華大學萬人食堂_观畴园.jpg (葉又嘉, CC BY-SA 4.0): orange-red face brick with thin white stone
@@ -34,7 +35,10 @@ export default {
     // Main block (east face between the pylons is the glass front).
     const body=rect(-W,-D,W,D);
     win.push(walls(body,0,H,{bay:3.6,storey:STOREY,skip:i=>i===1}));
-    plain.push(cap(body,H,0x8d8b86),...coping(body,H,.45,0xe6e2d8,.12));
+    // Membrane roof (lib/roof.js) under the plant blocks below; drains and a couple of vents only.
+    const decks=[deck(body,H)];
+    plain.push(...coping(body,H,.45,0xe6e2d8,.12));
+    plain.push(...gear(body,H,{detail,seed:7,heads:0,rows:0,tank:false,avoid:[[-12,-18,8,6],[-27,-16,-14,0],[-21,15,6,21]]}));
     // Pylons at the east corners, proud of the front by 0.6 m, granite plinth.
     for(const s of [-1,1]){
       const p=rect(W-8.2,s>0?19.5:-D-.4,W+.6,s>0?D+.4:-19.5);
@@ -76,11 +80,12 @@ export default {
     }
     // Raised bronze characters down the south pylon's east face.
     const mat=(map,glow)=>ctx.material({map,flat:true,snow:.4,glow});
-    const meshes=[ctx.merge(win,mat(winMap,.7)),ctx.merge(plainBrick,mat(brickMap,0)),ctx.merge(curtain,ctx.material({map:glassMap,snow:0,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true}))];
+    const meshes=[ctx.merge(win,mat(winMap,.7)),ctx.merge(plainBrick,mat(brickMap,0)),ctx.merge(curtain,ctx.material({map:glassMap,snow:0,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})),ctx.merge(decks,roofMaterial(ctx))];
     for(const m of meshes)g.add(m);
     if(detail>0){
       const sign=signTexture(ctx,{text:'观畴园',vertical:true,ink:'#8d7238',px:detail>1?96:48});
-      g.add(ctx.merge([panel(1.5,4.5,W+.64,6.8,23.4,Math.PI/2)],ctx.material({map:sign,alphaTest:.5,snow:0})));
+      // 2.1 m characters (critique 5 #5: the 1.5 m panel was unreadable at the search zoom).
+      g.add(ctx.merge([panel(2.1,6.3,W+.64,6.4,23.4,Math.PI/2)],ctx.material({map:sign,alphaTest:.5,snow:0})));
     }
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     g.rotation.y=3.82*Math.PI/180;
