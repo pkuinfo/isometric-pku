@@ -124,6 +124,7 @@ def main():
         ('art/tsinghua', '日新路', mixed(SOPHORA), 6, False, '国槐，推定'),
         ('art/tsinghua', '近春路', mixed(SOPHORA), 6, False, '国槐，推定'),
     ]
+    gates = [local(f) for f in read('art/tsinghua/campus.geojson')['features'] if f['id'] in ('way/1369111543',)]
     trees, species, paint, basis, hedges, reassign = [], [], [], Counter(), [], []
     placed = []  # xz of new pits, to keep rows from doubling where avenues meet
 
@@ -168,6 +169,11 @@ def main():
                         if g.distance(strip) < w / 2 + 2.5: strip = strip.difference(g.buffer(w / 2 + 2.5, quad_segs=2))
                     for b in buildings:
                         if b.distance(strip) < 1.2: strip = strip.difference(b.buffer(1.2, quad_segs=2))
+                    # Gate passages stay open: no kerb hedge within 12 m of a campus gate (清华西门: the
+                    # photos through the opening show the bare road; a hedge there read as a green
+                    # ribbon framed in the arch, critique 8 #8).
+                    for g in gates:
+                        if g.distance(strip) < 12: strip = strip.difference(g.buffer(12, quad_segs=2))
                     for part in ([strip] if strip.geom_type == 'LineString' else list(getattr(strip, 'geoms', []))):
                         if part.geom_type == 'LineString' and part.length >= 4 and campus.covers(part.centroid):
                             hedges.append(np.round(np.array(part.simplify(.3).coords), 2).tolist())
