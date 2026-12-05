@@ -297,7 +297,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             float fp=max(length(dFdx(world.xz)),length(dFdy(world.xz)));
             vec3 membrane=vec3(.43,.43,.42)*(.80+.30*min(l,1.));
             // Stains, seams, gravel and painted roof plant (orbit-shadow.js roofDetail).
-            membrane=roofDetail(membrane,world.xz,fp,mod(vOwner,97.));
+            membrane=roofDetail(membrane,world.xz,fp,mod(vOwner,97.),true);
             rgb=mix(rgb,membrane,smoothstep(.30,.45,l));
           }
           vec3 baseColour=rgb;
