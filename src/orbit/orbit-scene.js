@@ -252,7 +252,12 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // the pale wall colour: from the air a roof is never the brightest surface (critique 5
           // #1; aerials ≈ #6a6a66–#8b8a84). A hash and a fract, no texture fetch; the grain fades
           // with distance. Dark roofs (l < .3) already read right and keep their colour.
-          if(n.y>.9 && aboveBase>3.5 && (sw==11.||sw==7.||sw==2.||sw==13.)){
+          // Flat lids in the tile class 6 (Tsinghua's footprint models, PKU's city blocks such as
+          // 方正大厦 and 物理学院楼) carry the orthophoto's sunlit roof mean (≈ #C3BCAD) and read as
+          // blank cream boxes beside the landmarks (critique 7 #6): grey ones take the membrane too;
+          // coloured glazed tile (chroma) keeps its hue.
+          float roofChroma=max(max(rgb.r,rgb.g),rgb.b)-min(min(rgb.r,rgb.g),rgb.b);
+          if(n.y>.9 && aboveBase>3.5 && (sw==11.||sw==7.||sw==2.||sw==13.||sw==6. && roofChroma<.13)){
             float l=dot(rgb,vec3(.3,.59,.11));
             float fp=max(length(dFdx(world.xz)),length(dFdy(world.xz)));
             float fade=1.-smoothstep(.3,1.2,fp);
