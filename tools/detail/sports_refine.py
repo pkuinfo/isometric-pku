@@ -6,7 +6,11 @@ and buff court blotches (清华东大操场), and courts as red/buff jigsaws (�
 1. inside a running track's inner ring, court colours become turf (the infield of a 400 m track is
    a football pitch on both campuses' photos and aerials);
 2. on each imagery-coloured court, a 5 × 5 majority filter (two rounds) smooths the class map,
-   then classes under 12 % of the court are absorbed by their nearest neighbours.
+   then classes under 12 % of the court are absorbed by their nearest neighbours;
+3. a sports ground whose layout a photo or aerial settles (APRON_SITES) is drawn from its track ring
+   instead of the imagery classes: the ring red, its infield turf, the rest of the ground the grey
+   asphalt apron. Shadows of the stands, the winter dome over the pitch and blue-grey corners had
+   turned 清华东大操场 into red and blue blotches over the whole 2.4 ha ground.
 sports_appearance.py runs it after each bake; run it alone to refine the committed rasters:
   python tools/detail/sports_refine.py
 """
@@ -14,13 +18,21 @@ import json
 
 import numpy as np
 from PIL import Image, ImageDraw
+from shapely.geometry import LineString
 from scipy import ndimage
 
 from bake import ROOT, local, write_json
 
-TURF = 3
+RED_TRACK, TURF, APRON = 1, 3, 11
 COURTS = np.arange(4, 9)          # GREEN_COURT … BUFF (sports_appearance.py palette)
 IMAGERY = '配准影像约 2 米分区取色'
+# Ground → its track ring. 东大操场 (ESRI winter aerial, 東操.jpg): a red ring (rectangle with notched
+# corners on the OSM ring, D-zones red) around the turf pitch, grey asphalt between the ring and the stands.
+# The OSM inner ring is the pitch rectangle, 74 × 110 m: its corners reach 2.6 m past the kerb of the
+# standard track, so the turf is clipped to the kerb (bend centres as in tools/tsinghua/fields.py OVALS).
+APRON_SITES = {'way/32954674': ('relation/15098303', ((1892.70, -1339.83), (1889.52, -1423.90)))}
+KERB = 36.5
+APRON_BASIS = '跑道环、内场与沥青外场按航拍布局'
 
 
 def polygons(geom):
@@ -85,7 +97,25 @@ def refine(cls, features, west, north, report=None):
         if report is not None and f['id'] in report:
             rec['basis'] = IMAGERY + '；5×5 众数平滑'
             rec['classes'] = [int(v) for v in np.unique(cls[inside & (cls > 0)])]
+    aprons(cls, features, west, north, report)
     return cls
+
+
+def aprons(cls, features, west, north, report=None):
+    byid = {f['id']: geom for f, geom in features}
+    for site, (track, bends) in APRON_SITES.items():
+        if site not in byid or track not in byid:
+            continue
+        ground, ring = area(byid[site], cls.shape, west, north), byid[track]
+        kerb = LineString(bends).buffer(KERB, 64)
+        inner = infield(ring, cls.shape, west, north) & raster([(kerb.exterior.coords, 1)], cls.shape, west, north)
+        outer = raster([(p.exterior.coords, 1) for p in polygons(ring)], cls.shape, west, north)
+        cls[ground & ~outer] = APRON
+        cls[outer & ~inner] = RED_TRACK
+        cls[inner] = TURF
+        if report is not None and site in report:
+            report[site]['basis'] = APRON_BASIS
+            report[site]['classes'] = [int(v) for v in np.unique(cls[ground & (cls > 0)])]
 
 
 def main():

@@ -47,8 +47,8 @@ export async function loadGeography(folder='art/3d/'){
     texture.flipY=false;texture.generateMipmaps=false;texture.minFilter=T.NearestFilter;texture.magFilter=T.NearestFilter;
     texture.needsUpdate=true;
   }
-  let sportPending=false;
-  const uniforms={...environmentUniforms,sportCover:{value:sportCover},sportGrain:{value:empty},sportReady:{value:0},waterMask:{value:false},districtTex:{value:empty},districtView:{value:false},activeZone:{value:0},
+  let sportPending=false,lawnRequested=false;
+  const uniforms={...environmentUniforms,lawnField:{value:empty},lawnReady:{value:0},sportCover:{value:sportCover},sportGrain:{value:empty},sportReady:{value:0},waterMask:{value:false},districtTex:{value:empty},districtView:{value:false},activeZone:{value:0},
     zoneColors:{value:Array.from({length:12},()=>new T.Vector3(1,1,1))},sceneClass:{value:sceneClass},sino:{value:sino},evidence:{value:evidence},compareWater:{value:false},satellite:{value:empty},baseline:{value:0},outlines:{value:true},cover:{value:cover},chm:{value:empty},bounds:{value:new T.Vector4(west,north,east-west,south-north)},
     base:{value:info.datum},roads:{value:true},water:{value:true},green:{value:true},canopyHeights:{value:false},
     contours:{value:false},interval:{value:1}};
@@ -57,7 +57,7 @@ export async function loadGeography(folder='art/3d/'){
     void main(){ground=position;mapUV=(position.xz-bounds.xy)/bounds.zw;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
   `,fragmentShader:`
     ${shadowGLSL}
-    uniform float sportReady;uniform sampler2D sportCover,sportGrain;uniform vec4 bounds;uniform sampler2D cover,chm,satellite,sino,evidence,sceneClass;uniform bool compareWater;uniform float base,interval;uniform int baseline;uniform bool outlines;
+    uniform float sportReady,lawnReady;uniform sampler2D sportCover,sportGrain,lawnField;uniform vec4 bounds;uniform sampler2D cover,chm,satellite,sino,evidence,sceneClass;uniform bool compareWater;uniform float base,interval;uniform int baseline;uniform bool outlines;
     uniform float envIce;uniform bool roads,water,green,canopyHeights,contours,waterMask;
     varying vec3 ground;varying vec2 mapUV;
     uniform bool districtView;uniform int activeZone;uniform vec3 zoneColors[12];uniform sampler2D districtTex;
@@ -100,6 +100,13 @@ export async function loadGeography(folder='art/3d/'){
           }
           int best=0;
           for(int k=1;k<4;k++)if(share[k]>share[best])best=k;
+          // Lawn against plain ground: cut the smooth lawn edge field (tools/detail/lawn_edges.py)
+          // at ½ instead. The B-spline share still steps along shallow diagonals of the class grid;
+          // the field runs straight and curved at any zoom. A faint noise frays the turf line.
+          if(lawnReady>.5 && best<2 && share[2]+share[3]<.25 && nearest[1]<9. && nearest[0]<9.){
+            float edge=texture2D(lawnField,mapUV).r+(softNoise(ground.xz*1.7)-.5)*.06;
+            best=edge>.5?1:0;
+          }
           if(pick[best].a>=1.)layers=pick[best];
         }else if(k0.a>=1.)layers=k0;
       }
@@ -131,7 +138,8 @@ export async function loadGeography(folder='art/3d/'){
                wy=vec3(.5*(.5-t.y)*(.5-t.y),.75-t.y*t.y,.5*(.5+t.y)*(.5+t.y));
           float share=0.;
           for(int j=0;j<3;j++)for(int i=0;i<3;i++)share+=wx[i]*wy[j]*LAWN(ivec2(i-1,j-1));
-          lawnScl=share>.5;
+          // A noise-shifted threshold bends the 4 m cell curves into irregular turf outlines.
+          lawnScl=share>.5+(softNoise(ground.xz*.31+7.)-.5)*.34;
         }
       }
       if(g==4.)tint=vec3(.46,.58,.41);
@@ -141,8 +149,10 @@ export async function loadGeography(folder='art/3d/'){
       if(green && g>0. && g<4.) tint=g==2.?vec3(.46,.56,.37):g==3.?vec3(.61,.67,.48):vec3(.65,.70,.49);
       // Map new vegetation only where independent land-cover products agree.
       if(green && g==0. && w==0. && r==0. && lawnScl){
-        if(lc==2.)tint=vec3(.49,.59,.39);
-        if(lc==3. || lc==4.)tint=vec3(.62,.70,.49);
+        // The mapped lawns' tone (g 1/3), a shade deeper under the tree-cover class: the former
+        // darker swatch met them along 4 m cell edges as a two-tone patchwork.
+        if(lc==2.)tint=vec3(.57,.645,.45);
+        if(lc==3. || lc==4.)tint=vec3(.62,.68,.48);
       }
       float pattern=sin(ground.x*.28+ground.z*.19)*sin(ground.z*.21)*.009;
       float pixel=max(length(dFdx(ground.xz)),length(dFdy(ground.xz)));
@@ -183,10 +193,12 @@ export async function loadGeography(folder='art/3d/'){
         // greyer green courts, pink not salmon, pools less cyan.
         // Critique 5: 东操场's artificial turf still read as a saturated flat green beside the
         // lawns; the two 一体 pitches are a dustier, slightly bluer green in the aerial.
-        const vec3 colors[10]=vec3[10](vec3(124,82,62),vec3(72,94,122),vec3(68,96,64),
+        // 11: the grey asphalt apron between a track and its stands (东大操场 aerial ≈ #85827A lit).
+        const vec3 colors[11]=vec3[11](vec3(124,82,62),vec3(72,94,122),vec3(68,96,64),
           vec3(82,98,80),vec3(116,78,66),vec3(64,88,112),vec3(126,98,100),
-          vec3(150,137,110),vec3(74,128,138),vec3(176,164,136));
-        if(sport>0 && sport<=10)tint=colors[sport-1]/255.;
+          vec3(150,137,110),vec3(74,128,138),vec3(176,164,136),vec3(100,98,92));
+        if(sport>0 && sport<=11)tint=colors[sport-1]/255.;
+        if(sport==11)tint=asphaltDetail(tint,ground.xz,pixel);
         // Green sports land with no painted surface (school grounds, 紫荆学生区 between the
         // courts) is grass and lawn in the aerial: it takes the lawns' seasons below.
         naturalPitch=sport==0 && (g==4. || g==6.);
@@ -384,6 +396,14 @@ export async function loadGeography(folder='art/3d/'){
       if(whole.visible===on)return;whole.visible=on;for(const c of chunks)c.visible=!on;
     },
     detail(scale,target,radius){
+      // The lawn edge field refines close views only (the class pick runs below 0.9 m a pixel).
+      if(scale<.6 && !lawnRequested){
+        lawnRequested=true;
+        retry(()=>imageTexture(folder+'lawn-field.webp',{priority:'low'})).then(t=>{
+          t.format=T.RedFormat;t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;
+          uniforms.lawnField.value=t;uniforms.lawnReady.value=1;invalidate();
+        }).catch(()=>{lawnRequested=false;});
+      }
       if(scale>=.16||uniforms.sportReady.value||sportPending)return;
       if(!info.sportsBounds?.some(([w,n,e,s])=>target.x+radius>=w&&target.x-radius<=e&&target.z+radius>=n&&target.z-radius<=s))return;
       sportPending=true;

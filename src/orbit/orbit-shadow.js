@@ -226,11 +226,18 @@ vec3 slabDetail(vec3 base,vec2 p,vec2 size,float joint,float px,float bond){
   float tone=(grainNoise(id)-.5)*.12+(grainNoise(id+31.)-.5)*.05;
   if(fine<=0.)return base*(1.+tone*broad);
   vec2 edge=min(f,1.-f)*size;
-  float seam=1.-smoothstep(joint*.5,joint*1.6,min(edge.x,edge.y));
+  // A 1 cm joint under a 5–12 cm pixel was point-sampled: foreshortened walks aliased into hard
+  // stripes (the "pylons" either side of 清华西门 at 25° pitch). Widen it to the footprint and fade
+  // it by the share of the pixel it really covers.
+  float w=max(joint,px*.8);
+  float seam=(1.-smoothstep(w*.5,w*1.6,min(edge.x,edge.y)))*min(1.,joint*1.6/w);
   float speck=(grainNoise(floor(p*40.))-.5)*.05;
   vec3 colour=base*(1.+tone*broad+speck*fine);
   return colour*(1.-.26*seam*fine);
 }
+// Lawns are continuous turf: every octave is smooth value noise (per-cell tints at 1.8 m read
+// as a two-tone chessboard, critique 6 #2), from 3.5 cm blades to 20 m swales of lusher, bluer
+// and drier, yellower grass, worn patches and, on some lawns, faint 1.6 m mowing stripes.
 vec3 grassDetail(vec3 base,vec2 p,float px){
   float fine=1.-smoothstep(.012,.06,px),mid=1.-smoothstep(.12,.7,px),broad=1.-smoothstep(.5,3.,px);
   // Campus lawns are a deeper, cooler green than the flat map swatch: sunlit turf in
@@ -239,12 +246,16 @@ vec3 grassDetail(vec3 base,vec2 p,float px){
   if(broad<=0.)return base;
   float blades=fine>0.?(grainNoise(floor(p*28.))-.5)*.12:0.;
   if(envTier<.5)return base*(1.+blades*fine);
-  if(fine>0.)blades+=(grainNoise(floor(p*11.+3.))-.5)*.10;
-  float clumps=mid>0.?(softNoise(p*1.7)-.5)*.16+(grainNoise(floor(p*.55))-.5)*.10:0.;
-  float worn=smoothstep(.62,.9,softNoise(p*.13+2.))*.14;
+  if(fine>0.)blades+=(softNoise(p*11.+3.)-.5)*.10;
+  float clumps=mid>0.?(softNoise(p*1.7)-.5)*.13+(softNoise(p*.42+5.)-.5)*.10:0.;
+  float swale=softNoise(p*.05+11.),patchy=softNoise(p*.13+2.);
   vec3 colour=base*(1.+blades*fine+clumps*mid);
-  colour=mix(colour,colour*vec3(1.08,.98,.82),worn*broad);
-  return colour;
+  // Lush (deeper, bluer) to dry (paler, yellower) turf over tens of metres.
+  colour*=mix(vec3(1.05,1.04,.90),vec3(.91,.97,.97),smoothstep(.2,.8,swale)*broad+.5*(1.-broad));
+  float stripes=mid*smoothstep(.55,.75,swale)*(smoothstep(-.35,.35,sin(p.x*1.96))-.5)*.05;
+  colour*=1.+stripes;
+  float worn=smoothstep(.62,.9,patchy)*.14;
+  return mix(colour,colour*vec3(1.08,.98,.82),worn*broad);
 }
 // Low tier: the original single-hemisphere model (sky + sun, four shadow taps, snow, wet
 // darkening, lamps, haze) — no occlusion, specular, sheen or tone curve.

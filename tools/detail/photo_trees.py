@@ -28,7 +28,8 @@ def campus_trees(scene):
 def main():
     path = ROOT / 'art/environment/scene.json'
     scene = read(path)
-    street = scene.get('streetCount', 0)
+    # forms = campus trees + extraTrees + streetTrees + avenueTrees (avenue_rows.py appends the last).
+    street = len(scene.get('streetTrees', [])) + len(scene.get('avenueTrees', []))
     geo = sum(len(read(ROOT / d / 'geography.json')['trees']) for d in ('art/3d', 'art/tsinghua'))
     ids = scene['extraNodeIds']
     forms = scene['forms']
@@ -53,7 +54,7 @@ def main():
         extra_forms += '2'  # kinds[2] = evergreen
         added += 1
     scene['forms'] = forms[:geo] + extra_forms + forms[len(forms) - street:]
-    assert len(scene['forms']) == geo + len(scene['extraTrees']) + len(scene.get('streetTrees', []))
+    assert len(scene['forms']) == geo + len(scene['extraTrees']) + street
     write_json(path, scene)
     print('photo trees added', added)
 
