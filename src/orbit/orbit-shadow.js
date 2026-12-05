@@ -13,7 +13,10 @@ export const environmentUniforms={
   // World size of one shadow-map texel (orbit-environment.js), for the normal offset.
   envShadowTexel:{value:1},
   // Device tier (0 low, 1 medium, 2 high) and the cached top-down height map for ambient occlusion.
-  envTier:{value:2},envAO:{value:0},envTop:{value:null},envTopMatrix:{value:new T.Matrix4()},envTopInfo:{value:new T.Vector4(640,200,0,0)}
+  envTier:{value:2},envAO:{value:0},envTop:{value:null},envTopMatrix:{value:new T.Matrix4()},envTopInfo:{value:new T.Vector4(640,200,0,0)},
+  // 1 while the water pass captures the scene: upright surfaces then write their world
+  // height into the frame's alpha (frameAlpha) so the lakes can mirror them.
+  envHeightMask:{value:0}
 };
 
 // Sunlight and skylight in display RGB for a solar altitude (degrees) and sky state.
@@ -25,23 +28,41 @@ function transmittance(alt,turbidity){
   const a=Math.max(alt,-3), m=1/(Math.sin(a*Math.PI/180)+.15*Math.pow(a+3.885,-1.253));
   return RAYLEIGH.map((r,i)=>Math.exp(-(r+MIE[i]*(1+4*turbidity))*m));
 }
+const smoothstep=(x,a,b)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
+const luma=c=>c[0]*.3+c[1]*.59+c[2]*.11;
 export function daylightColours({alt,cloud,rain,snow,haze,day,twilight,daylight}){
   const bell=(centre,width)=>Math.exp(-(((day-centre)/width)**2));
   const summer=bell(205,60), winter=bell(15,50)+bell(365,50);
   const turbidity=.08+.10*summer-.03*winter+.6*haze+.15*rain;
-  const noon=transmittance(60,turbidity), now=transmittance(alt,turbidity);
-  const ratio=now.map((t,i)=>t/noon[i]);
-  const rise=Math.min(1,Math.max(0,(alt+.25)/4.25)), direct=rise*rise*(3-2*rise);
+  const noon=transmittance(60,turbidity);
+  const physical=transmittance(Math.max(alt,-1),turbidity).map((t,i)=>(t/noon[i])**.6);
+  // Beam colour: the transmittance ratio down to ~6°; below that the raw ratio collapses to
+  // pure red (the blue term underflows), whereas photographed sunset light on white render
+  // and 西门's red columns is an orange ≈ #ffb070, so the last degrees blend toward that.
+  const colour=transmittance(Math.max(alt,6),turbidity).map((t,i)=>(t/noon[i])**.6);
+  const cl=luma(colour), sunset=[1.42,.88,.47];
+  const toSunset=1-smoothstep(alt,-1,7);
+  const tint=colour.map((c,i)=>(c/cl)*(1-toSunset)+sunset[i]*toSunset);
+  // Brightness: the disc sets at an apparent altitude of about −0.8° (upper limb), so the
+  // beam fades over the last degree rather than 4° up. Relative to noon the direct beam is
+  // ≈ 25 % at 4° and 8 % at 1°, but the eye (and a camera) exposes for the dimmer scene, so
+  // a floor keeps a strong warm key (and long shadows) through the golden hour to sunset:
+  // display luma ≈ .60 at 8°, .45 at 4°, .35 at 2°, .20 on the horizon. Above ~8° the
+  // calibrated transmittance curve is unchanged.
+  const direct=smoothstep(alt,-1.0,.6);
+  const strength=Math.max(luma(physical),.60*Math.sqrt(Math.min(1,Math.max(0,(alt+1)/9))));
+  const beamBase=.92+.06*daylight;
+  const beam=tint.map(c=>beamBase*c*strength*direct*(1-cloud*.94));
   // A clear Beijing sky delivers roughly a quarter of the sun's irradiance on a horizontal
   // surface, so shade reads clearly darker than sunlit faces; overcast restores a bright,
-  // even skylight. Sunlit horizontal surfaces keep the calibrated swatch brightness.
-  const beamBase=[.92+.06*daylight,.89+.06*daylight,.84+.06*daylight];
-  const beam=beamBase.map((b,i)=>b*ratio[i]**.6*direct*(1-cloud*.94));
+  // even skylight. Sunlit horizontal surfaces keep the calibrated swatch brightness. The
+  // skylight stays blue as the sun lowers (shade in golden-hour photos is blue-violet, the
+  // blue hour cobalt); only the noon mix is neutral enough to match the calibrated swatches.
   const diffuse=cloud*twilight*(.30+.08*daylight-.07*rain+.06*snow);
   const open=(.72-.14*daylight*(1-cloud))*(1-cloud)+cloud;
-  let sky=[(.46+.23*twilight+.17*daylight)*open+diffuse,(.55+.14*twilight+.205*daylight)*open+diffuse*.97,(.69+.25*daylight)*open+diffuse*.90];
-  const luma=sky[0]*.3+sky[1]*.59+sky[2]*.11, milk=Math.min(1,turbidity*.9+haze*.6);
-  sky=sky.map((c,i)=>c*(1-milk)+luma*[1.03,1.,.96][i]*milk);
+  let sky=[(.46+.10*twilight+.30*daylight)*open+diffuse,(.55+.09*twilight+.255*daylight)*open+diffuse*.97,(.69+.03*twilight+.22*daylight)*open+diffuse*.90];
+  const skyLuma=luma(sky), milk=Math.min(1,turbidity*.9+haze*.6);
+  sky=sky.map((c,i)=>c*(1-milk)+skyLuma*[1.03,1.,.96][i]*milk);
   // Ground bounce: sunlit paving and lawns scatter warm light back onto walls.
   const ground=sky.map((c,i)=>c*[.70,.66,.56][i]+beam[i]*.16*[1,.96,.88][i]);
   return {beam,sky,ground};
@@ -93,7 +114,14 @@ vec3 campusInk(vec3 c,bool roads){
 uniform mat4 envShadowMatrix,envTopMatrix;
 uniform vec4 envWeather,envPhenology,envLampBounds,envTopInfo;
 uniform vec3 envSun,envBeam,envSky,envGround,envHaze,envFocus,envEye;
-uniform float envDark,envShadowOn,envMapSize,envPhysical,envTier,envAO;
+uniform float envDark,envShadowOn,envMapSize,envPhysical,envTier,envAO,envHeightMask;
+// Frame alpha of an upright surface (buildings, landmarks, trees) while the water pass
+// captures the scene: world height −12…68 m encoded as .96 → .66 (≈ 1 m steps), between
+// the water levels (≤ .64) and flat ground (.97). orbit-water.js walks this to mirror
+// what stands above each lake pixel; plain 1.0 means "not mirrored". Tall = low alpha,
+// so a leaf edge resolved against the sky or lawn (alpha ≈ 1) decodes *lower*, never as
+// a phantom tower.
+float frameAlpha(float y){return envHeightMask>.5?.96-.30*clamp((y+12.)/80.,0.,1.):1.;}
 float lampPool(vec3 p){
   vec2 uv=(p.xz-envLampBounds.xy)/envLampBounds.zw;
   if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return 0.;
@@ -228,8 +256,10 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
     dust=max(dust,packed*(.82+.18*shelter));
     ink=mix(ink,vec3(.80,.82,.85),clamp(dust,0.,1.));
   }
-  ink*=1.-envWeather.y*.085*wet;
+  float soak=envWeather.y*wet*(.14+.32*slope);
+  ink*=1.-soak;
   vec3 illumination=envSky*(.80+.20*slope)+envBeam*max(0.,dot(normal,envSun))*lightAt(p+shadowLift(normal));
+  illumination+=envSky*envWeather.y*wet*smoothstep(.55,1.,slope)*.16;
   float skyFace=.5+.5*dot(normal,vec3(-.56,.65,.51));
   illumination+=envSky*(skyFace-.45)*(.10*envWeather.x+.28*envDark);
   vec3 color=ink*illumination+envDark*(.22+.78*skyFace)*vec3(.074,.093,.122);
@@ -242,7 +272,10 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
   color=min(color,.86)+highlight/(1.+highlight*5.);
   float away=clamp(.30+dot(p-envFocus,envEye)/max(170.,envSpan*1.35),0.,1.);
   float aerial=away*away*smoothstep(150.,1450.,envSpan)*(.13+.10*envWeather.w);
-  return mix(color,envHaze,envWeather.w*(.07+.65*away)+aerial);
+  // Fog and haze thicken with depth even in a close view (the far bank of the moat whitens
+  // behind 西门), not only with the map extent.
+  float depth=clamp(.40+dot(p-envFocus,envEye)/max(120.,envSpan*.9),0.,1.);
+  return mix(color,envHaze,envWeather.w*(.08+.30*away+.42*depth*depth)+aerial);
 }
 // Physically motivated surface response in display space: hemisphere ambient with ground
 // bounce, sun with soft shadows, roughness-driven specular and a Fresnel sky sheen.
@@ -262,8 +295,21 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
     ink=mix(ink,vec3(.80,.82,.85),dust);
     rough=mix(rough,.92,dust);f0=mix(f0,.02,dust);
   }
+  // Rain: wet paving and asphalt go dark and a little more saturated (water fills the pores;
+  // photographed wet granite holds ≈ 0.55 of its dry value), walls less so, and the flat
+  // surfaces then mirror the bright overcast sky as a soft sheen — that sheen, not grey, is
+  // what reads as "wet" from above.
   float wetness=envWeather.y*wet;
-  ink*=1.-wetness*.085;
+  float soak=wetness*(.16+.36*slope);
+  ink=mix(ink,ink*ink*2.1,soak*.35);
+  ink*=1.-soak;
+  // Puddles gather in the low spots of paving and asphalt (medium/high tier): a broad
+  // world-space noise picks them, and they mirror the sky almost fully below.
+  float puddle=0.;
+  if(rich && envTier>.5 && wetness>.05 && slope>.9){
+    float px=length(dFdx(p.xz))+length(dFdy(p.xz));
+    puddle=smoothstep(.74,.86,softNoise(p.xz*.23)+.25*softNoise(p.xz*1.1))*smoothstep(.72,1.,envWeather.y)*(1.-smoothstep(.4,1.6,px));
+  }
   rough=mix(rough,.22,wetness*.8);f0=mix(f0,.04,wetness*.7);
   float shadow=shadowTaps(p+shadowLift(normal),rich),ao=rich?skyOcclusion(p,normal):1.;
   vec3 view=-envEye;
@@ -289,10 +335,17 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
     float sheen=(f0+(1.-f0)*pow(1.-nDotV,5.))*gloss*gloss;
     color+=mix(envGround,envSky,.5+.5*normal.y)*sheen*ao*(1.-.6*envDark);
   }
-  color+=vec3(.042,.055,.066)*wetness*(.25+.75*slope);
+  // Sky mirrored in the film of water on near-horizontal surfaces (Fresnel grows as the
+  // view grazes), plus the wave pass's puddle glints at night from the lamps.
+  float film=wetness*smoothstep(.55,1.,slope);
+  color+=envSky*film*(.06+.22*pow(1.-nDotV,3.))*ao*(1.-.5*envDark);
+  if(puddle>0.)color=mix(color,envSky*ao*vec3(1.,1.,1.04)*(1.-.5*envDark)+vec3(.03,.04,.06),puddle*.62);
+  color+=vec3(.030,.040,.050)*wetness*(.25+.75*slope)*(1.-film);
   if(envDark>.01 && pools>0.){
     float light=lampPool(p);
     vec3 artificial=vec3(.44,.29,.14)*light+vec3(.39,.34,.22)*light*light;
+    // Wet ground throws the lamp light back as a streak toward the viewer.
+    artificial*=1.+film*1.2;
     color+=artificial*envDark*pools*(.72+.28*wet);
   }
   // Roll bright paint, glints and road markings into a smooth highlight shoulder, then a
@@ -305,7 +358,10 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   color=mix(vec3(dot(color,vec3(.3,.59,.11))),color,1.10);
   float away=clamp(.30+dot(p-envFocus,envEye)/max(170.,envSpan*1.35),0.,1.);
   float aerial=away*away*smoothstep(150.,1450.,envSpan)*(.13+.10*envWeather.w);
-  return mix(color,envHaze,envWeather.w*(.07+.65*away)+aerial);
+  // Fog and haze thicken with depth even in a close view (the far bank of the moat whitens
+  // behind 西门), not only with the map extent.
+  float depth=clamp(.40+dot(p-envFocus,envEye)/max(120.,envSpan*.9),0.,1.);
+  return mix(color,envHaze,envWeather.w*(.08+.30*away+.42*depth*depth)+aerial);
 }
 vec3 surfaceLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools,float rough,float f0){
   return surfaceLightFill(ink,p,normal,snowCover,wet,pools,rough,f0,.30,true);
