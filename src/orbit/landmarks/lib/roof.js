@@ -134,3 +134,50 @@ export function flatRoof(ctx,poly,y,opts={}){
   return {deck:[deck(poly,y,holes)],plain};
 }
 export const roofMaterial=ctx=>ctx.material({map:roofTexture(ctx),flat:true,snow:1,wet:.5});
+
+// Pitched sheet-metal roofs (理教's 2011 hip roofs over the wings): a pale grey standing-seam
+// tile, 8 × 8 m, seams every 0.6 m running down the slope (uv u = across, v = down).
+const METAL=8;
+export function metalTexture(ctx,{base='#85827b',seam='rgba(255,255,255,.16)',shade='rgba(0,0,0,.10)'}={}){
+  if(ctx.paints?.metalTexture)return ctx.paints.metalTexture;
+  const px=ctx.detail>1?32:ctx.detail?18:8,N=Math.round(METAL*px);
+  const tex=ctx.canvas(N,N,(c,w,h)=>{
+    c.scale(w/METAL,h/METAL);
+    c.fillStyle=base;c.fillRect(0,0,METAL,METAL);
+    let s=5;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+    // Panel-to-panel tone drift (weathered sheets) and a little dust down the slope.
+    for(let x=0;x<METAL;x+=.6){const v=r();c.fillStyle=v<.5?`rgba(0,0,0,${.05*v})`:`rgba(255,255,255,${.05*(v-.5)})`;c.fillRect(x,0,.6,METAL);}
+    for(let i=0;i<40;i++){c.fillStyle='rgba(90,84,72,.05)';c.fillRect(r()*METAL,r()*METAL,.08,.6+r()*2);}
+    for(let x=0;x<METAL;x+=.6){c.fillStyle=seam;c.fillRect(x,0,.05,METAL);c.fillStyle=shade;c.fillRect(x+.05,0,.06,METAL);}
+  });
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;
+  if(ctx.paints)ctx.paints.metalTexture=tex;
+  return tex;
+}
+export const metalMaterial=ctx=>ctx.material({map:metalTexture(ctx),flat:true,snow:1,wet:.6});
+
+// Hip roof over the rectangle [x0,x1]×[z0,z1] with its eave at y and the ridge `rise` higher, ridge
+// along the longer side; uvs in metres / 8 for metalTexture() (u along the eave, v down the slope).
+// Faces wound to face up and out, so the roof also casts shadows correctly.
+export function hipSlopes(x0,z0,x1,z1,y,rise,color='#ffffff'){
+  const along=x1-x0>=z1-z0,h=Math.min(x1-x0,z1-z0)/2,xc=(x0+x1)/2,zc=(z0+z1)/2,Y=y+rise;
+  const P=along?[x0+h,Y,zc]:[xc,Y,z0+h],Q=along?[x1-h,Y,zc]:[xc,Y,z1-h];
+  const A=[x0,y,z0],B=[x1,y,z0],C=[x1,y,z1],D=[x0,y,z1];
+  const faces=along?[[A,B,Q,P,'z'],[C,D,P,Q,'z'],[D,A,P,'x'],[B,C,Q,'x']]:[[B,C,Q,P,'x'],[D,A,P,Q,'x'],[A,B,P,'z'],[C,D,Q,'z']];
+  const pos=[],uvs=[];
+  const push=(tri,axis,ref)=>{
+    const [a,b,c]=tri,ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);   // y of (b−a)×(c−a)
+    const t=ny<0?[a,c,b]:tri;
+    for(const v of t){pos.push(...v);const u=axis==='z'?v[0]:v[2],d=axis==='z'?Math.abs(v[2]-ref):Math.abs(v[0]-ref);uvs.push(u/METAL,d*Math.hypot(1,rise/h)/METAL);}
+  };
+  for(const f of faces){
+    const axis=f[f.length-1],pts=f.slice(0,-1),ref=axis==='z'?pts[0][2]:pts[0][0];
+    push([pts[0],pts[1],pts[2]],axis,ref);
+    if(pts.length===4)push([pts[0],pts[2],pts[3]],axis,ref);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+  g.computeVertexNormals();
+  return part(g,color);
+}
