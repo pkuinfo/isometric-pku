@@ -273,7 +273,10 @@ export function landmarkMaterial(opts={}){
         }
         #endif
         #ifdef FLAT
-        vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+        // The derivative normal's sign follows the triangle's screen orientation, not the face; a
+        // visible face always looks at the camera, so point it against the view direction (六教's
+        // walls lit as if facing away: critique 6 #12).
+        vec3 n=normalize(cross(dFdx(world),dFdy(world)));if(dot(n,envEye)>0.)n=-n;
         #else
         vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
         #endif
