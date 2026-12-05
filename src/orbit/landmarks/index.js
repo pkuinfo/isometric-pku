@@ -78,7 +78,9 @@ export const REGISTRY=[
   // 28° off the bridge axis: 校友桥 behind the gate then shows its vaults and balustrade, not a plank.
   {id:'pku-west-gate',floodlit:.55,view:{azimuth:-62},campus:'pku',replaces:['way/226703926'],load:()=>import('./pku/west-gate.js')},
   {id:'pku-office',view:{azimuth:-90},campus:'pku',replaces:['way/240832216'],load:()=>import('./pku/office.js')},
-  {id:'pku-boya',floodlit:1,floodReach:45,view:{azimuth:-45},campus:'pku',replaces:['way/240825562'],load:()=>import('./pku/boya.js')},
+  // The classic photo: from across 未名湖 (west-north-west), the tower over the ridge trees with its
+  // reflection in the foreground water (from the south-west the frame was lawn and the football pitch).
+  {id:'pku-boya',floodlit:1,floodReach:45,view:{azimuth:-115,extent:100,low:.04},campus:'pku',replaces:['way/240825562'],load:()=>import('./pku/boya.js')},
   // 未名湖 opens from its west-north-west shore (the classic photo), so 博雅塔 stands at the far end
   // with its reflection in the water below it (the planar mirror runs screen-down from the
   // tower; from the south it fell on the bank). At -111° 湖心岛, 石舫 and the tower line up along the
