@@ -13,6 +13,7 @@ import {atlas} from '../lib/paint.js';
 import {box,part,pose} from '../lib/geometry.js';
 import {noise} from '../lib/facade.js';
 import {metres,elevation,pane,letters,plate,band} from '../lib/campus.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 import {massing} from '../lib/blocks.js';
 
 const SKEW=.0337,CX=1676.5,CZ=-397.6;
@@ -72,7 +73,7 @@ export default {
       bands.push([PAR,b.levels>6?uvPergola:uvParapet]);
       return bands;
     };
-    const walls=[],plain=[];
+    const walls=[],plain=[],decks=[];   // decks: grey membrane roofs (lib/roof.js)
     for(const r of massing(BARS,topOf)){
       const bands=bandsOf(BARS[r.bar],r.bar);let y=0;const use=[];
       for(const [hh,uv] of bands){if(y>=r.y0-.01&&y+hh<=r.y1+.01)use.push([hh,uv]);y+=hh;}
@@ -80,7 +81,7 @@ export default {
     }
     BARS.forEach((b,k)=>{
       const top=topOf(b),poly=[[b.x0,b.z0],[b.x1,b.z0],[b.x1,b.z1],[b.x0,b.z1]];
-      plain.push(plate(poly,top-PAR+.05+k*.004,'#8e8c86'));
+      decks.push(deck(poly,top-PAR+.05+k*.004));if(k>0)plain.push(...gear(poly,top-PAR+.05,{detail,seed:20+k,heads:0,tank:false,drains:false,rows:1}));
       if(b.levels<=6)plain.push(band(poly,top-.3,top,'#c8c3b6'));
     });
     // Stair / plant rooms on the tall bar.
@@ -103,6 +104,7 @@ export default {
       plain.push(box(x1-x0+1.4,.6,2*hw+8,'#b3afa5',(x0+x1)/2-.7,0,zc));
     }
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:p.uv||uvWhite}))],ctx.material({map:A.texture(),snow:.75,glow:.8,flat:true})));
+    group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 };

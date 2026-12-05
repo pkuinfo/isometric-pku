@@ -10,6 +10,7 @@ import {atlas} from '../lib/paint.js';
 import {box} from '../lib/geometry.js';
 import {noise} from '../lib/facade.js';
 import {metres,elevation,pane,letters,plate,band} from '../lib/campus.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 import {massing} from '../lib/blocks.js';
 
 const SKEW=.0391,CX=2001.2,CZ=-694.1;
@@ -53,7 +54,7 @@ export default {
       bands.push([PAR,uvParapet]);
       return bands;
     };
-    const walls=[],plain=[];
+    const walls=[],plain=[],decks=[];   // decks: grey membrane roofs (lib/roof.js)
     for(const r of massing(BARS,topOf)){
       const bands=bandsOf(BARS[r.bar],r.bar);let y=0;const use=[];
       for(const [hh,uv] of bands){if(y>=r.y0-.01&&y+hh<=r.y1+.01)use.push([hh,uv]);y+=hh;}
@@ -61,7 +62,7 @@ export default {
     }
     BARS.forEach((b,k)=>{
       const top=topOf(b),poly=[[b.x0,b.z0],[b.x1,b.z0],[b.x1,b.z1],[b.x0,b.z1]];
-      plain.push(plate(poly,top-PAR+.05+k*.004,'#8c8a84'));
+      decks.push(deck(poly,top-PAR+.05+k*.004));if(k===0)plain.push(...gear(poly,top-PAR+.05,{detail,seed:13,heads:0,tank:false,drains:false,rows:2}));
     });
     // Gabled parapet over the centre of the front (arch_3) and the stair heads.
     {
@@ -84,6 +85,7 @@ export default {
       if(detail>0)for(let i=0;i<3;i++)plain.push(box(w+4,.15*(3-i),.4,'#a9a69f',0,0,z+d/2+.2+i*.4));
     }
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:p.uv||uvWhite}))],ctx.material({map:A.texture(),snow:.75,glow:.8,flat:true})));
+    group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 };

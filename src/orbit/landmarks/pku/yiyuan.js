@@ -9,7 +9,8 @@
 import {atlas} from '../lib/paint.js';
 import {box} from '../lib/geometry.js';
 import {tiles} from '../lib/facade.js';
-import {metres,elevation,pane,letters,plate,band} from '../lib/campus.js';
+import {metres,elevation,pane,letters,band} from '../lib/campus.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 
 const H=9.8,FL=4.6,TILE='#d4d0cb';
 // World footprints (no skew in the voxel model); edges ordered with the outward normal on the left.
@@ -44,7 +45,7 @@ export default {
       c.strokeStyle='#a8282a';c.lineWidth=.14;c.beginPath();c.arc(5,h/2,.75,0,7);c.stroke();c.beginPath();c.arc(5,h/2,.5,0,7);c.stroke();
     }));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
-    const walls=[],plain=[];
+    const walls=[],plain=[],decks=[];   // decks: grey membrane roofs (lib/roof.js)
     const ring=(poly,skip)=>poly.forEach((a,i)=>{
       const b=poly[(i+1)%poly.length];if(skip?.(a,b))return;
       walls.push(...elevation(a,b,0,3.45,[[.6,uvBase],[FL,(c)=>uvBay[c%3?0:1]],[FL,(c)=>uvBay[c%4?0:1]]]));
@@ -64,8 +65,9 @@ export default {
       walls.push({geometry:g,color:'#ffffff',uv:uvSign});
     }
     if(detail>0)for(let k=0;k<5;k++)plain.push(box(.7,.7,.9,'#e9e9e6',ex+2.2,FL+.6,DOOR[0]-4+k*3.6));
-    for(const poly of [HALL,ANNEX]){plain.push(plate(poly,H,'#8f8d89'));plain.push(band(poly,H,H+.4,'#cfcbc6'));}
+    for(const poly of [HALL,ANNEX]){decks.push(deck(poly,H));plain.push(band(poly,H,H+.4,'#c3bfb8'));plain.push(...gear(poly,H,{detail,seed:poly===HALL?11:12,heads:poly===HALL?1:0,tank:false}));}
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:uvWhite}))],ctx.material({map:A.texture(),snow:.6,glow:.8,flat:true,alphaTest:.05})));
+    group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 };

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {box,part,pose} from '../lib/geometry.js';
-import {walls,cap,coping,offset,bayTexture,glass} from '../lib/massing.js';
+import {walls,bayTexture,glass} from '../lib/massing.js';
+import {flatRoof,roofMaterial} from '../lib/roof.js';
 
 // 第三教学楼 (三教 一、二段 + 三段) and 第四教学楼 (四教, 真维斯楼), the everyday lecture blocks east of
 // 学堂路. From 3jiao.jpg (Baidu, reference only) and 清華第四教學樓(真維斯樓).jpg (葉又嘉, CC BY-SA 4.0):
@@ -18,10 +19,10 @@ const ST=3.6;
 export default {
   id:'thu-teaching-34',campus:'thu',replaces:['way/79701125','way/79701097','way/79700261'],
   build(ctx){
-    const {detail,anchor}=ctx,g=new T.Group(),w3=[],w4=[],plain=[];
+    const {detail,anchor}=ctx,g=new T.Group(),w3=[],w4=[],plain=[],decks=[];
     const px=detail>1?36:16;
     const map3=bayTexture(ctx,{bay:3.3,storey:ST,px,draw(c,bw,bh){
-      c.fillStyle='#c4bbaf';c.fillRect(0,0,bw,bh);c.fillStyle='rgba(0,0,0,.05)';c.fillRect(0,bh-.3,bw,.3);
+      c.fillStyle='#a69e93';c.fillRect(0,0,bw,bh);c.fillStyle='rgba(0,0,0,.05)';c.fillRect(0,bh-.3,bw,.3);   // lit ≈ #c4bbaf after the scene light
       glass(c,.95,.95,1.4,1.8,{cols:2,rows:2,frame:'#eeece6',bar:.07,color:'rgba(60,74,84,.5)'});
       if(detail>1){c.fillStyle='#d9d8d4';c.fillRect(2.5,.6,.7,.5);}
     }});
@@ -30,8 +31,9 @@ export default {
       c.fillStyle='#9a7466';c.fillRect(0,0,1.0,bh);c.fillStyle='rgba(0,0,0,.1)';for(let y=0;y<bh;y+=.15)c.fillRect(0,y,1.0,.02);
       glass(c,1.8,.9,4.6,1.9,{cols:4,rows:2,frame:'#e9e5dc',bar:.07,color:'rgba(52,70,64,.55)'});
     }});
-    const build=(pts,h,list,bay)=>{list.push(walls(pts,0,h,{bay,storey:ST}));plain.push(cap(pts,h,0x8f8e89),...coping(pts,h,.45,0xe4ded2,.12));};
-    build(SJ,15.9,w3,3.3);build(SJ3,9.9,w3,3.3);build(SI,15.3,w4,7.2);
+    // Grey membrane roofs with plant (lib/roof.js, critique 6 #1); the parapet is the wall colour, not white.
+    const build=(pts,h,list,bay,wall,seed)=>{list.push(walls(pts,0,h,{bay,storey:ST}));const r=flatRoof(ctx,pts,h,{parapet:.45,coping:wall,over:.12,seed});decks.push(...r.deck);plain.push(...r.plain);};
+    build(SJ,15.9,w3,3.3,'#a69e93',1);build(SJ3,9.9,w3,3.3,'#a69e93',2);build(SI,15.3,w4,7.2,'#cfc5b1',3);
     // 三教 south entrance: projecting first floor on piers over a recessed glazed lobby and steps.
     plain.push(box(16,.5,4.5,0xe4ded2,0,3.6,26.0),box(15,3.4,.1,0x3d4c56,0,.2,23.95));
     for(const x of [-7.6,-2.5,2.5,7.6])plain.push(box(.6,3.6,.6,0xd7d0c4,x,0,27.9));
@@ -45,7 +47,7 @@ export default {
       p.translate(0,0,0);
       g.add(ctx.merge([{geometry:p,matrix:pose(-142.0,8,23.55,.05)}],ctx.material({map:name,snow:0})));
     }
-    g.add(ctx.merge(w3,ctx.material({map:map3,flat:true,snow:.3,glow:.8})),ctx.merge(w4,ctx.material({map:map4,flat:true,snow:.3,glow:.8})),ctx.merge(plain,ctx.material({snow:.8,flat:true})));
+    g.add(ctx.merge(w3,ctx.material({map:map3,flat:true,snow:.3,glow:.8})),ctx.merge(w4,ctx.material({map:map4,flat:true,snow:.3,glow:.8})),ctx.merge(plain,ctx.material({snow:.8,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     return g;
   }
