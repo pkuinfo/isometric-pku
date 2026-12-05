@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {box,cylinder,lathe,part,pose,loft,surface} from '../lib/geometry.js';
-import {walls,cap,coping,rect} from '../lib/massing.js';
+import {walls,coping,rect} from '../lib/massing.js';
+import {deck,roofMaterial} from '../lib/roof.js';
 
 // 综合体育馆 (清华大学体育中心, 2001; 12 000 m², cast-in-place RC; 48.25 m to the arch top per the
 // project board in gym_side.jpg). From gym_arch.jpg, gym_front.jpg, gym_side.jpg (Baidu, reference
@@ -21,7 +22,8 @@ export default {
     const seg=detail>1?64:detail?40:24,PH=6,R=36;
     // Podium with standing-seam roof terraces and a white upper band.
     const pod=rect(-51,-46.5,51,46.5);
-    plain.push(walls(pod,0,PH,{color:0xd9d9d5}),cap(pod,PH,DECK),...coping(pod,PH,.5,WHITE,.1));
+    plain.push(walls(pod,0,PH,{color:0xd9d9d5}),...coping(pod,PH,.5,WHITE,.1));
+    const decks=[deck(pod,PH)];   // grey membrane (lib/roof.js) under the standing seams
     if(detail>0)for(let x=-50;x<=50;x+=detail>1?2.5:5)plain.push(box(.08,.08,92,0x8e9396,x,PH,0));
     // Plant on the podium corners (aerial: air handlers and a lift head on the north side).
     if(detail>0)for(const [x,z] of [[-44,-40],[44,-40]])plain.push(box(3.2,2.6,3.0,0xc6c3bc,x,PH,z),box(3.5,.18,3.3,0x9c9993,x,PH+2.6,z));
@@ -54,7 +56,7 @@ export default {
       plain.push(surface(steps,1,(u,v)=>{const x=-span*.55+u*span*1.1;return [x,top*(1-(x/span)**2)-.6,-11+v*6];},0x9fb9c6));
       const s=plain[plain.length-1].geometry;s.computeVertexNormals();
     }
-    g.add(ctx.merge(plain,ctx.material({snow:.9,flat:true,side:T.DoubleSide})));
+    g.add(ctx.merge(plain,ctx.material({snow:.9,flat:true,side:T.DoubleSide})),ctx.merge(decks,roofMaterial(ctx)));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     g.rotation.y=1.96*Math.PI/180;
     return g;

@@ -9,10 +9,11 @@
 import {atlas} from '../lib/paint.js';
 import {box,cylinder} from '../lib/geometry.js';
 import {tiles} from '../lib/facade.js';
-import {metres,elevation,pane,letters,plate,band} from '../lib/campus.js';
+import {metres,elevation,pane,letters,band} from '../lib/campus.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 
 const CX=-272,CZ=484,SKEW=.039;
-const TILE='#c6c8c4',PIER='#d7d8d4',H=9.2,H1=4.4,FL=4.4,CAN=4.6;
+const TILE='#a3a6a4',PIER='#b4b6b3',H=9.2,H1=4.4,FL=4.4,CAN=4.6;   // lit ≈ #c8cac8 after the scene light (xue5 front photo)
 const x=v=>v-CX,z=v=>v-CZ;
 const MAIN=[x(-278),z(468),x(-252.5),z(500)],ANNEX=[x(-297),z(482.5),x(-278),z(500)];
 
@@ -60,10 +61,12 @@ export default {
     walls.push(...elevation([a0,b1],[a1,b1],0,5,[[H1,uvAnnex]]));
     walls.push(...elevation([a0,b0],[a0,b1],0,5,[[H1,uvAnnex]]));
     walls.push(...elevation([a1,b0],[a0,b0],0,5,[[H1,uvPlain]]));
-    plain.push(plate([[x0,z0],[x1,z0],[x1,z1],[x0,z1]],H,'#9a9a96'));
-    plain.push(band([[x0-.15,z0-.15],[x1+.15,z0-.15],[x1+.15,z1+.15],[x0-.15,z1+.15]],H-.05,H+.45,PIER));
-    plain.push(plate([[a0,b0],[a1,b0],[a1,b1],[a0,b1]],H1,'#9a9a96'));
-    plain.push(band([[a0-.15,b0-.15],[a1+.15,b0-.15],[a1+.15,b1+.15],[a0-.15,b1+.15]],H1-.05,H1+.35,PIER));
+    // Grey membrane roofs with their plant (lib/roof.js); the parapet is the wall's tile grey (xue5_00: no white band).
+    const main=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]],annex=[[a0,b0],[a1,b0],[a1,b1],[a0,b1]];
+    const decks=[deck(main,H),deck(annex,H1)];
+    plain.push(band([[x0-.15,z0-.15],[x1+.15,z0-.15],[x1+.15,z1+.15],[x0-.15,z1+.15]],H-.05,H+.45,TILE));
+    plain.push(band([[a0-.15,b0-.15],[a1+.15,b0-.15],[a1+.15,b1+.15],[a0-.15,b1+.15]],H1-.05,H1+.35,TILE));
+    plain.push(...gear(main,H,{detail,seed:5,heads:1,tank:false}),...gear(annex,H1,{detail,seed:6,heads:0,tank:false,rows:1}));
     // Canopy slab over the ground floor, with the rail posts; steps.
     plain.push(box(x1-x0-3.2,.35,1.6,'#c9cbc7',(x0+x1)/2,CAN,z1+.8));
     if(detail>0){
@@ -73,6 +76,7 @@ export default {
       for(let k=0;k<2;k++)plain.push(cylinder(.06,.06,.9,'#8c9094',x0+.9+k*(x1-x0-1.8),CAN+1.2,z1+.08,6));
     }
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:uvWhite}))],ctx.material({map:A.texture(),snow:.6,glow:.85,flat:true})));
+    group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 };

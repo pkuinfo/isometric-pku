@@ -7,19 +7,20 @@
 // windows, a full-height glass stair tower in white steel at the north-west corner, proud of both
 // faces and rising above the eave (01, 02, 05), "李兆基楼 / Lee Shau Kee Building" in white letters
 // high on the west front, a deep ground-floor entrance under dark canopies; the fifth storey is set
-// back as a pale band with a ribbon of windows under a low grey hipped roof (04). The L plan, the
+// back as a pale band with a ribbon of windows under a flat membrane roof with a thin dark
+// parapet cap (02, critique-6 ref; the hip of round 5 was wrong). The L plan, the
 // 2.5° skew, the set-back (2.5 m), eave / ridge heights, the north-west stair tower, the west
 // entrance position, the glazed south end and the one-storey podium with a roof garden inside the L
 // all come from the voxel model; storey heights and window rhythm are photo estimates.
 import {atlas} from '../lib/paint.js';
 import {box} from '../lib/geometry.js';
-import {hipRoof,ring,rect} from '../lib/facade.js';
+import {ring,rect} from '../lib/facade.js';
 import {offset} from '../lib/massing.js';
 import {metres,elevation,brickWall,pane,letters,plate,band} from '../lib/campus.js';
-import {deck,gear,roofMaterial} from '../lib/roof.js';
+import {deck,gear,flatRoof,roofMaterial} from '../lib/roof.js';
 
 const X0=250,Z0=379.5,SKEW=.044;
-const BRICK=[146,137,127],PALE='#d6d0bf',ROOF='#6b6d6f';   // see the header: the shaded west front at 10:00 must still read grey-brown
+const BRICK=[156,147,136],PALE='#d6d0bf';   // see the header: the shaded west front at 10:00 must still read grey-brown (critique 6 #7: #514d46 → ≈ #6e665c)
 const PL=.5,FL=4.25,TOP=PL+4*FL,TS=3.2,SET=2.5;
 // L footprint, local (u east, v south), ordered so each edge's outward normal is on its left.
 const L=[[0,91],[32,91],[32,27],[97,27],[97,0],[0,0]];
@@ -81,8 +82,7 @@ export default {
     const decks=[deck(L,TOP,[top])];
     plain.push(band(L,TOP,TOP+.35,'#77716f'));
     const ey=TOP+TS;
-    plain.push(...hipRoof(97-2*SET,27-2*SET,2.5,1.0,48.5,ey,13.5,ROOF,null,'#4a4c4f'));
-    plain.push(...hipRoof(32-2*SET,91-2*SET,2.9,1.0,16,ey,45.5,ROOF,null,'#4a4c4f'));
+    {const r=flatRoof(ctx,top,ey,{parapet:.45,coping:'#5a5c5e',over:.12,width:.3,seed:7,heads:2,avoid:[[0,0,9,7]]});decks.push(...r.deck);plain.push(...r.plain);}
     // North-west glass stair tower (7.2 × 5.2 m, white steel, 1.2 m above the eave) wrapping the
     // corner, and the courtyard podium with its roof garden and plant deck.
     walls.push(...ring(rect(2.4,1.2,7.2,5.2),0,ey+1.2,3.6,FL,uvTower));

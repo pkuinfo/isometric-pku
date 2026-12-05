@@ -2,6 +2,7 @@ import * as T from 'three';
 import {box,part,pose} from './geometry.js';
 import {walls,cap,coping,offset,bayTexture,brickFill,glass,panel} from './massing.js';
 import {hipRoof} from './classical.js';
+import {deck,gear,roofMaterial} from './roof.js';
 
 // Tsinghua's 1910s–30s collegiate brick buildings (科学馆, 化学馆, 机械馆, 生物馆, 同方部 …):
 // face brick (red, or grey 青砖) over a granite plinth, white stone sills/string courses/cornice,
@@ -18,7 +19,7 @@ import {hipRoof} from './classical.js';
 export function collegiate(ctx,spec){
   const {THREE,detail}=ctx;
   const {pts,H,plinth=1.0,floors,bay=3.6,win,brick,trim='#e7e3d8',courses=[],roof}=spec;
-  const wall=[],entry=[],plain=[];
+  const wall=[],entry=[],plain=[],decks=[];   // decks: grey membrane flat roofs (lib/roof.js)
   const px=detail>1?40:detail?26:14;
   const wallMap=bayTexture(ctx,{bay,storey:H,px,draw(c,bw,bh){
     brickFill(c,0,plinth,bw,bh-plinth,{...brick,course:detail>1?.075:.15});
@@ -39,10 +40,13 @@ export function collegiate(ctx,spec){
     }
   }});
   wall.push(walls(pts,0,H,{bay,storey:H,u0:spec.u0||0}));
-  plain.push(cap(pts,H-.02,spec.roofFlat||0x8b8a84));
-  if(roof.type==='flat'){
-    plain.push(...coping(pts,H,roof.parapet??.5,roof.cornice??trim,roof.over??.25));
-  }else if(roof.type==='hip'){
+  if(roof.type!=='hip'){
+    // Flat roofs (机械馆, 土木馆, 同方部): the shared grey membrane and plant (lib/roof.js).
+    decks.push(deck(pts,H-.02));
+    plain.push(...gear(pts,H-.02,{detail,seed:H*7|0,heads:0,tank:false,drains:false,rows:1}));
+    if(roof.type==='flat')plain.push(...coping(pts,H,roof.parapet??.5,roof.cornice??trim,roof.over??.25));
+  }else{
+    plain.push(cap(pts,H-.02,spec.roofFlat||0x8b8a84));
     // Hip roofs over the footprint bounds or over roof.rects ([[x0,z0,x1,z1],…] for L/U plans);
     // broad eaves with a fascia band.
     const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);
@@ -68,6 +72,7 @@ export function collegiate(ctx,spec){
     group.add(ctx.merge(wall,ctx.material({map:wallMap,flat:true,snow:.4,glow:1})));
     if(entry.length)group.add(ctx.merge(entry,ctx.material({map:spec.entryMap,snow:.3,glow:.4})));
     group.add(ctx.merge(plain,ctx.material({snow:.8,flat:true})));
+    if(decks.length)group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   };
   // Entrance bay: a proud brick block with its front painted as one canvas.

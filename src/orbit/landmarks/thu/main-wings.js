@@ -1,4 +1,5 @@
-import {walls,cap,coping,offset,bayTexture,glass} from '../lib/massing.js';
+import {walls,coping,offset,bayTexture,glass} from '../lib/massing.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 
 // 西主楼 / 东主楼, the 西配楼 / 东配楼 wings and the four 过街楼 links of the 主楼 ensemble (1956–58):
 // one continuous cream-stone Soviet composition with the central 主楼 landmark (critique #6, where
@@ -38,16 +39,16 @@ export default {
   id:'thu-main-wings',campus:'thu',replaces:MAIN_WING_IDS,
   build(ctx){
     const {THREE:T,detail,anchor}=ctx;
-    const g=new T.Group(),wall=[],plain=[];
+    const g=new T.Group(),wall=[],plain=[],decks=[];   // decks: grey membrane roofs (lib/roof.js)
     const map=sovietBay(ctx,detail);
     for(const [,h,pts] of PARTS){
       wall.push(walls(pts,BASE,h,{bay:3.6,storey:STOREY,v0:BASE}));
       plain.push(walls(offset(pts,.06),0,BASE,{color:0xa8a49b}));
-      plain.push(cap(pts,h,0x7f7e7a),...coping(pts,h-.5,.9,0xdcd4c3,.3,.3));
+      decks.push(deck(pts,h));plain.push(...coping(pts,h-.5,.9,0xdcd4c3,.3,.3),...gear(pts,h,{detail,seed:h|0,heads:0,tank:false,drains:false,rows:1}));
       if(detail>0)plain.push(walls(offset(pts,.12),h-3.0,h-2.8,{color:0xe4ddcc}));
     }
     g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.4,glow:.8})));
-    g.add(ctx.merge(plain,ctx.material({snow:.8,flat:true})));
+    g.add(ctx.merge(plain,ctx.material({snow:.8,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     return g;
   }

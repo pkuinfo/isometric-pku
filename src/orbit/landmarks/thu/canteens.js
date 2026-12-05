@@ -46,10 +46,14 @@ export const zijingyuan={
   }
 };
 
-// 桃李园 (2004, 4 floors incl. basement, 9 696 m², between 紫荆 and the teaching area): a curved
-// cream volume banded with ribbon windows and louvres facing the east, a straight back, and white
-// stone corner towers — the south-west one carries the big round window with a tree-shaped tracery
-// (photo), mirrored in a reflecting pool. Tower heights are estimates.
+// 桃李园 (2004, 4 floors incl. basement, 9 696 m², between 紫荆 and the teaching area). From the
+// Commons photo (Taoliyuan Restaurant of Tsinghua University.JPG, critique-6 ref): a curved volume
+// of pale grey ceramic tile (lit ≈ #c9cbc7) with continuous dark ribbon glazing on every floor
+// under white horizontal slit bands and a white curved eave; at the apex of the curve the
+// entrance — a recessed glass field carrying the giant white circle with a "Y" mullion over a
+// white grid, between two square grey tile stair towers rising above the eave; red lanterns
+// and 桃李园 over the doors; a straight back. Tower size/height, the circle (Ø ≈ 9 m) and the
+// apex position (the point of the OSM outline farthest from the back wall) are photo estimates.
 export const taoliyuan={
   id:'thu-taoliyuan',campus:'thu',replaces:['way/79696971'],
   build(ctx){
@@ -57,29 +61,40 @@ export const taoliyuan={
     const P=[[-33.6,20.6],[-23.3,28.9],[-20.1,25.3],[-13.2,29.4],[-3.5,32.9],[8.6,33.3],[16.9,28.4],[23.3,32.4],[33.6,19.6],[29.1,16.3],[32.6,6.1],[31.5,-3.8],[26.0,-15.0],[17.9,-20.8],[21.3,-25.2],[10.7,-33.3]];
     const H=13.2;
     const map=bayTexture(ctx,{bay:3,storey:4.2,px:detail>1?40:20,draw(c,bw,bh){
-      c.fillStyle='#e2dccd';c.fillRect(0,0,bw,bh);
-      glass(c,0,1.0,bw,1.7,{cols:2,rows:1,frame:'#cfc8b8',bar:.06,color:'rgba(60,72,80,.55)'});
-      c.fillStyle='#cfc7b5';for(let y=2.95;y<3.95;y+=.18)c.fillRect(0,y,bw,.08);   // louvre band
+      c.fillStyle='#9c9e9a';c.fillRect(0,0,bw,bh);   // lit ≈ #c9cbc7 after the scene light
+      c.fillStyle='rgba(0,0,0,.07)';for(let y=0;y<bh;y+=.6)c.fillRect(0,y,bw,.03);for(let x=0;x<bw;x+=.6)c.fillRect(x,0,.03,bh);   // tile joints
+      glass(c,0,.9,bw,2.0,{cols:3,rows:1,frame:'#8e9294',bar:.05,color:'rgba(44,54,62,.6)'});
+      c.fillStyle='#eeece6';for(let y=3.1;y<4.0;y+=.3)c.fillRect(0,y,bw,.14);   // white slit bands
     }});
     wall.push(walls(P,0,H,{bay:3,storey:4.2,v0:.2}));
-    plain.push(...coping(P,H,.5,0xe9e4d8,.25));
+    plain.push(...coping(P,H,.5,0xeeece6,.35));
     const decks=[deck(P,H)];
-    plain.push(...gear(P,H,{detail,seed:5,solar:true,heads:0,avoid:[[-31,17,-19,29],[13,-29,25,-17]]}));
-    // White stone towers (lift/stair cores) at the ends of the curve, one with the round window.
-    for(const [x,z,r] of [[-25,23,-.68],[19,-23,-.68]]){
-      plain.push(box(10,19.5,9,0xeeebe3,x,0,z,r),box(10.4,.5,9.4,0xf4f2ec,x,19.5,z,r));
-      if(detail>0)for(let f=0;f<4;f++)for(const k of [-2.5,2.5])plain.push(Object.assign(box(.9,15,.1,0x55646c,0,0,0),{matrix:pose(x,2,z,r+f*Math.PI/2).multiply(pose(k,0,f%2?5.05:4.55))}));
+    plain.push(...gear(P,H,{detail,seed:5,solar:true,heads:0,avoid:[[14,12,38,36]]}));
+    // Entrance at the apex of the curve: two grey tile stair towers (7 × 7 m, 18 m) flanking a
+    // recessed glass field 10 m wide and 12.6 m high that carries the white circle + "Y" and grid.
+    const C=[28.3,25.6],N=[.77,.63],TG=[-.63,.77],ry=Math.atan2(N[0],N[1]);
+    for(const s of [-1,1]){
+      const x=C[0]+TG[0]*s*8.5+N[0]*.7,z=C[1]+TG[1]*s*8.5+N[1]*.7;   // a little proud of the curve, so the field stays in view from the side
+      plain.push(box(7,18,7,0x7e807d,x,0,z,ry),box(7.3,.4,7.3,0xeeece6,x,18,z,ry));
+      if(detail>0)for(let f=1;f<4;f++)plain.push(Object.assign(box(1.1,1.4,.1,0x3a4650,0,0,0),{matrix:pose(x,1.2+f*4.2,z,ry).multiply(pose(0,0,3.52))}));
     }
-    if(detail>0){
-      const rose=ctx.canvas(256,256,(c,w,h)=>{
-        c.clearRect(0,0,w,h);c.fillStyle='#eeebe3';c.fillRect(0,0,w,h);
-        c.fillStyle='rgba(60,74,82,.5)';c.beginPath();c.arc(w/2,h/2,w*.44,0,Math.PI*2);c.fill();
-        c.strokeStyle='#f4f2ec';c.lineWidth=w*.045;c.beginPath();c.arc(w/2,h/2,w*.44,0,Math.PI*2);c.stroke();
-        c.beginPath();c.moveTo(w/2,h*.94);c.lineTo(w/2,h*.45);c.moveTo(w/2,h*.55);c.lineTo(w*.22,h*.22);c.moveTo(w/2,h*.55);c.lineTo(w*.78,h*.22);c.moveTo(w/2,h*.45);c.lineTo(w/2,h*.06);c.stroke();
+    {
+      const field=ctx.canvas(256,320,(c,w,h)=>{
+        c.clearRect(0,0,w,h);c.fillStyle='rgba(40,52,62,.55)';c.fillRect(0,0,w,h);
+        c.strokeStyle='#eeece6';c.lineCap='butt';
+        // Circle with the Y, then the grid of white mullions below it (photo: 2 × 4 panels).
+        const cx=w/2,cy=h*.3,r=w*.4;
+        c.lineWidth=w*.055;c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.stroke();
+        c.lineWidth=w*.05;c.beginPath();c.moveTo(cx,cy+r);c.lineTo(cx,cy+r*.12);c.lineTo(cx-r*.72,cy-r*.68);c.moveTo(cx,cy+r*.12);c.lineTo(cx+r*.72,cy-r*.68);c.stroke();
+        c.lineWidth=w*.04;c.beginPath();for(const fx of [.28,.5,.72]){c.moveTo(w*fx,cy+r*.6);c.lineTo(w*fx,h);}
+        for(const fy of [.58,.7,.82,.94]){c.moveTo(w*.14,h*fy);c.lineTo(w*.86,h*fy);}c.stroke();
+        c.fillStyle='rgba(20,24,28,.8)';c.fillRect(w*.3,h*.9,w*.4,h*.1);   // doors
+        c.fillStyle='#d8262a';for(const fx of [.36,.64]){c.beginPath();c.arc(w*fx,h*.86,w*.025,0,7);c.fill();}   // lanterns
       });
-      const p=panel(7.5,7.5,0,0,0);
-      p.matrix=pose(-25,10,23,-.68).multiply(pose(0,0,4.56));
-      g.add(ctx.merge([p],ctx.material({map:rose,snow:0,glow:.8})));
+      const p=panel(10,12.6,0,0,0,ry);p.matrix=pose(C[0]+N[0]*.6,0,C[1]+N[1]*.6);   // just proud of the wall line
+      g.add(ctx.merge([p],ctx.material({map:field,snow:0,glow:.9})));
+      plain.push(box(10.6,.5,2.6,0xeeece6,C[0]+N[0]*1.0,12.6,C[1]+N[1]*1.0,ry));   // eave over the field
+      if(detail>0)for(let i=0;i<4;i++)plain.push(box(11,.15,.5,0xb3b0a8,C[0]+N[0]*(2.2+i*.5),(3-i)*.15,C[1]+N[1]*(2.2+i*.5),ry));   // steps
     }
     g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);

@@ -44,8 +44,9 @@ ctx passed to build():
                  settles, default .9), wet?:0-1, alphaTest?:0-1 (discard from map alpha),
                  side?:THREE side, flat?:bool (derive normals from screen derivatives
                  instead of the normal attribute), glow?:0-1 (night window light from map alpha),
-                 fill?:0-2 (bounce light on shaded vertical faces; default 0 like foliage, the voxel
-                 buildings use .3, pale granite gates ≈ 1 so shade stays pale as in photos)}
+                 fill?:0-2 (bounce light on shaded vertical faces; default .3 like the voxel
+                 buildings — 0 for vine/lawn foliage — pale granite gates ≈ 1 so shade stays pale
+                 as in photos)}
                  Geometry must carry position, normal, color (rgb, display sRGB) and uv.
   merge(parts,material) → Mesh: parts = [{geometry, color?:hex, matrix?:Matrix4}] merged into a
                  single draw, shadow-casting (layer 2) and pickable. Dispose with ctx.dispose(obj).
@@ -226,8 +227,9 @@ export function landmarkMaterial(opts={}){
     hiddenTex:{value:opts.hidden||null},hiddenCount:{value:opts.hiddenCount||1},
     flood:{value:new T.Vector2(opts.flood?.strength??0,opts.flood?.base??0)},
     // Ground/facade bounce on vertical faces (surfaceLightFill `fill`): 0 = the matte foliage/sign
-    // response, .3 = what the voxel buildings get, ~1 for pale stone next to pale paving.
-    fillAmount:{value:opts.fill??0}};
+    // response, .3 = what the voxel buildings get (the default for masonry: a shaded brick front at
+    // 10:00 otherwise rendered near-black at every tier, critique 6 #7), ~1 for pale stone.
+    fillAmount:{value:opts.fill??((opts.vine||opts.lawn)?0:.3)}};
   const defines={};if(opts.flat)defines.FLAT=1;if(opts.batch)defines.BATCH=1;if(opts.vine)defines.VINE=1;if(opts.lawn)defines.LAWN=1;
   return new T.ShaderMaterial({uniforms,vertexColors:true,side:opts.side??T.FrontSide,defines,
     vertexShader:`

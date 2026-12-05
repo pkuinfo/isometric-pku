@@ -14,6 +14,7 @@ import {box,part,pose} from '../lib/geometry.js';
 import {noise} from '../lib/facade.js';
 import {metres,elevation,brickWall,pane,plate,band} from '../lib/campus.js';
 import {massing,mansard} from '../lib/blocks.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 
 const SKEW=.0688,CX=1152.1,CZ=-1289.7;
 // Sunlit brick in the photos ≈ #c8a57a, stone ≈ #dcd6c6; painted at ≈ 1/1.2.
@@ -67,7 +68,7 @@ export default {
       bands.push([PAR,uvParapet]);
       return bands;
     };
-    const walls=[],plain=[];
+    const walls=[],plain=[],decks=[];   // decks: grey membrane roofs (lib/roof.js)
     for(const r of massing(BARS,topOf)){
       const bands=bandsOf(BARS[r.bar],r.bar);let y=0;const use=[];
       for(const [hh,uv] of bands){if(y>=r.y0-.01&&y+hh<=r.y1+.01)use.push([hh,uv]);y+=hh;}
@@ -78,7 +79,7 @@ export default {
       if(b.levels===5){   // central hall: low dark metal roof with a clerestory band under it
         plain.push(plate(poly,top-PAR+.05,'#6a5a52'));
         walls.push(mansard(b.x1-b.x0,b.z1-b.z0,2.6,5,.9,(b.x0+b.x1)/2,top-PAR+.3,(b.z0+b.z1)/2,uvRoof));
-      }else plain.push(plate(poly,top-PAR+.05+k*.004,'#8e8a82'));
+      }else{decks.push(deck(poly,top-PAR+.05+k*.004));if(k<4)plain.push(...gear(poly,top-PAR+.05,{detail,seed:30+k,heads:0,tank:false,drains:false,rows:1}));}
     });
     // Entrance: projecting brick bay with a two-storey round arch, glazed inside, glass wall west of it, steps.
     {
@@ -101,6 +102,7 @@ export default {
       }
     }
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:p.uv||uvWhite}))],ctx.material({map:A.texture(),snow:.75,glow:.8,flat:true})));
+    group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 };

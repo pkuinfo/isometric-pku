@@ -2,6 +2,7 @@ import * as T from 'three';
 import {box,part,pose,cylinder,lathe} from '../lib/geometry.js';
 import {walls,cap,coping,bayTexture,glass,panel} from '../lib/massing.js';
 import {column,entablature,masonryTexture,planarUV} from '../lib/classical.js';
+import {deck,roofMaterial} from '../lib/roof.js';
 
 // 清华东门 — the main gate at the north end of 中关村东路, facing south onto the 主楼 axis
 // ("主校门位于清华园东南角，正对着主楼"; tsinghua.edu.cn/zjqh/syxx/zbjt.htm). OSM tags its gate nodes
@@ -26,7 +27,7 @@ const W=4.2,D=3.4,H=6.9;
 export default {
   id:'thu-east-gate',campus:'thu',replaces:['way/1128051495','way/1128051496'],
   build(ctx){
-    const {detail}=ctx,g=new T.Group(),stone=[],plain=[],lodge=[],green=[];
+    const {detail}=ctx,g=new T.Group(),stone=[],plain=[],lodge=[],green=[],decks=[];   // decks: grey membrane lodge roofs (lib/roof.js)
     const seg=detail>1?16:detail?10:6;
     // With the ashlar map (detail ≥ 1) the stone colour comes from the map.
     const STONE=detail?0xf4f2ec:GRANITE,DARK=detail?0xd9d6ce:GRANITE_DARK;
@@ -53,7 +54,7 @@ export default {
       const a=s*14.2,b=s*18.45,c=s*24.6;
       for(const pts of [[[a,-2.1],[b,-2.1],[b,4.0],[a,4.0]],[[b,-9.8],[c,-9.8],[c,4.0],[b,4.0]]]){
         lodge.push(walls(pts,0,3.6,{bay:3.0,storey:3.6}));
-        plain.push(cap(pts,3.6,0x8b8a84),...coping(pts,3.6,.45,GRANITE,.15));
+        decks.push(deck(pts,3.6));plain.push(...coping(pts,3.6,.45,GRANITE,.15));
       }
     }
     // Forecourt: a fan of granite paving round the planter (lifted 4 cm over the ground raster).
@@ -143,7 +144,7 @@ export default {
     if(detail>0){const m=ctx.merge(stone,ctx.material({map:masonryTexture(ctx,{size:256,pitch:2.4,brick:[1.2,.6],joint:.03,mortar:'#9a958a',colors:['#ada89d','#a8a398','#b1aca1','#a49f94']}),snow:.7,fill:.9}));planarUV(m.geometry,2.4);g.add(m);}
     else g.add(ctx.merge(stone,ctx.material({snow:.7,fill:.9})));
     g.add(ctx.merge(lodge,ctx.material({map:lodgeMap,flat:true,snow:.3,glow:.6,fill:.4})));
-    g.add(ctx.merge(plain,ctx.material({snow:.8,flat:true,fill:.5,side:T.DoubleSide})));
+    g.add(ctx.merge(plain,ctx.material({snow:.8,flat:true,fill:.5,side:T.DoubleSide})),ctx.merge(decks,roofMaterial(ctx)));
     if(green.length)g.add(ctx.merge(green,ctx.material({snow:.6,flat:true})));
     g.position.set(1930.7,ctx.ground(1930.7,-359.5),-359.5);
     g.rotation.y=2.76*Math.PI/180;

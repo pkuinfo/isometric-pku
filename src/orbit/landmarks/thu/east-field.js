@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {box,part,pose} from '../lib/geometry.js';
-import {walls,cap,bayTexture,glass,panel,rect} from '../lib/massing.js';
+import {walls,bayTexture,glass,panel,rect} from '../lib/massing.js';
+import {deck,roofMaterial} from '../lib/roof.js';
 
 // 东大操场 stands. From 東操.jpg and 清華大學東區操場.jpg (葉又嘉, CC BY-SA 4.0) and the ESRI aerial:
 // west side — 东区体育馆 (way/84832395), a long grey concrete building whose 60 m centre rises to a
@@ -26,13 +27,13 @@ export default {
       c.fillStyle='#b3afa6';c.fillRect(0,0,bw,bh);
       for(const x of [1.0,2.1])glass(c,x,.6,.45,3.0,{cols:1,rows:3,frame:'#6a6c6a',bar:.04,color:'rgba(56,66,72,.6)'});
     }});
-    const wall=[],wall2=[],plain=[],signs=[];
+    const wall=[],wall2=[],plain=[],signs=[],decks=[];   // decks: grey membrane roof (lib/roof.js)
     const place=(parts,x,z)=>parts.map(p=>({...p,matrix:pose(x,0,z,1.97*Math.PI/180).multiply(p.matrix||new T.Matrix4())}));
     // --- West stand: 东区体育馆 -------------------------------------------------------------
     {
       const W=[],P=[],S2=[];
       W.push(walls(rect(-10.5,-88.9,10.5,88.9),0,3.4,{bay:3.6,storey:3.4}));
-      P.push(...[cap(rect(-10.5,-88.9,10.5,88.9),9.6,0x8f8d87)]);
+      decks.push(deck(rect(-10.5,-88.9,10.5,88.9),9.6));
       // Wings above the ground storey (to 9.6 m) and the higher centre block (to 11.2 m + canopy).
       for(const [z0,z1,inner] of [[-88.9,-30,2],[30,88.9,0]])S2.push(walls(rect(-10.5,z0,10.5,z1),3.4,9.6,{bay:3.6,storey:5.4,v0:3.4,skip:i=>i===inner}));
       S2.push(walls(rect(-10.5,-30,10.5,30),3.8,9.2,{bay:3.6,storey:5.4,v0:3.8,skip:i=>i===0||i===2}));
@@ -92,6 +93,7 @@ export default {
     g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.7})));
     g.add(ctx.merge(wall2,ctx.material({map:slit,flat:true,snow:.3,glow:.7})));
     g.add(ctx.merge(plain,ctx.material({snow:.8,flat:true,side:T.DoubleSide})));
+    if(decks.length)g.add(ctx.merge(place(decks,0,0),roofMaterial(ctx)));
     if(detail>0)g.add(ctx.merge(signs,ctx.material({map:sloganMap,snow:0})));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     return g;
