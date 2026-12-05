@@ -13,12 +13,12 @@ from bake import ROOT,local,write_json
 from sports_refine import refine
 
 # Palette indices are shared with orbit-geography and the offline atlas.
-RED_TRACK,BLUE_TRACK,TURF,GREEN_COURT,RED_COURT,BLUE_COURT,PINK_COURT,BUFF,POOL,SAND=range(1,11)
+RED_TRACK,BLUE_TRACK,TURF,GREEN_COURT,RED_COURT,BLUE_COURT,PINK_COURT,BUFF,POOL,SAND,APRON=range(1,12)
 BLUE_TRACKS={'relation/19720779','relation/20957464'}
 # A winter cover or a temporary event platform can conceal the playing surface.
 KNOWN_TURF={'way/226702532','way/1101754966','way/32954848','way/32954864','way/1341538866','way/1442584525'}
 PALETTE=np.array([[0,0,0],[159,92,73],[83,110,158],[101,139,86],[104,138,116],
-                  [172,111,89],[83,123,152],[175,133,153],[181,164,124],[99,164,164],[194,180,145]],'u1')
+                  [172,111,89],[83,123,152],[175,133,153],[181,164,124],[99,164,164],[194,180,145],[133,130,121]],'u1')
 
 @lru_cache(maxsize=10)
 def tile(folder,row,col):
