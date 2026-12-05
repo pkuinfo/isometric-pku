@@ -345,7 +345,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             vec3 windowLight=mix(vec3(.63,.39,.19),vec3(.52,.46,.33),warmth);
             // Rooms stay a speckle while one spans ≥ 3 px (well into the overview), then blur to the mean.
             float blur=1.-smoothstep(1.5,3.,3.2/max(footprint,1e-3));
-            outColor+=paneShare*envDark*mix(occupied,occupancy,blur)*(1.+1.6*distant)*windowLight;
+            outColor+=paneShare*envDark*mix(occupied,occupancy,blur)*(1.+2.3*distant)*windowLight;
           }
           gl_FragColor=vec4(outColor,frameAlpha(world.y));
         }`});
