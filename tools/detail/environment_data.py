@@ -124,8 +124,9 @@ def build(cache,beijing):
     kinds=['broad','pine','evergreen','willow','ginkgo','blossom']
     # Street rows from tools/detail/street_trees.py survive a rebuild; their forms follow the campus ones.
     previous=read(out/'scene.json') if (out/'scene.json').exists() else {}
-    street={k:previous[k] for k in ('streetTrees','streetSpecies','streetBasis','streetCount') if k in previous}
-    write_json(out/'scene.json',dict(bounds=BOUNDS,kinds=kinds,extraTrees=extra,extraNodeIds=mapped_extra,forms=''.join(str(kinds.index(k)) for k in forms)+'0'*street.get('streetCount',0),counts=dict(Counter(forms)),basis=dict(basis),mappedLampCount=mapped,lamps=np.round(sites,2).tolist(),**street))
+    # Avenue rows and hedges (tools/detail/avenue_rows.py) survive too; their forms are their own.
+    street={k:previous[k] for k in ('streetTrees','streetSpecies','streetBasis','streetCount','avenueTrees','avenueSpecies','avenuePaint','avenueForms','avenueBasis','avenueCount','hedges') if k in previous}
+    write_json(out/'scene.json',dict(bounds=BOUNDS,kinds=kinds,extraTrees=extra,extraNodeIds=mapped_extra,forms=''.join(str(kinds.index(k)) for k in forms)+'0'*street.get('streetCount',0)+street.get('avenueForms',''),counts=dict(Counter(forms)),basis=dict(basis),mappedLampCount=mapped,lamps=np.round(sites,2).tolist(),**street))
     print(len(forms),Counter(forms),basis,mapped,len(sites))
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('cache',type=Path);parser.add_argument('beijing',type=Path)

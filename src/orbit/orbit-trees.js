@@ -104,6 +104,19 @@ void main(){
   float footprint=max(length(dFdx(texel)),length(dFdy(texel)));
   float cut=vKind>3.5?mix(.5,.3,clamp(log2(max(footprint,1.))*.5,0.,1.)):.5;
   if(vKind>.5&&vKind!=2.&&t.a<cut)discard;
+  if(vKind>1.5&&vKind<2.5){
+    // Far hull: a crown is a cluster of leaf clumps, not a ball. World-space cells of ≈0.6 m carve
+    // its rim — the silhouette frays into clumps with sky between them — and in the depth pass two
+    // fifths of the cells are left out everywhere, so a canopy shadow comes dappled and lighter than
+    // a wall's. The rim cut fades where a pixel spans more than a metre (overview) to avoid speckle.
+    float cell=fract(sin(dot(floor(vWorld*1.6)+vSeed*17.,vec3(12.9898,78.233,37.719)))*43758.5453);
+    if(treeDepth>.5){if(cell<.4)discard;}
+    else{
+      vec3 toCamera=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+      float rim=1.-abs(dot(normalize(vNormal),toCamera)),metre=length(fwidth(vWorld));
+      if(cell<rim*rim*rim*.85*(1.-smoothstep(.5,1.5,metre)))discard;
+    }
+  }
   if(treeDepth>.5){gl_FragColor=packDepthToRGBA(gl_FragCoord.z);return;}
   vec3 ink=t.rgb;
   // 石灰涂白: avenue trunks are lime-washed to about 1.1 m, with a slightly ragged edge.
@@ -188,12 +201,47 @@ function coarseIndex(g){
   return keep;
 }
 
-export function addTrees(scene,trees,refresh,height,forms,onReady){
+// Clipped kerb hedges (art/environment/scene.json `hedges`, tools/detail/avenue_rows.py): 0.75 m
+// high, 0.7 m wide strips with a rounded top, one static mesh on the far-hull material (kind 2,
+// evergreen species code, hull-broad atlas cell mirrored every 4 m) so they take the tree lighting,
+// snow and the dappled shadow pass. ≈10 triangles per 3 m.
+function hedgeMesh(runs,height,material){
+  const W=.7,H=.75,section=[[-W/2,0,0],[-W/2,H*.85,0],[-W*.3,H,0],[W*.3,H,0],[W/2,H*.85,0],[W/2,0,0]];
+  const sideN=[[-1,0],[-.9,.45],[-.3,.95],[.3,.95],[.9,.45],[1,0]],sideAo=[150,170,230,230,170,150];
+  const cell=[.5,.75,.5,2/3];// hull-broad cell of tree-atlas.webp (u0,u1,v0,v1)
+  const position=[],normal=[],uv=[],kind=[],drop=[],ao=[],info=[],index=[];
+  for(const run of runs){
+    let d=0;const seed=Math.abs(Math.sin(run[0][0]*12.9898+run[0][1]*78.233)*43758.5453)%1;
+    for(let i=0;i<run.length;i++){
+      const [x,z]=run[i],[px,pz]=run[Math.max(0,i-1)],[nx,nz]=run[Math.min(run.length-1,i+1)];
+      let tx=nx-px,tz=nz-pz;const len=Math.hypot(tx,tz)||1;tx/=len;tz/=len;
+      if(i)d+=Math.hypot(x-px,z-pz);
+      const rx=tz,rz=-tx,y0=height(x,z),u=cell[0]+(cell[1]-cell[0])*Math.abs((d/4)%2-1),base=position.length/3;
+      section.forEach(([sx,sy],k)=>{
+        position.push(x+rx*sx,y0+sy,z+rz*sx);normal.push(Math.round(rx*sideN[k][0]*127),Math.round(sideN[k][1]*127),Math.round(rz*sideN[k][0]*127));
+        uv.push(Math.round(u*65535),Math.round((cell[2]+(cell[3]-cell[2])*k/5)*65535));kind.push(2);drop.push(0);ao.push(sideAo[k]);info.push(6,seed,1);
+      });
+      if(i)for(let k=0;k<5;k++){const a=base-6+k,b=base+k;index.push(a,b,a+1,a+1,b,b+1);}
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(new Float32Array(position),3));
+  g.setAttribute('normal',new T.BufferAttribute(new Int8Array(normal),3,true));
+  g.setAttribute('uv',new T.BufferAttribute(new Uint16Array(uv),2,true));
+  g.setAttribute('kind',new T.BufferAttribute(new Uint8Array(kind),1));
+  g.setAttribute('drop',new T.BufferAttribute(new Uint8Array(drop),1));
+  g.setAttribute('ao',new T.BufferAttribute(new Uint8Array(ao),1));
+  g.setAttribute('treeInfo',new T.BufferAttribute(new Float32Array(info),3));
+  g.setIndex(new T.BufferAttribute(new Uint32Array(index),1));g.computeBoundingSphere();
+  const mesh=new T.Mesh(g,material);mesh.renderOrder=OCCLUDERS;mesh.layers.enable(3);return mesh;
+}
+
+export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set(),hedges=[]){
   const group=new T.Group();scene.add(group);
   const excluded=new Set(treesOnPavement.map(([x,z])=>x+','+z));
   const held=t=>TREE_HOLDOUTS.some(([x,z,r])=>(t[1]-x)**2+(t[2]-z)**2<r*r);
   const kept=[],formOf=[];
-  trees.forEach((t,i)=>{if(!excluded.has(t[1]+','+t[2]) && !held(t)){kept.push(t);formOf.push(Number(forms[i])||0);}});
+  trees.forEach((t,i)=>{if(!excluded.has(t[1]+','+t[2]) && !held(t) && !omit.has(t)){kept.push(t);formOf.push(Number(forms[i])||0);}});
   const speciesOf=new Uint8Array(kept.length),paintOf=new Uint8Array(kept.length);
   const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide,defines:{INSTANCED:1}});
   const farMaterial=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide});
@@ -282,6 +330,7 @@ export function addTrees(scene,trees,refresh,height,forms,onReady){
       for(const i of new Set([...shown,...cutHidden]))farVisible(i,false);
     };
     buildFar(lowTier());
+    if(hedges.length)group.add(hedgeMesh(hedges,height,farMaterial));
     for(const species of SPECIES)for(const variant of [0,1]){
       const name=species+'-near-'+variant,g=geometry(name).clone();
       g.setAttribute('treeInfo',new T.InstancedBufferAttribute(new Float32Array(Math.max(NEAR_LIMITS[2].count,limits.count)*3),3));

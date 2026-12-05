@@ -154,9 +154,11 @@ function unavailable(reason){
   let dirty=0,detailTimer,hashTimer,selected='',ready=false,architecture,thuArchitecture,surface,landmarks,streetLife,regionalRoads;
   const architectureGroup=new T.Group();scene.add(architectureGroup);
   const frames=gestureFrame(renderer);
-  // Street rows (listed last) are left out on a low-tier start: the low tier draws exactly what it did before.
-  const trees=addTrees(scene,[...pku.info.trees,...thu.info.trees,...(environmentData.extraTrees||[]),...(quality.tier==='low'?[]:environmentData.streetTrees||[])],refresh,terrain.height,environmentData.forms,
-    ()=>env.invalidate()); // trees arrive after the first frame: redraw the shadow map with them
+  // Avenue rows (campus avenues, 未名湖 shore) are drawn on every tier: a row every 6 m is what makes 五四路 or 学堂路 recognisable.
+  // Street rows (中关村北大街) are left out on a low-tier start: the low tier draws exactly what it did before.
+  const trees=addTrees(scene,[...pku.info.trees,...thu.info.trees,...(environmentData.extraTrees||[]),...(environmentData.streetTrees||[]),...(environmentData.avenueTrees||[])],refresh,terrain.height,environmentData.forms,
+    ()=>env.invalidate(), // trees arrive after the first frame: redraw the shadow map with them
+    quality.tier==='low'?new Set(environmentData.streetTrees||[]):new Set(),environmentData.hedges||[]);
   const env=createEnvironment(scene,renderer,trees,environmentData,terrain.height,refresh,()=>{clearTimeout(hashTimer);hashTimer=setTimeout(save,180);},el,active);
   const layerState={density:'major',laser:false,contours:false,interval:1,coordinates:false,top:id=>landmarks?.top(id)};
   const pins=makeLabels(places,byId,featured,terrain,focus,el('pins'),canvas);
@@ -333,7 +335,7 @@ function unavailable(reason){
   // orbit turns/tilts away from neighbours and tree crowns that would hide it (orbit-focus.js).
   let treeCrowns=null,landmarkBoxes=null,refocus=null;
   const occluders=()=>{
-    treeCrowns??=[...pku.info.trees,...thu.info.trees,...(environmentData.extraTrees||[]),...(environmentData.streetTrees||[])]
+    treeCrowns??=[...pku.info.trees,...thu.info.trees,...(environmentData.extraTrees||[]),...(environmentData.streetTrees||[]),...(environmentData.avenueTrees||[])]
       .map(([,x,z,s])=>{const g=terrain.height(x,z);return [x,z,g+8.3*s,g+2.6*s,3.4*s];});
     landmarkBoxes??=REGISTRY.flatMap(spec=>spec.replaces.map(id=>byId.get(id)).filter(Boolean).map(m=>({id:m.id,bounds:m.bounds})));
     return {boxes:landmarkBoxes,trees:treeCrowns};
