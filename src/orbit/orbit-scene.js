@@ -12,10 +12,6 @@ import {fastBounds} from './geometry-bounds.js';
 // Crisp window outlines on the overview mesh (see the OVERVIEW block): every tier but low,
 // whether or not the governor has shed the other surface detail.
 const crispFacades=()=>quality.tier!=='low';
-// Near-model budget multiplier for a camera at rest (see update()). Medium only: the low tier stays
-// lean, and on high (760k moving budget, DPR 2) the extras fading out at the start of a pan cost
-// 30 → 20 fps on the 图书馆 pan (GTX 750 Ti); medium pans measured unchanged.
-const REST_BUDGET={low:1,medium:1.5,high:1};
 import {early,critical,imageTexture,refinements} from './orbit-loading.js';
 import {retry,fetchRetry,backoff} from './orbit-retry.js';
 
@@ -587,8 +583,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       wholeFar.visible=on;for(const m of farMeshes)m.visible=!on;
       if(on)wholeFar.layers.enable(2);else wholeFar.layers.disable(2);
     },
-    update(camera,view,span,selected,resting=false){
-      lastUpdate=[camera,view,span,selected,resting];
+    update(camera,view,span,selected){
+      lastUpdate=[camera,view,span,selected];
       projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);
       if(!appearance && frustum.intersectsBox(campusBox))critical.then(requestAppearance);
@@ -623,17 +619,10 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const {triangleBudget,nearModels,textureSize}=qualityFlags();
       // The low tier stays on the ~1k preview atlases: full atlases cost ~150 MB of GPU memory.
       const fullTextures=textureSize>=1024;
-      // A frame at rest is drawn once (on demand), so it can afford more of the neighbours that the
-      // moving budget leaves on the overview mesh, whose 0.8 m atlas smears their windows (critique
-      // 6 #11: the 图书馆 search view kept three 130–150k-triangle neighbours there on every tier).
-      // In motion the moving budget applies again (the extras fade back to the overview over 200 ms):
-      // keeping them through the pan halved the 图书馆 pan rate on the GTX 750 Ti (60 → 30 fps).
-      const rest=REST_BUDGET[quality.tier]||1,restBudget=triangleBudget*rest,restCount=Math.round(nearModels*rest);
       desired=[];let total=0;
       if(overviewOnly)ranked.length=nearby.length=0;
       for(const [,i] of ranked){
-        const cap=resting?restBudget:triangleBudget,count=resting?restCount:nearModels;
-        if(desired.length && (total+models[i].detail>cap || desired.length>=count))continue;
+        if(desired.length && (total+models[i].detail>triangleBudget || desired.length>=nearModels))continue;
         desired.push(i);total+=models[i].detail;
       }
       ahead=[];let extra=0;
