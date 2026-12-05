@@ -296,7 +296,7 @@ export function landmarkMaterial(opts={}){
         }
         #endif
         c+=vGlow*envDark*vec3(.80,.56,.28);
-        gl_FragColor=vec4(c,1.);
+        gl_FragColor=vec4(c,frameAlpha(world.y));
       }`});
 }
 

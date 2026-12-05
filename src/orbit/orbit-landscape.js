@@ -56,7 +56,7 @@ export async function treeTemplates(coarse=false){
     varying float form;varying vec3 tint;varying vec3 world;
     void main(){vec3 n=normalize(cross(dFdx(world),dFdy(world)));
       vec3 ink=tint.g>tint.r*.99?leafColor(tint,form,.5):tint;
-      gl_FragColor=vec4(sceneLight(ink,world,n,tint.g>tint.r*.99?1.12:.82,.18,.14),1.);}`});
+      gl_FragColor=vec4(sceneLight(ink,world,n,tint.g>tint.r*.99?1.12:.82,.18,.14),frameAlpha(world.y));}`});
   for(const [name,{offset,count}] of Object.entries(meta)){
     const pos=new Float32Array(count*9),rgb=new Uint8Array(count*9);
     for(let i=0;i<count;i++)for(let j=0;j<3;j++)for(let a=0;a<3;a++){

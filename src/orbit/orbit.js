@@ -1,5 +1,6 @@
 import {bindTouchCamera} from './touch-camera.js';
 import {createWaterPass} from './orbit-water.js';
+import {environmentUniforms} from './orbit-shadow.js';
 import {buildingAliases,applyPlaceFixes,createPlaceSearch,PLACE_REDIRECTS} from '../shared/campus-place-aliases.js';
 import {persistentMapPanel} from '../ui/compact-sheet.js';
 import {showGlassPanel} from '../ui/liquid-glass.js';
@@ -203,8 +204,8 @@ function unavailable(reason){
     const layers=pku.thematic;
     const flags=qualityFlags();
     const frame=frames.capture(camera,projection=>{
-      terrain.set('waterMask',true);
-      try{drawScene(projection);}finally{terrain.set('waterMask',false);}
+      terrain.set('waterMask',true);environmentUniforms.envHeightMask.value=1;
+      try{drawScene(projection);}finally{terrain.set('waterMask',false);environmentUniforms.envHeightMask.value=0;}
     },manipulating&&!pixelStyle?flags.motionScale:1,flags.msaa);
     // The gap after a full draw approximates its real (GPU-bound) cost.
     const now=performance.now();

@@ -134,7 +134,7 @@ void main(){
     float back=max(0.,-dot(n,envSun))*lightAt(vWorld);
     color+=ink*envBeam*back*.28*vAo;
   }
-  gl_FragColor=vec4(color,1.);
+  gl_FragColor=vec4(color,frameAlpha(vWorld.y));
 }`;
 
 async function compressed(name){
