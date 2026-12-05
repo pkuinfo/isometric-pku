@@ -156,6 +156,7 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 .sky-wash[data-tone=snow]{--sky-zenith:188 208 222;--sky-glow:245 246 242}
 .sky-wash[data-tone=rain]{--sky-zenith:155 180 199;--sky-glow:221 230 234}
 .sky-wash[data-tone=dusk]{--sky-zenith:124 141 173;--sky-glow:255 194 148}
+.sky-wash[data-tone=blue]{--sky-zenith:46 74 122;--sky-glow:232 150 96}
 .sky-wash[data-tone=night]{--sky-zenith:42 65 98;--sky-glow:120 148 177}
 #precipitation{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pixel-root .sky-wash{opacity:.8}
@@ -184,33 +185,37 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 /* Liquid Glass. The material lenses the live map at its curved lip (SVG displacement
    through backdrop-filter), scatters it a little, and carries specular highlights
    on the rim. Tint flips with the simulated night so glyphs stay legible. */
+/* Material (after iOS 26 Liquid Glass): a nearly clear, colour-neutral fill — no brand green,
+   no saturation boost that turns lawns milky — with the map scattered just enough for text,
+   a 1 px specular on the lit (upper) edge, a faint dark return on the lower edge, and a
+   near-black variant that follows the simulated night. */
 .view-root {
-  --glass-ink:#0f1c22; --glass-secondary:#3a4f58;
-  --glass-tint:rgb(255 255 255 / .30); --glass-sheet:rgb(248 251 253 / .66);
-  --glass-edge:rgb(255 255 255 / .78); --glass-selection:rgb(255 255 255 / .55);
-  --glass-field:rgb(255 255 255 / .42); --glass-glow:rgb(255 255 255 / .55);
-  --glass-rim:rgb(255 255 255 / .95); --glass-rim-soft:rgb(255 255 255 / .35); --glass-shade:rgb(10 26 36 / .22);
-  --glass-shadow:0 1px 2px rgb(8 24 34 / .10),0 10px 30px -10px rgb(8 24 34 / .38);
-  --scatter:16px; --lens-strength:1;
+  --glass-ink:#0b1418; --glass-secondary:#3d4c53;
+  --glass-tint:rgb(255 255 255 / .16); --glass-sheet:rgb(252 253 254 / .52);
+  --glass-edge:rgb(255 255 255 / .55); --glass-selection:rgb(255 255 255 / .50);
+  --glass-field:rgb(255 255 255 / .38); --glass-glow:rgb(255 255 255 / .55);
+  --glass-rim:rgb(255 255 255 / .98); --glass-rim-soft:rgb(255 255 255 / .30); --glass-shade:rgb(6 16 24 / .26);
+  --glass-shadow:0 .5px 0 rgb(255 255 255 / .35),0 1px 2px rgb(8 24 34 / .10),0 10px 28px -10px rgb(8 24 34 / .34);
+  --scatter:14px; --lens-strength:1;
   --r-capsule:999px; --r-sheet:28px; --pad-sheet:16px; --r-inner:calc(var(--r-sheet) - var(--pad-sheet));
 }
 .view-root.night-ui {
-  --glass-ink:#f7fafc; --glass-secondary:#c6d3dc;
-  --glass-tint:rgb(16 24 34 / .40); --glass-sheet:rgb(18 26 36 / .70);
-  --glass-edge:rgb(214 232 248 / .34); --glass-selection:rgb(222 238 255 / .20);
-  --glass-field:rgb(210 230 250 / .12); --glass-glow:rgb(242 250 255 / .32);
-  --glass-rim:rgb(235 245 255 / .60); --glass-rim-soft:rgb(235 245 255 / .16); --glass-shade:rgb(0 0 0 / .45);
-  --glass-shadow:0 1px 2px rgb(0 0 0 / .30),0 12px 32px -10px rgb(0 0 0 / .65);
+  --glass-ink:#f6f8fa; --glass-secondary:#b9c4cc;
+  --glass-tint:rgb(10 14 20 / .40); --glass-sheet:rgb(12 16 22 / .64);
+  --glass-edge:rgb(220 232 244 / .22); --glass-selection:rgb(222 238 255 / .18);
+  --glass-field:rgb(210 230 250 / .11); --glass-glow:rgb(242 250 255 / .28);
+  --glass-rim:rgb(240 246 255 / .55); --glass-rim-soft:rgb(240 246 255 / .14); --glass-shade:rgb(0 0 0 / .55);
+  --glass-shadow:0 .5px 0 rgb(255 255 255 / .06),0 1px 2px rgb(0 0 0 / .35),0 12px 32px -10px rgb(0 0 0 / .65);
 }
 .view-root :is(.glass,.location,.zoom,#north,.compass,#env-panel,#map-layers).liquid-surface {
   --ink:var(--glass-ink); --muted-ink:var(--glass-secondary); --selected-fill:var(--glass-selection);
   isolation:isolate;
   color:var(--glass-ink);
-  background:linear-gradient(160deg,rgb(255 255 255 / .22),transparent 38%,transparent 70%,rgb(255 255 255 / .10)),var(--glass-tint);
+  background:linear-gradient(165deg,rgb(255 255 255 / .16),transparent 40%,transparent 72%,rgb(255 255 255 / .06)),var(--glass-tint);
   border:0;
-  box-shadow:inset 0 0 0 1px var(--glass-edge),var(--glass-shadow);
-  -webkit-backdrop-filter:saturate(1.6) blur(var(--scatter));
-  backdrop-filter:saturate(1.6) blur(var(--scatter)) var(--lens,brightness(1));
+  box-shadow:inset 0 1px 0 var(--glass-rim),inset 0 -1px 0 var(--glass-shade),inset 0 0 0 1px var(--glass-edge),var(--glass-shadow);
+  -webkit-backdrop-filter:saturate(1.12) blur(var(--scatter));
+  backdrop-filter:saturate(1.12) blur(var(--scatter)) var(--lens,brightness(1));
 }
 /* Specular rim: light from the upper left, a faint return on the lower right. */
 .view-root .liquid-surface::after {
@@ -484,6 +489,12 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
   background:radial-gradient(ellipse at var(--sun-side,50%) -25%,rgb(255 193 147 / .50),transparent 68%),
     linear-gradient(to bottom,rgb(145 158 186 / .66),rgb(183 177 185 / .28) 42%,transparent);
 }
+/* Blue hour: a cobalt zenith with the last amber low on the sun's side. */
+.view-root .sky-wash[data-tone=blue]{
+  height:clamp(90px,22%,230px);
+  background:radial-gradient(ellipse 70% 60% at var(--sun-side,50%) 70%,rgb(236 160 104 / .42),rgb(190 120 110 / .14) 50%,transparent 75%),
+    linear-gradient(to bottom,rgb(46 74 122 / .78),rgb(78 98 140 / .40) 45%,transparent);
+}
 
 .brand .campus-mark{display:block;flex:none;width:36px;height:36px}
 @media(max-width:730px),(max-height:500px) and (max-width:960px) and (orientation:landscape){
@@ -523,7 +534,7 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 html[data-quality=low] .view-root .liquid-surface{backdrop-filter:none;-webkit-backdrop-filter:none;--glass-tint:rgb(255 255 255 / .82);--glass-sheet:rgb(248 251 253 / .94)}
 html[data-quality=low] .view-root.night-ui .liquid-surface{--glass-tint:rgb(22 30 40 / .88);--glass-sheet:rgb(18 26 36 / .95)}
 html[data-quality=low] .view-root .liquid-surface::after{opacity:.6}
-html[data-quality=medium] .view-root .liquid-surface{--scatter:10px;backdrop-filter:saturate(1.4) blur(var(--scatter));-webkit-backdrop-filter:saturate(1.4) blur(var(--scatter))}
+html[data-quality=medium] .view-root .liquid-surface{--scatter:10px;backdrop-filter:saturate(1.1) blur(var(--scatter));-webkit-backdrop-filter:saturate(1.1) blur(var(--scatter))}
 html[data-quality=medium] .view-root :is(#env-panel,#map-layers).liquid-surface{--scatter:14px}
 @media(prefers-reduced-motion:reduce){
   .view-root :is(.map-header>*,.location,.zoom,.orientation,.compass,#mini),.header-actions .icon+span,.view-root .liquid-surface::before{transition:none}
@@ -603,6 +614,13 @@ html[data-quality=medium] .view-root :is(#env-panel,#map-layers).liquid-surface{
 .sun-arc .arc-sun-under .arc-disc{fill:#dfe7f5;stroke:#ffffff99;stroke-width:1}
 .sun-arc .arc-moon-shade{fill:var(--sky-a)}
 .sun-arc .arc-sun{transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.sun-arc .arc-moon-path{fill:none;stroke:currentColor;stroke-opacity:.22;stroke-width:1;stroke-dasharray:1 3}
+.sun-arc .arc-moon{color:var(--sky-ink);opacity:.9}
+.sky-icon .sky-moon-dark{fill:#4a5670;fill-opacity:.55}
+.sky-card[data-tone=night] .sky-moon-dark,.sky-card[data-tone=dusk] .sky-moon-dark{fill:#1d2740;fill-opacity:.85}
+.sky-moon-row{display:flex;align-items:center;gap:7px;margin:2px 0 0;font:500 11.5px/1.4 var(--font);color:var(--sky-sub);font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.sky-moon-row .sky-icon{flex:none;color:var(--sky-ink)}
+.sky-moon-row .sky-moon-times{margin-left:auto}
 .sky-facts{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;font-variant-numeric:tabular-nums}
 .sky-facts span{display:flex;flex-direction:column;gap:0;min-width:48px}
 .sky-facts small{font:500 10px/1.3 var(--font);color:var(--sky-sub);letter-spacing:.02em}
