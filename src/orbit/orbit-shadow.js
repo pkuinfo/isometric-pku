@@ -322,9 +322,11 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   // Only hard surfaces hold puddles (paving and roads pass wet ≥ .8; lawns, roofs and water
   // less or more): turf soaks them up, and on the lawns they read as patches of snow.
   float puddle=0.;
-  if(rich && envTier>.5 && wetness>.05 && slope>.9 && wet>.75 && wet<.95){
+  // The noise is only evaluated where puddles can show (a footprint under 1.6 m, steady rain):
+  // overviews in rain paid for both octaves on every paved pixel and kept none of it.
+  if(rich && envTier>.5 && envWeather.y>.5 && slope>.9 && wet>.75 && wet<.95){
     float px=length(dFdx(p.xz))+length(dFdy(p.xz));
-    puddle=smoothstep(.74,.86,softNoise(p.xz*.23)+.25*softNoise(p.xz*1.1))*smoothstep(.5,1.,envWeather.y)*(1.-smoothstep(.4,1.6,px));
+    if(px<1.6)puddle=smoothstep(.74,.86,softNoise(p.xz*.23)+.25*softNoise(p.xz*1.1))*smoothstep(.5,1.,envWeather.y)*(1.-smoothstep(.4,1.6,px));
   }
   rough=mix(rough,.22,wetness*.8);f0=mix(f0,.04,wetness*.7);
   float shadow=shadowTaps(p+shadowLift(normal),rich),ao=rich?skyOcclusion(p,normal):1.;
