@@ -1,14 +1,15 @@
 // 校友桥 (1926, 燕京大学校友捐建; 北大文物页 "西门入口向东10米…石桥"): a three-arch round-vault stone
 // bridge (三孔圆券石拱桥) ≈ 15 m long × 4 m wide with a humped deck and a 望柱/栏板 balustrade of
 // 12 square panels (北大新闻网; the official photo shows 6 panels a side, lotus-capped posts and
-// cloud-carved panels). Grey-white weathered marble (#c3bfb4 in the photo, sun), not the bright
-// white of the voxel model. The voxel footprint (22.5 × 5.7 m, heritage/alumni-bridge) includes the
+// cloud-carved panels). Grey weathered stone (#c3bfb4 in the official photo's sun, shade
+// ≈ #9a958a; the scene light brightens sunlit faces ≈ 1.4×, so the tints below sit under the
+// photo), not the bright white of the voxel model. The voxel footprint (22.5 × 5.7 m, heritage/alumni-bridge) includes the
 // ramps; deck height (≈ 1.1 m hump over the banks), arch spans (3.6 / 2.6 m) and the balustrade
 // section are photo estimates (±15 %). Axis east–west, straight behind 西门.
 import {box,sphere,loft,v3} from '../lib/geometry.js';
 import {wall} from '../lib/classical.js';
 
-const STONE=0xaaa69b,SHADE=0x9a968b,PANEL=0xb8b4a9;
+const STONE=0x968f83,SHADE=0x857f74,PANEL=0x7f7a70,RAIL=0xa39c90;
 
 export default {
   id:'pku-alumni-bridge',campus:'pku',replaces:['heritage/alumni-bridge'],
@@ -45,9 +46,9 @@ export default {
     for(const s of [-1,1]){
       const z=s*(W/2-.12);
       for(const x of posts){
-        parts.push(box(.28,1.12,.28,STONE,x,y(x),z));
-        if(detail>0)parts.push(sphere(.15,STONE,x,y(x)+1.22,z,8,6));
-        else parts.push(box(.26,.2,.26,STONE,x,y(x)+1.12,z));
+        parts.push(box(.32,1.12,.32,RAIL,x,y(x),z));
+        if(detail>0)parts.push(box(.36,.1,.36,RAIL,x,y(x)+1.12,z),sphere(.15,RAIL,x,y(x)+1.3,z,8,6));
+        else parts.push(box(.3,.2,.3,RAIL,x,y(x)+1.12,z));
       }
       for(let i=0;i<posts.length-1;i++){
         const a=posts[i],b=posts[i+1],mid=(a+b)/2,len=b-a-.28;
@@ -55,13 +56,13 @@ export default {
         const ry=Math.atan2(y(b)-y(a),b-a);          // panels follow the deck slope
         const m=new T.Matrix4().makeRotationZ(ry).setPosition(mid,y(mid),z);
         const p=box(len,.78,.12,STONE,0,.1,0);p.matrix=m.clone().multiply(p.matrix);parts.push(p);
-        const rail=box(len+.1,.1,.2,STONE,0,.88,0);rail.matrix=m.clone().multiply(rail.matrix);parts.push(rail);
-        if(detail>0){                                  // sunk cloud panel on both faces
-          for(const f of [-1,1]){const q=box(len*.72,.46,.03,PANEL,0,.26,f*.065);q.matrix=m.clone().multiply(q.matrix);parts.push(q);}
+        const rail=box(len+.1,.12,.22,RAIL,0,.88,0);rail.matrix=m.clone().multiply(rail.matrix);parts.push(rail);
+        if(detail>0){                                  // sunk cloud panel on both faces, darker so it reads at 14 segments
+          for(const f of [-1,1]){const q=box(len*.72,.46,.03,PANEL,0,.26,f*.07);q.matrix=m.clone().multiply(q.matrix);parts.push(q);}
         }
       }
     }
-    group.add(ctx.merge(parts,ctx.material({snow:.85,fill:.5,flat:true})));
+    group.add(ctx.merge(parts,ctx.material({snow:.85,fill:.4,flat:true})));
     return group;
   },
 };

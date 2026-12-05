@@ -67,8 +67,8 @@ Add `landmarks=0` to the URL hash to compare against the raw voxels.
 */
 
 export const REGISTRY=[
-  // 14° off the axis: 校友桥 behind the gate then shows its vaults and balustrade instead of a plank.
-  {id:'pku-west-gate',floodlit:.55,view:{azimuth:-76},campus:'pku',replaces:['way/226703926'],load:()=>import('./pku/west-gate.js')},
+  // 28° off the bridge axis: 校友桥 behind the gate then shows its vaults and balustrade, not a plank.
+  {id:'pku-west-gate',floodlit:.55,view:{azimuth:-62},campus:'pku',replaces:['way/226703926'],load:()=>import('./pku/west-gate.js')},
   {id:'pku-office',view:{azimuth:-90},campus:'pku',replaces:['way/240832216'],load:()=>import('./pku/office.js')},
   {id:'pku-boya',view:{azimuth:-45},campus:'pku',replaces:['way/240825562'],load:()=>import('./pku/boya.js')},
   {id:'pku-south-gate',floodlit:.55,view:{azimuth:0},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
