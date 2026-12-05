@@ -18,6 +18,7 @@ import {box,cylinder,part} from '../lib/geometry.js';
 import {offset} from '../lib/massing.js';
 import {metres,elevation,pane,plate,band} from '../lib/campus.js';
 import {roofTiles} from '../lib/facade.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 
 const X0=183,Z0=496,SKEW=.035,H=10.3,STONE='#8f8c8b';
 // Footprint (local x east, z south, origin X0,Z0), edges ordered with outward normals on the left.
@@ -53,7 +54,8 @@ export default {
       walls.push(...elevation(a,b,0,4,[[H,(c)=>front?uvG[c%3?0:1]:uvS[c%4?0:1]]]));
     });
     COURT.forEach((a,i)=>walls.push(...elevation(a,COURT[(i+1)%4],0,4,[[H,(c)=>uvS[c%2]]])));
-    plain.push(plate(FOOT,H,'#7b7a78',[COURT]));
+    const decks=[deck(FOOT,H,[COURT])];   // flat kitchen roof between the gables: membrane (lib/roof.js)
+    plain.push(...gear(FOOT,H,{detail,seed:11,heads:0,rows:0,tank:false}));
     const roofs=[];
     // Slope from eave edge e0→e1 (plan points at y=H-.1) up to the ridge offset by (rx,rz), split into
     // ≈ 3 m tile cells so the courses keep their size. Gable ends are stone triangles.
@@ -119,6 +121,7 @@ export default {
       for(let i=0;i<6;i++)plain.push(box(.5,.18*(6-i),16,'#a9a6a0',xe+.25+i*.5,0,-22));
     }
     group.add(ctx.merge([...walls,...roofs,...plain.map(q=>({...q,uv:uvWhite}))],ctx.material({map:A.texture(),snow:.6,glow:.8,flat:true})));
+    group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 };

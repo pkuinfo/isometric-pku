@@ -12,6 +12,7 @@ import {atlas} from '../lib/paint.js';
 import {box} from '../lib/geometry.js';
 import {tiles,hipRoof} from '../lib/facade.js';
 import {metres,brickWall,pane,letters,plate,band} from '../lib/campus.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 
 const CX=-194,CZ=549.2,SKEW=.035;
 const W=34.5,D=37.75,H=20.9,TER=19.8,PORCH=13,DEPTH=3;
@@ -85,13 +86,15 @@ export default {
     plain.push(plate([[C0,D],[C1,D],[C1,D-DEPTH],[C0,D-DEPTH]],PORCH,'#d4d2cc',[],true));
     // Roof: terrace inside the parapet, low dark hipped roof over the dining hall.
     const foot=[[-W,D],[W,D],[W,-D],[-W,-D]];
-    plain.push(plate(foot,TER,'#8f8d88'));
+    const decks=[deck(foot,TER)];   // membrane terrace round the hipped roof (lib/roof.js)
+    plain.push(...gear(foot,TER,{detail,seed:10,heads:0,tank:false,rows:2,avoid:[[-24,-30,26,22]]}));
     plain.push(band(foot.map(([x,z])=>[x*.985,z*.986]),TER,H,'#77756f',true));
     plain.push(...hipRoof(49,50.4,4.3,.6,1.2,TER,-4.4,'#55585b',null,'#3f4143'));
     if(detail>0){
       for(let i=0;i<3;i++)plain.push(box(C1-C0+2-i*.6,.15*(3-i),1.0+(2-i)*.45,'#b2aea6',(C0+C1)/2,0,D+.5+(2-i)*.22));
     }
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:uvWhite}))],ctx.material({map:A.texture(),snow:.6,glow:.8,flat:true})));
+    group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 };

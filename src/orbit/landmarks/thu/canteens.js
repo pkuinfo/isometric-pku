@@ -1,6 +1,9 @@
 import * as T from 'three';
 import {box,cylinder,part,pose} from '../lib/geometry.js';
 import {walls,cap,coping,offset,bayTexture,glass,brickFill,signTexture,panel,rect} from '../lib/massing.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
+// Roofs: shared membrane deck + plant (lib/roof.js). The ESRI aerials show rows of solar water
+// heaters on 紫荆园 and 桃李园 and a plant deck on 清芬园 (critique 5 #1).
 
 // Three everyday canteens rebuilt on their OSM outlines; photos are the official thumbnails on
 // tsinghua.edu.cn/ysfwzx/info/1004/1007.htm (floors, areas, years from the same page) plus the
@@ -22,14 +25,22 @@ export const zijingyuan={
       c.fillStyle='rgba(0,0,0,.08)';c.fillRect(0,3.5,bw,.05);
     }});
     wall.push(walls(P,0,H,{bay:3,storey:4,v0:.4}));
-    plain.push(cap(P,H,0x8e8f8c),...coping(P,H,.6,0xeeece6,.2));
+    plain.push(...coping(P,H,.6,0xeeece6,.2));
+    const decks=[deck(P,H)];
+    plain.push(...gear(P,H,{detail,seed:4,solar:true,heads:1,avoid:[[-30,0,-20,12],[-16,-16,10,-12]]}));
     // Entrance block on the curve: glazed two-storey lobby under a white frame.
     plain.push(box(19,8.4,6.8,0xeeece6,2.8,0,21.8),box(17,7.6,.2,0x5f7a88,2.8,.2,25.25),box(21,.5,8,0xeeece6,2.8,8.4,22));
     if(detail>0)for(let x=-5.2;x<=10.8;x+=2)plain.push(box(.08,7.6,.1,0xd8dbdc,x,.2,25.38));
+    // Name over the entrance (critique 5 #5): red characters on the white frame — placement and
+    // size (1.3 m) are estimates, the official thumbnail does not show the entrance.
+    if(detail>0){
+      const s=signTexture(ctx,{text:'紫荆园',ink:'#c8262b',px:detail>1?96:48});
+      g.add(ctx.merge([panel(5.2,1.75,2.8,8.55,26.05)],ctx.material({map:s,alphaTest:.5,snow:0})));
+    }
     // Grey tower rising above the roof at the west end of the curve.
     plain.push(box(7,H+4.5,7,0x9ea3a6,-25,0,6,Math.PI/5),box(7.4,.4,7.4,0xe6e6e2,-25,H+4.5,6,Math.PI/5));
     if(detail>1)for(let i=0;i<6;i++)plain.push(box(2.2,1.0,1.4,0xb9bcbc,-12+i*4,H,-14));
-    g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})));
+    g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     return g;
   }
@@ -51,7 +62,9 @@ export const taoliyuan={
       c.fillStyle='#cfc7b5';for(let y=2.95;y<3.95;y+=.18)c.fillRect(0,y,bw,.08);   // louvre band
     }});
     wall.push(walls(P,0,H,{bay:3,storey:4.2,v0:.2}));
-    plain.push(cap(P,H,0x8e8d88),...coping(P,H,.5,0xe9e4d8,.25));
+    plain.push(...coping(P,H,.5,0xe9e4d8,.25));
+    const decks=[deck(P,H)];
+    plain.push(...gear(P,H,{detail,seed:5,solar:true,heads:0,avoid:[[-31,17,-19,29],[13,-29,25,-17]]}));
     // White stone towers (lift/stair cores) at the ends of the curve, one with the round window.
     for(const [x,z,r] of [[-25,23,-.68],[19,-23,-.68]]){
       plain.push(box(10,19.5,9,0xeeebe3,x,0,z,r),box(10.4,.5,9.4,0xf4f2ec,x,19.5,z,r));
@@ -68,7 +81,7 @@ export const taoliyuan={
       p.matrix=pose(-25,10,23,-.68).multiply(pose(0,0,4.56));
       g.add(ctx.merge([p],ctx.material({map:rose,snow:0,glow:.8})));
     }
-    g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})));
+    g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     return g;
   }
@@ -97,15 +110,16 @@ export const qingfenyuan={
     }});
     wall.push(walls(P,0,H,{bay:3.6,storey:H}));
     const lo=offset(P,.3),hi=offset(P,-2.2);
-    plain.push(cap(hi,H+1.6,0x7e7f7c),...rim(lo,hi,H,H+1.6,0x4d5052),walls(lo,H-.2,H,{color:0x4d5052}));
-    if(detail>1)for(let i=0;i<5;i++)plain.push(box(2.4,1.2,1.6,0xc4c6c5,-6+i*4,H+1.6,10));
+    plain.push(...rim(lo,hi,H,H+1.6,0x4d5052),walls(lo,H-.2,H,{color:0x4d5052}));
+    const decks=[deck(hi,H+1.6)];
+    plain.push(...gear(hi,H+1.6,{detail,seed:6,heads:1,drains:false}));
     if(detail>0){
       const s=signTexture(ctx,{text:'清芬园',ink:'#f4f1ea',px:96});
       const p=panel(5.4,1.8,0,0,0,-Math.PI/2);p.matrix=pose(-22.95,5.2,-14);
       g.add(ctx.merge([p],ctx.material({map:s,alphaTest:.5,snow:0})));
       plain.push(box(3,.3,8,0x2e2f30,-24.4,4.2,-14));
     }
-    g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.9,flat:true})));
+    g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.9,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     return g;
   }
