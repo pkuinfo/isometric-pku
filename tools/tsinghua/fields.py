@@ -4,7 +4,30 @@ from shapely import affinity
 from shapely.geometry import Point, LineString, box
 from shapely.ops import unary_union
 from features import family
+# Standard 400 m tracks whose bend centres are fitted to the mapped outer ring (least-squares circles
+# through the OSM arc vertices): ident → (bend centre, other bend centre, lanes). 东大操场: centres
+# 84.1 m apart (standard 84.39), 8 lanes in the ESRI aerial and 東操.jpg; the inner ring in OSM is the
+# pitch rectangle, so offsetting it drew a rounded rectangle of 5 lines instead of the oval.
+OVALS={'relation/15098303':((1892.70,-1339.83),(1889.52,-1423.90),8)}
+
+def oval(c1,c2,r,step=math.radians(4)):
+    """Closed lane line: two straights joined by half circles of radius r about c1 and c2."""
+    ax,az=c1[0]-c2[0],c1[1]-c2[1];n=math.hypot(ax,az);ax,az=ax/n,az/n
+    base=math.atan2(-ax,az)   # angle of the right-hand normal (-az… turned so both bends run the same way)
+    pts=[]
+    for c,start in ((c1,base),(c2,base+math.pi)):
+        k=int(math.pi/step)
+        for i in range(k+1):
+            a=start+math.pi*i/k
+            pts.append((c[0]+r*math.cos(a),c[1]+r*math.sin(a)))
+    pts.append(pts[0])
+    return LineString(pts)
+
 def markings(t,g,ident=None):
+    if ident in OVALS:
+        c1,c2,lanes=OVALS[ident]
+        # Kerb line, lane lines every 1.22 m, outer line (IAAF lane width).
+        return [oval(c1,c2,36.5+1.22*i) for i in range(lanes+1)]
     polygons=family(g,'Polygon')
     if not polygons:return []
     poly=max(polygons,key=lambda x:x.area)
