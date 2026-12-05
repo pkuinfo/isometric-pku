@@ -7,6 +7,18 @@
 {
   const classes = document.documentElement.classList;
   classes.add('launching');
+  // The launch card takes the tone of the hour the map opens at (hash date/time, else Beijing now):
+  // sun altitude at 燕园 (40.0°N, 116.3°E, declination and hour angle only) as in orbit-environment.js.
+  try {
+    const q = new URLSearchParams(location.hash.slice(1)), now = new Date(Date.now() + 288e5);
+    const d = /^\d{4}-\d\d-\d\d$/.test(q.get('date')) ? q.get('date') : now.toISOString().slice(0, 10);
+    const t = /^([01]\d|2[0-3]):[0-5]\d$/.test(q.get('time')) ? q.get('time') : now.toISOString().slice(11, 16);
+    const day = (Date.parse(d) - Date.parse(d.slice(0, 4) + '-01-01')) / 864e5, r = Math.PI / 180;
+    const dec = -23.44 * r * Math.cos(2 * Math.PI * (day + 10) / 365), hour = (+t.slice(0, 2) + t.slice(3) / 60 - 12.25) * 15 * r;
+    const alt = Math.asin(Math.sin(40 * r) * Math.sin(dec) + Math.cos(40 * r) * Math.cos(dec) * Math.cos(hour)) / r;
+    if (alt < -1.5) { classes.add('launch-night'); document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#2e3e56'); }
+    else if (alt < 8) classes.add('launch-dusk');
+  } catch {}
   const isReload = performance.getEntriesByType?.('navigation')[0]?.type === 'reload';
   if (!isReload) {
     let visited = false;

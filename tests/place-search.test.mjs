@@ -71,3 +71,16 @@ test('水木清华池 carries one label, 荷塘月色 names the pavilion only',(
 test('redirected duplicates are out of the index',()=>{
   for(const id of Object.keys(PLACE_REDIRECTS))assert.ok(!places.has(id),id);
 });
+
+test('the campus in view comes first, exact names before it, then the nearer place',()=>{
+  const pkuView={campus:'pku',at:[0,150]},thuView={campus:'thu',at:[1250,-1100]};
+  assert.equal(search('图书馆',pkuView)[0].id,'relation/3249649');
+  assert.equal(search('图书馆',thuView)[0].id,'relation/20779765');
+  // Over 燕园 every 北大 match precedes the Tsinghua libraries.
+  const pku=search('图书馆',pkuView).map(p=>p.campus==='thu'?'thu':'pku');
+  assert.equal(pku.indexOf('thu'),pku.lastIndexOf('pku')+1);
+  assert.equal(search('日晷',thuView)[0].id,'node/941370303');
+  assert.equal(search('日晷',pkuView)[0].id,'node/14285776653');
+  // A campus named in the query wins over the view.
+  assert.equal(search('清华一教',pkuView)[0].id,'way/79701306');
+});
