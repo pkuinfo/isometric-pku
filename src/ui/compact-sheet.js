@@ -19,7 +19,7 @@ export function mountCompactSheet(panel) {
     const h=panel.offsetHeight;
     if(which==='closed')return h+20;
     if(which==='full')return 0;
-    return Math.max(0,h-Math.min(h,Math.max(252,Math.round(panel.parentElement.clientHeight*.46))));
+    return Math.max(0,h-Math.min(h,Math.max(252,Math.round(panel.parentElement.clientHeight*.52))));
   }
   function draw(){panel.style.transform='translate3d(0,'+pos+'px,0)';}
   function settle(which,instant=false) {
