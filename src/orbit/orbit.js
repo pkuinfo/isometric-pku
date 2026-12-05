@@ -230,7 +230,7 @@ function unavailable(reason){
     const waveStrength=ready && !baking && quality.tier!=='low' && layers.envPhysical.value && layers.water.value && layers.envIce.value<.5 &&
       span()<850 && waterPass.eligible(camera)?1-T.MathUtils.smoothstep(span(),600,850):0;
     waterPass.present(camera,frame,waveStrength);
-    pins.render(camera,view,span(),selected,layerState);
+    layerState.center=controls.target;pins.render(camera,view,span(),selected,layerState);
     if(!canvas.dataset.ready){
       canvas.dataset.ready='true';status.textContent='';
       onFirstFrame?.(true);firstFramePainted();
@@ -406,6 +406,7 @@ function unavailable(reason){
       const band=freeBand(),frame=frontFrame(box,azimuth,pitch,{entrance,aspect:view.clientWidth/view.clientHeight,
         free:band.free,shift:(band.bottom-band.top)/2/band.height,extent:preferred?.extent||0,least:preferred?30:22});
       extent=frame.extent;target=new T.Vector3(...frame.target);
+      layerState.focusPin=preferred?.front?{id,pt:new T.Vector3(frame.entrance[0],box[4]+1.3,frame.entrance[1])}:null;
       // Crowns between the entrance and the camera are left out while the view stays on it; trees
       // beside the door (they frame every photo) stay.
       const withTrees=occlusion(field,box,azimuth,pitch,true,frame.entrance);
