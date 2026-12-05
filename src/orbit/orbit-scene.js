@@ -84,8 +84,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   function requestTexture(key,url,apply){
     if(Date.now()<(textureLevels.get(key)||0))return;
     textureLevels.set(key,Infinity);
-    loader.load(url,texture=>{texture.anisotropy=atlasAnisotropy();apply(texture);refresh();},
-      undefined,()=>textureLevels.set(key,Date.now()+30000));
+    // Off-main-thread decode (see imageTexture): these atlases arrive while the user pans.
+    imageTexture(url,{priority:'low',flipY:true}).then(texture=>{if(disposed){texture.dispose();return;}texture.anisotropy=atlasAnisotropy();apply(texture);refresh();},
+      ()=>textureLevels.set(key,Date.now()+30000));
   }
   let fullAtlas=false,atlasRetry=0;
   function applyFacades({textures:[colour,mask],layout}){
@@ -433,7 +434,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     }
     upload(attr,i);
   }
-  let visibleNear=new Set(), fadeFrame=0;
+  let visibleNear=new Set(), fadeFrame=0, lastUpdate=null;
   const blends=new Map();
   function blendStep(now){
     fadeFrame=0;
@@ -550,7 +551,16 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     return appearance;
   }
   overview.geometry=null;
-  return {
+  // A landmark (or street-life prop) that takes over a model changes what the near-model budget
+  // can hold: select again at once. The last selection still counted the replaced model, and with
+  // the camera at rest nothing else re-ran it, so its neighbours stayed on the overview mesh.
+  let reselecting=false;
+  function reselect(){
+    if(reselecting || !lastUpdate || disposed)return;
+    reselecting=true;
+    queueMicrotask(()=>{reselecting=false;if(!disposed)api.update(...lastUpdate);});
+  }
+  const api={
     // Appearance atlases of a campus the camera sees (orbit.js starts them after the first-frame files).
     inView(camera){
       camera.updateMatrixWorld();
@@ -574,6 +584,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       if(on)wholeFar.layers.enable(2);else wholeFar.layers.disable(2);
     },
     update(camera,view,span,selected){
+      lastUpdate=[camera,view,span,selected];
       projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);
       if(!appearance && frustum.intersectsBox(campusBox))critical.then(requestAppearance);
@@ -673,6 +684,12 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const i=models.findIndex(m=>m.id===id);
       return {index:i,replaced:replaced.has(i),mask:mask[i],near:near.has(i),nearVisible:near.get(i)?.visible,parts:parts.showing(i),partMeshes:parts.meshes().length,desired:desired.includes(i),ahead:ahead.includes(i),pending:[...pending]};
     },
+    streaming(){
+      const ids=list=>[...list].map(i=>models[i].id);
+      return {desired:ids(desired),ahead:ids(ahead),near:ids(near.keys()),pending:ids(pending),failed:ids(failed),
+        triangles:desired.reduce((t,i)=>t+models[i].detail,0),
+        inView:models.map((m,i)=>[m.id,wide.intersectsBox(boxes[i]),frustum.intersectsBox(boxes[i]),Math.round(sizes[i]*lastUpdate[1].clientHeight/lastUpdate[2]),m.detail,mask[i],replaced.has(i),m.file,m.bounds.map(v=>Math.round(v))]).filter(r=>r[2]).map(r=>r.join('|'))};
+    },
     replace(id,on){
       const i=models.findIndex(m=>m.id===id);
       if(i<0)return false;
@@ -683,7 +700,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         collapse(i,true);
       }
       else{replaced.delete(i);mask[i]=0;collapse(i,false);}
-      visibility.needsUpdate=true;refresh();return true;
+      visibility.needsUpdate=true;refresh();reselect();return true;
     },
     // Cut world boxes [[x0,y0,z0,x1,y1,z1],…] out of model `id` (on=false restores). Max 8 boxes in all.
     clip(id,list,on){
@@ -704,6 +721,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       }
     }
   };
+  return api;
 }
 
 export function addGround(scene,span,refresh){

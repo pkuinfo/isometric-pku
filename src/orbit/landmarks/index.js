@@ -703,6 +703,11 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   const tops=new WeakMap();
   return {
     update,
+    // Diagnostics (window.__iso with debug=1): what each landmark in view shows.
+    state(){
+      const view=last;if(!view)return [];
+      return entries.filter(e=>frustum.intersectsBox(e.box)).map(e=>({id:e.spec.id,shown:e.shown,pixels:Math.round(e.size*view[1].clientHeight/view[2]),queued:queue.has(e),built:[...e.built.keys()],painting:painting?.entry===e}));
+    },
     // Highest point of the landmark shown for place `id` (its close-up build), or null.
     top(id){
       const entry=entries.find(e=>e.spec.place===id || e.spec.replaces.includes(id) || e.spec.clip?.model===id);

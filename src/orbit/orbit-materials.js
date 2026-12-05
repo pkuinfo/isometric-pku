@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {TIERS,quality,qualityFlags,onQualityChange} from './orbit-quality.js';
 import {environmentUniforms} from './orbit-shadow.js';
+import {imageTexture} from './orbit-loading.js';
 
 // Both regional renderers share the actual GPU texture. Failed requests can retry.
 const atlases = new Map();
@@ -8,7 +9,9 @@ export function detailTexture(name) {
   let entry=atlases.get(name);
   if (!entry || (entry.retryAt && Date.now()>=entry.retryAt)) {
     entry={retryAt:0};
-    entry.promise=new T.TextureLoader().loadAsync('art/3d/'+name+'.webp').then(texture=>{
+    // Decoded off the main thread: a TextureLoader image decodes at its first upload (20–30 ms
+    // inside a frame, mid-pan, when the close-up detail arrives).
+    entry.promise=imageTexture('art/3d/'+name+'.webp',{priority:'low',flipY:true}).then(texture=>{
       texture.anisotropy=8;
       return texture;
     }).catch(error=>{entry.retryAt=Date.now()+30000;throw error;});

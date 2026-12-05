@@ -14,9 +14,9 @@ const FLAGS={
   // motionScale shrinks the capture while the camera moves (restored when it settles).
   low:{surfaceDetail:false,maxDpr:1,shadowSize:1024,ambientOcclusion:false,treeDetail:0,textureSize:512,landmarkDetail:0,triangleBudget:240000,glassBlur:false,
     pixelBudget:1400000,msaa:0,motionScale:.6,nearModels:12,farDetail:0},
-  medium:{surfaceDetail:true,maxDpr:1.5,shadowSize:2048,ambientOcclusion:false,treeDetail:1,textureSize:1024,landmarkDetail:1,triangleBudget:560000,glassBlur:true,
+  medium:{surfaceDetail:true,maxDpr:1.5,shadowSize:2048,ambientOcclusion:false,treeDetail:1,textureSize:1024,landmarkDetail:1,triangleBudget:700000,glassBlur:true,
     pixelBudget:1900000,msaa:2,motionScale:.75,nearModels:24,farDetail:1},
-  high:{surfaceDetail:true,maxDpr:2,shadowSize:3072,ambientOcclusion:true,treeDetail:2,textureSize:2048,landmarkDetail:2,triangleBudget:650000,glassBlur:true,
+  high:{surfaceDetail:true,maxDpr:2,shadowSize:3072,ambientOcclusion:true,treeDetail:2,textureSize:2048,landmarkDetail:2,triangleBudget:760000,glassBlur:true,
     pixelBudget:2700000,msaa:4,motionScale:1,nearModels:28,farDetail:2},
 };
 
@@ -108,11 +108,22 @@ export function initQuality(gl,hash=globalThis.location?.hash||''){
 // the camera moves; it returns the tier it wants. Steps down after a window of slow frames,
 // steps up only after a long run of fast frames and a cooldown, and stops trying to climb
 // once an upgrade had to be undone.
+// A climb rebuilds landmarks at the next detail and texture size, reallocates the shadow map and
+// the capture at a higher pixel ratio and admits more near models: done mid-drag it was the
+// close-zoom first-pan freeze (the first fast frames of a session asked for it at once). With
+// `deferClimb`, record() only notes that a climb is due and settle() (camera at rest) takes it.
+// The first upDelayMs after creation never climb (launch frames are not representative), and
+// `ceiling` caps automatic climbs (phones stay at their device tier: DPR 3 and thermal limits).
 export function createGovernor({tier='high',now=()=>Date.now(),window=10,slowMs=1000/26,fastMs=1000/52,
-  upWindow=40,cooldownMs=4000,upDelayMs=20000}={}){
+  upWindow=40,cooldownMs=4000,upDelayMs=20000,deferClimb=false,ceiling='high'}={}){
   const samples=[];
-  let current=tier,changedAt=-Infinity,climbs=0,failedClimb=false,lastStep='';
+  const createdAt=now();
+  let current=tier,changedAt=-Infinity,climbs=0,failedClimb=false,lastStep='',due=false;
   const median=list=>{const s=[...list].sort((a,b)=>a-b);return s[Math.floor(s.length/2)];};
+  const canClimb=index=>!failedClimb && index<Math.min(TIERS.length-1,TIERS.indexOf(ceiling)) && climbs<2;
+  function climb(t){
+    current=TIERS[TIERS.indexOf(current)+1];changedAt=t;lastStep='up';climbs++;samples.length=0;due=false;
+  }
   return {
     get tier(){return current;},
     record(ms){
@@ -124,13 +135,18 @@ export function createGovernor({tier='high',now=()=>Date.now(),window=10,slowMs=
       const index=TIERS.indexOf(current);
       if(recent.length>=window && median(recent)>slowMs && index>0){
         if(lastStep==='up')failedClimb=true;
-        current=TIERS[index-1];changedAt=t;lastStep='down';samples.length=0;
-      }else if(!failedClimb && samples.length>=upWindow && index<TIERS.length-1 && t-changedAt>=upDelayMs &&
-        median(samples)<fastMs && climbs<2){
-        current=TIERS[index+1];changedAt=t;lastStep='up';climbs++;samples.length=0;
+        current=TIERS[index-1];changedAt=t;lastStep='down';samples.length=0;due=false;
+      }else if(canClimb(index) && samples.length>=upWindow && t-Math.max(changedAt,createdAt)>=upDelayMs && median(samples)<fastMs){
+        if(deferClimb)due=true;else climb(t);
       }
       return current;
     },
-    reset(next){current=next;samples.length=0;changedAt=now();},
+    // Camera at rest: take a climb that record() found due.
+    settle(){
+      if(due && canClimb(TIERS.indexOf(current)))climb(now());
+      due=false;
+      return current;
+    },
+    reset(next){current=next;samples.length=0;changedAt=now();due=false;},
   };
 }
