@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box,part,pose,cylinder} from '../lib/geometry.js';
+import {box,part,pose,cylinder,lathe} from '../lib/geometry.js';
 import {walls,cap,coping,bayTexture,glass,panel} from '../lib/massing.js';
 import {column,entablature,masonryTexture,planarUV} from '../lib/classical.js';
 
@@ -11,18 +11,22 @@ import {column,entablature,masonryTexture,planarUV} from '../lib/classical.js';
 // two tall grey-granite pylons either side of the carriageway, each with a pair of big round
 // columns on its north and south faces, a heavy cornice and attic block, and a round-arched
 // niche on the road face; a flat concrete portal frame over each footway joins the pylon to a
-// low flat-roofed granite lodge with glazed fronts. In front, in a round planter (white
-// decorative railing, brick path), the long granite stele with 清華大學 in black calligraphy;
-// on its back 自强不息 厚德载物. Pylon spacing (≈ 11.4 m road), pylon size (4.2 × 3.4 × 8.6 m),
-// stele (8.4 × 1.7 m) and the planter (16 m, centre 27 m south of the pylons) are measured from
-// the ESRI aerial (pylon shadows, planter ring) and the photos (±15 %).
+// low flat-roofed granite lodge with glazed fronts. In front stands the long granite stele with
+// 清華大學 in black calligraphy (自强不息 厚德载物 on its back): an upright slab ≈ 8.4 × 1.8 m on a
+// low plinth, set along the straight north edge of a half-disc planter (white decorative
+// railing) whose two quarter beds of daylilies are split by a brick path leading to the stele.
+// Round the planter a fan of grey granite paving with darker concentric bands and radial joints
+// (the Sep-2016 photo), and behind it a low hedge strip to the road. Pylon spacing (≈ 11.4 m
+// road), pylon size (4.2 × 3.4 × 8.6 m), stele (8.4 × 1.8 m) and the planter (16 m, centre 27 m
+// south of the pylons) are measured from the ESRI aerial (pylon shadows, planter ring) and the
+// photos (±15 %); the paving fan radius (24 m) is an estimate.
 const GRANITE=0xa9a499,GRANITE_DARK=0x8d897f;
 const W=4.2,D=3.4,H=6.9;
 
 export default {
   id:'thu-east-gate',campus:'thu',replaces:['way/1128051495','way/1128051496'],
   build(ctx){
-    const {detail}=ctx,g=new T.Group(),stone=[],plain=[],lodge=[];
+    const {detail}=ctx,g=new T.Group(),stone=[],plain=[],lodge=[],green=[];
     const seg=detail>1?16:detail?10:6;
     // With the ashlar map (detail ≥ 1) the stone colour comes from the map.
     const STONE=detail?0xf4f2ec:GRANITE,DARK=detail?0xd9d6ce:GRANITE_DARK;
@@ -52,21 +56,70 @@ export default {
         plain.push(cap(pts,3.6,0x8b8a84),...coping(pts,3.6,.45,GRANITE,.15));
       }
     }
-    // Stele in its round planter, 27 m south, with the brick path through the planter.
-    const sz=27.4,sx=.7;
-    const ring=new T.CylinderGeometry(8,8,.35,detail>1?40:16,1,true);ring.translate(sx,.175,sz);
-    plain.push(part(ring,0xd8d6cf),box(8.4,.5,1.2,GRANITE_DARK,sx,0,sz));
-    const top=new T.CircleGeometry(7.9,detail>1?40:16);top.rotateX(-Math.PI/2);top.translate(sx,.28,sz);plain.push(part(top,0x5f8a45));
-    plain.push(box(1.6,.06,16,0x8e5a4a,sx,.3,sz));
-    stone.push(box(8.4,1.75,.75,STONE,sx,.5,sz));
-    if(detail>0){
-      // White decorative railing round the planter (posts + rail), split at the path.
-      const n=detail>1?48:24;
-      for(let i=0;i<n;i++){
-        const t=i/n*Math.PI*2;if(Math.abs(Math.sin(t))>.995)continue;
-        plain.push(box(.08,.7,.08,0xf3f1ec,sx+Math.cos(t)*8.3,0,sz+Math.sin(t)*8.3));
+    // Forecourt: a fan of granite paving round the planter (lifted 4 cm over the ground raster).
+    const sz=27.4,sx=.7,R=8,FAN=24;
+    const paving=ctx.canvas(512,512,(c,w,h)=>{
+      // Polar fan, centre at the top middle: concentric bands every 2 m, radial joints every 6°.
+      c.fillStyle='#a9a6a0';c.fillRect(0,0,w,h);
+      const m=w/(2*FAN);
+      c.strokeStyle='rgba(0,0,0,.18)';c.lineWidth=1.2;
+      for(let r=R+2;r<FAN;r+=2){c.beginPath();c.arc(w/2,0,r*m,0,Math.PI);c.stroke();}
+      c.strokeStyle='rgba(0,0,0,.12)';
+      for(let a=0;a<=Math.PI+1e-6;a+=Math.PI/30){c.beginPath();c.moveTo(w/2+Math.cos(a)*R*m,Math.sin(a)*R*m);c.lineTo(w/2+Math.cos(a)*FAN*m,Math.sin(a)*FAN*m);c.stroke();}
+      c.strokeStyle='#6f6c66';c.lineWidth=Math.max(2,.5*m);       // darker granite bands every 6 m
+      for(let r=R+6;r<FAN;r+=6){c.beginPath();c.arc(w/2,0,r*m,0,Math.PI);c.stroke();}
+      let s=11;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+      for(let i=0;i<2500;i++){const v=150+rnd()*40;c.fillStyle=`rgba(${v},${v},${v-6},.35)`;c.fillRect(rnd()*w,rnd()*h,2,2);}
+    });
+    {
+      // Half-annulus (south half) from the planter edge to the fan radius, with the north strip
+      // between stele and road left as the hedge bed.
+      const sh=new T.Shape();sh.absarc(0,0,FAN,0,Math.PI,false);sh.absarc(0,0,R+.4,Math.PI,0,true);sh.closePath();
+      const pg=new T.ShapeGeometry(sh,detail>1?48:20);
+      // Shape y → world -z: the south half (positive local z) needs the arc mirrored.
+      pg.rotateX(Math.PI/2);
+      const uv=pg.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)+FAN)/(2*FAN),uv.getY(i)/FAN);
+      pg.translate(sx,.15,sz);          // over the mapped service-road pieces (+.09): the plaza is pedestrian (photo)
+      {const idx=pg.index.array;for(let i=0;i<idx.length;i+=3){const t=idx[i];idx[i]=idx[i+2];idx[i+2]=t;}}   // face up
+      {const n=pg.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);}
+      g.add(ctx.merge([part(pg,0xffffff)],ctx.material({map:paving,snow:.9,wet:.7,side:T.DoubleSide})));
+    }
+    // Planter: a half-disc of beds south of the stele's line, kerb ring, brick path on the axis.
+    {
+      const kerb=new T.Shape();kerb.absarc(0,0,R,0,Math.PI,false);kerb.lineTo(-R,-1.2);kerb.lineTo(R,-1.2);kerb.closePath();
+      const kg=new T.ExtrudeGeometry(kerb,{depth:.3,bevelEnabled:false,curveSegments:detail>1?40:16});
+      kg.rotateX(Math.PI/2);kg.translate(sx,.3,sz);
+      plain.push(part(kg,0xd8d6cf));
+      const soil=new T.Shape();soil.absarc(0,0,R-.4,0,Math.PI,false);soil.lineTo(-R+.4,-1);soil.lineTo(R-.4,-1);soil.closePath();
+      const sg=new T.ShapeGeometry(soil,detail>1?40:16);sg.rotateX(Math.PI/2);sg.translate(sx,.34,sz);
+      const sp=sg.attributes.position,n=sg.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);
+      const idx=sg.index.array;for(let i=0;i<idx.length;i+=3){const t=idx[i];idx[i]=idx[i+2];idx[i+2]=t;}
+      plain.push(part(sg,0x5a4a3a));
+      plain.push(box(1.4,.06,R-.6,0x8e5a4a,sx,.36,sz+(R-.6)/2+.2));          // brick path to the stele
+      // Daylily tufts: low green cones in rows over the two quarter beds (planting is an estimate).
+      const nTuft=detail>1?140:detail?70:0;let s=5;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+      for(let i=0;i<nTuft;i++){
+        const r=1.6+rnd()*(R-2.3),a=rnd()*Math.PI,x=Math.cos(a)*r,z=Math.sin(a)*r;
+        if(Math.abs(x)<1.0)continue;
+        green.push(lathe([[.45,0],[.38,.25],[.16,.5],[0,.6]],rnd()<.5?0x5f8a35:0x4f7a30,sx+x,.34,sz+z,detail>1?6:4));
       }
-      const rail=new T.TorusGeometry(8.3,.04,4,detail>1?48:20);rail.rotateX(Math.PI/2);rail.translate(sx,.62,sz);plain.push(part(rail,0xf3f1ec));
+      // Hedge strip behind the stele up to the road (clipped box hedge ≈ 0.8 m).
+      green.push(box(2*R-1.2,.8,1.3,0x3f6a34,sx,.3,sz-1.9));
+    }
+    // Stele: upright granite slab on a stepped plinth along the planter's straight side.
+    plain.push(box(8.9,.3,1.5,GRANITE_DARK,sx,.3,sz-.3),box(8.6,.3,1.1,GRANITE_DARK,sx,.6,sz-.3));
+    stone.push(box(8.4,1.85,.7,STONE,sx,.9,sz-.3));
+    plain.push(box(8.5,.08,.8,GRANITE_DARK,sx,2.75,sz-.3));                    // darker weathered top edge
+    if(detail>0){
+      // White decorative railing round the half-disc and along its straight side, split at the path.
+      const n=detail>1?40:20;
+      for(let i=0;i<=n;i++){
+        const t=i/n*Math.PI;
+        plain.push(box(.08,.7,.08,0xf3f1ec,sx+Math.cos(t)*(R+.25),.3,sz+Math.sin(t)*(R+.25)));
+      }
+      const rail=new T.TorusGeometry(R+.25,.04,4,detail>1?48:20,Math.PI);rail.rotateX(Math.PI/2);rail.translate(sx,.92,sz);plain.push(part(rail,0xf3f1ec));
+      // Low rails along the path edges.
+      for(const s2 of [-1,1])plain.push(box(.05,.7,R-.6,0xf3f1ec,sx+s2*.75,.3,sz+(R-.6)/2+.3));
     }
     // Stele faces: 清華大學 (front, south) and 自强不息 厚德载物 (back), black brush characters.
     const text=(str,size)=>ctx.canvas(1024,192,(c,w,h)=>{
@@ -76,19 +129,22 @@ export default {
       const ch=[...str];ch.forEach((k,i)=>c.fillText(k,w*(i+.5)/ch.length,h*.55));
     });
     const faces=[];
-    faces.push(panel(8.3,1.65,sx,.55,sz+.38));
-    g.add(ctx.merge(faces,ctx.material({map:text('清華大學',150),snow:0})));
+    faces.push(panel(8.3,1.75,sx,.95,sz-.3+.36));
+    g.add(ctx.merge(faces,ctx.material({map:text('清華大學',150),snow:0,fill:.9})));
     if(detail>0){
-      g.add(ctx.merge([panel(8.3,1.65,sx,.55,sz-.38,Math.PI)],ctx.material({map:text('自强不息 厚德载物',96),snow:0})));
+      g.add(ctx.merge([panel(8.3,1.75,sx,.95,sz-.3-.36,Math.PI)],ctx.material({map:text('自强不息 厚德载物',96),snow:0,fill:.9})));
     }
     const lodgeMap=bayTexture(ctx,{bay:3.0,storey:3.6,px:detail>1?40:20,draw(c,bw,bh){
       c.fillStyle='#aca79c';c.fillRect(0,0,bw,bh);c.fillStyle='rgba(0,0,0,.10)';for(let y=.6;y<bh;y+=.6)c.fillRect(0,y,bw,.03);
       glass(c,.35,.5,2.3,2.4,{cols:3,rows:2,frame:'#3a3d40',bar:.06,color:'rgba(50,62,70,.55)'});
     }});
-    if(detail>0){const m=ctx.merge(stone,ctx.material({map:masonryTexture(ctx,{size:256,pitch:2.4,brick:[1.2,.6],joint:.03,mortar:'#9a958a',colors:['#ada89d','#a8a398','#b1aca1','#a49f94']}),snow:.7}));planarUV(m.geometry,2.4);g.add(m);}
-    else g.add(ctx.merge(stone,ctx.material({snow:.7})));
-    g.add(ctx.merge(lodge,ctx.material({map:lodgeMap,flat:true,snow:.3,glow:.6})));
-    g.add(ctx.merge(plain,ctx.material({snow:.8,flat:true,side:T.DoubleSide})));
+    // Pale granite keeps its tone in shade (fill, see index.js): the south faces are lit, the
+    // north faces and the stele back were near-black.
+    if(detail>0){const m=ctx.merge(stone,ctx.material({map:masonryTexture(ctx,{size:256,pitch:2.4,brick:[1.2,.6],joint:.03,mortar:'#9a958a',colors:['#ada89d','#a8a398','#b1aca1','#a49f94']}),snow:.7,fill:.9}));planarUV(m.geometry,2.4);g.add(m);}
+    else g.add(ctx.merge(stone,ctx.material({snow:.7,fill:.9})));
+    g.add(ctx.merge(lodge,ctx.material({map:lodgeMap,flat:true,snow:.3,glow:.6,fill:.4})));
+    g.add(ctx.merge(plain,ctx.material({snow:.8,flat:true,fill:.5,side:T.DoubleSide})));
+    if(green.length)g.add(ctx.merge(green,ctx.material({snow:.6,flat:true})));
     g.position.set(1930.7,ctx.ground(1930.7,-359.5),-359.5);
     g.rotation.y=2.76*Math.PI/180;
     return g;
