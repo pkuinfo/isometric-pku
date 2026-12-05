@@ -82,3 +82,21 @@ test('lean keeps the tier but drops per-pixel surface detail',()=>{
   assert.equal(calls,2);assert.equal(qualityFlags().surfaceDetail,true);
   assert.equal(qualityFlags('low').surfaceDetail,false);
 });
+
+test('deferred governor climbs only when the camera settles, never at launch or above its ceiling',()=>{
+  let t=0;const g=createGovernor({tier:'medium',now:()=>t,deferClimb:true});
+  // Fast frames right after launch: no climb yet.
+  for(let i=0;i<60;i++){t+=16;g.record(16);}
+  assert.equal(g.settle(),'medium');
+  t+=20000;for(let i=0;i<40;i++){t+=16;g.record(16);}
+  // Due, but not taken mid-drag.
+  assert.equal(g.tier,'medium');
+  assert.equal(g.settle(),'high');
+  // Phones stay at their ceiling.
+  t=0;const phone=createGovernor({tier:'medium',now:()=>t,deferClimb:true,ceiling:'medium'});
+  t+=30000;for(let i=0;i<80;i++){t+=16;phone.record(16);}
+  assert.equal(phone.settle(),'medium');
+  const weak=createGovernor({tier:'low',now:()=>t,deferClimb:true,ceiling:'medium'});
+  t+=30000;for(let i=0;i<80;i++){t+=16;weak.record(16);}
+  assert.equal(weak.settle(),'medium');
+});

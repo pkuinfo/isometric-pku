@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {shadowGLSL} from './orbit-shadow.js';
+import {imageTexture} from './orbit-loading.js';
+import {warm} from './orbit-warm.js';
 
 // Labels share one draw and keep their registered near-mesh position through LOD changes.
 export function buildingSigns(scene,catalog,folder,uniforms,refresh){
@@ -15,8 +17,9 @@ export function buildingSigns(scene,catalog,folder,uniforms,refresh){
     const atlas=catalog.signTexture;
     if(!atlas || mesh || loading || Date.now()<retryAfter || !frustum.intersectsBox(bounds))return;
     loading=true;
-    new T.TextureLoader().load(folder+atlas.file+'?v='+catalog.geometryRevision,texture=>{
-      texture.flipY=false;
+    // Decoded off the main thread and attached once its shader is compiled: the signs arrive as
+    // the camera closes in, often mid-pan.
+    imageTexture(folder+atlas.file+'?v='+catalog.geometryRevision,{priority:'low'}).then(texture=>{
       texture.anisotropy=8;
       const positions=[],coordinates=[];
       for(const row of catalog.models){
@@ -47,7 +50,7 @@ export function buildingSigns(scene,catalog,folder,uniforms,refresh){
           }
         `});
       mesh=new T.Mesh(geometry,material);
-      scene.add(mesh);refresh();
-    },undefined,()=>{loading=false;retryAfter=Date.now()+5000;});
+      warm(mesh,()=>{scene.add(mesh);refresh();});
+    },()=>{loading=false;retryAfter=Date.now()+5000;});
   };
 }
