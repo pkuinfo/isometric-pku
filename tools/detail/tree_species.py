@@ -40,6 +40,7 @@ CELLS = {
     'blossom-leaf': (512, 512, 256, 256), 'twigs': (768, 512, 256, 256),
     'hull-broad': (512, 768, 256, 256), 'hull-needle': (768, 768, 256, 256),
     'cedar': (0, 1024, 256, 256), 'hull-willow': (0, 1280, 256, 256), 'plane': (256, 1280, 256, 256),
+    'willow-crown': (640, 1280, 256, 256),
 }
 BARK = ['bark-sophora', 'bark-poplar', 'bark-lacebark', 'bark-pine', 'bark-willow', 'bark-ginkgo', 'bark-plane']
 for i, name in enumerate(BARK):
@@ -112,6 +113,8 @@ def paint_cluster(cell, spec, seed):
         colour = tuple(int(np.clip(v, 0, 255)) for v in tint) + (255,)
         length = spec['length'] * (.75 + .5 * r.random()); width = spec['width'] * (.8 + .4 * r.random())
         angle = r.uniform(0, 2 * math.pi)
+        # Hanging foliage: leaf tips point down the card (image +y), fanned ±35°.
+        if spec.get('hang'): angle = math.pi / 2 + r.normal(0, .6)
         if spec['shape'] == 'needles':
             n = int(r.integers(10, 22)); ox, oy = px, py
             body = tuple(int(v * .55) for v in colour[:3]) + (255,)
@@ -151,30 +154,57 @@ def paint_cluster(cell, spec, seed):
     return img
 
 def paint_willow(cell, bare, seed):
+    """垂柳 curtain card (critique 8 #14: 26 thin parallel full-length strands with dark stems
+    read as rain streaks on a phone). Strands now hang in five to seven leafy ropes from a dense
+    band at the top: each rope sways as one, holds 7-12 strands of its own lengths (most end
+    halfway, a few reach the hem, so ropes taper), and its narrow leaves point down the strand
+    and overlap, so the rope stays solid when the card is minified while the gaps between
+    ropes let light through. Stems are leaf-coloured, not dark lines."""
     x0, y0, w, h = CELLS[cell]
     r = np.random.default_rng(seed)
     if bare: return paint_bare_willow(w, h, r)
-    img = Image.new('RGBA', (w, h), (0, 0, 0, 0)); draw = ImageDraw.Draw(img)
-    for s in range(26):
-        sx = w * (.5 + r.normal(0, .17)); drift = r.normal(0, .18)
-        pts = []; depth = r.random()
-        for k in range(28):
-            t = k / 27
-            pts.append((sx + drift * w * t * t + 4 * math.sin(t * 9 + s), h * (.02 + .98 * t) * (.55 + .45 * r.random() if k == 27 else 1)))
-        shade = .6 + .5 * depth
-        strand = tuple(int(v * shade) for v in ((120, 104, 70) if bare else (112, 118, 60))) + (255,)
-        draw.line(pts, fill=strand, width=2 if bare else 1)
-        if bare: continue
-        for k in range(1, 27):
-            t = k / 27
-            px, py = pts[k]
-            for side in (-1, 1):
-                if r.random() < .25: continue
-                base = np.array([132, 168, 72], float) * (shade + r.normal(0, .05)) * np.array([1, 1, .9 + .2 * r.random()])
-                colour = tuple(int(np.clip(v, 0, 255)) for v in base) + (255,)
-                a = math.pi / 2 + side * (.9 + r.normal(0, .3)) + .3
-                draw.polygon(place(leaf_polygon('lance', 12 + 6 * r.random(), 2.2, r), px, py, a), fill=colour)
-    return img
+    img = Image.new('RGBA', (w * SS, h * SS), (0, 0, 0, 0)); draw = ImageDraw.Draw(img)
+    W, Hh = w * SS, h * SS
+    nb = int(r.integers(5, 8))
+    leaves = []
+    for b in range(nb):
+        cx = W * ((b + .5) / nb + r.normal(0, .035))
+        width = W * (.035 + .03 * r.random())
+        amp = SS * (3 + 6 * r.random()); freq = 2.5 + 3 * r.random(); ph = r.uniform(0, 6.3)
+        flare = r.normal(0, .05) * W
+        rope_end = .55 + .45 * r.random()
+        tone = .8 + .35 * r.random()
+        for s in range(int(r.integers(7, 13))):
+            sx = cx + r.normal(0, width * .5)
+            end = rope_end * (.45 + .55 * r.random() ** .6)
+            top = Hh * .03 * r.random()
+            n = 36
+            pts = [(sx + flare * t * t + amp * math.sin(t * freq + ph) * t + SS * 1.5 * math.sin(t * 13 + s), top + (Hh * end - top) * t)
+                   for t in np.linspace(0, 1, n)]
+            depth = r.random(); shade = (.66 + .44 * depth) * tone
+            stem = tuple(int(v * shade) for v in (118, 140, 66)) + (255,)
+            draw.line(pts, fill=stem, width=SS)
+            for k in range(1, n):
+                t = k / (n - 1)
+                for side in (-1, 1):
+                    if r.random() < .12 + .38 * t: continue
+                    px, py = pts[k]
+                    base = np.array([136, 170, 74], float) * (shade * (1.06 - .24 * t) + r.normal(0, .05)) * np.array([.92 + .16 * r.random(), 1, .85 + .25 * r.random()])
+                    colour = tuple(int(np.clip(v, 0, 255)) for v in base) + (255,)
+                    a = math.pi / 2 + side * (.25 + .4 * r.random())
+                    L = SS * (12 + 7 * r.random()) * (1 - .3 * t)
+                    leaves.append((depth, place(leaf_polygon('lance', L, SS * 2.3, r), px, py, a), colour))
+    # A dense band of hanging leaf sprays along the top joins the curtain to the crown mass.
+    for _ in range(300):
+        px = W * r.random(); py = Hh * .15 * r.random() ** 1.5
+        depth = r.random()
+        base = np.array([132, 166, 72], float) * (.62 + .5 * depth + r.normal(0, .05))
+        colour = tuple(int(np.clip(v, 0, 255)) for v in base) + (255,)
+        a = math.pi / 2 + r.normal(0, .5)
+        leaves.append((depth, place(leaf_polygon('lance', SS * (12 + 6 * r.random()), SS * 2.3, r), px, py, a), colour))
+    for _, poly, colour in sorted(leaves, key=lambda l: l[0]):
+        draw.polygon(poly, fill=colour)
+    return soft(img)
 
 SS = 3  # supersampling for line work: soft coverage instead of 1-px aliased dots
 
@@ -295,6 +325,8 @@ LEAVES = {
     'hull-broad': dict(shape='oval', count=900, length=18, width=7, colour=(96, 132, 64), spread=.36),
     'hull-needle': dict(shape='needles', count=500, length=16, width=1.5, colour=(76, 106, 68), spread=.36),
     'hull-willow': dict(shape='lance', count=1400, length=16, width=2.4, colour=(126, 160, 72), spread=.36),
+    # 垂柳 crown cards: short hanging sprays of lance leaves (tips down), not the curtain strip.
+    'willow-crown': dict(shape='lance', count=720, length=15, width=2.3, colour=(122, 158, 70), spread=.21, hang=True, yellowish=.12),
 }
 
 def build_atlas():
@@ -380,7 +412,7 @@ SPECIES = {
     'poplar':   dict(id=1, crown=(.22, 1.0), width=.19, profile='oval', leaf='poplar', bark='bark-poplar', card=1.35, cards=300, trunk=.11, scaffolds=8, ascend=.82, droop=0, twist=.6, leader=True),
     'ginkgo':   dict(id=2, crown=(.28, 1.0), width=.24, profile='cone', taper=.9, leaf='ginkgo', bark='bark-ginkgo', card=1.25, cards=320, trunk=.10, scaffolds=8, ascend=.25, droop=0, twist=.5, leader=True),
     'maple':    dict(id=3, crown=(.30, 1.0), width=.40, profile='round', leaf='maple', bark='bark-sophora', card=1.4, cards=300, trunk=.12, scaffolds=4, ascend=.6, droop=.05, twist=1.0),
-    'willow':   dict(id=4, crown=(.40, 1.0), width=.46, profile='round', leaf='willow', bark='bark-willow', card=1.3, cards=120, trunk=.17, scaffolds=4, ascend=.55, droop=.3, twist=1.0, curtains=90),
+    'willow':   dict(id=4, crown=(.40, 1.0), width=.46, profile='round', leaf='willow-crown', bark='bark-willow', card=1.45, cards=170, trunk=.17, scaffolds=4, ascend=.55, droop=.3, twist=1.0, curtains=96),
     'pine':     dict(id=5, crown=(.42, 1.0), width=.40, profile='tiers', leaf='pine', bark='bark-pine', card=1.5, cards=260, trunk=.13, scaffolds=5, ascend=.35, droop=.15, twist=1.3, layers=3),
     'lacebark': dict(id=6, crown=(.30, 1.0), width=.38, profile='round', leaf='lacebark', bark='bark-lacebark', card=1.4, cards=280, trunk=.12, scaffolds=3, ascend=.7, droop=0, twist=.9, stems=3),
     'juniper':  dict(id=7, crown=(.05, 1.0), width=.14, profile='cone', taper=.55, leaf='juniper', bark='bark-pine', card=.9, cards=260, trunk=.07, scaffolds=0, ascend=.9, droop=0, twist=0),
@@ -518,14 +550,19 @@ def build_near(species, seed, mesh, H=H0):
     if s.get('curtains'):
         # Weeping willow: long leaf curtains hang from the crown surface to ~1.2 m above ground.
         for k in range(s['curtains']):
-            az = r.uniform(0, 2 * math.pi); y = H * (s['crown'][0] + (1 - s['crown'][0]) * (.45 + .55 * r.random()))
-            R = envelope(species, y, H, r) * (.55 + .5 * r.random())
+            # Most curtains hang from the outer crown (the skirt); a few inner ones fill it.
+            az = r.uniform(0, 2 * math.pi); y = H * (s['crown'][0] + (1 - s['crown'][0]) * (.40 + .55 * r.random()))
+            R = envelope(species, y, H, r) * (.75 + .3 * r.random() if k % 4 else .45 + .3 * r.random())
             top_pt = np.array([R * math.cos(az), y, R * math.sin(az)])
-            length = min(y - H * .12, H * (.45 + .3 * r.random()))
-            width = 1.1 * H / H0 * (.8 + .5 * r.random())
-            yaw = az + r.normal(0, .5)
+            # Irregular hem: lengths vary from a third of the drop to the full ~1.2 m clearance.
+            length = (y - H * .12) * (.38 + .62 * r.random() ** .7)
+            width = 1.1 * H / H0 * (.7 + .7 * r.random())
+            # Tangent to the crown (±30°): the curtains wrap it instead of crossing it, and their
+            # hems flare outward so the skirt is a bell, not a cylinder.
+            yaw = az + math.pi / 2 + r.normal(0, .5)
             t1 = np.array([math.cos(yaw), 0, math.sin(yaw)]) * width / 2
-            c = [top_pt - t1 - [0, length, 0], top_pt + t1 - [0, length, 0], top_pt + t1, top_pt - t1]
+            hem = np.array([math.cos(az), 0, math.sin(az)]) * length * (.10 + .14 * r.random()) - [0, length, 0]
+            c = [top_pt - t1 + hem, top_pt + t1 + hem, top_pt + t1, top_pt - t1]
             shade = unit([math.cos(az), .35, math.sin(az)])
             drop = int(r.integers(0, 256)); ao = int(255 * (.55 + .45 * R / max(.1, envelope(species, y, H, r))))
             mesh.quad(c, shade, 1, card_uv('willow'), drop, ao)
