@@ -2,6 +2,7 @@ import * as T from 'three';
 import {box,part,pose,cylinder} from '../lib/geometry.js';
 import {walls,cap,coping,offset,bayTexture,brickFill,glass,panel,flipFaces} from '../lib/massing.js';
 import {hipRoof} from '../lib/classical.js';
+import {deck,roofMaterial} from '../lib/roof.js';
 
 // 理科楼 (Science Building group, 蒙民伟理科馆), west campus north of 西体育馆. From the ESRI aerial
 // and 清華大學理科樓.jpg (葉又嘉, CC BY-SA 4.0): a U of three-storey orange face-brick wings, much of
@@ -21,7 +22,7 @@ const SE=[[38,17],[49,17],[49,37],[76,37],[76,53],[40,53]];
 export default {
   id:'thu-science-complex',campus:'thu',replaces:['relation/20710857'],
   build(ctx){
-    const {detail,anchor}=ctx,g=new T.Group(),wall=[],plain=[],face=[];
+    const {detail,anchor}=ctx,g=new T.Group(),wall=[],plain=[],face=[],decks=[];   // decks: grey membrane roofs (lib/roof.js)
     const H=12.4,HA=11.4;
     const map=bayTexture(ctx,{bay:3.4,storey:3.8,px:detail>1?40:20,draw(c,bw,bh){
       brickFill(c,0,0,bw,bh,{...BRICK,course:detail>1?.076:.15});
@@ -55,11 +56,10 @@ export default {
       }
     };
     hip(-47,8,40,23);hip(-47,-48,-38.5,8);hip(31.5,-54,40,8);
-    plain.push(cap(U,H-.02,0x77786f));
-    for(const pts of [WEST,SE])plain.push(cap(pts,HA,0x7d7c76),...coping(pts,HA,.5,0xc08560,.1));
-    {const shape=new T.Shape(EAST.map(([x,z])=>new T.Vector2(x,-z)));shape.holes.push(new T.Path(COURT.map(([x,z])=>new T.Vector2(x,-z))));
-      const r=new T.ShapeGeometry(shape);r.rotateX(-Math.PI/2);r.translate(0,HA,0);plain.push(part(r,0x6f706b));
-      plain.push(walls(offset(EAST,.1),HA,HA+.5,{color:0xc08560}));}
+    decks.push(deck(U,H-.02));
+    for(const pts of [WEST,SE])decks.push(deck(pts,HA)),plain.push(...coping(pts,HA,.5,0xc08560,.1));
+    decks.push(deck(EAST,HA,[COURT]));
+    plain.push(walls(offset(EAST,.1),HA,HA+.5,{color:0xc08560}));
     // Octagonal hall with its green roof (south-west corner).
     const oct=cylinder(9,9,8.6,0xbb7752,-59,0,32,8);oct.geometry.rotateY(Math.PI/8);plain.push(oct);
     const cone=cylinder(10.2,.8,4.2,0x3f8a6e,-59,8.6,32,8);cone.geometry.rotateY(Math.PI/8);plain.push(cone);
@@ -87,7 +87,7 @@ export default {
     g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.4,glow:1})));
     g.add(ctx.merge(ivyWalls,ctx.material({map:ivy,flat:true,snow:.4,glow:.7})));
     g.add(ctx.merge(face,ctx.material({map:arch,snow:.2,glow:0})));
-    g.add(ctx.merge(plain,ctx.material({snow:.8,flat:true,side:T.DoubleSide})));
+    g.add(ctx.merge(plain,ctx.material({snow:.8,flat:true,side:T.DoubleSide})),ctx.merge(decks,roofMaterial(ctx)));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     return g;
   }
