@@ -1,14 +1,27 @@
 import {STONE,column,pilaster,entablature,wall,archivolt,box,lathe,part,pose,masonryTexture,plaqueTexture,planarUV} from '../lib/classical.js';
+import {hipRoof} from '../lib/facade.js';
 
 // 二校门 (1909, rebuilt 1991): white stone three-arch gate on a grey-brick base. Measurements fit
 // the 11.6 × 3.7 m footprint and the 7.3 m map height to the photos in SOURCES.md: a 3.4 m
 // central arch with paired Doric columns on pedestals, two 1.3 m side arches under volute
 // shoulders, "清華園" (那桐, read right to left) above the keystone, flat pilasters on the back.
 // Arch widths, column diameter and parapet steps are estimates (±10 %).
+//
+// Setting (refs/critique5/thu_ermen_ref.jpg, refs/thu-gates/2019年二校門.jpg, 二校門雪景.jpg,
+// art/tsinghua/buildings.csv rows 937833951/52): the gate stands on grey granite paving with a
+// row of white planter urns (yellow flowers) and stone bollards with chains in front; tall cedars
+// (雪松) and pines close in on both sides so the two 招生办公室 behind them — single-storey grey
+// courtyard houses, ≈ 5 m to the ridge — are only glimpsed (the cedars are scene trees:
+// art/environment/scene.json extraTrees, photo/9–14); clipped hedges edge the lawns. The
+// flagpole on the attic is thin and ≈ 4 m (the photos), not a mast. The houses' plan is their
+// OSM footprint; the roof form (grey tile hips) is an estimate.
 const GREY_BRICK_MAP=0xffffff,GREY_BRICK_FLAT=0x6a6760;
+// Footprints of the two houses, world metres (catalog bounds), and the gate's centre.
+const GATE=[1218.5,-856.3];
+const HOUSES=[[1171.5,-870.5,1207.9,-842.7],[1232.5,-877.6,1256.6,-852.5]];
 
 export default {
-  id:'thu-second-gate',campus:'thu',replaces:['way/993282841'],
+  id:'thu-second-gate',campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],
   build(ctx){
     const {THREE:T,detail,anchor}=ctx;
     const group=new T.Group();
@@ -58,13 +71,14 @@ export default {
         stone.push(part(t,STONE,pose(s*(W/2+wingW-.55),wingH+.68,0)));
       }
     }
-    // Thin steel rod on the attic (real: refs/thu-gates/2019年二校門.jpg); dark grey, not white.
-    if(detail>0)stone.push(lathe([[.05,0],[.04,5.5],[.07,5.6]],0x77787a,0,H+1.4,0,6));
-    const material=ctx.material({});
+    // Thin flagpole on the attic, ≈ 4 m (refs/thu-gates/2019年二校門.jpg); pale grey, not a mast.
+    if(detail>0)stone.push(lathe([[.04,0],[.03,3.9],[.06,4.0]],0xd9d9d6,0,H+1.4,0,6));
+    // Pale stone keeps its tone in shade: the gate faces south, its back is shaded all day.
+    const material=ctx.material({fill:.9});
     const stoneMesh=ctx.merge(detail?stone:stone.concat(brick),material);group.add(stoneMesh);
     if(detail){
       const brickMap=masonryTexture(ctx,{size:detail>1?256:128,pitch:1,brick:[.24,.075],mortar:'#8d8a82',colors:['#66635c','#5d5a53','#716e66','#5a5751']});
-      const brickMesh=ctx.merge(brick,ctx.material({map:brickMap}));
+      const brickMesh=ctx.merge(brick,ctx.material({map:brickMap,fill:.4}));
       planarUV(brickMesh.geometry,1);group.add(brickMesh);
     }
     // Inscription band between the keystone and the architrave, on both faces.
@@ -74,9 +88,56 @@ export default {
       const g=new T.PlaneGeometry(2.6,.6);if(face<0)g.rotateY(Math.PI);
       signs.push(part(g,0xffffff,pose(0,H-.65-.32,face*(D/2+.03))));
     }
-    if(detail)group.add(ctx.merge(signs,ctx.material({map:plaque})));
+    if(detail)group.add(ctx.merge(signs,ctx.material({map:plaque,fill:.9})));
     group.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     group.rotation.y=1.7*Math.PI/180;             // footprint edge bearing from OSM
-    return group;
+
+    // ---- Setting, in world metres (own group so the gate's local frame stays as before).
+    const setting=new T.Group(),plain=[],green=[],houses=[];
+    const gy=anchor.ground,[gx,gz]=GATE;
+    // Granite paving apron under and before the gate (lifted over the ground raster): 16 × 22 m,
+    // with joint lines every metre.
+    const paving=ctx.canvas(256,256,(c,w,h)=>{
+      c.fillStyle='#9d9b95';c.fillRect(0,0,w,h);
+      c.strokeStyle='rgba(0,0,0,.16)';c.lineWidth=1;
+      for(let i=0;i<=8;i++){c.beginPath();c.moveTo(i*w/8,0);c.lineTo(i*w/8,h);c.stroke();c.beginPath();c.moveTo(0,i*h/8);c.lineTo(w,i*h/8);c.stroke();}
+      let s=3;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+      for(let i=0;i<600;i++){const v=140+rnd()*40;c.fillStyle=`rgba(${v},${v},${v-5},.4)`;c.fillRect(rnd()*w,rnd()*h,2,2);}
+    });
+    {
+      const g=new T.PlaneGeometry(16,22,1,1);g.rotateX(-Math.PI/2);
+      const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*2,uv.getY(i)*2.75);
+      g.translate(gx,gy+.03,gz+4);
+      setting.add(ctx.merge([part(g,0xffffff)],ctx.material({map:paving,snow:.9,wet:.7})));
+    }
+    if(detail>0){
+      // Planter urns with yellow flowers in a row before the gate, bollards with chains outside them.
+      for(let i=-3;i<=3;i++){
+        const x=gx+i*2.0,z=gz+4.2;
+        plain.push(lathe([[.3,0],[.26,.08],[.22,.32],[.34,.5],[.36,.56]],0xf1efe8,x,gy,z,detail>1?10:6));
+        green.push(lathe([[.4,0],[.34,.12],[.18,.22],[0,.26]],0xb9b046,x,gy+.5,z,6));
+      }
+      for(const s of [-1,1])for(let k=0;k<3;k++){
+        const x=gx+s*(7.8+k*2.2),z=gz+3.2;
+        plain.push(box(.3,.9,.3,0x9b9992,x,gy,z),box(.34,.08,.34,0x7f7d76,x,gy+.9,z));
+        if(k<2)plain.push(box(2.0,.05,.05,0x3a3a3a,x+s*1.1,gy+.7,z));
+      }
+      // Clipped hedges along the lawn edges either side of the paving.
+      for(const s of [-1,1])green.push(box(.8,.55,10,0x3a6030,gx+s*9.4,gy,gz-1));
+    }
+    // The two 招生办公室: grey-brick single-storey courtyard houses with grey tile hip roofs.
+    for(const [x0,z0,x1,z1] of HOUSES){
+      const w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2,hy=ctx.ground(cx,cz),eave=3.3;
+      houses.push(box(w,eave,d,0x7a776f,cx,hy,cz));
+      plain.push(box(w+.3,.25,d+.3,0x6a6760,cx,hy,cz));
+      plain.push(...[hipRoof(w,d,1.7,.5,cx,hy+eave,cz,'#55585a',undefined,'#4a4a4c')].flat());
+      if(detail>0){                                 // dark window strips on the long faces
+        for(const f of [-1,1])for(let k=1;k<w/3.5;k++)plain.push(box(1.4,1.3,.08,0x2c3134,x0+k*3.5,hy+1.1,cz+f*(d/2+.02)));
+      }
+    }
+    setting.add(ctx.merge(houses.concat(plain),ctx.material({snow:.8,flat:true,fill:.4})));
+    setting.add(ctx.merge(green,ctx.material({snow:.5,flat:true})));
+    const root=new T.Group();root.add(group,setting);
+    return root;
   }
 };
