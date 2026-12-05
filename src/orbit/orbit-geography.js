@@ -253,7 +253,9 @@ export async function loadGeography(folder='art/3d/'){
       }
       if(water && (w>0. || hydro==4.)){
         tint=w==2.?vec3(.38,.54,.51):vec3(.32,.51,.50);
-        pattern=.032*pow(max(0.,sin(ground.z*6.+sin(ground.x*.6))),5.)*(1.-smoothstep(.1,.9,pixel));
+        // Faint, non-repeating ripple tone (the former 1 m sine stripes tiled visibly where the
+        // animated wave pass is off: low tier, wide views, reduced motion).
+        pattern=(softNoise(vec2(ground.x*.9+ground.z*.4,ground.z*2.6-ground.x*.3))-.5)*.022*(1.-smoothstep(.1,.9,pixel));
       }
       bool drawRoads=roads;
       #ifdef REGIONAL
