@@ -16,8 +16,9 @@ import {metres,elevation,pane,letters,plate,band} from '../lib/campus.js';
 import {massing} from '../lib/blocks.js';
 
 const SKEW=.0337,CX=1676.5,CZ=-397.6;
-// Sunlit stone in the photos ≈ #d9d3c6; painted at ≈ 1/1.2 (the shader lifts lit faces).
-const STONE='#b9b3a6',STONE_DARK='#a8a295',FRAME='#2c3034',STEEL='#3a3d40';
+// Daylit stone in the photos ≈ #c9c6bd (warm pale grey), glass blue-grey, mullions white-grey; the shader
+// lifts a sunlit face only ≈ 5 % here, so the paint sits close to the photographed value.
+const STONE='#c6c3ba',STONE_DARK='#b3b0a7',FRAME='#c9cac6',STEEL='#3a3d40';
 const FL=4.3,PAR=.9,BAY=4.2;
 // Bars [x0,z0,x1,z1,floors] (local metres, +x east, +z south).
 const BARS=[
@@ -44,7 +45,7 @@ export default {
     group.position.set(CX,anchor.ground,CZ);group.rotation.y=SKEW;
     const A=atlas(ctx,detail>0?1024:512);
     const px=detail>0?18:11;
-    const LIT='rgba(48,66,84,.6)',DARK='rgba(34,44,54,.9)';
+    const LIT='rgba(104,134,156,.55)',DARK='rgba(76,100,120,.7)';   // blue-grey glass behind white-grey mullions (lsk_sohu2)
     const stone=(c,w,h,s)=>{c.fillStyle=STONE;c.fillRect(0,0,w,h);noise(c,w,h,.04,s);c.fillStyle='rgba(0,0,0,.09)';for(let y=0;y<h;y+=1.05)c.fillRect(0,y,w,.03);for(let x=.2;x<w;x+=1.4)c.fillRect(x,0,.025,h);};
     // Typical bay: two 1.5 × 2.5 m windows in stone piers, a floor band (lsk_sohu2).
     const bay=(lit,s,ground)=>metres(BAY,FL,(c,w,h)=>{
