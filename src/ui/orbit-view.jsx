@@ -16,6 +16,18 @@ function SeasonChips(){
       <button type="button" key={key} onClick={pick(key)}><b>{name}</b><small>{day}</small></button>)}
   </div>;
 }
+// Weather chips drive the hidden weather select so the controller's handler stays the owner;
+// orbit-environment.js mirrors the current value back onto aria-pressed.
+function WeatherChips(){
+  const pick=value=>e=>{
+    const select=e.currentTarget.closest('#env-panel').querySelector('#env-weather');
+    select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  return <div class="chip-row weather-chips" id="env-weather-chips" role="group" aria-label="天气">
+    {[['auto','跟随校园'],['clear','晴'],['cloud','多云'],['rain','雨'],['fog','雾'],['snow','小雪'],['heavySnow','大雪']].map(([value,label])=>
+      <button type="button" key={value} data-value={value} aria-pressed={value==='auto'} onClick={pick(value)}>{label}</button>)}
+  </div>;
+}
 function EnvironmentPanel() {
   return (
     <section id="env-panel" aria-label="日照与天气" hidden>
@@ -46,18 +58,17 @@ function EnvironmentPanel() {
         </div>
       </div>
       <div class="env-group" role="group" aria-label="天气">
-        <label class="setting-row">
-          <span>天气</span>
-          <select id="env-weather">
-            <option value="auto">跟随校园天气</option>
-            <option value="clear">晴</option>
-            <option value="cloud">多云</option>
-            <option value="rain">雨</option>
-            <option value="fog">雾</option>
-            <option value="snow">小雪</option>
-            <option value="heavySnow">大雪</option>
-          </select>
-        </label>
+        <div class="setting-row"><span>天气</span></div>
+        <WeatherChips />
+        <select id="env-weather" aria-label="天气" hidden>
+          <option value="auto">跟随校园天气</option>
+          <option value="clear">晴</option>
+          <option value="cloud">多云</option>
+          <option value="rain">雨</option>
+          <option value="fog">雾</option>
+          <option value="snow">小雪</option>
+          <option value="heavySnow">大雪</option>
+        </select>
         <small id="env-report" role="status"></small>
         <details id="weather-details" hidden><summary>观测详情</summary><dl id="weather-readings"></dl></details>
         <button type="button" id="env-grid" class="text-button">刷新校园天气</button>

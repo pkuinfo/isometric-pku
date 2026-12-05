@@ -96,7 +96,7 @@ function scrubSegments(group) {
 export function mountGlass(root) {
   const segmentCleanups = [...root.querySelectorAll('.view-switch,.drag-mode')].map(scrubSegments);
   const sheetCleanups=[...root.querySelectorAll('#map-layers,#env-panel')].map(mountCompactSheet);
-  const surfaces = [...root.querySelectorAll('.glass,.location,.zoom,#north,.compass,#map-layers,#env-panel')];
+  const surfaces = [...root.querySelectorAll('.glass,.location,.zoom,.orientation,.compass,#map-layers,#env-panel')];
   const svg = svgElement('svg', {width: 0, height: 0, 'aria-hidden': 'true'});
   svg.style.position = 'absolute';
   const defs = svgElement('defs');

@@ -244,7 +244,7 @@ function unavailable(reason){
     const heading=deg(controls.getAzimuthalAngle()),pitch=90-deg(controls.getPolarAngle());
     const northAngle=deg(Math.atan2(Math.sin(rad(heading)),Math.sin(rad(pitch))*Math.cos(rad(heading))));
     el('north').style.transform='rotate('+northAngle+'deg)';
-    el('angle').value='俯角 '+Math.round(pitch)+'°';
+    el('angle').value=Math.round(pitch)+'°';
     // The sky wash stands for distant air over the city: at close range the top of the
     // frame is the next street, not the horizon, so the wash thins out (and hides nothing).
     const wash=pixelStyle?'':(.12+.88*T.MathUtils.smoothstep(span(),220,1500)).toFixed(2);

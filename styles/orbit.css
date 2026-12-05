@@ -3,7 +3,7 @@
 #pins{pointer-events:none}
 #pins .marker{pointer-events:auto;touch-action:none;transform:translate(-50%,-100%);font-size:11px}
 .header-actions a,#orbit-link{color:var(--paper);text-decoration:none;font-size:13px;padding:7px 10px}
-.orientation{position:absolute;top:16px;right:19px;display:grid;justify-items:center;gap:4px}
+.orientation{position:absolute;top:16px;right:19px;display:grid;justify-items:center;gap:2px}
 #north{border:1px solid var(--border);border-radius:50%;position:relative;background:var(--paper);width:46px;height:46px;color:var(--ink)}
 #north b{font:10px var(--mono);position:absolute;top:2px;left:19px}
 #north i{display:block;position:absolute;left:17px;top:14px;width:10px;height:24px;clip-path:polygon(50% 0,100% 62%,50% 100%,0 62%);background:linear-gradient(to bottom,var(--red) 61%,var(--border) 61%)}
