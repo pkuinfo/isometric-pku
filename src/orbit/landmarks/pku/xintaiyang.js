@@ -12,6 +12,7 @@ import {atlas} from '../lib/paint.js';
 import {box} from '../lib/geometry.js';
 import {tiles,hipRoof,roofTiles,floor} from '../lib/facade.js';
 import {metres,elevation,brickWall,pane,letters,plate,band} from '../lib/campus.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 
 const CX=66.5,CZ=486.2,SKEW=.053;
 // BRICK = photographed clear-water brick (xty_03 sunlit ≈ #8a8e8c); the stone trims stay pale.
@@ -63,7 +64,7 @@ export default {
     const uvRoof=A.add('roof',256,128,roofTiles(TILE,22,44));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
 
-    const walls=[],plain=[];
+    const walls=[],plain=[],decks=[];   // decks: grey membrane roofs (lib/roof.js)
     // A bar: outer walls with the ground band + upper bays, flat cap, hip roof.
     const barWalls=(b,top,levels,edges)=>{
       const [x0,z0,x1,z1]=b;
@@ -98,7 +99,7 @@ export default {
     // Hall: flat roof with the glass skylight (阳光大厅) and a stone parapet.
     const hall=[[HALL_X0,NORTH[3]],[HALL_X1,NORTH[3]],[HALL_X1,SOUTH[1]],[HALL_X0,SOUTH[1]]];
     const sky=[[HALL_X0+1.5,NORTH[3]+1.5],[HALL_X1-1.5,NORTH[3]+1.5],[HALL_X1-1.5,SOUTH[1]-1.5],[HALL_X0+1.5,SOUTH[1]-1.5]];
-    plain.push(plate(hall,HALL+.2,'#9a9893',[sky]));
+    decks.push(deck(hall,HALL+.2,[sky]));plain.push(...gear(hall,HALL+.2,{detail,seed:8,heads:0,tank:false,avoid:[[sky[0][0]-1,sky[0][1]-1,sky[2][0]+1,sky[2][1]+1]]}));
     walls.push(floor(sky[0][0],sky[0][1],sky[2][0],sky[2][1],HALL+.6,5,10,uvSky));
     plain.push(band(sky,HALL+.2,HALL+.6,'#b9bcbb'));
     plain.push(band(hall,HALL,HALL+.8,STONE));
@@ -120,6 +121,7 @@ export default {
       plain.push(box(1.2,.3,MID[1]-NORTH[3],'#9c9c98',COURT_X1-3.2,PL+FL+2.9,(NORTH[3]+MID[1])/2));
     }
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:p.uv||uvWhite}))],ctx.material({map:A.texture(),snow:.6,glow:.85,flat:true})));
+    group.add(ctx.merge(decks,roofMaterial(ctx)));
     return group;
   },
 };
