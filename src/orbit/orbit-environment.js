@@ -27,6 +27,11 @@ function parseTime(value){
 const luma=c=>c[0]*.3+c[1]*.59+c[2]*.11;
 export function exposedDaylight(params){
   const light=daylightColours(params),{alt}=params;
+  // Around sunset the eye (and every photo) holds exposure while the light fades: the
+  // golden hour and the blue hour stay readable, not a dim grey-green — the night level
+  // below −7° is unchanged.
+  const hold=1+.45*(1-smooth(alt,2,10))*(1-smooth(-alt,2,7));
+  if(hold>1)for(const key of ['beam','sky','ground'])light[key]=light[key].map(c=>c*hold);
   const k=smooth(alt,3,14);
   if(k<=0)return light;
   const reference=daylightColours({...params,alt:Math.max(alt,55),daylight:1});
@@ -116,12 +121,16 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     u.envBeam.value.fromArray(light.beam);u.envSky.value.fromArray(light.sky);u.envGround.value.fromArray(light.ground);
     // Diffuse twilight persists after the solar disc drops below the horizon.
     // Suppress the warm contribution under dense cloud or precipitation.
-    const afterglow=smooth(alt,-7,-2)*(1-smooth(alt,4,13))*(1-cloud*.82)*(1-haze*.6);
-    u.envSky.value.x+=.105*afterglow;
-    u.envSky.value.y+=.045*afterglow;
-    u.envDark.value=1-smooth(alt,-5,3);if(u.envDark.value>.01)lamps();
+    // The warm cast stays small: in the blue hour the ambient is cobalt, and the amber lives
+    // in the western sky (sky wash), the lamps and the windows, not on every lawn.
+    const afterglow=smooth(alt,-6,-1.5)*(1-smooth(alt,2,9))*(1-cloud*.82)*(1-haze*.6);
+    u.envSky.value.x+=.045*afterglow;
+    u.envSky.value.y+=.012*afterglow;
+    // Window lights come on around sunset, street lamps through civil twilight (≈ −3°);
+    // both are at full strength by nautical twilight.
+    u.envDark.value=1-smooth(alt,-6,-.5);if(u.envDark.value>.01)lamps();
     atmosphere.update(weather,twilight,alt,physical);
-    id('view').parentElement.classList.toggle('night-ui',physical&&alt<-3);u.envWeather.value.set(cloud,rain,snow,haze);
+    id('view').parentElement.classList.toggle('night-ui',physical&&alt<-1.5);u.envWeather.value.set(cloud,rain,snow,haze);
     const day=(Date.parse(date+'T12:00Z')-Date.parse(date.slice(0,4)+'-01-01T12:00Z'))/86400000+1;
     const leaf=smooth(day,68,114)*(1-smooth(day,285,325)),spring=smooth(day,64,90)*(1-smooth(day,99,135));
     const autumn=smooth(day,245,295)*(1-smooth(day,306,331));
