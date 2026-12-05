@@ -4,8 +4,9 @@
 // the OSM outlines: pale grey-white ceramic-tile walls, a dark glazed arcade on the ground floor between tile
 // piers, regular wide punched windows (one per 3.6 m bay, dark frames, air-conditioner boxes), a top storey
 // recessed as a loggia behind square tile piers under a deep concrete eave on exposed rafter ends, and a
-// steep dark grey-brown tiled roof (a hip cut flat at ≈ 4.5 m) with two rows of dormers. The wing ends step
-// down in storey-high terraces. Bars around the two / one courtyards follow the OSM rings (local frame turned
+// steep dark grey-brown tiled roof (a hip cut flat at ≈ 4.5 m) with two rows of dormers. At the wing ends the
+// two top storeys and the roof cantilever one bay out over recessed lower floors (like2_17), and beyond that
+// the floors step down in storey-high terraces (lk_pkuef). Bars around the two / one courtyards follow the OSM rings (local frame turned
 // 3° to the PKU grid); storey heights (4.2 m arcade, 3.5 m floors), the bay, the roof pitch, which ends step,
 // the porch positions and the dormer spacing are photo estimates. 理科楼连接段 (relation/14962080) keeps its voxels.
 import * as T from 'three';
@@ -17,7 +18,7 @@ import {massing,mansard} from '../lib/blocks.js';
 
 const SKEW=.0525;   // OSM edges run 3.0° off the axes (same as 新太阳)
 // Photographed sunlit tile ≈ #cfcfcb, roof ≈ #6a6462, eave concrete ≈ #b8b5ae; painted at ≈ 1/1.4.
-const TILE='#bcbcb8',TILE_SHADE='#adada9',ROOF='#4c4746',CONCRETE='#9b9993',FRAME='#2a2d30',PIER='#c4c4bf';
+const TILE='#b4b3ab',TILE_SHADE='#a7a69f',ROOF='#4c4746',CONCRETE='#9b9993',FRAME='#2a2d30',PIER='#bdbcb5';
 const GF=4.2,FL=3.5,LOG=3.5,EAVE=.9,BAY=3.6,RISE=4.5,RUN=4.2;
 
 // Bars [x0,z0,x1,z1] in the local frame (+x east, +z south), `levels` = typical floors (full height when
@@ -42,24 +43,29 @@ const BUILDINGS=[
     porches:[{x:0,z:28.6,face:'+z'},{x:0,z:-28.5,face:'-z'}],sign:null},
 ];
 
-// Split `n` terrace slices (3.6 m deep, one storey lower each) off one end of a bar.
+// Split `n` 3.6 m slices off one end of a bar (like2_17 / lk_pkuef): the first slice keeps only the lower
+// storeys while the two top storeys and the roof cantilever out over it (inverted step), the slices
+// beyond step down one storey each (terraces). Roof rectangles grow over the cantilever.
 function withSteps(bars,steps,typ){
-  const out=bars.map(b=>({x0:b[0],z0:b[1],x1:b[2],z1:b[3],levels:typ}));
+  const out=bars.map(b=>({x0:b[0],z0:b[1],x1:b[2],z1:b[3],levels:typ,roof:[b[0],b[1],b[2],b[3]]}));
   for(const {bar,side,n} of steps){
     const b=out[bar],D=BAY;
+    // Shrink the bar so the slices stay inside the OSM outline.
+    if(side==='+x')b.x1-=n*D;else if(side==='-x')b.x0+=n*D;else if(side==='+z')b.z1-=n*D;else b.z0+=n*D;
+    const slice=(k,levels,extra={})=>{
+      const s={levels,...extra};
+      if(side==='+x'){s.x0=b.x1+(k-1)*D;s.x1=s.x0+D;s.z0=b.z0;s.z1=b.z1;}
+      else if(side==='-x'){s.x1=b.x0-(k-1)*D;s.x0=s.x1-D;s.z0=b.z0;s.z1=b.z1;}
+      else if(side==='+z'){s.z0=b.z1+(k-1)*D;s.z1=s.z0+D;s.x0=b.x0;s.x1=b.x1;}
+      else{s.z1=b.z0-(k-1)*D;s.z0=s.z1-D;s.x0=b.x0;s.x1=b.x1;}
+      return s;
+    };
     for(let k=1;k<=n;k++){
-      const lv=typ-k;if(lv<1)break;
-      let s;
-      if(side==='+x')s={x0:b.x1,z0:b.z0,x1:b.x1+D,z1:b.z1,levels:lv};
-      else if(side==='-x')s={x0:b.x0-D,z0:b.z0,x1:b.x0,z1:b.z1,levels:lv};
-      else if(side==='+z')s={x0:b.x0,z0:b.z1,x1:b.x1,z1:b.z1+D,levels:lv};
-      else s={x0:b.x0,z0:b.z0-D,x1:b.x1,z1:b.z0,levels:lv};
-      // Keep the OSM extent: shrink the bar by the slices instead of growing past the outline.
-      if(side==='+x'){b.x1-=D;s.x0-=k*D;s.x1-=k*D;}
-      else if(side==='-x'){b.x0+=D;s.x0+=k*D;s.x1+=k*D;}
-      else if(side==='+z'){b.z1-=D;s.z0-=k*D;s.z1-=k*D;}
-      else{b.z0+=D;s.z0+=k*D;s.z1+=k*D;}
-      out.push(s);
+      if(k===1&&typ>=3){
+        out.push(slice(1,typ-2));
+        out.push(slice(1,typ,{base:GF+(typ-2)*FL,noRoof:true}));
+        if(side==='+x')b.roof[2]+=D;else if(side==='-x')b.roof[0]-=D;else if(side==='+z')b.roof[3]+=D;else b.roof[1]-=D;
+      }else{const lv=typ-k;if(lv>=1)out.push(slice(k,lv));}
     }
   }
   return out;
@@ -79,8 +85,8 @@ export const LIKE_SPEC=BUILDINGS.map(spec=>({
     const uvGround=A.add('g',BAY*px|0,GF*px|0,metres(BAY,GF,(c,w,h)=>{tile(c,w,h,4,TILE_SHADE);c.fillStyle='rgba(0,0,0,.3)';c.fillRect(.6,.25,w-1.2,h-.25);pane(c,.75,.4,w-1.5,h-.4,{cols:3,rows:2,frame:FRAME,tint:LIT,bar:.07});c.fillStyle=PIER;c.fillRect(0,0,.6,h);c.fillRect(w-.6,0,.6,h);}));
     const uvDoor=A.add('d',BAY*px|0,GF*px|0,metres(BAY,GF,(c,w,h)=>{tile(c,w,h,5,TILE_SHADE);c.fillStyle='rgba(0,0,0,.3)';c.fillRect(.6,.25,w-1.2,h-.25);pane(c,.75,.4,w-1.5,1.3,{cols:3,rows:1,frame:FRAME,tint:LIT});pane(c,.9,1.7,w-1.8,h-1.75,{cols:2,rows:1,frame:'#555a5e',tint:'rgba(70,84,96,.6)',bar:.1});c.fillStyle=PIER;c.fillRect(0,0,.6,h);c.fillRect(w-.6,0,.6,h);}));
     // Typical bay: one 2.4 × 1.6 m window on a thin sill, an air-conditioner box beside it (lk_eecs).
-    const typical=(lit,s,ac)=>metres(BAY,FL,(c,w,h)=>{tile(c,w,h,s);c.fillStyle='rgba(0,0,0,.14)';c.fillRect(.55,.95,2.5,1.72);pane(c,.6,1.0,2.4,1.6,{cols:3,rows:1,frame:FRAME,tint:lit?LIT:DARK,bar:.07});c.fillStyle='#b5b3ad';c.fillRect(.5,2.62,2.6,.1);if(ac&&detail>0){c.fillStyle='#c9c8c3';c.fillRect(3.05,1.5,.45,.38);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(3.05,1.84,.45,.05);}});
-    const uvTyp=[A.add('t0',BAY*px|0,FL*px|0,typical(1,6,1)),A.add('t1',BAY*px|0,FL*px|0,typical(0,7,0)),A.add('t2',BAY*px|0,FL*px|0,typical(1,8,1)),A.add('t3',BAY*px|0,FL*px|0,typical(0,9,1))];
+    const typical=(lit,s,ac)=>metres(BAY,FL,(c,w,h)=>{tile(c,w,h,s);c.fillStyle='rgba(0,0,0,.14)';c.fillRect(.55,.95,2.5,1.72);pane(c,.6,1.0,2.4,1.6,{cols:3,rows:1,frame:FRAME,tint:lit?LIT:DARK,bar:.07});c.fillStyle='#b5b3ad';c.fillRect(.5,2.62,2.6,.1);if(ac&&detail>0){c.fillStyle='rgba(0,0,0,.3)';c.fillRect(3.02,1.46,.56,.5);c.fillStyle='#d4d3ce';c.fillRect(3.05,1.5,.5,.42);c.fillStyle='rgba(0,0,0,.2)';c.fillRect(3.05,1.6,.5,.04);c.fillRect(3.05,1.75,.5,.04);}});
+    const uvTyp=[A.add('t0',BAY*px|0,FL*px|0,typical(1,6,1)),A.add('t1',BAY*px|0,FL*px|0,typical(0,7,1)),A.add('t2',BAY*px|0,FL*px|0,typical(1,8,1)),A.add('t3',BAY*px|0,FL*px|0,typical(0,9,0))];
     // Loggia storey: dark recess behind square tile piers, a pale slab line at the floor.
     const uvLog=A.add('l',BAY*px|0,LOG*px|0,metres(BAY,LOG,(c,w,h)=>{tile(c,w,h,10,TILE_SHADE);c.fillStyle='rgba(0,0,0,.42)';c.fillRect(.5,0,w-1,h-.3);pane(c,.9,.5,w-1.8,h-1.1,{cols:2,rows:1,frame:'#3a3d40',tint:'rgba(44,54,62,.55)',bar:.06});c.fillStyle=PIER;c.fillRect(0,0,.5,h);c.fillRect(w-.5,0,.5,h);c.fillStyle='#b0ada6';c.fillRect(0,h-.3,w,.3);}));
     // Eave slab with rafter ends (lk_pkuef: concrete beams every 1.2 m under the roof).
@@ -108,11 +114,13 @@ export const LIKE_SPEC=BUILDINGS.map(spec=>({
     bars.forEach((b,k)=>{
       const top=topOf(b),w=b.x1-b.x0,d=b.z1-b.z0,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;
       if(b.levels>=typ){
-        // Roof slab top under the roof, then the cut hip with its dormers.
-        walls.push(mansard(w,d,RISE,RUN,1.1,cx,top,cz,uvRoof));
+        if(b.base>0){plain.push(plate([[b.x0,b.z0],[b.x1,b.z0],[b.x1,b.z1],[b.x0,b.z1]],b.base,'#9a9893',[],true));return;}   // cantilever soffit
+        // The cut hip roof (over the bar and its cantilevered end) with its dormers.
+        const [rx0,rz0,rx1,rz1]=b.roof,rw=rx1-rx0,rd=rz1-rz0,rcx=(rx0+rx1)/2,rcz=(rz0+rz1)/2;
+        walls.push(mansard(rw,rd,RISE,RUN,1.1,rcx,top,rcz,uvRoof));
         if(detail>0){
           const rows=detail>1?[1.0,2.7]:[1.6];
-          const dormers=(len,along)=>{
+          const dormers=(len,along,cx,cz,w,d)=>{
             for(const t of rows)for(let s=-len/2+BAY/2;s<len/2-1;s+=BAY){
               const up=t,inset=t;
               for(const side of [-1,1]){
@@ -122,7 +130,7 @@ export const LIKE_SPEC=BUILDINGS.map(spec=>({
               }
             }
           };
-          if(w>=d)dormers(w-2*RUN,true);else dormers(d-2*RUN,false);
+          if(rw>=rd)dormers(rw-2*RUN,true,rcx,rcz,rw,rd);else dormers(rd-2*RUN,false,rcx,rcz,rw,rd);
         }
       }else{
         plain.push(plate([[b.x0,b.z0],[b.x1,b.z0],[b.x1,b.z1],[b.x0,b.z1]],top+k*.004,'#8f8d88'));

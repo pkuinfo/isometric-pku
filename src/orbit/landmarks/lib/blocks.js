@@ -2,7 +2,8 @@ import * as T from 'three';
 import {part,pose} from './geometry.js';
 
 // Block massing for buildings made of overlapping rectangular bars (courtyard blocks, stepped wings):
-// bars = [{x0,z0,x1,z1,…}] in the module's local frame, topOf(bar) = wall-top height. The bars are
+// bars = [{x0,z0,x1,z1,base?,…}] in the module's local frame, topOf(bar) = wall-top height; a bar with a
+// `base` hangs from that height (cantilevered storeys over a lower terrace). The bars are
 // rasterised into a height grid and every exposed wall run comes out once, from the neighbour's top to
 // the bar's own top, so overlaps, courtyards and terraces need no special casing. Runs carry the bar
 // index so a module can pick each bar's bands (lib/campus.js elevation()).
@@ -14,48 +15,50 @@ export function massing(bars,topOf,CELL=.5){
   for(const b of bars){X0=Math.min(X0,b.x0);Z0=Math.min(Z0,b.z0);X1=Math.max(X1,b.x1);Z1=Math.max(Z1,b.z1);}
   X0=Math.floor(X0/CELL)*CELL-CELL;Z0=Math.floor(Z0/CELL)*CELL-CELL;
   const W=Math.ceil((X1-X0)/CELL)+2,H=Math.ceil((Z1-Z0)/CELL)+2;
-  const h=new Float32Array(W*H),id=new Int16Array(W*H).fill(-1);
+  // Two layers: bars standing on the ground, and bars with a `base` (cantilevered storeys over a terrace).
+  const g={top:new Float32Array(W*H),id:new Int16Array(W*H).fill(-1)};
+  const o={top:new Float32Array(W*H),base:new Float32Array(W*H),id:new Int16Array(W*H).fill(-1)};
   bars.forEach((b,k)=>{
-    const t=topOf(b);
+    const t=topOf(b),L=b.base>0?o:g;
     const i0=Math.round((b.x0-X0)/CELL),i1=Math.round((b.x1-X0)/CELL),j0=Math.round((b.z0-Z0)/CELL),j1=Math.round((b.z1-Z0)/CELL);
-    for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){const c=j*W+i;if(t>h[c]){h[c]=t;id[c]=k;}}
+    for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){const c=j*W+i;if(t>L.top[c]){L.top[c]=t;L.id[c]=k;if(L===o)o.base[c]=b.base;}}
   });
-  const at=(i,j)=>(i<0||j<0||i>=W||j>=H)?0:h[j*W+i];
+  const inside=(i,j)=>i>=0&&j>=0&&i<W&&j<H;
+  // Own wall range at a cell against the neighbour cell n: grounded layer walls from the neighbour's grounded
+  // top; raised layer walls from its base, or from a neighbour that covers it there.
+  const face=(c,n)=>{
+    const out=[];
+    if(g.top[c]>0){const hn=n<0?0:g.top[n];if(g.top[c]>hn+.01)out.push([hn,g.top[c],g.id[c]]);}
+    if(o.top[c]>0){
+      let hn=o.base[c];
+      if(n>=0){if(g.top[n]>hn+.01)hn=g.top[n];if(o.top[n]>0&&o.base[n]<=o.base[c]+.01&&o.top[n]>hn)hn=o.top[n];}
+      if(o.top[c]>hn+.01)out.push([hn,o.top[c],o.id[c]]);
+    }
+    return out;
+  };
   const runs=[];   // {a,b,y0,y1,bar}
-  // Faces normal ∓z: scan rows.
-  for(let j=0;j<H;j++)for(const dz of [-1,1]){
-    let start=-1,key='';
-    const flush=(end)=>{
-      if(start<0)return;
-      const [hs,hn,bar]=key.split('|').map(Number);
-      const z=Z0+(dz<0?j:j+1)*CELL,xa=X0+start*CELL,xb=X0+end*CELL;
-      runs.push(dz<0?{a:[xb,z],b:[xa,z],y0:hn,y1:hs,bar}:{a:[xa,z],b:[xb,z],y0:hn,y1:hs,bar});
-      start=-1;
-    };
-    for(let i=0;i<W;i++){
-      const c=j*W+i,hs=h[c],hn=at(i,j+dz);
-      const k=hs>hn+.01?`${hs}|${hn}|${id[c]}`:'';
-      if(k!==key){flush(i);key=k;if(k)start=i;}
+  // Faces normal ∓z (rows) and ∓x (columns), one run per stretch of cells with the same wall ranges.
+  const emit=(dirZ)=>{
+    const cross=dirZ?H:W,len=dirZ?W:H;
+    for(let s=0;s<cross;s++)for(const d of [-1,1]){
+      let start=-1,key='',ranges=[];
+      const flush=(end)=>{
+        if(start<0)return;
+        for(const [y0,y1,bar] of ranges){
+          if(dirZ){const z=Z0+(d<0?s:s+1)*CELL,xa=X0+start*CELL,xb=X0+end*CELL;runs.push(d<0?{a:[xb,z],b:[xa,z],y0,y1,bar}:{a:[xa,z],b:[xb,z],y0,y1,bar});}
+          else{const x=X0+(d<0?s:s+1)*CELL,za=Z0+start*CELL,zb=Z0+end*CELL;runs.push(d<0?{a:[x,za],b:[x,zb],y0,y1,bar}:{a:[x,zb],b:[x,za],y0,y1,bar});}
+        }
+        start=-1;
+      };
+      for(let t=0;t<len;t++){
+        const i=dirZ?t:s,j=dirZ?s:t,c=j*W+i,qi=dirZ?i:i+d,qj=dirZ?j+d:j,n=inside(qi,qj)?qj*W+qi:-1;
+        const faces=face(c,n),k=faces.map(f=>f.join('|')).join('/');
+        if(k!==key){flush(t);key=k;ranges=faces;if(k)start=t;}
+      }
+      flush(len);
     }
-    flush(W);
-  }
-  // Faces normal ∓x: scan columns.
-  for(let i=0;i<W;i++)for(const dx of [-1,1]){
-    let start=-1,key='';
-    const flush=(end)=>{
-      if(start<0)return;
-      const [hs,hn,bar]=key.split('|').map(Number);
-      const x=X0+(dx<0?i:i+1)*CELL,za=Z0+start*CELL,zb=Z0+end*CELL;
-      runs.push(dx<0?{a:[x,za],b:[x,zb],y0:hn,y1:hs,bar}:{a:[x,zb],b:[x,za],y0:hn,y1:hs,bar});
-      start=-1;
-    };
-    for(let j=0;j<H;j++){
-      const c=j*W+i,hs=h[c],hn=at(i+dx,j);
-      const k=hs>hn+.01?`${hs}|${hn}|${id[c]}`:'';
-      if(k!==key){flush(j);key=k;if(k)start=j;}
-    }
-    flush(H);
-  }
+  };
+  emit(true);emit(false);
   return runs;
 }
 
