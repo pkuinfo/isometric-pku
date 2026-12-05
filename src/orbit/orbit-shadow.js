@@ -320,6 +320,16 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   // Foliage passes fill 0: its shaded flanks should stay deep.
   vec3 ambient=mix(envGround,envSky,.5+.5*normal.y)*ao*(1.+fill*(1.-abs(normal.y))*(1.-envDark));
   vec3 illumination=ambient+envBeam*max(0.,nDotL)*shadow;
+  // Horizon glow: within an hour of sunrise/sunset the sky around the sun is bright and warm,
+  // and vertical faces turned towards it pick that up even where a building further along
+  // blocks the disc itself (六教 at 18:05 sat in the shadow of the blocks west of it and went a
+  // flat blue-grey while 45甲, with open ground to its west, glowed; photos show both warm).
+  // Falls off by ~14° altitude; no term when the sun is down.
+  float horizon=(1.-smoothstep(.02,.25,envSun.y))*smoothstep(-.02,.0,envSun.y);
+  if(horizon>0.){
+    vec2 towards=normalize(envSun.xz+vec2(1e-4));
+    illumination+=envBeam*.28*horizon*max(0.,dot(normalize(normal.xz+vec2(1e-4)),towards))*(1.-abs(normal.y))*ao;
+  }
   float skyFace=.5+.5*dot(normal,vec3(-.56,.65,.51));
   illumination+=envSky*(skyFace-.45)*(.10*envWeather.x+.28*envDark);
   vec3 color=ink*illumination+envDark*(.22+.78*skyFace)*ao*vec3(.074,.093,.122);
