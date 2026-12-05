@@ -16,7 +16,10 @@ import {deck,gear,roofMaterial} from '../lib/roof.js';
 import {tiles,ring,rect,cap,floor,hipRoof,cladding,windowBay,curtain,roofTiles,inscription,glass,noise} from '../lib/facade.js';
 
 const CX=29.8,CZ=369.5,ANGLE=47*Math.PI/180;
-const STONE='#d6c8b0',PIER='#e2dbcd',DARK='#3b3d40',ROOF='#55575a';
+// Stone and pier tones set by rendered pixels against the 2023-12-03 Commons front (12:22, sun on
+// the front): lit fly-tower face ≈ #d1c4b2, lit wing walls ≈ #f5eedc, piers in their own shade ≈
+// #bcb8ae; the old #d6c8b0 rendered the tower ≈ #eae7dd (too pale and cool). Dark glazed roof tile.
+const STONE='#bbac9c',PIER='#c9beaf',DARK='#3b3d40',ROOF='#46494e';
 const BOUNDS=[0.3,320,92.3,425];   // voxel model / OSM block, world x0,z0,x1,z1
 
 // Clip polygon to z <= zc (local frame).
@@ -41,9 +44,12 @@ export default {
 
     const A=atlas(ctx,1024);
     const uvStone=A.add('stone',256,192,cladding(STONE,'rgba(60,45,30,.09)',.375,.25));
-    const uvGround=A.add('ground',192,256,curtain({frame:'#26282b',cols:3,rows:4,doors:true}));
-    const uvGlass=A.add('glass',192,256,curtain({frame:'#26282b',cols:3,rows:4}));
-    const uvUpper=A.add('upper',192,256,windowBay({wall:STONE,frame:'#2a2c2e',win:[.06,.08,.88,.62],mullions:[3,2]}));
+    // Glazing deep behind the colonnade reads near-black in every daylight photo (sampled ≈ #262725
+    // on the 2023 Commons front, the second-floor band ≈ #47453f): dark tint, high alpha, no sky band.
+    const uvGround=A.add('ground',192,256,curtain({frame:'#1c1e20',tint:'#121518',alpha:.9,cols:3,rows:4,doors:true}));
+    const uvGlass=A.add('glass',192,256,curtain({frame:'#1c1e20',tint:'#121518',alpha:.9,cols:3,rows:4}));
+    const uvUpper=A.add('upper',192,256,(c,w,h)=>{curtain({frame:'#2a2b2c',tint:'#1a1d20',alpha:.85,cols:3,rows:2})(c,w,h);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(0,0,w,h*.25);});
+    const uvWingTop=A.add('wingtop',192,256,windowBay({wall:STONE,frame:'#2a2c2e',win:[.06,.08,.88,.62],mullions:[3,2]}));
     const uvPodium=A.add('podium',192,240,windowBay({wall:STONE,frame:'#4a4844',win:[.1,.36,.8,.2],mullions:[3,1]}));
     const uvRoof=A.add('roof',256,256,roofTiles(ROOF,32,64));
     const uvRelief=A.add('relief',300,200,inscription('百周年纪念讲堂',{ground:'#d4ccbd',ink:'#8b8274'}));
@@ -106,7 +112,7 @@ export default {
     // End wings with hip roofs, closing the colonnade.
     for(const s of [-1,1]){
       const wx=s*37.5,wz=19.5,ww=15,wd=19;
-      walls.push(...ring(rect(wx,wz,ww,wd),0,15.6,3.75,3.9,(c,r)=>r===3?uvUpper:uvStone));
+      walls.push(...ring(rect(wx,wz,ww,wd),0,15.6,3.75,3.9,(c,r)=>r===3?uvWingTop:uvStone));
       walls.push(...hipRoof(ww,wd,2.6,1.6,wx,15.6,wz,'#ffffff',uvRoof,DARK));
     }
 

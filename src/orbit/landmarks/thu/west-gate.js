@@ -16,7 +16,7 @@ import {lion} from '../lib/timber.js';
 // red lanterns hang inside it (both in every photo since 2011). The voxel footprint only holds
 // the 4 × 11 m centre. Ashlar: ≈ 2 × 0.9 m blocks with fine, barely darker joints — the 2011
 // close-up shows the joints as hairlines, not a brick grid. Sunlit granite ≈ #C4B8A3, shaded
-// ≈ #A9A397 (the pale paving and the sunlit wings bounce light back, hence `fill:.7`).
+// ≈ #A9A397; block tones vary ±6 % (2017 photo: some blocks warmer, some greyer) (the pale paving and the sunlit wings bounce light back, hence `fill:.7`).
 const GRANITE=0xc0b7a9,DARK=0x9a9387,LION='#cfcac0';
 
 export default {
@@ -70,14 +70,20 @@ export default {
       for(const s of [-1,1]){
         const ux=s*4.6,uz=D/2+1.6;
         trim.push(lathe([[.5,0],[.5,.12],[.32,.2],[.3,.55],[.62,.85],[.7,.95],[.62,1.0]],0xe6e2d8,ux,0,uz,detail>1?14:9));
-        trim.push(sphere(.66,0xc8262a,ux,1.12,uz,detail>1?10:7,6,1,.55,1));
-        trim.push(sphere(.5,0xc41e1a,s*1.5,OH-1.6,0,detail>1?10:7,7,1,.8,1));
-        trim.push(cylinder(.02,.02,1.2,0x9a2a20,s*1.5,OH-1.2,0,4));
+        // Flowers: a green mound with a red crown, so the urns don't read as red bowls.
+        trim.push(sphere(.66,0x3f6534,ux,1.02,uz,detail>1?10:7,6,1,.5,1),sphere(.5,0xc8262a,ux,1.2,uz,detail>1?10:7,5,1,.42,1));
+        // 灯笼 (2011 photo: ≈ 1.1 m red globe lanterns): gilt top and bottom caps, a red tassel, hung
+        // on a cord from the lintel, one either side of the axis.
+        const lx=s*1.5,ly=OH-2.3,seg=detail>1?12:8;
+        trim.push(lathe([[.2,0],[.42,.1],[.54,.3],[.56,.5],[.54,.7],[.42,.9],[.2,1.0]],0xc41e1a,lx,ly,0,seg));
+        trim.push(cylinder(.24,.24,.12,0xc9a33e,lx,ly+.97,0,seg),cylinder(.24,.24,.12,0xc9a33e,lx,ly-.08,0,seg));
+        trim.push(cylinder(.015,.015,OH-ly-1.09,0x3a2a20,lx,ly+1.09,0,4));
+        trim.push(cylinder(.07,.03,.55,0xb8261c,lx,ly-.63,0,5));
       }
     }
     if(detail){
-      const map=masonryTexture(ctx,{size:256,pitch:4.0,brick:[2.0,.9],joint:.035,mortar:'#b8b0a2',colors:['#c3baac','#c0b7a9','#c6bdaf','#bfb6a8']});
-      const mesh=ctx.merge(stone,ctx.material({map,snow:.7,fill:.7,side:T.DoubleSide}));planarUV(mesh.geometry,4.0);group.add(mesh);
+      const map=masonryTexture(ctx,{size:detail>1?512:256,pitch:8.0,brick:[2.0,.9],joint:.035,mortar:'#b8b0a2',colors:['#c6bdae','#b8af9f','#cfc6b6','#bfb5a4','#b1a998','#c9c1b3']});
+      const mesh=ctx.merge(stone,ctx.material({map,snow:.7,fill:.7,side:T.DoubleSide}));planarUV(mesh.geometry,8.0);group.add(mesh);
     }else group.add(ctx.merge(stone,ctx.material({snow:.7,fill:.7,side:T.DoubleSide})));
     group.add(ctx.merge(trim.concat(cut),ctx.material({side:T.DoubleSide,fill:.5})));
     // Gilt characters on the attic: cut-out letters (alpha), a calligraphic face where the device has
