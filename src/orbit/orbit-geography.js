@@ -42,6 +42,15 @@ export async function loadGeography(folder='art/3d/'){
     coords[3*k]=west+step*i;coords[3*k+1]=h[k]/100;coords[3*k+2]=north+step*j;
   }
   const position=new T.BufferAttribute(coords,3);
+  // Smooth vertex normals (central differences on the height grid): per-face normals from
+  // dFdx/dFdy lit every 4 m triangle as its own facet, a two-tone diamond chessboard on lawns.
+  const normals=new Int16Array(h.length*3);
+  for(let j=0;j<info.rows;j++)for(let i=0;i<info.cols;i++){
+    const k=j*info.cols+i,l=i>0?k-1:k,r=i<info.cols-1?k+1:k,u=j>0?k-info.cols:k,d=j<info.rows-1?k+info.cols:k;
+    const nx=(h[l]-h[r])/(100*step*((r-l)||1)),nz=(h[u]-h[d])/(100*step*(((d-u)/info.cols)||1)),len=Math.hypot(nx,1,nz);
+    normals[3*k]=Math.round(nx/len*32767);normals[3*k+1]=Math.round(32767/len);normals[3*k+2]=Math.round(nz/len*32767);
+  }
+  const normal=new T.BufferAttribute(normals,3,true);
   for(const tex of [sino,evidence,sceneClass,sportCover])tex.format=T.RedFormat;
   for(const texture of [cover,sino,evidence,sceneClass,sportCover]){
     texture.flipY=false;texture.generateMipmaps=false;texture.minFilter=T.NearestFilter;texture.magFilter=T.NearestFilter;
@@ -53,13 +62,13 @@ export async function loadGeography(folder='art/3d/'){
     base:{value:info.datum},roads:{value:true},water:{value:true},green:{value:true},canopyHeights:{value:false},
     contours:{value:false},interval:{value:1}};
   const mat=new T.ShaderMaterial({uniforms,defines:folder==='art/tsinghua/'?{REGIONAL:1}:{},vertexShader:`
-    uniform vec4 bounds;varying vec3 ground;varying vec2 mapUV;
-    void main(){ground=position;mapUV=(position.xz-bounds.xy)/bounds.zw;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+    uniform vec4 bounds;varying vec3 ground,smoothNormal;varying vec2 mapUV;
+    void main(){ground=position;smoothNormal=normal;mapUV=(position.xz-bounds.xy)/bounds.zw;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
   `,fragmentShader:`
     ${shadowGLSL}
     uniform float sportReady,lawnReady;uniform sampler2D sportCover,sportGrain,lawnField;uniform vec4 bounds;uniform sampler2D cover,chm,satellite,sino,evidence,sceneClass;uniform bool compareWater;uniform float base,interval;uniform int baseline;uniform bool outlines;
     uniform float envIce;uniform bool roads,water,green,canopyHeights,contours,waterMask;
-    varying vec3 ground;varying vec2 mapUV;
+    varying vec3 ground,smoothNormal;varying vec2 mapUV;
     uniform bool districtView;uniform int activeZone;uniform vec3 zoneColors[12];uniform sampler2D districtTex;
     float noise(vec2 xy){vec3 q=fract(vec3(xy.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
     void main(){
@@ -239,8 +248,7 @@ export async function loadGeography(folder='art/3d/'){
       }
       if(green && (g>0. && g<4. || (lc==2. || lc==3.) && lawnScl) && w==0. && r==0.)tint=grassDetail(tint,ground.xz,pixel);
       tint+=pattern;
-      vec3 n=normalize(cross(dFdx(ground),dFdy(ground)));
-      n*=n.y<0.?-1.:1.;
+      vec3 n=normalize(smoothNormal);
       if(envPhysical>.5 && green && (g>0. && g<4. || naturalPitch || (lc==2. || lc==3.) && lawnScl) && r==0. && w==0.){
         vec3 meadow=tint*mix(vec3(.96,1.03,.99),vec3(1.10,1.07,.94),envPhenology.y);
         meadow=mix(meadow,tint*vec3(1.19,.99,.79),envPhenology.z);
@@ -367,12 +375,12 @@ export async function loadGeography(folder='art/3d/'){
       indices[p++]=k;indices[p++]=k+info.cols;indices[p++]=k+1;
       indices[p++]=k+info.cols;indices[p++]=k+info.cols+1;indices[p++]=k+1;
     }
-    const geometry=new T.BufferGeometry();geometry.setAttribute('position',position);geometry.setIndex(index);geometry.setDrawRange(start,p-start);
+    const geometry=new T.BufferGeometry();geometry.setAttribute('position',position);geometry.setAttribute('normal',normal);geometry.setIndex(index);geometry.setDrawRange(start,p-start);
     geometry.boundingBox=new T.Box3(new T.Vector3(west+i*step,min/100,north+j*step),new T.Vector3(west+endI*step,max/100,north+endJ*step));
     geometry.boundingSphere=geometry.boundingBox.getBoundingSphere(new T.Sphere());
     const chunk=new T.Mesh(geometry,mat);chunks.push(chunk);mesh.add(chunk);
   }
-  const wholeGeometry=new T.BufferGeometry();wholeGeometry.setAttribute('position',position);wholeGeometry.setIndex(index);
+  const wholeGeometry=new T.BufferGeometry();wholeGeometry.setAttribute('position',position);wholeGeometry.setAttribute('normal',normal);wholeGeometry.setIndex(index);
   wholeGeometry.boundingBox=chunks.reduce((box,c)=>box.union(c.geometry.boundingBox),new T.Box3());
   wholeGeometry.boundingSphere=wholeGeometry.boundingBox.getBoundingSphere(new T.Sphere());
   const whole=new T.Mesh(wholeGeometry,mat);whole.visible=false;mesh.add(whole);
