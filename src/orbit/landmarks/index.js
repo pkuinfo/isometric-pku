@@ -242,7 +242,9 @@ export const REGISTRY=[
   {id:'thu-teaching-34',view:{azimuth:0},campus:'thu',replaces:['way/79701125','way/79701097','way/79700261'],load:()=>import('./thu/teaching-34.js')},
   {id:'thu-west-gym',view:{azimuth:94},campus:'thu',replaces:['way/226623363'],load:()=>import('./thu/west-gym.js')},
   {id:'thu-wen-pavilion',view:{azimuth:0,tilt:28,extent:40},campus:'thu',replaces:[],place:'node/7988927186',at:[1168.21,-1166.87],radius:10,load:()=>import('./thu/wen-pavilion.js')},
-  {id:'thu-east-gate',floodlit:.55,view:{azimuth:0,tilt:22,extent:62},campus:'thu',replaces:['way/1128051495','way/1128051496'],place:'node/1363454895',at:[1931,-350],radius:30,load:()=>import('./thu/east-gate.js')},
+  // From the 中关村东路 apron, the 清華大學 stele low in the frame and the pylons and lodges above it
+  // (Main_gate_of_Tsinghua_University.jpg); the box-edge frame left 40 % of the phone empty apron.
+  {id:'thu-east-gate',floodlit:.55,view:{azimuth:0,tilt:22,extent:46,front:[1930.7,-333],low:.36},campus:'thu',replaces:['way/1128051495','way/1128051496'],place:'node/1363454895',at:[1931,-350],radius:30,load:()=>import('./thu/east-gate.js')},
   {id:'thu-first-teaching',view:{azimuth:40,tilt:24,extent:80},campus:'thu',replaces:['way/79701306'],load:()=>import('./thu/first-teaching.js')},
   {id:'thu-new-hydraulics',view:{azimuth:0,tilt:28},campus:'thu',replaces:['way/85379557'],load:()=>import('./thu/new-hydraulics.js')},
   {id:'thu-science-complex',view:{azimuth:180,tilt:30},campus:'thu',replaces:['relation/20710857'],load:()=>import('./thu/science-complex.js')},
