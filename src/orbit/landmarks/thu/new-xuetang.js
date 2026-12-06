@@ -1,4 +1,5 @@
 import {box,prism,lathe,part,pose,planarUV} from '../lib/classical.js';
+import {flatRoof,roofMaterial} from '../lib/roof.js';
 
 // 新清华学堂 (2011, 关肇邺): a round auditorium drum clad in orange-red brick with a ring of deep-set
 // diamond (rhombic) windows, a low flat roof, a gold-framed glazed entrance canopy on the west
@@ -21,13 +22,24 @@ export default {
     const flare=1.6,drum=new T.CylinderGeometry(R+flare,R,drumH,seg,1,true);drum.translate(cx,drumH/2,cz);
     walls.push(part(drum,0xffffff));
     plain.push(part(new T.CylinderGeometry(R+flare+.15,R+flare+.15,.5,seg,1).translate(cx,drumH,cz),0x9c5440));
-    plain.push(part(new T.CylinderGeometry(R+flare-.3,R+flare-.3,.3,seg,1).translate(cx,drumH+.3,cz),ROOF));
-    plain.push(part(new T.CylinderGeometry(R*.55,R*.55,2.4,seg,1).translate(cx,drumH+.5,cz),ROOF));
+    // Roofs (critique 9 #11: blank grey discs and boxes): grey membrane decks with seams, parapet
+    // copings and rooftop plant from lib/roof.js — the drum's ring roof round the raised
+    // auditorium lid, the stage block's roof with its condenser rows, the fly tower's with its
+    // lift head and a louvre band on the stage house (ESRI aerial; plant positions are the
+    // shared estimate).
+    const decks=[];
+    const ringPoly=[],lidPoly=[];
+    for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2;ringPoly.push([cx+Math.cos(a)*(R+flare-.3),cz+Math.sin(a)*(R+flare-.3)]);lidPoly.push([cx+Math.cos(a)*R*.55,cz+Math.sin(a)*R*.55]);}
+    {const r=flatRoof(ctx,ringPoly,drumH+.3,{holes:[lidPoly],parapet:0,heads:0,rows:detail?2:0,tank:false,seed:3});decks.push(...r.deck);plain.push(...r.plain);}
+    plain.push(part(new T.CylinderGeometry(R*.55,R*.55,2.4,seg,1,true).translate(cx,drumH+.5,cz),0x8a8580));
+    {const r=flatRoof(ctx,lidPoly,drumH+2.9,{parapet:.3,coping:'#8a8580',heads:0,rows:0,tank:false,drains:false});decks.push(...r.deck);plain.push(...r.plain);}
     // Stage block and fly tower.
     walls.push(prism(BLOCK,22,0xffffff,0,0,0));
-    plain.push(prism(BLOCK.map(([x,z])=>[x,z]),.3,ROOF,0,22,0));
+    {const r=flatRoof(ctx,BLOCK,22,{parapet:.6,coping:'#9c5440',heads:1,rows:detail?3:0,seed:5,avoid:[[9,-23,39,11]]});decks.push(...r.deck);plain.push(...r.plain);}
     walls.push(box(30,32.6-22,34,0xffffff,24,22,-6));
-    plain.push(box(30.4,.3,34.4,ROOF,24,32.6,-6));
+    {const r=flatRoof(ctx,[[9,11],[39,11],[39,-23],[9,-23]],32.6,{parapet:.7,coping:'#9c5440',heads:1,rows:1,tank:false,seed:9});decks.push(...r.deck);plain.push(...r.plain);}
+    if(detail>0){for(let i=0;i<6;i++)plain.push(box(.12,1.2,26,0x6a6560,39.2,27+i*.5,-6));   // stage-house louvre blades (east face)
+      plain.push(box(.4,3.2,.4,0x6a6560,39.3,26.6,6.5),box(.4,3.2,.4,0x6a6560,39.3,26.6,-18.5));}
     // West entrance: glazed lobby under a gold-framed canopy, on a wide stone plaza.
     const ex=cx-R;
     plain.push(box(2.2,5.6,17,0x2f3a40,ex+.4,0,cz));                                   // glazed lobby
@@ -70,7 +82,7 @@ export default {
       if(Math.max(...u)-Math.min(...u)>bays/2)for(let k=0;k<3;k++)if(u[k]<0)uv.setX(i+k,u[k]+bays);
     }
     uv.needsUpdate=true;
-    group.add(mesh,ctx.merge(plain,ctx.material({snow:.8,flat:true})));
+    group.add(mesh,ctx.merge(plain,ctx.material({snow:.8,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
     group.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     group.rotation.y=3.0*Math.PI/180;
     return group;

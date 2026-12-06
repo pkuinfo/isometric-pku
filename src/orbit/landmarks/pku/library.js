@@ -8,7 +8,8 @@
 // attic and canopy extents are measured from the voxel model itself; the 15-bay attic rhythm and the
 // 3.0 m 鸱吻 are photo estimates.
 import {atlas,plaque,barrelTiles,eaveTiles,GOLD} from '../lib/paint.js';
-import {box,surface,loft,v3} from '../lib/geometry.js';
+import {box,surface,loft,v3,part,pose} from '../lib/geometry.js';
+import {dome} from '../lib/classical.js';
 import {roof,chiwei} from '../lib/timber.js';
 
 const CX=15.65,CZ=152.5;   // world centre of the roof's eave rectangle (x -4…35.3, z 120.3…184.7)
@@ -87,6 +88,13 @@ export default {
 
     group.add(ctx.merge(r.tiles,ctx.material({map:tiles,snow:1,side:T.DoubleSide})));
     group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.3,glow:.6,flat:true})));
+    // The west wing's skylight dome (阳光大厅): the voxel cap is a pale aqua egg (critique 9 #15);
+    // this dark-glazed ribbed dome (Ø 16 m, 4.8 m high) covers it. Centre from the plan view
+    // (−29.4, 164.3 world), base at the wing's 15.3 m roof (data/building-audit.csv 模型屋面中位高);
+    // the glass tone is the aerials' blue-grey; rib count is an estimate.
+    const dx=-29.4-CX,dz=164.3-CZ;
+    const dp=dome({r:8.0,h:4.8,x:dx,y:15.1,z:dz,color:0x4a5c68,seg:detail>1?36:detail?24:12,rings:detail?8:4,ribs:detail>1?24:detail?16:0,ribColor:0xd3d7d6});
+    plain.push(...dp,box(16.6,.4,16.6,'#7c7b77',dx,14.95,dz));
     group.add(ctx.merge(plain,ctx.material({snow:.8,flat:true,side:T.DoubleSide})));
     return group;
   },

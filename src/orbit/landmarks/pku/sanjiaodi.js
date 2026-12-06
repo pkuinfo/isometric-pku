@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {box,sphere,part} from '../lib/geometry.js';
+import {bikeRow,person,bench} from '../lib/forecourt.js';
 import {offset} from '../lib/massing.js';
 import {plate,band} from '../lib/campus.js';
 import {rubble} from '../lib/facade.js';
@@ -62,7 +63,19 @@ export default {
     for(let i=0;i<uv.count;i++)uv.setXY(i,(pos.getX(i)+len/2)/6,(pos.getY(i))/2.5);
     walls.push(part(wall,0xffffff,new T.Matrix4().makeRotationY(ry).setPosition(cx,.1,cz)));
     plain.push(box(len+.1,.08,.55,0xbdb8ae,cx,1.2,cz,ry));
+    // Lived-in (critique 9 #13): bikes nose-in to the kerb on the road sides (every day, as the
+    // 2004 and 2010 photos show the island used from the road), a bench on the 新太阳 side and a
+    // few people on the corner. World coordinates, placed in a sibling group; counts are estimates.
+    const life=[];
+    if(detail>0){
+      bikeRow(life,ctx,[A[0]+1.5,A[1]-1.4],[B[0]-1.5,B[1]-1.4],[0,-1],detail,2);
+      const ux=(C[0]-A[0]),uz=(C[1]-A[1]),l=Math.hypot(ux,uz);
+      bikeRow(life,ctx,[A[0]-1.4+ux/l*2,A[1]+uz/l*2],[A[0]-1.4+ux/l*(l-3),A[1]+uz/l*(l-3)],[-1,0],detail,6);
+      bench(life,ctx,34.5,449.2,Math.atan2(-(C[1]-B[1]),C[0]-B[0])+Math.PI);
+      [[22.2,436.5,.4],[44,440,-1.2],[27,460,2.6],[42.5,452,1.9]].forEach(([x,z,ry],i)=>person(life,ctx,x,z,ry,i));
+    }
     g.add(ctx.merge(plain,ctx.material({flat:true,lawn:true,snow:.9})));
+    if(life.length){const lg=new T.Group();lg.add(ctx.merge(life,ctx.material({snow:.9,flat:true,fill:.4})));lg.position.y=-y0;g.add(lg);}
     if(detail>0){
       const map=ctx.canvas(384,160,(c,w,h)=>rubble(c,w,h));
       map.wrapS=map.wrapT=T.RepeatWrapping;

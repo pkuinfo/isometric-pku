@@ -64,3 +64,42 @@ export function parasol(parts,ctx,x,z,detail,k=0){
   parts.push(cylinder(.55,.55,.04,TABLE,x,y+.72,z,detail>1?12:8),cylinder(.04,.04,.72,POLE,x,y,z,5));
   for(const [sx,sz] of [[.85,0],[-.85,0],[0,.85],[0,-.85]])parts.push(box(.34,.42,.34,0x5d6164,x+sx,y,z+sz));
 }
+
+// Everyday street life for the search frames (critique 9 #6, #8, #13): people, benches, notice
+// boards, parked cars and e-bikes. All are the cheapest shapes that read at map scale (a person
+// is 3 parts ≈ 40 triangles) and all take world coordinates like the helpers above.
+const SHIRTS=[0xe8e4dc,0x2f3a52,0xc8432f,0x6f8fb8,0x3a3a3a,0xf0c75e,0x8a5a8a,0x4f7a4a];
+const TROUSERS=[0x2b2f3a,0x3d4652,0x6b6b6b,0x2b2b2b,0x8a8378];
+// One pedestrian at (x,z) facing `ry`: legs, torso, head. `k` varies the colours.
+export function person(parts,ctx,x,z,ry,k=0){
+  const y=ctx.ground(x,z);
+  parts.push(box(.34,.78,.22,TROUSERS[k%TROUSERS.length],x,y,z,ry));
+  parts.push(box(.42,.62,.26,SHIRTS[k%SHIRTS.length],x,y+.78,z,ry));
+  parts.push(sphere(.12,0xd9b38c,x,y+1.52,z,6,5));
+}
+// Park bench (slatted timber on dark cast ends), 1.8 m, back along +local z.
+export function bench(parts,ctx,x,z,ry){
+  const y=ctx.ground(x,z);
+  parts.push(box(1.8,.06,.45,0x8a6a44,x,y+.42,z,ry),box(1.8,.4,.05,0x8a6a44,x+Math.sin(ry)*.22,y+.5,z+Math.cos(ry)*.22,ry));
+  for(const s of [-.8,.8])parts.push(box(.06,.42,.42,0x2f3032,x+Math.cos(ry)*s,y,z-Math.sin(ry)*s,ry));
+}
+// Glazed notice board (宣传栏) on two posts, `w` wide, pale frame, white paper inside.
+export function noticeBoard(parts,ctx,x,z,ry,w=2.4,detail=1){
+  const y=ctx.ground(x,z);
+  for(const s of [-w/2+.1,w/2-.1])parts.push(box(.08,2.2,.08,0x4b4f54,x+Math.cos(ry)*s,y,z-Math.sin(ry)*s,ry));
+  parts.push(box(w,1.3,.08,0xe9e7e0,x,y+.9,z,ry),box(w+.1,.08,.14,0x4b4f54,x,y+2.2,z,ry));
+  if(detail>1)for(let i=0;i<4;i++)parts.push(box(w/5,.9,.02,[0xd94a3a,0x3a6fb8,0xf0c75e,0x3f8f5a][i],x+Math.cos(ry)*((i-1.5)*w/4.5)+Math.sin(ry)*.05,y+1.1,z-Math.sin(ry)*((i-1.5)*w/4.5)+Math.cos(ry)*.05,ry));
+}
+// Parked car at (x,z), length along `ry` (two boxes, dark glass band), colours cycle with `k`.
+const CARS=[0xe9e9e6,0x1f2124,0x8b8f94,0xd8d8d6,0x2b3a5a,0x6a1f1f,0xe9e9e6];
+export function car(parts,ctx,x,z,ry,k=0){
+  const y=ctx.ground(x,z)+.25,c=CARS[k%CARS.length];
+  parts.push(box(4.4,.55,1.75,c,x,y,z,ry),box(2.4,.55,1.55,0x2a3238,x-Math.cos(ry)*.2,y+.55,z+Math.sin(ry)*.2,ry));
+  parts.push(box(2.3,.08,1.5,c,x-Math.cos(ry)*.2,y+1.1,z+Math.sin(ry)*.2,ry));
+  for(const s of [-1.4,1.4])for(const t of [-.8,.8]){const w=cylinder(.3,.3,.2,0x1a1a1a,0,0,0,6);w.geometry.rotateX(Math.PI/2);w.matrix=pose(x+Math.cos(ry)*s-Math.sin(ry)*t,y-.25+.3,z-Math.sin(ry)*s-Math.cos(ry)*t,ry).multiply(w.matrix);parts.push(w);}
+}
+// Parked e-bike / scooter (the campus's other vehicle): body, seat, bars.
+export function scooter(parts,ctx,x,z,ry,k=0){
+  const y=ctx.ground(x,z)+.15;
+  parts.push(box(1.5,.35,.45,[0x2a2a2a,0xd8d8d4,0xc23a2a,0x3a6fb8][k%4],x,y+.2,z,ry),box(.6,.1,.3,0x1a1a1a,x-Math.cos(ry)*.2,y+.55,z+Math.sin(ry)*.2,ry),box(.06,.5,.5,0x3a3a3a,x+Math.cos(ry)*.6,y+.35,z-Math.sin(ry)*.6,ry));
+}
