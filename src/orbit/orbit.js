@@ -351,6 +351,15 @@ function unavailable(reason){
     },()=>{fronts={};});
     return undefined;
   }
+  // Portrait phones (critique 9 #1): a deep hall's frame is closed in on its front until the roof and
+  // what lies beyond it are at most a quarter of the frame. Landmarks opt in with view.roof (their
+  // frames are hand-tuned); other single buildings when their own roof would pass a fifth of it, unless
+  // the view had to climb over a neighbour (closer in, the front left in view is a bare window grid).
+  function roofCap(preferred,single,pitch){
+    if(!single || view.clientWidth>=view.clientHeight)return {};
+    if(preferred)return preferred.roof?{roof:preferred.roof,over:0,...(preferred.near?{least:preferred.near}:{})}:{};
+    return pitch<=FRONT_PITCH+1?{roof:.25,over:.2}:{};
+  }
   function focus(id){
     if(id==='thu/avenue'){campusView('avenue');return;}
     const p=places.get(id),members=p?.bounds?p.members.map(i=>byId.get(i)).filter(Boolean):null;
@@ -375,7 +384,10 @@ function unavailable(reason){
     if(!m && !spec)extent=id==='relation/21716245'?320:135;
     // Landmarks open on their front (gates from the street side), see landmarks/index.js `view`;
     // other buildings on their path-facing door (data/building-fronts.json).
-    const preferred=landmarkView(id) || (members?.length?landmarkView(members[0].id):null);
+    // A landmark's `phone` view replaces fields on portrait screens (a narrow frame cannot hold what a
+    // wide one does: 东门 and its subway exit).
+    let preferred=landmarkView(id) || (members?.length?landmarkView(members[0].id):null);
+    if(preferred?.phone && view.clientWidth<view.clientHeight)preferred={...preferred,...preferred.phone};
     const door=!preferred && m && !members?buildingFront(id):null;
     // Without either, buildings open from the south: most campus buildings face south.
     let azimuth=preferred?preferred.azimuth:door?door[2]:m || spec?0:deg(controls.getAzimuthalAngle()),pitch=preferred?preferred.tilt:m || spec?FRONT_PITCH:Math.min(45,90-deg(controls.getPolarAngle()));
@@ -404,7 +416,9 @@ function unavailable(reason){
       if(Math.abs(best.azimuth-azimuth)>20)entrance=null;
       azimuth=best.azimuth;pitch=best.pitch;
       const band=freeBand(),frame=frontFrame(box,azimuth,pitch,{entrance,aspect:view.clientWidth/view.clientHeight,
-        free:band.free,shift:(band.bottom-band.top)/2/band.height,extent:preferred?.extent||0,least:preferred?30:22,low:preferred?.low});
+        free:band.free,shift:(band.bottom-band.top)/2/band.height,extent:preferred?.extent||0,least:preferred?30:22,low:preferred?.low,
+        wall:preferred?.wall,...(roofCap(preferred,m && !members,pitch))});
+      if(window.__orbit)window.__orbit.focus={id,azimuth,pitch,...frame};
       extent=frame.extent;target=new T.Vector3(...frame.target);
       layerState.focusPin=preferred?.front?{id,pt:new T.Vector3(frame.entrance[0],box[4]+1.3,frame.entrance[1])}:null;
       // Crowns between the entrance and the camera are left out while the view stays on it; trees
