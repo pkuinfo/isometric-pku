@@ -452,12 +452,20 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     if(cut)kept.forEach((t,i)=>{if(inCut(t)){cutHidden.add(i);if(!shown.has(i))farVisible(i,false);}});
     shownSpan=0;if(last)update(...last);refresh();
   }
-  function update(target,span){
-    last=[target.clone(),span];
+  // view = {azimuth, pitch} (radians) of the camera, optional. Crowns are ranked by how far from the
+  // frame centre they appear, not by ground distance: at a low pitch a big crown 50 m toward the
+  // camera stands in the frame's lower corner while ones 30 m to the side are off screen, and as a
+  // far hull it read as a faceted camouflage blob (critique 10 #10: 二校门 desktop).
+  function update(target,span,view=last?.[2]){
+    last=[target.clone(),span,view];
     if(!ready)return;
     // The bake reaches past the frame: at 30° pitch a frame spans twice its height in ground depth.
     const radius=limits.flat?limits.radius:Math.min(limits.radius,span*1.1+26);
-    const candidates=span<=limits.span*(shown.size?1.15:1)?kept.map((t,i)=>[Math.hypot(t[1]-target.x,t[2]-target.z),i])
+    const sa=view?Math.sin(view.azimuth):0,ca=view?Math.cos(view.azimuth):0,sp=view?Math.sin(view.pitch):1,cp=view?Math.cos(view.pitch):0;
+    // Screen distance: across the view, and up/down (ground depth foreshortened, crown middle ≈ 5.5 s up).
+    const away=view && !limits.flat?(t=>{const dx=t[1]-target.x,dz=t[2]-target.z;
+      return Math.hypot(dx*ca-dz*sa,(dx*sa+dz*ca)*sp-5.5*t[3]*cp);}):(t=>Math.hypot(t[1]-target.x,t[2]-target.z));
+    const candidates=span<=limits.span*(shown.size?1.15:1)?kept.map((t,i)=>[away(t),i])
       .filter(([d,i])=>d<radius && !cutHidden.has(i)).sort((a,b)=>a[0]-b[0]).slice(0,limits.count):[];
     const next=new Set(candidates.map(([,i])=>i));
     if(Math.abs(span-shownSpan)<shownSpan*.12&&next.size===shown.size&&[...next].every(i=>shown.has(i)))return;
