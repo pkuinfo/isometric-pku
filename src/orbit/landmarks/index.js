@@ -204,7 +204,7 @@ export const REGISTRY=[
   {id:'pku-guanghua',view:{azimuth:50,tilt:28,extent:45,low:.3,front:[281.5,-306.3],look:[288,-311],phone:{extent:76,low:0,look:[281.5,-306.3]}},campus:'pku',replaces:['way/240825567'],at:[300,-300],radius:60,load:()=>import('./pku/guanghua.js')},
   {id:'pku-shaoyuan-sign',view:{azimuth:90},campus:'pku',replaces:[],place:'way/240832237',at:[-320.6,322.7],radius:5,load:()=>import('./pku/shaoyuan-sign.js')},
   // The two 招生办公室 (way/937833951/52, low grey houses under cedars) are rebuilt with the gate.
-  {id:'thu-second-gate',floodlit:.55,view:{azimuth:0,look:[1218.5,-872.3],phone:{look:[1218.5,-866.3]}},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
+  {id:'thu-second-gate',floodlit:.55,view:{azimuth:0,look:[1218.5,-866.3],extent:24,low:0,phone:{look:[1218.5,-866.3]}},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
   {id:'thu-auditorium',floodlit:.75,floodReach:14,view:{azimuth:0},campus:'thu',replaces:['way/33457842'],load:()=>import('./thu/auditorium.js')},
   // Front = the south-west corner pavilion with the 清華學堂 plaque, the view of every photo.
   {id:'thu-xuetang',view:{azimuth:-35,front:[1273.2,-997]},campus:'thu',replaces:['way/83805067','way/1337329588'],load:()=>import('./thu/xuetang.js')},
