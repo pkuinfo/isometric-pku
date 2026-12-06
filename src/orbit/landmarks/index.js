@@ -346,6 +346,15 @@ export function landmarkMaterial(opts={}){
           else if(above>-1. && above<.9 && chroma<.16 && l>.25 && l<.92)ink=plazaDetail(ink,vLocal.xz,px);
         }
         #endif
+        // Snow on roofs, eaves and ledges above the base (orbit-shadow.js roofSnow); the far batch
+        // (no base level) takes it on every upward face, which from there are roofs.
+        if(envWeather.z>0. && (groundLevel<-1e3 || world.y-groundLevel>.6)){
+          float lid=roofSnow(n,world.xz);
+          #ifndef BATCH
+          lid*=1.-glassy*.6;
+          #endif
+          ink=mix(ink,ROOF_SNOW,lid);
+        }
         // sceneLight() with the material's own fill term; normal + sunward offset against self-shadow acne.
         vec3 c=surfaceLightFill(ink,world+n*.14+envSun*.4,n,snowCover,wetness,.12,.86,.02,fillAmount,false);
         #ifndef BATCH

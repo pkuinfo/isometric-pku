@@ -335,6 +335,12 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           Facade fac=facadeShade(baseColour,rgb,world,n,sw,footprint);
           rgb=fac.rgb;glass=max(glass,fac.glass);
           #endif
+          // Snow on roofs and ledges (orbit-shadow.js roofSnow): it hides the tile relief and gloss.
+          float snowLid=aboveBase>.6?roofSnow(n,world.xz):0.;
+          if(snowLid>0.){
+            rgb=mix(rgb,ROOF_SNOW,snowLid);glass*=1.-snowLid;
+            m.rough=mix(m.rough,.92,snowLid);m.f0=mix(m.f0,.02,snowLid);m.normal=normalize(mix(m.normal,n,snowLid*.8));
+          }
           // Contact shade along the base of walls stands buildings on the ground.
           float contact=1.-.30*(1.-a.y)*exp(-max(0.,aboveBase)/2.4);
           vec3 outColor=surfaceLight(rgb*contact,world+n*lift,m.normal,.82,.55,.12,m.rough,m.f0);
