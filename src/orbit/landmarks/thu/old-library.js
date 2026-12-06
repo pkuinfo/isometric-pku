@@ -26,9 +26,9 @@ function tileSheet(base,shade='rgba(0,0,0,.30)'){
     c.fillStyle=base;c.fillRect(0,0,w,h);
     let s=5;const r=()=>(s=(s*16807)%2147483647)/2147483647;
     const rows=8,cols=16,rh=h/rows,cw=w/cols;
-    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){c.fillStyle=`rgba(${r()>.5?255:0},${r()>.5?255:0},0,${(.04+r()*.09).toFixed(3)})`;c.fillRect(i*cw,j*rh,cw,rh);}
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){c.fillStyle=`rgba(${r()>.5?255:0},${r()>.5?255:0},0,${(.015+r()*.025).toFixed(3)})`;c.fillRect(i*cw,j*rh,cw,rh);}
     c.fillStyle=shade;for(let j=0;j<rows;j++)c.fillRect(0,j*rh+rh*.72,w,rh*.28);
-    c.fillStyle='rgba(255,255,255,.10)';for(let i=0;i<cols;i++)c.fillRect(i*cw,0,Math.max(1,cw*.12),h);
+    c.fillStyle='rgba(255,255,255,.07)';for(let i=0;i<cols;i++)c.fillRect(i*cw,0,Math.max(1,cw*.12),h);
   };
 }
 
