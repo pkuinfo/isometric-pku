@@ -108,8 +108,10 @@ export function createWaterPass(renderer, tiles, refresh) {
             vec2 shear=vec2(dot(normal.xz,vec2(1.,0.))*4.+.04*rough*sin(v.y*.9-t*1.3),0.)*length(stepUV)*min(2.2,.25+hi*.12);
             vec4 mirrored=texture2D(frame,frameUV+stepUV*2.*hi+shear);
             if(STANDS(mirrored.a)>-11.){
-              float strength=(.62-.26*smoothstep(8.,45.,hi))*(1.-smoothstep(.45,.85,envDark));
-              vec3 seen=mirrored.rgb*vec3(.80,.86,.90);
+              // Calm water mirrors a tall tower almost as clearly as the bank (pku_lake_ref.jpg:
+              // 博雅塔's image is dark and whole); the old fall-off left it faint at 未名湖's frame.
+              float strength=(.76-.12*smoothstep(10.,50.,hi))*(1.-smoothstep(.45,.85,envDark));
+              vec3 seen=mirrored.rgb*vec3(.82,.88,.92);
               color=mix(color,seen,strength);
             }
           }
