@@ -241,11 +241,11 @@ function unavailable(reason){
     renderer.render(scene,projection);
   }
   function requestFrame(){if(ready && initialized && active() && !dirty)dirty=requestAnimationFrame(render);}
-  // Adaptive glass tint: the chrome that sits over the map (brand pill, compass) reads the frame
+  // Adaptive glass tint: the chrome that sits over the map (brand pill, view switch, compass) reads the frame
   // beneath it once the camera rests. A busy or mid-tone backdrop (tree canopy, grey ground)
   // gets a denser tint than clear sky; night is handled by the night palette already.
   let lastChromeSample=0;
-  const chromeSurfaces=[...root.querySelectorAll('.brand,.orientation,.location')];
+  const chromeSurfaces=[...root.querySelectorAll('.brand,.view-switch,.orientation,.location')];
   const chromePixels=new Uint8Array(32*32*4);
   function sampleChrome(){
     const gl=renderer.getContext();
