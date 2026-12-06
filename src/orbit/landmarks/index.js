@@ -219,9 +219,10 @@ export const REGISTRY=[
   // south-west, wide and with the entrance above centre so 大礼堂 stands in the foreground (critique 8:
   // the north-west frame over the north bar was half roof and lost 大礼堂).
   {id:'thu-old-library',view:{azimuth:-35,tilt:21,extent:150,low:-.08,front:[1280,-1274]},campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
-  // West plaza front: the gold-framed lobby (new-xuetang.js ex = cx-R) at 20°, framed tight so the drum
-  // wall fills the frame and the flat drum roof is cropped (at 30° it was half the picture).
-  {id:'thu-new-xuetang',view:{azimuth:-90,tilt:20,extent:78,front:[1613.5,-926],wall:17,roof:.3,near:45},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
+  // West plaza front: the gold-framed lobby (new-xuetang.js ex = cx-R), framed tight so the drum wall
+  // fills the frame and the flat drum roof is cropped (at 30° it was half the picture); desktop from
+  // plaza height (14°: at 20° the roof was 45 % of it, critique 10 #9).
+  {id:'thu-new-xuetang',view:{azimuth:-90,tilt:14,extent:64,low:.35,front:[1613.5,-926],wall:17,roof:.3,near:45,phone:{tilt:20,extent:78,low:.22}},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
   {id:'thu-gongzi-precinct',view:{azimuth:0},campus:'thu',replaces:['way/856849934','way/1059165152','way/1059165153','way/1059165154','way/1059165155','way/1059165156','way/1059165157','way/1059165158','way/1059165159','way/1059165160','way/1059165161','way/1059165162','way/1059165163','way/1059165164','way/1059165165','way/1059165166','way/1059165167'],load:()=>import('./thu/gongzi-precinct.js')},
   {id:'thu-main-wings',view:{azimuth:0},campus:'thu',replaces:['way/79699846','way/84653294','way/79699857','way/79699868','way/743595593','way/84653292','way/743595592','way/79699858'],load:()=>import('./thu/main-wings.js')},
   {id:'thu-zijing',view:{azimuth:20},campus:'thu',replaces:['way/79696972','way/79696973','way/79696974','way/79696964','way/79696965','way/79696966','way/79696968','way/79696969','way/79696955','way/79696956','way/79696957','way/79696958','way/79696959'],load:()=>import('./thu/zijing.js')},
