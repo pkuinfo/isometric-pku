@@ -14,7 +14,7 @@
 // these four blocks was found.
 import {box,pose} from '../lib/geometry.js';
 import {walls,cap,bayTexture,glass} from '../lib/massing.js';
-import {bikeRow} from '../lib/forecourt.js';
+import {bikeRow,noticeBoard,bench,scooter,person} from '../lib/forecourt.js';
 
 const ST=3.2,LEVELS=6,BAY=3.3,PLINTH=.6;
 const BLOCKS=[
@@ -84,6 +84,13 @@ export default {
         plain.push(box(3.2,.45,1.3,0x9c9a93,x+nx*.7,y,z+nz*.7,ry));
         if(detail>0){
           for(const s of [-1,1])bikeRow(street,ctx,[x+ux*s*3,z+uz*s*3],[x+ux*s*12,z+uz*s*12],[-nx,-nz],detail,s>0?8:9);
+          // What the court photo shows beside every dorm door (pku_dorm_court_ref.jpg): a glazed
+          // 宣传栏 by the door, scooters among the bikes, a bench under the trees, someone wheeling a bike.
+          const ry=Math.atan2(nx,nz);
+          noticeBoard(street,ctx,x+ux*2.4+nx*.5,z+uz*2.4+nz*.5,ry,2.4,detail);
+          for(const t of [13.5,14.6])scooter(street,ctx,x+ux*t+nx*1.6,z+uz*t+nz*1.6,ry+Math.PI/2,Math.round(t));
+          bench(street,ctx,x-ux*15+nx*5,z-uz*15+nz*5,ry);
+          person(street,ctx,x+nx*4.5,z+nz*4.5,ry+2.4,Math.round(x));
         }
       }
     }
