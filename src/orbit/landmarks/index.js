@@ -218,7 +218,7 @@ export const REGISTRY=[
   // south-west-facing diagonal of the plan, "城堡式塔楼衔接", tsinghua.edu.cn/info/1182/128310), from the
   // south-west, wide and with the entrance above centre so 大礼堂 stands in the foreground (critique 8:
   // the north-west frame over the north bar was half roof and lost 大礼堂).
-  {id:'thu-old-library',view:{azimuth:-35,tilt:21,extent:150,low:-.08,front:[1280,-1274]},campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
+  {id:'thu-old-library',view:{azimuth:-35,tilt:18,extent:150,low:-.08,front:[1280,-1274]},campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
   // West plaza front: the gold-framed lobby (new-xuetang.js ex = cx-R), framed tight so the drum wall
   // fills the frame and the flat drum roof is cropped (at 30° it was half the picture); desktop from
   // plaza height (14°: at 20° the roof was 45 % of it, critique 10 #9).
