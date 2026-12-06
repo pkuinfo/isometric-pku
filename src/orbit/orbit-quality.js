@@ -97,10 +97,14 @@ export function readDevice(gl){
 export function initQuality(gl,hash=globalThis.location?.hash||''){
   const pinned=qualityOverride(hash);
   const device=readDevice(gl);
-  const tier=pinned||guessTier(device);
+  const tier=pinned||guessTier(device),before=quality.tier;
   quality.tier=tier;quality.source=pinned?'override':'device';quality.device=device;
   const root=globalThis.document?.documentElement;
   if(root)root.dataset.quality=tier;
+  // Modules that synced at import (the glass chrome, shader tier) saw the default 'high': tell
+  // them now. Otherwise a medium phone kept the high-tier glass lens until the first lean switch
+  // mid-drag, which then restyled every glass surface in a 50–70 ms task (critique 9 jank).
+  if(tier!==before)for(const listener of listeners)listener(tier,qualityFlags(tier));
   return tier;
 }
 

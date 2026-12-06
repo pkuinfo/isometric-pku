@@ -19,6 +19,7 @@ const NEAR_LIMITS=[{count:12,span:130,radius:64,detail:.5},{count:32,span:220,ra
   // towards the frame edge, so adjacent frames meet without a seam.
   {count:8000,span:400,radius:420,detail:.78,flat:true}];
 const TILE=800;
+const idleSlice=globalThis.requestIdleCallback?fn=>requestIdleCallback(fn,{timeout:200}):fn=>setTimeout(fn,16);
 const uniforms={...environmentUniforms,treeAtlas:{value:null},treeDay:{value:180},treeDepth:{value:0},treeBark:{value:[]}};
 
 const vertexShader=`
@@ -250,7 +251,7 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
   const farMaterial=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide});
   const pose=new T.Object3D();
   const farRefs=new Map(),near=new Map();let ready=false,last,limits=NEAR_LIMITS[qualityFlags().treeDetail]||NEAR_LIMITS[2];
-  let farMeshes=[],farLow=false,buildFar=null,coarseHulls=false;
+  let farMeshes=[],farLow=false,farPending=null,farJob=0,buildFar=null,coarseHulls=false;
   const lowTier=()=>!qualityFlags().treeDetail;
   let shown=new Set(),shownSpan=0;
   const variantOf=t=>Math.abs(Math.round(t[1]*7+t[2]*13))%2;
@@ -282,55 +283,82 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     // Far hulls: all species of an 800 m tile baked into one static mesh (one draw call per
     // tile). A tree shown as a card template is hidden by collapsing its vertex range. The low
     // tier bakes the 30-triangle hulls instead of the 70-triangle ones.
-    buildFar=low=>{
-      for(const mesh of farMeshes){group.remove(mesh);mesh.geometry.dispose();}
-      farMeshes=[];farRefs.clear();farLow=low;
+    // One tile's far mesh. The vertex loop works on the placement matrix's elements directly
+    // (rotation about y, uniform scale, translation): through Vector3/Matrix3 helpers a tier
+    // change rebaked every tile in one 400 ms task mid-drag (critique 9 jank).
+    const bakeTile=(items,low)=>{
+      let vertices=0,indices=0,coarseCount=0;
+      const parts=items.map(i=>{const g=geometry(SPECIES[speciesOf[i]]+(low?'-farlow-':'-far-')+variantOf(kept[i]));vertices+=g.attributes.position.count;indices+=g.index.count;
+        g.userData.coarse??=coarseIndex(g)||Array.from(g.index.array);coarseCount+=g.userData.coarse.length;return g;});
+      const position=new Float32Array(vertices*3),normal=new Int8Array(vertices*3),uv=new Uint16Array(vertices*2);
+      const kind=new Uint8Array(vertices),drop=new Uint8Array(vertices),ao=new Uint8Array(vertices),info=new Float32Array(vertices*3);
+      const index=new Uint32Array(indices),coarse=new Uint32Array(coarseCount),refs=new Map();let vo=0,io=0,co=0;
+      items.forEach((i,k)=>{
+        const g=parts[k],count=g.attributes.position.count,e=placeTree(kept[i]).elements;
+        const p=g.attributes.position.array,n=g.attributes.normal.array,species=speciesOf[i],seed=seedOf(kept[i]);
+        for(let j=0,o=3*vo;j<count;j++,o+=3){
+          const x=p[3*j],y=p[3*j+1],z=p[3*j+2];
+          position[o]=e[0]*x+e[4]*y+e[8]*z+e[12];position[o+1]=e[1]*x+e[5]*y+e[9]*z+e[13];position[o+2]=e[2]*x+e[6]*y+e[10]*z+e[14];
+          // Int8 normals; the uniform scale cancels in the normalisation.
+          const a=n[3*j],b=n[3*j+1],c=n[3*j+2];
+          const nx=e[0]*a+e[4]*b+e[8]*c,ny=e[1]*a+e[5]*b+e[9]*c,nz=e[2]*a+e[6]*b+e[10]*c,l=127/(Math.hypot(nx,ny,nz)||1);
+          normal[o]=Math.round(nx*l);normal[o+1]=Math.round(ny*l);normal[o+2]=Math.round(nz*l);
+          info[o]=species;info[o+1]=seed;info[o+2]=1;
+        }
+        uv.set(g.attributes.uv.array,vo*2);kind.set(g.attributes.kind.array,vo);drop.set(g.attributes.drop.array,vo);ao.set(g.attributes.ao.array,vo);
+        for(let j=0;j<g.index.count;j++)index[io+j]=g.index.array[j]+vo;
+        for(const j of g.userData.coarse)coarse[co++]=j+vo;
+        refs.set(i,{start:vo,count,template:g});
+        vo+=count;io+=g.index.count;
+      });
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.BufferAttribute(position,3));
+      g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
+      g.setAttribute('uv',new T.BufferAttribute(uv,2,true));
+      g.setAttribute('kind',new T.BufferAttribute(kind,1));
+      g.setAttribute('drop',new T.BufferAttribute(drop,1));
+      g.setAttribute('ao',new T.BufferAttribute(ao,1));
+      g.setAttribute('treeInfo',new T.BufferAttribute(info,3));
+      g.setIndex(new T.BufferAttribute(index,1));
+      const mesh=new T.Mesh(g,farMaterial);mesh.renderOrder=OCCLUDERS;mesh.layers.enable(3);
+      mesh.userData.full=g.index;mesh.userData.coarse=new T.BufferAttribute(coarse,1);
+      g.computeBoundingSphere();
+      for(const ref of refs.values())ref.mesh=mesh;
+      return {mesh,refs};
+    };
+    const tileGroups=()=>{
       const tiles=new Map();
       kept.forEach((t,i)=>{
         const key=[Math.floor(t[1]/TILE),Math.floor(t[2]/TILE)].join('/');
         if(!tiles.has(key))tiles.set(key,[]);
         tiles.get(key).push(i);
       });
-      const v3=new T.Vector3(),n3=new T.Vector3(),normalMatrix=new T.Matrix3();
-      for(const items of tiles.values()){
-        let vertices=0,indices=0,coarseCount=0;
-        const parts=items.map(i=>{const g=geometry(SPECIES[speciesOf[i]]+(low?'-farlow-':'-far-')+variantOf(kept[i]));vertices+=g.attributes.position.count;indices+=g.index.count;
-          g.userData.coarse??=coarseIndex(g)||Array.from(g.index.array);coarseCount+=g.userData.coarse.length;return g;});
-        const position=new Float32Array(vertices*3),normal=new Int8Array(vertices*3),uv=new Uint16Array(vertices*2);
-        const kind=new Uint8Array(vertices),drop=new Uint8Array(vertices),ao=new Uint8Array(vertices),info=new Float32Array(vertices*3);
-        const index=new Uint32Array(indices),coarse=new Uint32Array(coarseCount);let vo=0,io=0,co=0;
-        items.forEach((i,k)=>{
-          const g=parts[k],count=g.attributes.position.count,matrix=placeTree(kept[i]).clone();
-          normalMatrix.getNormalMatrix(matrix);
-          const p=g.attributes.position,n=g.attributes.normal;
-          for(let j=0;j<count;j++){
-            v3.fromBufferAttribute(p,j).applyMatrix4(matrix).toArray(position,3*(vo+j));
-            n3.set(n.getX(j),n.getY(j),n.getZ(j)).applyMatrix3(normalMatrix).normalize();
-            normal[3*(vo+j)]=Math.round(n3.x*127);normal[3*(vo+j)+1]=Math.round(n3.y*127);normal[3*(vo+j)+2]=Math.round(n3.z*127);
-            info[3*(vo+j)]=speciesOf[i];info[3*(vo+j)+1]=seedOf(kept[i]);info[3*(vo+j)+2]=1;
-          }
-          uv.set(g.attributes.uv.array,vo*2);kind.set(g.attributes.kind.array,vo);drop.set(g.attributes.drop.array,vo);ao.set(g.attributes.ao.array,vo);
-          for(let j=0;j<g.index.count;j++)index[io+j]=g.index.array[j]+vo;
-          for(const j of g.userData.coarse)coarse[co++]=j+vo;
-          farRefs.set(i,{start:vo,count,template:g});
-          vo+=count;io+=g.index.count;
-        });
-        const g=new T.BufferGeometry();
-        g.setAttribute('position',new T.BufferAttribute(position,3));
-        g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
-        g.setAttribute('uv',new T.BufferAttribute(uv,2,true));
-        g.setAttribute('kind',new T.BufferAttribute(kind,1));
-        g.setAttribute('drop',new T.BufferAttribute(drop,1));
-        g.setAttribute('ao',new T.BufferAttribute(ao,1));
-        g.setAttribute('treeInfo',new T.BufferAttribute(info,3));
-        g.setIndex(new T.BufferAttribute(index,1));
-        const mesh=new T.Mesh(g,farMaterial);mesh.renderOrder=OCCLUDERS;mesh.layers.enable(3);
-        mesh.userData.full=g.index;mesh.userData.coarse=new T.BufferAttribute(coarse,1);
-        if(coarseHulls)g.setIndex(mesh.userData.coarse);
-        mesh.geometry.computeBoundingSphere();group.add(mesh);farMeshes.push(mesh);
-        for(const i of items)farRefs.get(i).mesh=mesh;
+      return [...tiles.values()];
+    };
+    // The old tiles keep drawing until every new one is baked, then all swap in one go.
+    const swapFar=(baked,low)=>{
+      for(const mesh of farMeshes){group.remove(mesh);mesh.geometry.dispose();}
+      farMeshes=[];farRefs.clear();farLow=low;farPending=null;
+      for(const {mesh,refs} of baked){
+        if(coarseHulls)mesh.geometry.setIndex(mesh.userData.coarse);
+        group.add(mesh);farMeshes.push(mesh);
+        for(const [i,ref] of refs)farRefs.set(i,ref);
       }
       for(const i of new Set([...shown,...cutHidden]))farVisible(i,false);
+    };
+    // Tier changes rebake one tile per idle slice (a few ms each) instead of all at once.
+
+    buildFar=(low,sliced=false)=>{
+      const job=++farJob,tiles=tileGroups();
+      if(!sliced){swapFar(tiles.map(items=>bakeTile(items,low)),low);return;}
+      const baked=[];farPending=low;
+      const step=()=>{
+        if(job!==farJob){for(const b of baked)b.mesh.geometry.dispose();return;}
+        baked.push(bakeTile(tiles[baked.length],low));
+        if(baked.length<tiles.length){idleSlice(step);return;}
+        swapFar(baked,low);refresh();
+      };
+      idleSlice(step);
     };
     buildFar(lowTier());
     if(hedges.length)group.add(hedgeMesh(hedges,height,farMaterial));
@@ -391,7 +419,8 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
   }
   onQualityChange((tier,flags)=>{
     limits=NEAR_LIMITS[flags.treeDetail]||NEAR_LIMITS[2];shownSpan=0;
-    if(buildFar && farLow!==!flags.treeDetail){buildFar(!flags.treeDetail);refresh();}
+    const want=!flags.treeDetail;
+    if(buildFar){if(want===farLow){farJob++;farPending=null;}else if(want!==farPending)buildFar(want,true);}
     if(last)update(...last);
   });
   return {group,update,loaded:loaded.then(()=>{},()=>{}),
