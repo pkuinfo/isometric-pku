@@ -1,4 +1,4 @@
-import {STONE,column,pilaster,entablature,wall,archivolt,box,lathe,part,pose,masonryTexture,plaqueTexture,planarUV} from '../lib/classical.js';
+import {STONE,column,pilaster,entablature,wall,archivolt,box,cylinder,lathe,part,pose,masonryTexture,plaqueTexture,planarUV} from '../lib/classical.js';
 import {hipRoof} from '../lib/facade.js';
 import {sphere} from '../lib/geometry.js';
 
@@ -16,6 +16,11 @@ import {sphere} from '../lib/geometry.js';
 // art/environment/scene.json extraTrees, photo/9–14); clipped hedges edge the lawns. The
 // flagpole on the attic is thin and ≈ 4 m (the photos), not a mast. The houses' plan is their
 // OSM footprint; the roof form (grey tile hips) is an estimate.
+// Round 11 (critique 10 #10): the forecourt read as one asphalt grey. In 2019年二校門.jpg and the
+// Esri aerial the granite apron ends ≈ 5.5 m south of the gate at a kerb, where 清华路 runs past:
+// a zebra crossing leads straight on across it, a white pipe railing on blue posts runs along the
+// road's centre line to both sides of the crossing, and yellow-black bollard cones stand in rows
+// along the kerb. Slabs are drawn as 1 m granite flags with tonal jitter. Positions ±2 m.
 const GREY_BRICK_MAP=0xffffff,GREY_BRICK_FLAT=0x6a6760;
 // Footprints of the two houses, world metres (catalog bounds), and the gate's centre.
 const GATE=[1218.5,-856.3];
@@ -109,17 +114,28 @@ export default {
     // Light grey granite slabs (refs/critique7/thu_ermen_ref.jpg: pale, almost white in sun;
     // the old #9d9b95 read as asphalt, critique 7 #7).
     const paving=ctx.canvas(256,256,(c,w,h)=>{
-      c.fillStyle='#b9b7b1';c.fillRect(0,0,w,h);
-      c.strokeStyle='rgba(0,0,0,.12)';c.lineWidth=1;
-      for(let i=0;i<=8;i++){c.beginPath();c.moveTo(i*w/8,0);c.lineTo(i*w/8,h);c.stroke();c.beginPath();c.moveTo(0,i*h/8);c.lineTo(w,i*h/8);c.stroke();}
       let s=3;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
-      for(let i=0;i<600;i++){const v=165+rnd()*40;c.fillStyle=`rgba(${v},${v},${v-5},.4)`;c.fillRect(rnd()*w,rnd()*h,2,2);}
+      c.fillStyle='#9a978f';c.fillRect(0,0,w,h);                       // joints
+      for(let j=0;j<8;j++)for(let i=0;i<8;i++){const v=176+rnd()*26;c.fillStyle=`rgb(${v},${v-1},${v-6})`;c.fillRect(i*w/8+1,j*h/8+1,w/8-2,h/8-2);}
+      for(let i=0;i<500;i++){const v=150+rnd()*70;c.fillStyle=`rgba(${v},${v},${v-5},.35)`;c.fillRect(rnd()*w,rnd()*h,2,2);}
     });
     {
-      const g=new T.PlaneGeometry(16,22,1,1);g.rotateX(-Math.PI/2);
-      const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*2,uv.getY(i)*2.75);
-      g.translate(gx,gy+.03,gz+4);
+      // Apron: 16 × 13 m, from 7.5 m behind the gate to the kerb 5.5 m before it (1 m flags).
+      const g=new T.PlaneGeometry(16,13,1,1);g.rotateX(-Math.PI/2);
+      const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*2,uv.getY(i)*1.625);
+      g.translate(gx,gy+.03,gz-1);
       setting.add(ctx.merge([part(g,0xffffff)],ctx.material({map:paving,snow:.9,wet:.7})));
+    }
+    // Kerb at the apron's south edge, then the zebra crossing (0.45 m bars at 1 m, 7.5 m across the
+    // road) straight on from the gate; railing and cones from detail 1.
+    plain.push(box(16.4,.14,.3,0xb4b1aa,gx,gy,gz+5.65));
+    for(let i=-4;i<=4;i++)plain.push(box(.45,.02,7.5,0xe6e4de,gx+i*1.0,gy+.02,gz+10.2));
+    if(detail>0){
+      for(const s of [-1,1]){
+        for(let k=0;k<16;k++)plain.push(box(.08,1.0,.08,0x3f6fb5,gx+s*(6+k*2.2),gy,gz+10.7));
+        plain.push(box(34,.06,.06,0xf2f2f0,gx+s*(6+16.5),gy+.95,gz+10.7),box(34,.05,.05,0xf2f2f0,gx+s*(6+16.5),gy+.55,gz+10.7));
+        for(let k=0;k<10;k++){const x=gx+s*(5.5+k*2.6);plain.push(cylinder(.15,.1,.75,0xe0b73a,x,gy,gz+6.3,6),box(.28,.07,.28,0x2a2a2a,x,gy+.38,gz+6.3));}
+      }
     }
     if(detail>0){
       // Planter urns in a row before the gate: pale granite bowls (not white cups) holding a
