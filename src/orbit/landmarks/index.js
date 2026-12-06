@@ -198,7 +198,9 @@ export const REGISTRY=[
   {id:'pku-like-3',view:{azimuth:-90},campus:'pku',replaces:['relation/11975585'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[2]}))},
   {id:'pku-like-5',view:{azimuth:0},campus:'pku',replaces:['relation/3249764'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[3]}))},
   // 光华管理学院: 1号楼 rebuilt (banded cream block, tower, canopy), 2号楼 drum and signs over its voxels (frames own `view`).
-  {id:'pku-guanghua',campus:'pku',replaces:['way/240825567'],at:[300,-300],radius:60,load:()=>import('./pku/guanghua.js')},
+  // Search opens on 1号楼's east canopy and tower sign from the south-east, 2号楼's dark face and drum at the
+  // right; 2号楼 stands 20 m in front of the canopy, so the frame looks over it (critique 10 #3).
+  {id:'pku-guanghua',view:{azimuth:50,tilt:28,extent:62,front:[281.5,-306.3],phone:{extent:76}},campus:'pku',replaces:['way/240825567'],at:[300,-300],radius:60,load:()=>import('./pku/guanghua.js')},
   {id:'pku-shaoyuan-sign',view:{azimuth:90},campus:'pku',replaces:[],place:'way/240832237',at:[-320.6,322.7],radius:5,load:()=>import('./pku/shaoyuan-sign.js')},
   // The two 招生办公室 (way/937833951/52, low grey houses under cedars) are rebuilt with the gate.
   {id:'thu-second-gate',floodlit:.55,view:{azimuth:0},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
