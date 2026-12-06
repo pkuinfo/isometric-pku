@@ -265,11 +265,15 @@ export function landmarkMaterial(opts={}){
     // Ground/facade bounce on vertical faces (surfaceLightFill `fill`): 0 = the matte foliage/sign
     // response, .3 = what the voxel buildings get (the default for masonry: a shaded brick front at
     // 10:00 otherwise rendered near-black at every tier, critique 6 #7), ~1 for pale stone.
-    fillAmount:{value:opts.fill??((opts.vine||opts.lawn)?0:.3)}};
+    fillAmount:{value:opts.fill??((opts.vine||opts.lawn)?0:.3)},
+    // Base level of the landmark (anchor.ground): plain flat parts above it are roofs, at it plazas.
+    groundLevel:{value:opts.ground??-1e4},
+    // Smaller plan side of the landmark: pavilions and gates (< 16 m) get no painted roof plant.
+    planSide:{value:opts.planSide??0}};
   const defines={};if(opts.flat)defines.FLAT=1;if(opts.batch)defines.BATCH=1;if(opts.vine)defines.VINE=1;if(opts.lawn)defines.LAWN=1;
   return new T.ShaderMaterial({uniforms,vertexColors:true,side:opts.side??T.FrontSide,defines,
     vertexShader:`
-      varying vec3 world,vNormal,vColor;varying vec2 vUv;varying float vGlow;
+      varying vec3 world,vNormal,vColor,vLocal;varying vec2 vUv;varying float vGlow;
       #ifdef BATCH
       attribute float glowAmount,slot;uniform sampler2D hiddenTex;uniform float hiddenCount;
       #endif
@@ -280,14 +284,14 @@ export function landmarkMaterial(opts={}){
         #else
         vGlow=0.;
         #endif
-        vec4 w=modelMatrix*vec4(position,1.);world=w.xyz;
+        vec4 w=modelMatrix*vec4(position,1.);world=w.xyz;vLocal=position;
         vNormal=normalize(mat3(modelMatrix)*normal);vColor=color;vUv=uv;
         gl_Position=projectionMatrix*viewMatrix*w;
       }`,
     fragmentShader:`
       ${shadowGLSL}
-      uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow,fillAmount;uniform vec3 tintColor;uniform vec3 flood;
-      varying vec3 world,vNormal,vColor;varying vec2 vUv;varying float vGlow;
+      uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow,fillAmount,groundLevel,planSide;uniform vec3 tintColor;uniform vec3 flood;
+      varying vec3 world,vNormal,vColor,vLocal;varying vec2 vUv;varying float vGlow;
       void main(){
         vec3 ink=vColor*tintColor;float lit=0.;
         #ifndef BATCH
@@ -327,6 +331,20 @@ export function landmarkMaterial(opts={}){
         vec3 n=normalize(cross(dFdx(world),dFdy(world)));if(dot(n,envEye)>0.)n=-n;
         #else
         vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
+        #endif
+        #ifndef BATCH
+        // Plain (untextured) grey flat parts: roofs above the base take the shared membrane, plant
+        // and skylights, parts at the base the granite plaza grid, in the landmark's own frame
+        // (orbit-shadow.js roofDetail / plazaDetail; critique 8 #1, #10).
+        // Membrane decks already textured by lib/roof.js take the stains only.
+        if(hasMap>.5 && n.y>.92 && envPhysical>.5 && groundLevel>-1e3 && world.y-groundLevel>2.5)
+          ink=roofStains(ink,vLocal.xz,max(length(dFdx(vLocal.xz)),length(dFdy(vLocal.xz))),fract(groundLevel*.37)*50.);
+        if(hasMap<.5 && glassy<.5 && n.y>.92 && envPhysical>.5 && groundLevel>-1e3){
+          float chroma=max(max(ink.r,ink.g),ink.b)-min(min(ink.r,ink.g),ink.b),l=dot(ink,vec3(.3,.59,.11));
+          float px=max(length(dFdx(vLocal.xz)),length(dFdy(vLocal.xz))),above=world.y-groundLevel;
+          if(above>2.5 && chroma<.045 && l>.2 && l<.86)ink=roofDetail(ink,vLocal.xz,px,fract(groundLevel*.37)*50.,planSide>=16.);
+          else if(above>-1. && above<.9 && chroma<.16 && l>.25 && l<.92)ink=plazaDetail(ink,vLocal.xz,px);
+        }
         #endif
         // sceneLight() with the material's own fill term; normal + sunward offset against self-shadow acne.
         vec3 c=surfaceLightFill(ink,world+n*.14+envSun*.4,n,snowCover,wetness,.12,.86,.02,fillAmount,false);
@@ -570,7 +588,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     const size=flags.textureSize,paints=[];
     return {THREE:T,detail,budget:BUDGET[detail],anchor:entry.anchor,ground,textureSize:size,paints,
       // Gates lit by ground floodlights at night (registry `floodlit`) get the uplight term.
-      material:entry.spec.floodlit?opts=>landmarkMaterial({flood:{strength:entry.spec.floodlit,base:entry.anchor.ground,reach:entry.spec.floodReach},...opts}):landmarkMaterial,
+      material:opts=>landmarkMaterial({ground:entry.anchor.ground,planSide:Math.min(entry.anchor.size.x,entry.anchor.size.z),...(entry.spec.floodlit?{flood:{strength:entry.spec.floodlit,base:entry.anchor.ground,reach:entry.spec.floodReach}}:{}),...opts}),
       merge:mergeParts,dispose:disposeObject,
       canvas(w,h,draw){
         const scale=Math.min(1,size/Math.max(w,h));
