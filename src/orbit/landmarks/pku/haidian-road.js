@@ -19,7 +19,7 @@ import * as T from 'three';
 import {box,pose} from '../lib/geometry.js';
 import {walls} from '../lib/massing.js';
 import {bikeRow,car,person} from '../lib/forecourt.js';
-import {trafficLight,railing,busShelter,streetLamp,pavement,blockTexture,shopfrontTexture,cityBlock,awning,roofBoard,SHOP_NAMES} from '../lib/street.js';
+import {trafficLight,railing,busShelter,streetLamp,pavement,blockTexture,shopfrontTexture,cityBlock,awning,fasciaBoard,SHOP_NAMES} from '../lib/street.js';
 
 const LINE=[[-133.4,769.1],[-120.6,768.6],[16.7,763.6],[125.2,759.6],[145.9,758.9],[198.1,757.0],[207.3,756.7],[221.4,756.0],[281.1,754.1]];
 const WIDTH=26,PX=24.6;   // metres across, pixels per metre in the cell
@@ -82,7 +82,7 @@ export default {
     }
     group.add(ctx.merge(parts,ctx.material({map:A.texture(),snow:.9,wet:.8})));
     // ---- Across the road: coarse blocks (one draw per facade style) and pavement furniture.
-    const byStyle={shops:[],office:[],flats:[]},front=[],boards=[];
+    const byStyle={shops:[],office:[],flats:[]},front=[];
     for(const b of BLOCKS){
       const shop=b.style==='shops';
       const {wall,plain:pp}=cityBlock(ctx,b.pts,{levels:b.levels,storey:b.style==='office'?3.6:shop?3.3:3.0,base:shop?4.2:0,style:b.style});
@@ -94,25 +94,24 @@ export default {
         const sgn=Math.sign(pts.reduce((a,[x,z],i)=>{const [x2,z2]=pts[(i+1)%pts.length];return a+x*z2-x2*z;},0))||1;
         const north=(i,a,bb)=>-(bb[0]-a[0])*sgn/Math.hypot(bb[0]-a[0],bb[1]-a[1])<-.7;   // outward nz < −0.7
         const f=walls(pts,0,4.2,{bay:4*SHOP_NAMES.length,storey:4.2,skip:(i,a,bb)=>!north(i,a,bb)});f.matrix=pose(0,y0,0);front.push(f);
-        // Awnings over every other shop bay and a rooftop signboard along the north parapet
-        // (critique 9 #6: the row read as a blank office from the gate side).
+        // Awnings over every other shop bay and one fascia board per 4 m shop bay at door height
+        // (critique 10 #4: the rooftop ribbon read as giant road lettering from the gate; the
+        // photos show small white boards over each door, nothing on the roof).
+        const BAYS=4*SHOP_NAMES.length;
         for(let i=0;i<pts.length;i++){
           const a=pts[i],bb=pts[(i+1)%pts.length];if(!north(i,a,bb))continue;
           const len=Math.hypot(bb[0]-a[0],bb[1]-a[1]),ux=(bb[0]-a[0])/len,uz=(bb[1]-a[1])/len,nx=-uz*sgn,nz=ux*sgn;
           if(detail>0)for(let t=2;t<len-2;t+=8){const x=a[0]+ux*t,z=a[1]+uz*t;awning(plain,x,z,-nx,-nz,y0+2.8,3.4,1.3,Math.round(t/8)%2?0xc8392e:0x2f6f4a);}
-          roofBoard(boards,[a[0]-nx*.3,a[1]-nz*.3],[bb[0]-nx*.3,bb[1]-nz*.3],y0+4.2+b.levels*3.3+.6);
+          for(let t=0;t+4<=len+.5;t+=4){
+            const p0=[a[0]+ux*(t+.15),a[1]+uz*(t+.15)],p1=[a[0]+ux*(t+3.85),a[1]+uz*(t+3.85)];
+            fasciaBoard(front,plain,p0,p1,[-nx,-nz],y0+2.95,1.1,[(t+.15)/BAYS,(t+3.85)/BAYS],[2.95/4.2,4.05/4.2]);
+          }
         }
         const back=walls(pts,0,4.2,{bay:4.0,storey:3.3,v0:.9,skip:north});back.matrix=pose(0,y0,0);byStyle.shops.push(back);
       }
     }
     for(const style of Object.keys(byStyle))if(byStyle[style].length)group.add(ctx.merge(byStyle[style],ctx.material({map:blockTexture(ctx,style,detail),flat:true,snow:.4,glow:.7,fill:.5})));
     if(front.length)group.add(ctx.merge(front,ctx.material({map:shopfrontTexture(ctx,detail),flat:true,snow:.2,glow:1,fill:.5})));
-    if(boards.length){
-      // Rooftop board: generic red/white adverts on both faces (uv 0-1 along; box faces share it).
-      const bm=ctx.canvas(512,64,(c,w,h)=>{c.fillStyle='#d7332a';c.fillRect(0,0,w,h);c.fillStyle='#ffffff';c.fillRect(w*.34,0,w*.3,h);c.fillStyle='#2d5aa8';c.fillRect(w*.64,0,w*.36,h);
-        c.fillStyle='#ffffff';c.font='bold 36px "Noto Sans CJK SC",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('超市  餐饮  书店',w*.17,h/2);c.fillText('便利 · 打印 · 奶茶',w*.82,h/2);c.fillStyle='#d7332a';c.fillText('海淀路',w*.49,h/2);});
-      group.add(ctx.merge(boards,ctx.material({map:bm,flat:true,snow:.1,fill:.6})));
-    }
     // Pavement in front of the shops (south kerb at z ≈ 772.6 opposite the gate), railing on the
     // double yellow line broken at the gate crossing, signals at the 五四路 junction, lamps.
     pavement(plain,ctx,88,772.8,160,779.8);
