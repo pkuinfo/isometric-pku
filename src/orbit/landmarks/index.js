@@ -18,7 +18,7 @@ A landmark module lives in src/orbit/landmarks/<campus>/<name>.js and exports de
     // floodlit: 0-1 strength of warm ground floodlights washing up the walls at night (gates that
     //   are lit in night photos; strength is an estimate). Registry-only. floodReach: metres over
     //   which the wash fades up the walls (default 5.5; tall floodlit towers and halls more).
-    // view:{azimuth, tilt?, extent?, front?, low?, wall?, roof?, near?, phone?}: camera used when
+    // view:{azimuth, tilt?, extent?, front?, low?, wall?, roof?, near?, look?, phone?}: camera used when
     //   the place is opened from search, the place list or a #place= hash (azimuth 0 = camera south
     //   looking north, -90 = camera west), so gates and halls open on their street / front side. front:[x,z] = the main entrance (world m,
     //   from photos), framed in the lower middle of the screen; without it the view ray from the
@@ -31,8 +31,9 @@ A landmark module lives in src/orbit/landmarks/<campus>/<name>.js and exports de
     //   phone, close the frame in on the front until what lies above that eave (roofs, and beyond)
     //   is at most this share of it (.25 for deep halls that opened on their roof, critique 9 #1;
     //   orbit-focus.js frontFrame); near: the closest extent that cap may reach (default 30 m;
-    //   wider for a low hall whose front alone is not recognisable); phone:{…}: fields that replace
-    //   these on a portrait screen. Registry-only.
+    //   wider for a low hall whose front alone is not recognisable); look:[x,z]: the point framed
+    //   instead of the entrance (the pin stays on `front`), to bring a neighbour in; phone:{…}: fields
+    //   that replace these on a portrait screen. Registry-only.
     // Partial rebuilds keep the voxel model and cut boxes out of it instead:
     //   clip:{model:'relation/…', boxes:[[x0,y0,z0,x1,y1,z1],…]}  (world x/z, y above the model's
     //   base = anchor.ground; ≤ 8 boxes in all
@@ -98,7 +99,10 @@ export const REGISTRY=[
   {id:'pku-haidian-road',campus:'pku',replaces:[],at:[110,790],radius:235,load:()=>import('./pku/haidian-road.js')},
   // From the avenue, a little south of east (pku_eastgate_ref.jpg: pylons and plaques in front, 理科楼
   // behind), close enough that the gate spans the phone; the extent-150 frame was roofs and road.
-  {id:'pku-east-gate',floodlit:.55,view:{azimuth:100,tilt:21,extent:70},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  // Framed a little north so subway exit A (60 m north on the same pavement) shows on the right
+  // (critique 9 #7). A portrait phone cannot hold both from the east: it looks from the NNE along
+  // the pavement, the gate above and exit A below it, with less of the bare carriageway.
+  {id:'pku-east-gate',floodlit:.55,view:{azimuth:100,tilt:21,extent:76,look:[455.1,117.2],phone:{azimuth:158,extent:56,low:.2,look:[456.9,98.4]}},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
   {id:'pku-east-forecourt',campus:'pku',replaces:[],at:[438,133],radius:76,load:()=>import('./pku/east-forecourt.js')},
   // 地铁4号线北京大学东门站 exits A–D (OSM subway_entrance nodes) on both sides of 中关村北大街.
   {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
