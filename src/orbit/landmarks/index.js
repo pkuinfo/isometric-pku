@@ -18,15 +18,22 @@ A landmark module lives in src/orbit/landmarks/<campus>/<name>.js and exports de
     // floodlit: 0-1 strength of warm ground floodlights washing up the walls at night (gates that
     //   are lit in night photos; strength is an estimate). Registry-only. floodReach: metres over
     //   which the wash fades up the walls (default 5.5; tall floodlit towers and halls more).
-    // view:{azimuth, tilt?, extent?, front?, low?}: camera used when the place is opened from search, the
-    //   place list or a #place= hash (azimuth 0 = camera south looking north, -90 = camera west), so
-    //   gates and halls open on their street / front side. front:[x,z] = the main entrance (world m,
+    // view:{azimuth, tilt?, extent?, front?, low?, wall?, roof?, near?, look?, phone?}: camera used when
+    //   the place is opened from search, the place list or a #place= hash (azimuth 0 = camera south
+    //   looking north, -90 = camera west), so gates and halls open on their street / front side. front:[x,z] = the main entrance (world m,
     //   from photos), framed in the lower middle of the screen; without it the view ray from the
     //   box centre meets the box edge, which is right for plain blocks but not rotated or L-shaped
     //   plans. tilt: 20-35° (20 for low, broad halls whose roof would fill the frame); extent:
     //   fixed frame height in m (a tight frame crops a wide flat roof at the top); low: where the
     //   entrance sits below the free band's centre (fraction of the band, default .22; negative
-    //   puts it above, leaving the foreground: 博雅塔 over the lake). Registry-only.
+    //   puts it above, leaving the foreground: 博雅塔 over the lake); wall: height of the front wall up to
+    //   its eave in m when the box height is a stage house, plant or a roof ridge; roof: on a portrait
+    //   phone, close the frame in on the front until what lies above that eave (roofs, and beyond)
+    //   is at most this share of it (.25 for deep halls that opened on their roof, critique 9 #1;
+    //   orbit-focus.js frontFrame); near: the closest extent that cap may reach (default 30 m;
+    //   wider for a low hall whose front alone is not recognisable); look:[x,z]: the point framed
+    //   instead of the entrance (the pin stays on `front`), to bring a neighbour in; phone:{…}: fields
+    //   that replace these on a portrait screen. Registry-only.
     // Partial rebuilds keep the voxel model and cut boxes out of it instead:
     //   clip:{model:'relation/…', boxes:[[x0,y0,z0,x1,y1,z1],…]}  (world x/z, y above the model's
     //   base = anchor.ground; ≤ 8 boxes in all
@@ -92,7 +99,11 @@ export const REGISTRY=[
   {id:'pku-haidian-road',campus:'pku',replaces:[],at:[110,790],radius:235,load:()=>import('./pku/haidian-road.js')},
   // From the avenue, a little south of east (pku_eastgate_ref.jpg: pylons and plaques in front, 理科楼
   // behind), close enough that the gate spans the phone; the extent-150 frame was roofs and road.
-  {id:'pku-east-gate',floodlit:.55,view:{azimuth:100,tilt:21,extent:70},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  // Desktop stays at extent 70, nudged north (a wider frame reaching subway exit A, 60 m north on the
+  // same pavement, brought in the tall blocks north of it: 2.3 M triangles, half the frame rate). A
+  // portrait phone looks from the NNE along the pavement instead: the gate above and exit A with its
+  // totem below it, with less of the bare carriageway (critique 9 #7).
+  {id:'pku-east-gate',floodlit:.55,view:{azimuth:100,tilt:21,extent:70,look:[454.3,126],phone:{azimuth:158,extent:56,low:.2,look:[456.9,98.4]}},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
   {id:'pku-east-forecourt',campus:'pku',replaces:[],at:[438,133],radius:76,load:()=>import('./pku/east-forecourt.js')},
   // 地铁4号线北京大学东门站 exits A–D (OSM subway_entrance nodes) on both sides of 中关村北大街.
   {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
@@ -118,8 +129,10 @@ export const REGISTRY=[
   {id:'pku-jingyuan-court-4',view:{azimuth:-90},campus:'pku',replaces:['way/272364823'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[4]}))},
   {id:'pku-jingyuan-court-5',view:{azimuth:-90},campus:'pku',replaces:['way/272364824'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[5]}))},
   // West front at 20° and a tight frame: the glass entrance and the grey-brown wall fill the picture,
-  // the roof only shows at the top.
-  {id:'pku-lijiao',view:{azimuth:-90,tilt:20,extent:56,front:[228,193]},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
+  // the roof only shows at the top. Framed on the glass entrance with the lettered north wing
+  // (lijiao.js E0…E1); on the phone the hip roofs (to ≈ 22.5 m) and at most a quarter of flat roof
+  // beyond them (critique 9 #10: the plant roof and tank filled the top third).
+  {id:'pku-lijiao',view:{azimuth:-90,tilt:20,extent:56,front:[228,178],wall:22.5,roof:.25},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
   {id:'pku-waiwen',view:{azimuth:0},campus:'pku',replaces:['way/240832215'],load:()=>import('./pku/waiwen.js')},
   {id:'pku-huaxue-north',view:{azimuth:180},campus:'pku',replaces:['way/226704221'],load:()=>import('./pku/huaxue-north.js')},
   {id:'pku-minzhu',view:{azimuth:-90},campus:'pku',replaces:['way/240832218'],load:()=>import('./pku/minzhu.js')},
@@ -137,7 +150,10 @@ export const REGISTRY=[
     clip:{model:'way/272362583',boxes:[[11.2,-1,248,79,20,278]]},load:()=>import('./pku/zhexue.js')},
   {id:'pku-erjiao',view:{azimuth:-90},campus:'pku',replaces:['way/240825557'],load:()=>import('./pku/erjiao.js')},
   {id:'pku-jiayuan',view:{azimuth:0},campus:'pku',replaces:['way/444894329'],load:()=>import('./pku/jiayuan.js')},
-  {id:'pku-nongyuan',view:{azimuth:90},campus:'pku',replaces:['relation/21822650'],load:()=>import('./pku/nongyuan.js')},
+  // From the north-east over the plaza (nongyuan/01.jpg): glass prism and high canopy at the bottom,
+  // the tiled gables above. Ten metres of wall cannot fill a phone without losing the building, so
+  // the phone frame is tight on the prism with the gables, not the plant roof, above it.
+  {id:'pku-nongyuan',view:{azimuth:135,tilt:22,front:[212,457],phone:{extent:48,low:.3}},campus:'pku',replaces:['relation/21822650'],load:()=>import('./pku/nongyuan.js')},
   {id:'pku-xueyi',view:{azimuth:0},campus:'pku',replaces:['way/372945805'],load:()=>import('./pku/xueyi.js')},
   {id:'pku-yiyuan',view:{azimuth:90},campus:'pku',replaces:['way/188712163'],load:()=>import('./pku/yiyuan.js')},
   {id:'pku-dorms45',view:{azimuth:0},campus:'pku',replaces:['way/272303341','way/272303337','way/272303338'],load:()=>import('./pku/dorms45.js')},
@@ -198,11 +214,13 @@ export const REGISTRY=[
   {id:'thu-old-library',view:{azimuth:-35,tilt:21,extent:150,low:-.08,front:[1280,-1274]},campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
   // West plaza front: the gold-framed lobby (new-xuetang.js ex = cx-R) at 20°, framed tight so the drum
   // wall fills the frame and the flat drum roof is cropped (at 30° it was half the picture).
-  {id:'thu-new-xuetang',view:{azimuth:-90,tilt:20,extent:78,front:[1613.5,-926]},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
+  {id:'thu-new-xuetang',view:{azimuth:-90,tilt:20,extent:78,front:[1613.5,-926],wall:17,roof:.3,near:45},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
   {id:'thu-gongzi-precinct',view:{azimuth:0},campus:'thu',replaces:['way/856849934','way/1059165152','way/1059165153','way/1059165154','way/1059165155','way/1059165156','way/1059165157','way/1059165158','way/1059165159','way/1059165160','way/1059165161','way/1059165162','way/1059165163','way/1059165164','way/1059165165','way/1059165166','way/1059165167'],load:()=>import('./thu/gongzi-precinct.js')},
   {id:'thu-main-wings',view:{azimuth:0},campus:'thu',replaces:['way/79699846','way/84653294','way/79699857','way/79699868','way/743595593','way/84653292','way/743595592','way/79699858'],load:()=>import('./thu/main-wings.js')},
   {id:'thu-zijing',view:{azimuth:20},campus:'thu',replaces:['way/79696972','way/79696973','way/79696974','way/79696964','way/79696965','way/79696966','way/79696968','way/79696969','way/79696955','way/79696956','way/79696957','way/79696958','way/79696959'],load:()=>import('./thu/zijing.js')},
-  {id:'thu-guanchou',view:{azimuth:90},campus:'thu',replaces:['way/33432033'],load:()=>import('./thu/guanchou.js')},
+  // Canteens open on their entrance (critique 9 #1): 观畴园's glass front with the lettered south
+  // pylon (guanchou.js), 清芬园's west door under the 清芬园 sign (canteens.js).
+  {id:'thu-guanchou',view:{azimuth:90,front:[1072,-1492],wall:13.2,roof:.25},campus:'thu',replaces:['way/33432033'],load:()=>import('./thu/guanchou.js')},
   {id:'thu-science-hall',view:{azimuth:90},campus:'thu',replaces:['way/79701310'],load:()=>import('./thu/science-hall.js')},
   {id:'thu-tongfang',view:{azimuth:-90},campus:'thu',replaces:['way/226633636'],load:()=>import('./thu/tongfang.js')},
   {id:'thu-second-teaching',view:{azimuth:90},campus:'thu',replaces:['way/79701309'],load:()=>import('./thu/second-teaching.js')},
@@ -211,13 +229,13 @@ export const REGISTRY=[
   {id:'thu-mechanical',view:{azimuth:0},campus:'thu',replaces:['way/83810378'],load:()=>import('./thu/mechanical.js')},
   {id:'thu-zijingyuan',view:{azimuth:0},campus:'thu',replaces:['way/79696970'],load:()=>import('./thu/c-zijingyuan.js')},
   {id:'thu-taoliyuan',view:{azimuth:60},campus:'thu',replaces:['way/79696971'],load:()=>import('./thu/c-taoliyuan.js')},
-  {id:'thu-qingfenyuan',view:{azimuth:-90},campus:'thu',replaces:['way/544328791'],load:()=>import('./thu/c-qingfenyuan.js')},
+  {id:'thu-qingfenyuan',view:{azimuth:-90,front:[1518.6,-1410],wall:15.4,roof:.25},campus:'thu',replaces:['way/544328791'],load:()=>import('./thu/c-qingfenyuan.js')},
   {id:'thu-guanchou-front',campus:'thu',replaces:[],at:[1079,-1508],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.GUANCHOU}))},
   {id:'thu-qingfen-front',campus:'thu',replaces:[],at:[1512,-1398],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.QINGFEN}))},
   {id:'thu-taoli-front',campus:'thu',replaces:[],at:[1396,-1969],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.TAOLI}))},
   // From the north-east down the passage between A and B (6jiao.jpg, 6jiao_bridge.jpg: B's wedge tip
   // with fins on the right, glass sky-bridges over the passage), low and tight to crop the flat roofs.
-  {id:'thu-sixth-teaching',view:{azimuth:135,tilt:20,extent:72,front:[1719,-1100]},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
+  {id:'thu-sixth-teaching',view:{azimuth:135,tilt:20,extent:72,front:[1719,-1100],roof:.25},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
   {id:'thu-north-library',view:{azimuth:180},campus:'thu',replaces:['way/852646108'],load:()=>import('./thu/north-library.js')},
   {id:'thu-gymnasium',view:{azimuth:0},campus:'thu',replaces:['way/83799756'],load:()=>import('./thu/gymnasium.js')},
   {id:'thu-art-academy',view:{azimuth:0},campus:'thu',replaces:['relation/19719020'],load:()=>import('./thu/art-academy.js')},
@@ -231,7 +249,9 @@ export const REGISTRY=[
   {id:'thu-teaching-34',view:{azimuth:0},campus:'thu',replaces:['way/79701125','way/79701097','way/79700261'],load:()=>import('./thu/teaching-34.js')},
   {id:'thu-west-gym',view:{azimuth:94},campus:'thu',replaces:['way/226623363'],load:()=>import('./thu/west-gym.js')},
   {id:'thu-wen-pavilion',view:{azimuth:0,tilt:28,extent:40},campus:'thu',replaces:[],place:'node/7988927186',at:[1168.21,-1166.87],radius:10,load:()=>import('./thu/wen-pavilion.js')},
-  {id:'thu-east-gate',floodlit:.55,view:{azimuth:0,tilt:22,extent:62},campus:'thu',replaces:['way/1128051495','way/1128051496'],place:'node/1363454895',at:[1931,-350],radius:30,load:()=>import('./thu/east-gate.js')},
+  // From the 中关村东路 apron, the 清華大學 stele low in the frame and the pylons and lodges above it
+  // (Main_gate_of_Tsinghua_University.jpg); the box-edge frame left 40 % of the phone empty apron.
+  {id:'thu-east-gate',floodlit:.55,view:{azimuth:0,tilt:22,extent:46,front:[1930.7,-333],low:.36},campus:'thu',replaces:['way/1128051495','way/1128051496'],place:'node/1363454895',at:[1931,-350],radius:30,load:()=>import('./thu/east-gate.js')},
   {id:'thu-first-teaching',view:{azimuth:40,tilt:24,extent:80},campus:'thu',replaces:['way/79701306'],load:()=>import('./thu/first-teaching.js')},
   {id:'thu-new-hydraulics',view:{azimuth:0,tilt:28},campus:'thu',replaces:['way/85379557'],load:()=>import('./thu/new-hydraulics.js')},
   {id:'thu-science-complex',view:{azimuth:180,tilt:30},campus:'thu',replaces:['relation/20710857'],load:()=>import('./thu/science-complex.js')},

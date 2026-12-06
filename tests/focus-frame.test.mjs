@@ -29,3 +29,18 @@ test('a given door is used and a small gate is framed on itself',()=>{
   assert.deepEqual(g.entrance,[0,0]);
   assert.equal(g.extent,30);
 });
+
+test('a deep hall on a phone opens on its front, not its roof (critique 9 #1)',()=>{
+  const box=[1001.9,0,-1538.7,1073,12.7,-1478.8];   // 观畴园, seen from the east
+  const opts={entrance:[1072,-1492],aspect:390/844,free:.83,shift:0,wall:13.2};
+  const wide=frontFrame(box,90,25,opts),near=frontFrame(box,90,25,{...opts,roof:.25,over:.2});
+  assert.ok(wide.roof[0]>.3 && wide.roof[2]>.45,'uncapped: mostly roof '+wide.roof);
+  assert.ok(near.roof[2]<=.25+1e-6,'capped roof share '+near.roof);
+  assert.ok(near.extent<wide.extent && near.extent>=22,'closer, not closer than least: '+near.extent);
+  // The door stays on screen, below the eave and above the bottom edge.
+  const [x,y]=screen([1072,0,-1492],near.target,90,25,near.extent);
+  assert.ok(Math.abs(x)<390/844/2 && y>-.45 && y<.1,'door on screen: '+[x,y]);
+  // A shallow block or a fixed landmark extent under the limit is left alone.
+  const flat=frontFrame([0,0,0,40,10,8],0,24,{aspect:.46,free:.83,roof:.25,over:.2});
+  assert.equal(flat.roof[1],flat.roof[2]);
+});
