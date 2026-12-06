@@ -104,6 +104,9 @@ export function occlusion(field,box,a,t,trees=true,entrance=null){
 export const FOCUS_MAX_PITCH=35;
 // The lowest pitch the orbit controls allow (orbit.js maxPolarAngle 70°): wide low halls open here.
 export const FOCUS_MIN_PITCH=20;
+// A landmark's hand-tuned front (view.tilt) may go lower, down to forecourt eye level as in the
+// photos (critique 10 #7, #11, #12, #13: 理教, 六教, 农园, 老馆 opened on their roofs at 20°).
+export const FOCUS_LOW_PITCH=14;
 // Default pitch of a searched building: low enough that the front is most of the picture.
 export const FRONT_PITCH=24;
 
