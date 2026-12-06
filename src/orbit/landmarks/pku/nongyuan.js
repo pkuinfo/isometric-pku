@@ -1,24 +1,25 @@
-// 农园食堂 (农园餐厅; refits 2019 and 2023): a two-storey grey stone-clad canteen. From photos
-// $S/refs/pku-daily/nongyuan/01–06: grey stone panels, a glazed ground floor behind slim columns, a
-// thin sloping metal canopy carried high on tall white columns over the east end (03, 04), a
-// lean-to glass prism under it (01, 02, 06) and a wide flight of steps up to the glazed entrance (05).
-// 02 looks west along the road at sunset (西山 on the horizon), so the canopy, prism and plaza are at
-// the north-east corner facing east. Footprint, the open court in the south wing, the 2° skew and
-// the 10.3 m height come from the voxel model; the prism, canopy and steps sizes, and the upper-floor
-// window band on the other fronts, are photo estimates (the west and south fronts are not
-// photographed and are kept as plain stone with that band).
-// Roofs: 01 (2016, from the north-east) shows dark grey tiled pitched roofs, not a flat deck — a
-// long north–south gable over the east range (gable end with one window facing north) and an
-// east–west gable behind the stair tower. Esri World Imagery (reference only) adds a narrow
-// north–south gable along the west range with the flat kitchen roof between them, three small
-// skylights on the west slope of the east gable and flat roofs over the north strip and the south
-// wing with its court. Plan extents from the imagery (±1 m); ridge heights are estimates (≈ 33°).
+// 农园食堂 (农园餐厅; 别处空间 refit, re-opened after the 2025 renovation): a two-storey grey
+// stone-clad canteen whose east front is one big glazed hall under a white "sail" canopy. From
+// photos $S/refs/pku-daily/nongyuan/01–06 (03 = 2025, 04 = the canopy from the plaza, 05 = the
+// steps, 06 = the glass prism): a thin pale-grey metal canopy ≈ 46 × 14 m carried 11.5 m up on
+// two rows of slim white columns, its edge tapering to a blade and tilted a little up and
+// outward (the "sail"); under it two storeys of dark curtain glass between grey stone piers with
+// an upper-floor terrace railing; the glazed hipped prism (农园咖啡馆) in a rose bed in front of
+// the south half; a wide flight of steps up to the doors at the north end; 农园 in metal
+// letters on the stone wall; a lower second canopy wrapping the north-east corner (03, right).
+// Footprint, the open court in the south wing, the 2° skew and the 10.3 m height come from the
+// voxel model; canopy, column, prism and step sizes are photo estimates (±10 %). The west and
+// south fronts are not photographed and keep plain stone with a window band.
+// Roofs: 01 (2016, from the north-east) shows dark grey tiled pitched roofs — a long north–south
+// gable over the east range and an east–west gable behind the stair tower; Esri World Imagery
+// (reference only) adds a narrow gable along the west range with the flat kitchen roof between.
 import {atlas} from '../lib/paint.js';
-import {box,cylinder,part} from '../lib/geometry.js';
+import {box,cylinder,part,pose} from '../lib/geometry.js';
 import {offset} from '../lib/massing.js';
-import {metres,elevation,pane,plate,band} from '../lib/campus.js';
-import {roofTiles} from '../lib/facade.js';
+import {metres,elevation,pane,plate,band,letters} from '../lib/campus.js';
+import {roofTiles,tiles} from '../lib/facade.js';
 import {deck,gear,roofMaterial} from '../lib/roof.js';
+import {bikeRow,hedge} from '../lib/forecourt.js';
 
 const X0=183,Z0=496,SKEW=.035,H=10.3,STONE='#8f8c8b';
 // Footprint (local x east, z south, origin X0,Z0), edges ordered with outward normals on the left.
@@ -26,12 +27,15 @@ const FOOT=[[-7.5,53],[28,53],[28,-52],[-27.5,-52],[-27.5,20.5],[-7.5,20.5]];
 const COURT=[[2,16],[19.5,16],[19.5,31],[2,31]];   // open court, walls facing in
 // Pitched roofs [x0,z0,x1,z1, ridge along 'x'|'z', rise] over the flat roof at H (imagery + estimates).
 const GABLES=[[8.5,-25,27.8,15,'z',5.6],[-19,-39.5,15,-26,'x',4.4],[-27.4,-34,-20,18.5,'z',2.4]];
+// East-front glazed hall: z from GZ0 (north end) to GZ1; the canopy over it.
+const XE=28.05,GZ0=-52,GZ1=-8,CAN={y:11.4,out:12,z0:-54,z1:-20};
+const WHITE='#eceeea',CANOPY='#aeb3b3',COLUMN='#e9eae6';
 
 export default {
   id:'pku-nongyuan',campus:'pku',replaces:['relation/21822650'],
   build(ctx){
     const {THREE:T,detail,anchor}=ctx;
-    const group=new T.Group();
+    const root=new T.Group(),group=new T.Group();root.add(group);
     group.position.set(X0,anchor.ground,Z0);group.rotation.y=SKEW;
     const A=atlas(ctx,512);
     const panels=(c,w,h)=>{c.fillStyle=STONE;c.fillRect(0,0,w,h);c.fillStyle='rgba(40,40,40,.16)';for(let y=.6;y<h;y+=.6)c.fillRect(0,y,w,.03);for(let x=0;x<w;x+=1.2)c.fillRect(x,0,.03,h);};
@@ -41,21 +45,41 @@ export default {
       if(ground)pane(c,.2,h-4.4,w-.4,4.2,{cols:2,rows:2,frame:'#3a3c3e',tint:'rgba(52,62,68,.58)'});
       c.fillStyle='#6f6d6c';c.fillRect(0,h-.4,w,.4);
     });
+    // Glazed hall bay (4 × H m): dark curtain glass on both storeys, a stone pier on the left, the
+    // first-floor slab with its terrace railing (03: a pale rail under the canopy), doors at ground.
+    const hall=(door)=>metres(4,H,(c,w,h)=>{
+      panels(c,w,h);
+      pane(c,.5,.3,w-.5,4.6,{cols:3,rows:2,frame:'#2c2f32',tint:'rgba(44,56,64,.58)',bar:.07});
+      c.fillStyle='#b9b7b2';c.fillRect(.5,4.9,w-.5,.45);                                   // floor slab
+      c.fillStyle='rgba(225,228,226,.9)';c.fillRect(.5,4.0,w-.5,.06);c.fillRect(.5,4.45,w-.5,.05);   // terrace rail
+      for(let x=.8;x<w;x+=.5)c.fillRect(x,4.0,.03,.5);
+      pane(c,.5,5.35,w-.5,h-5.35,{cols:3,rows:door?1:2,frame:'#2c2f32',tint:door?'rgba(70,84,92,.5)':'rgba(44,56,64,.6)',bar:.07});
+      if(door){c.fillStyle='#4a4d50';c.fillRect(1.2,h-2.6,2.6,.08);c.fillRect(2.47,h-2.6,.06,2.6);}
+    });
     const uvG=[A.add('g0',64,160,bay(true,1)),A.add('g1',64,160,bay(true,0))];
     const uvS=[A.add('s0',64,160,bay(false,1)),A.add('s1',64,160,bay(false,0))];
-    const uvGlass=A.add('glass',128,128,metres(3,3,(c,w,h)=>pane(c,0,0,w,h,{cols:2,rows:2,tint:'rgba(120,150,160,.55)',frame:'#d8dbdc',bar:.08})));
+    const uvHall=[A.add('h0',80,200,hall(false)),A.add('h1',80,200,hall(true))];
+    const uvGlass=A.add('glass',128,128,metres(3,3,(c,w,h)=>pane(c,0,0,w,h,{cols:2,rows:3,tint:'rgba(96,124,132,.5)',frame:'#cfd3d4',bar:.05})));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
     const uvTile=A.add('tile',64,64,roofTiles('#585c60',12,18));     // one cell = 3 × 3 m of tiles
     const uvGableEnd=A.add('gend',32,32,metres(3,3,(c,w,h)=>panels(c,w,h)));
+    // 农园 sign: metal characters on the stone (03), one 6 × 3 m cell.
+    const uvSign=A.add('sign',128,64,metres(6,3,(c,w,h)=>{panels(c,w,h);letters(c,'农园',w/2,h/2,1.6,'#e4e2dc',{font:'"Noto Serif CJK SC","Songti SC",serif',spacing:.3});}));
     const walls=[],plain=[];
     FOOT.forEach((a,i)=>{
       const b=FOOT[(i+1)%FOOT.length],dx=b[0]-a[0],dz=b[1]-a[1];
-      const front=dz<-1 && a[0]>20 || dx<-1 && a[1]<-30;     // east and north fronts face the road and plaza
+      if(dz<-1 && a[0]>20){                       // east front: stone bays south of the hall, the glazed hall north of it
+        walls.push(...elevation(a,[a[0],GZ1],0,4,[[H,(c)=>uvG[c%3?0:1]]]));
+        walls.push(...elevation([a[0],GZ1],b,0,4,[[H,(c,n)=>c>=n-3?uvHall[1]:uvHall[0]]]));
+        return;
+      }
+      const front=dx<-1 && a[1]<-30;              // north front faces the road
       walls.push(...elevation(a,b,0,4,[[H,(c)=>front?uvG[c%3?0:1]:uvS[c%4?0:1]]]));
     });
     COURT.forEach((a,i)=>walls.push(...elevation(a,COURT[(i+1)%4],0,4,[[H,(c)=>uvS[c%2]]])));
+    walls.push(tiles([XE+.04,-33],[XE+.04,-39],6.4,3,1,1,uvSign));
     const decks=[deck(FOOT,H,[COURT])];   // flat kitchen roof between the gables: membrane (lib/roof.js)
-    plain.push(...gear(FOOT,H,{detail,seed:11,heads:0,rows:0,tank:false}));
+    plain.push(...gear(FOOT,H,{detail,seed:11,heads:0,rows:0,tank:false,avoid:[[8,-56,30,-6]]}));
     const roofs=[];
     // Slope from eave edge e0→e1 (plan points at y=H-.1) up to the ridge offset by (rx,rz), split into
     // ≈ 3 m tile cells so the courses keep their size. Gable ends are stone triangles.
@@ -105,23 +129,63 @@ export default {
     // Plant boxes on the flat kitchen roof between the gables (imagery: ducts and units).
     if(detail>0)for(const [x,z,w,d] of [[-12,-12,4,3],[-6,-6,6,2.5],[-14,2,3,5],[-2,8,5,3]])plain.push(box(w,1.2,d,'#8e8f8c',x,H,z));
     plain.push(band(offset(FOOT,.1),H-.1,H+.5,'#6f6d6c'));
-    // East end: lean-to glass prism, high sloping canopy on slim white columns, steps (estimates).
-    const xe=28.05,z0=-50,z1=-32;
-    const prism=new T.BufferGeometry(),p=[],uv=[];
-    const tri=(a,b,c)=>{p.push(...a,...b,...c);uv.push(0,0,1,0,1,1);};
-    const q=(a,b,c,d)=>{p.push(...a,...b,...c,...a,...c,...d);uv.push(0,0,1,0,1,1,0,0,1,1,0,1);};
-    q([xe+7,.3,z1],[xe+7,.3,z0],[xe,7,z0],[xe,7,z1]);                   // sloped glass face (east, up)
-    tri([xe,0,z1],[xe+7,.3,z1],[xe,7,z1]);tri([xe+7,.3,z0],[xe,0,z0],[xe,7,z0]);
-    prism.setAttribute('position',new T.Float32BufferAttribute(p,3));prism.setAttribute('uv',new T.Float32BufferAttribute(uv,2));prism.computeVertexNormals();
-    walls.push({...part(prism,'#ffffff'),uv:uvGlass});
-    const canopy=new T.BoxGeometry(11,.35,30);canopy.rotateZ(.09);canopy.translate(xe+4.5,H+.9,(z0+z1)/2+3);
-    plain.push(part(canopy,'#c9cbcc'));
-    for(let k=0;k<4;k++)plain.push(cylinder(.2,.2,H+1.3,'#e8e8e4',xe+9.3,0,z0-1+k*9.5,detail>1?10:6));
-    if(detail>0){
-      for(let i=0;i<6;i++)plain.push(box(.5,.18*(6-i),16,'#a9a6a0',xe+.25+i*.5,0,-22));
+
+    // ---- East front: the sail canopy, its columns, the glass prism, the steps (03, 04, 05, 06) ----
+    // Canopy: side profile (x out from the wall, y) extruded along z; 1.0 m deep at the wall thinning
+    // to a 0.2 m blade at the edge, the whole plane tilted ≈ 2.5° up and outward.
+    {
+      const tilt=.045,s=new T.Shape();
+      s.moveTo(-2,0);s.lineTo(CAN.out,CAN.out*tilt);s.lineTo(CAN.out,CAN.out*tilt+.2);s.lineTo(-2,1.0);s.closePath();
+      const g=new T.ExtrudeGeometry(s,{depth:CAN.z1-CAN.z0,bevelEnabled:false});
+      g.translate(XE,CAN.y,CAN.z0);
+      plain.push(part(g,CANOPY));
+      // White soffit panels under the blade; standing seams across the top every 2 m (01, 02).
+      plain.push(plate([[XE-1.8,CAN.z0+.2],[XE+CAN.out-.3,CAN.z0+.2],[XE+CAN.out-.3,CAN.z1-.2],[XE-1.8,CAN.z1-.2]],CAN.y-.02,WHITE,[],true));
+      if(detail>0)for(let z=CAN.z0+2;z<CAN.z1;z+=2){
+        const b=new T.BoxGeometry(CAN.out+1.6,.05,.08);b.rotateZ(tilt);b.translate(XE+CAN.out/2-1,CAN.y+.6+(CAN.out/2-1)*tilt,z);
+        plain.push(part(b,'#d9dcdc'));
+      }
     }
+    const seg=detail>1?12:detail?8:6;
+    for(let k=0;k<5;k++){                                          // outer column row at the blade
+      const z=CAN.z0+2.5+k*7.25;
+      plain.push(cylinder(.3,.3,CAN.y+.35,COLUMN,XE+CAN.out-1.6,0,z,seg));
+      if(detail>0)plain.push(cylinder(.26,.26,CAN.y+.1,COLUMN,XE+3.2,0,z,seg));   // inner row by the glass
+    }
+    // Lower canopy over the north-east corner (03, right of the main sail): 7 m deep along the
+    // north front's east end, 9 m up, two columns.
+    plain.push(box(18,.5,7,CANOPY,XE-9,9.0,-52-3.5),box(18.4,.1,7.4,WHITE,XE-9.2,8.95,-52-3.7));
+    for(const x of [XE-15.5,XE-2.5])plain.push(cylinder(.26,.26,9.0,COLUMN,x,0,-52-6.2,seg));
+    // Glass prism (农园咖啡馆, 06): a hipped glass tent 18 m along the front, 9 m out, ridge 6.4 m,
+    // on a 0.5 m stone plinth; its back stands against the hall glazing.
+    {
+      const z0=-34,z1=-16,out=9,ridge=6.4,xr=XE+1.6;
+      const prism=new T.BufferGeometry(),p=[],uv=[];
+      const tri=(a,b,c)=>{p.push(...a,...b,...c);uv.push(0,0,1,0,1,1);};
+      const q=(a,b,c,d)=>{p.push(...a,...b,...c,...a,...c,...d);uv.push(0,0,1,0,1,1,0,0,1,1,0,1);};
+      q([XE+out,.5,z1],[XE+out,.5,z0],[xr,ridge,z0+2.5],[xr,ridge,z1-2.5]);          // long sloped face (east, up)
+      tri([XE,.5,z1],[XE+out,.5,z1],[xr,ridge,z1-2.5]);tri([XE+out,.5,z0],[XE,.5,z0],[xr,ridge,z0+2.5]);   // hipped ends
+      q([XE,.5,z1],[xr,ridge,z1-2.5],[xr,ridge,z0+2.5],[XE,.5,z0]);                 // back slope (against the wall)
+      prism.setAttribute('position',new T.Float32BufferAttribute(p,3));prism.setAttribute('uv',new T.Float32BufferAttribute(uv,2));prism.computeVertexNormals();
+      walls.push({...part(prism,'#ffffff'),uv:uvGlass});
+      plain.push(box(out+.6,.5,z1-z0+.6,'#9a9792',XE+out/2,0,(z0+z1)/2));           // plinth
+      plain.push(box(.12,.12,z1-z0-5,'#d8dbdc',xr,ridge,(z0+z1)/2));                // ridge bar
+    }
+    // Steps up to the doors (05): 5 risers across the north half of the front, 2.5 m deep in all.
+    for(let i=0;i<5;i++)plain.push(box(.5,.18*(5-i),16,'#a9a6a0',XE+.25+i*.5,0,-44));
+    plain.push(box(2.5,.9,.5,'#9a9792',XE+1.25,0,-35.8));                            // side cheek
     group.add(ctx.merge([...walls,...roofs,...plain.map(q=>({...q,uv:uvWhite}))],ctx.material({map:A.texture(),snow:.6,glow:.8,flat:true})));
     group.add(ctx.merge(decks,roofMaterial(ctx)));
-    return group;
+    // Rose bed in front of the prism and the bike rows along the plaza (01, 02, 05): world
+    // coordinates on the untransformed root (the 2° skew is below their size).
+    const street=[];
+    const wx=x=>X0+x,wz=z=>Z0+z;
+    hedge(street,ctx,[wx(XE+9.6),wz(-35)],[wx(XE+9.6),wz(-15)],1.4,.5);
+    if(detail>0){
+      bikeRow(street,ctx,[wx(XE+15),wz(-58)],[wx(XE+15),wz(-38)],[1,0],detail,3);
+      bikeRow(street,ctx,[wx(XE+14),wz(-32)],[wx(XE+14),wz(-8)],[1,0],detail,9);
+    }
+    root.add(ctx.merge(street,ctx.material({snow:.9,flat:true,fill:.4})));
+    return root;
   },
 };
