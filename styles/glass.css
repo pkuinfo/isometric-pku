@@ -259,12 +259,25 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 .view-root :is(.view-switch,.header-actions,.zoom):has(:is(a,button):active){scale:1.015 .975}
 .view-root .brand h1,.view-root .map-header .glass :is(a,button),
 .view-root .location :is(#find-place,#place,#inspect-model),.view-root .zoom button,.view-root .zoom :is(#fit,#human),.view-root .compass b {color:var(--glass-ink)}
-.view-root .liquid-surface :is(.campus-picker,label[for=place]){color:var(--glass-secondary)}
+.view-root .liquid-surface label[for=place]{color:var(--glass-secondary)}
+.view-root .liquid-surface .campus-picker{color:var(--glass-ink)}
+.view-root .liquid-surface .campus-picker>.icon{color:var(--glass-secondary)}
+.view-root header .campus-picker :is(#campus-view,#pixel-campus){font-weight:600;color:var(--glass-ink)}
+/* Adaptive tint (orbit.js samples the frame under these surfaces): over canopy or grey ground the
+   pill carries a denser fill; over clear sky or at night it stays nearly clear. */
+.view-root :is(.brand,.orientation,.location).liquid-surface{transition:background-color .35s ease-out,scale .32s cubic-bezier(.2,.8,.2,1),opacity .28s ease-out,translate .32s cubic-bezier(.2,.8,.2,1)}
+.view-root :is(.brand,.orientation,.location)[data-backdrop=dense]{--glass-tint:rgb(255 255 255 / .5);--glass-edge:rgb(255 255 255 / .7)}
+.view-root.night-ui :is(.brand,.orientation,.location)[data-backdrop=dense]{--glass-tint:rgb(10 14 20 / .62)}
+/* 5. The compass always carries some material: its readout is 10.5 px over whatever the map shows. */
+.view-root .orientation.liquid-surface{--glass-tint:rgb(255 255 255 / .3)}
+.view-root.night-ui .orientation.liquid-surface{--glass-tint:rgb(10 14 20 / .48)}
+.view-root .orientation #angle{color:var(--glass-ink);font-weight:650}
 .view-root .view-switch{--segment-gap:2px;display:grid;grid-template-columns:repeat(2,1fr);gap:var(--segment-gap)}
 .view-switch a{position:relative;z-index:1}
 .view-switch::before,.drag-mode::before{
   content:"";position:absolute;pointer-events:none;border-radius:inherit;background:var(--glass-selection);
-  box-shadow:inset 0 1px 1px #ffffffd0,inset 0 -1px 1px #18334420,0 1px 4px #18334418;
+  background:linear-gradient(170deg,rgb(255 255 255 / .34),rgb(255 255 255 / .06) 60%),var(--glass-selection);
+  box-shadow:inset 0 1px 0 var(--glass-rim),inset 0 0 0 1px var(--glass-rim-soft),0 1px 2px rgb(8 24 34 / .05);
   transition:transform 300ms cubic-bezier(.2,.8,.2,1);
 }
 .view-switch::before{inset:4px auto 4px 4px;width:calc((100% - 8px - var(--segment-gap))/2)}
@@ -320,9 +333,14 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 .view-root .location #find-place{border-radius:8px;padding-inline:7px;min-width:0;caret-color:var(--field-focus)}
 #find-place::placeholder{color:var(--glass-secondary);opacity:.8}
 .view-root .location #find-place:focus{outline:none;border-color:transparent;padding:4px 6px}
+@media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+  .view-root .location #find-place:focus{background:transparent;box-shadow:none;border:0;padding:0}
+}
 /* Focus belongs to the whole pill, as a soft halo of the accent around the glass, not a hard ring
    inside it; forced colours keep a system ring. */
-.view-root .location:has(#find-place:focus){outline:2px solid color-mix(in srgb,var(--field-focus) 42%,transparent);outline-offset:2px}
+.view-root .location:has(#find-place:focus){--glass-tint:rgb(255 255 255 / .34);--glass-edge:rgb(255 255 255 / .75)}
+.view-root.night-ui .location:has(#find-place:focus){--glass-tint:rgb(10 14 20 / .56)}
+@media(pointer:fine){.view-root .location:has(#find-place:focus-visible){outline:2px solid color-mix(in srgb,var(--field-focus) 42%,transparent);outline-offset:2px}}
 @media(forced-colors:active){.view-root .location #find-place:focus{outline:2px solid Highlight}}
 .view-root :is(#env-panel,#map-layers) :is(select,.temporal-row>button):is(:focus-visible,:open){outline:2px solid var(--field-focus);outline-offset:1px}
 .view-root :is(button,select,summary){cursor:pointer}
@@ -365,7 +383,7 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 #env-panel .field-sheet .confirm-time{width:100%}
 #env-panel #env-slider{appearance:none;width:100%;height:22px;cursor:pointer;border:0;background:transparent}
 #env-slider::-webkit-slider-runnable-track{height:5px;border-radius:9px;background:linear-gradient(to right,var(--field-focus) var(--progress),var(--glass-field) var(--progress));box-shadow:inset 0 1px 2px #143e4b45}
-#env-slider::-webkit-slider-thumb{appearance:none;width:19px;height:19px;margin-top:-7px;border-radius:50%;background:linear-gradient(150deg,#fff,#e8f6f1 45%,#b8d6d4);border:1px solid #fff9;box-shadow:0 1px 4px #193e4655}
+#env-slider::-webkit-slider-thumb{appearance:none;width:19px;height:19px;margin-top:-7px;border-radius:50%;background:linear-gradient(150deg,#fff,#e8f6f1 45%,#b8d6d4);border:1px solid #fff9;box-shadow:0 1px 4px #193e4655;cursor:ew-resize}
 #env-slider::-moz-range-track{height:5px;border-radius:6px;background:var(--glass-field)}#env-slider::-moz-range-progress{height:5px;background:var(--field-focus)}#env-slider::-moz-range-thumb{border-radius:50%;background:#effbf7}
 #map-layers .layer-switch input:checked{background:linear-gradient(150deg,#3c9485,#186559);box-shadow:inset 0 1px 2px #143b4b55}
 #map-layers .layer-switch input::after{transition:transform .18s ease;box-shadow:inset 0 1px 1px white,0 1px 3px #17363055}
@@ -465,10 +483,15 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
   .view-root .orientation,.view-root .compass{top:calc(var(--top) + 65px);right:var(--trailing)}
   .view-root:has(#find-place:focus,.place-results:focus-within) .location{top:calc(var(--top) + 60px);bottom:auto;right:var(--trailing);z-index:6}
   .view-root:has(#find-place:focus,.place-results:focus-within) .orientation{visibility:hidden}
-  .view-root #place-matches:not([hidden]){left:var(--leading)!important;right:var(--trailing);top:calc(var(--top) + 117px)!important;width:auto!important;max-height:min(42dvh,calc(var(--visual-height,100dvh) - var(--top) - 128px));touch-action:pan-y}
-  #place-matches button{min-height:44px;font-size:15px}
+  .view-root #place-matches:not([hidden]){left:var(--leading)!important;right:var(--trailing);top:calc(var(--top) + 118px)!important;width:auto!important;max-height:min(42dvh,calc(var(--visual-height,100dvh) - var(--top) - 128px));touch-action:pan-y;border-radius:25px;padding:8px 12px}
+  #place-matches button{min-height:44px;font-size:15px;padding-inline:8px}
+  #place-matches button:is(:hover,:focus-visible){border-radius:17px}
   .view-root:has(#find-place:focus) :is(.camera-toggle,.header-actions,#camera-tools){visibility:hidden}
-  .view-root:has(.header-actions [aria-expanded=true]) :is(.location,.camera-toggle,#camera-tools,.header-actions,.map-credit){visibility:hidden}
+  .view-root:has(.header-actions [aria-expanded=true]) :is(.location,.camera-toggle,#camera-tools,.header-actions,.map-credit,#place-card){visibility:hidden}
+  .view-root:has(#find-place:focus,.place-results:focus-within) #place-card{visibility:hidden}
+  .view-root #place-card{left:var(--leading);right:var(--trailing);bottom:calc(var(--foot) + 60px);width:auto;max-width:none;padding:12px 14px 12px 16px;border-radius:24px}
+  .view-root:has(#place-card:not([hidden])) #camera-tools.zoom{bottom:calc(var(--foot) + 70px + var(--place-card-h,0px))}
+  .view-root #place-card .place-actions button{flex:1 1 0;justify-content:center}
   .view-root :is(#map-layers,#env-panel){
     display:flex;flex-direction:column;position:absolute;inset:auto var(--trailing) 0 var(--leading);width:auto;height:calc(100% - var(--top) - 66px);max-height:none;overflow:clip;padding:0;
     border-radius:28px 28px 0 0;z-index:8;transform-origin:bottom center;
@@ -606,11 +629,20 @@ html[data-quality=medium] .view-root :is(#env-panel,#map-layers).liquid-surface{
 .view-root #env-panel .text-button{align-self:flex-start;min-height:34px;padding:4px 12px;border:0;border-radius:var(--r-capsule);background:transparent;color:var(--field-accent);font-weight:600}
 .view-root #env-panel .time-track{display:flex;flex-direction:column;gap:0}
 .view-root #env-panel #env-slider{margin:0;height:30px}
-#env-slider::-webkit-slider-runnable-track{height:8px;border-radius:8px;box-shadow:inset 0 1px 2px #0f2d3a2e;
-  background:linear-gradient(to right,#1b2a44 0%,#5f6f8f 18%,#ffb46a 24%,#fff1c0 50%,#ffb46a 76%,#5f6f8f 82%,#1b2a44 100%)}
-#env-slider::-webkit-slider-thumb{width:22px;height:22px;margin-top:-7px;background:radial-gradient(circle at 35% 30%,#fff,#eef6f4 55%,#cfe0dd);border:0;box-shadow:0 0 0 1px #ffffffcc,0 1px 4px #0f2d3a55,0 0 0 4px color-mix(in srgb,var(--glass-selection) 60%,transparent)}
-#env-slider::-moz-range-track{height:8px;background:linear-gradient(to right,#1b2a44 0%,#5f6f8f 18%,#ffb46a 24%,#fff1c0 50%,#ffb46a 76%,#5f6f8f 82%,#1b2a44 100%)}
-#env-slider::-moz-range-progress{height:8px;background:transparent}
+/* The sky card and its time slider form one stack: the card on top, the slider in a footer band
+   of the same shape, so the first snap point of the phone sheet opens with the sun control. */
+.view-root #env-panel .sky-stack{display:flex;flex-direction:column;border-radius:var(--r-inner);background:var(--glass-field);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--glass-edge) 55%,transparent)}
+.view-root #env-panel .sky-stack .sky-card{border-radius:var(--r-inner) var(--r-inner) 0 0}
+.view-root #env-panel .sky-stack .time-track{padding:9px 13px 7px}
+.view-root #env-panel .sky-stack .time-ticks{margin-top:1px}
+/* The track is the day itself (night, dawn, noon, dusk, night at the real event times, set by the
+   sky card) under a glass lip; the thumb is a sun disc with its own glow. */
+.time-track{--rise:25%;--noon:50%;--set:75%;--day:linear-gradient(to right,#141f38 0%,#2b3b60 calc(var(--rise) - 9%),#ff9c5a calc(var(--rise) - 1%),#ffd27a calc(var(--rise) + 5%),#fff4cf var(--noon),#ffd27a calc(var(--set) - 5%),#ff8d5a calc(var(--set) + 1%),#2b3b60 calc(var(--set) + 9%),#141f38 100%)}
+#env-slider::-webkit-slider-runnable-track{height:12px;border-radius:12px;background:linear-gradient(to bottom,rgb(255 255 255 / .28),transparent 55%,rgb(0 0 0 / .08)),var(--day);box-shadow:inset 0 1px 0 rgb(255 255 255 / .6),inset 0 0 0 1px rgb(255 255 255 / .35),inset 0 2px 4px rgb(8 24 34 / .22)}
+#env-slider::-webkit-slider-thumb{width:24px;height:24px;margin-top:-6px;border:0;background:radial-gradient(circle at 42% 38%,#fffbe8 0 28%,#ffd166 58%,#ff9b3a 100%);box-shadow:0 0 0 1.5px #ffffffe6,0 0 0 5px rgb(255 206 110 / .26),0 0 14px rgb(255 190 90 / .6),0 1px 3px rgb(8 24 34 / .35)}
+#env-slider::-moz-range-track{height:12px;border-radius:12px;background:var(--day);box-shadow:inset 0 1px 0 rgb(255 255 255 / .6),inset 0 0 0 1px rgb(255 255 255 / .35),inset 0 2px 4px rgb(8 24 34 / .22)}
+#env-slider::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:radial-gradient(circle at 42% 38%,#fffbe8 0 28%,#ffd166 58%,#ff9b3a 100%);box-shadow:0 0 0 1.5px #ffffffe6,0 0 0 5px rgb(255 206 110 / .26),0 0 14px rgb(255 190 90 / .6)}
+#env-slider::-moz-range-progress{height:12px;background:transparent}
 .view-root #env-panel .time-ticks{display:flex;justify-content:space-between;padding:0 2px;color:var(--glass-secondary);font:500 10px var(--font);font-variant-numeric:tabular-nums}
 .view-root #env-panel .env-readings{gap:4px;font:500 12.5px/1.5 var(--font)}
 .view-root #env-panel .env-readings p{margin:0;color:var(--glass-ink);font-variant-numeric:tabular-nums;font-weight:500}
@@ -654,16 +686,27 @@ html[data-quality=medium] .view-root :is(#env-panel,#map-layers).liquid-surface{
 .sun-arc .arc-disc{fill:#fff3c4;stroke:#ffb347;stroke-width:1.2}
 .sun-arc .arc-sun-under .arc-disc{fill:#dfe7f5;stroke:#ffffff99;stroke-width:1}
 .sun-arc .arc-moon-shade{fill:var(--sky-a)}
+/* With the sun down the day's arc is a memory: thin and dim, and the moon carries the light. */
+.sun-arc-night .arc-day{stroke-opacity:.34;stroke-width:1.8;filter:none}
+.sun-arc-night .arc-event circle{fill-opacity:.5}
+.sun-arc-night .arc-moon{opacity:1}
+.sun-arc-night .arc-moon-path{stroke-opacity:.4}
+.sky-icon .sky-moon-maria ellipse{fill:#6d7f9c;fill-opacity:.16}
+.sky-icon .sky-moon-halo{opacity:.65}
+.sky-card[data-tone=night] .sky-moon-halo{opacity:1}
+.sky-card:not([data-tone=night],[data-tone=dusk]) .sky-moon-halo{opacity:.28}
 .sun-arc .arc-sun{transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .sun-arc .arc-moon-path{fill:none;stroke:currentColor;stroke-opacity:.22;stroke-width:1;stroke-dasharray:1 3}
 .sun-arc .arc-moon{color:var(--sky-ink);opacity:.9}
-.sky-icon .sky-moon-dark{fill:#4a5670;fill-opacity:.55}
-.sky-card[data-tone=night] .sky-moon-dark,.sky-card[data-tone=dusk] .sky-moon-dark{fill:#1d2740;fill-opacity:.85}
+.sky-icon .sky-moon-dark{fill:#3b4760;fill-opacity:.6}
+.sky-card[data-tone=night] .sky-moon-dark,.sky-card[data-tone=dusk] .sky-moon-dark{fill:#141c33;fill-opacity:.92}
 .sky-moon-row{display:flex;align-items:center;gap:7px;margin:2px 0 0;font:500 11.5px/1.4 var(--font);color:var(--sky-sub);font-variant-numeric:tabular-nums;flex-wrap:wrap}
 .sky-moon-row .sky-icon{flex:none;color:var(--sky-ink)}
 .sky-moon-row .sky-moon-times{margin-left:auto}
-.sky-facts{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;font-variant-numeric:tabular-nums}
-.sky-facts span{display:flex;flex-direction:column;gap:0;min-width:48px}
+.sky-facts{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:6px 8px;margin-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sky-facts-6{grid-template-columns:repeat(3,auto)}
+.sky-facts span{display:flex;flex-direction:column;gap:0;min-width:0;padding-left:10px;border-left:1px solid color-mix(in srgb,var(--sky-ink) 16%,transparent)}
+.sky-facts span:first-child,.sky-facts-6 span:nth-child(4){border-left-color:transparent;padding-left:0}
 .sky-facts small{font:500 10px/1.3 var(--font);color:var(--sky-sub);letter-spacing:.02em}
 .sky-facts b{font:600 14px/1.3 var(--font);color:var(--sky-ink)}
 .sky-hourly{display:flex;gap:2px;margin:6px -14px 0;padding:8px 10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;background:var(--sky-fill);border-top:1px solid #ffffff2e;border-bottom:1px solid #ffffff2e;-webkit-overflow-scrolling:touch}
@@ -738,3 +781,40 @@ html[data-quality=medium] .view-root :is(#env-panel,#map-layers).liquid-surface{
 .sky-live-row{display:flex;align-items:center;gap:6px;margin:8px -14px 0;padding:7px 14px 2px;border-top:1px solid #ffffff2e;font:500 11px/1.3 var(--font);color:var(--sky-sub);font-variant-numeric:tabular-nums}
 .sky-live-row .sky-icon{flex:none;filter:drop-shadow(0 0 1.5px #0005)}
 @media(max-width:730px){.sky-live-row{margin-inline:-13px}}
+
+/* ---- Selected place: a glass card (desktop: floating at the lower left; phone: above the thumb row) ---- */
+.view-root #place-card{position:absolute;z-index:5;left:var(--gutter);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 38px);width:min(336px,calc(100% - 2*var(--gutter)));box-sizing:border-box;padding:14px 14px 13px 18px;
+  color:var(--glass-ink);border-radius:22px;
+  background:linear-gradient(165deg,rgb(255 255 255 / .2),transparent 45%),color-mix(in srgb,var(--glass-sheet) 100%,var(--glass-tint));
+  box-shadow:inset 0 1px 0 var(--glass-rim),inset 0 -1px 0 var(--glass-shade),inset 0 0 0 1px var(--glass-edge),var(--glass-shadow);
+  -webkit-backdrop-filter:saturate(1.15) blur(22px);backdrop-filter:saturate(1.15) blur(22px);
+  transition:opacity .24s ease-out,translate .28s cubic-bezier(.2,.8,.2,1)}
+@starting-style{.view-root #place-card:not([hidden]){opacity:0;translate:0 10px}}
+.view-root[data-interacting] #place-card{opacity:.62}
+@media(hover:hover){.view-root[data-interacting] #place-card:hover{opacity:1}}
+#place-card .place-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+#place-card .place-titles{display:flex;flex-direction:column;gap:2px;min-width:0}
+#place-card .place-kicker{font:600 11px/1.3 var(--font);letter-spacing:.04em;color:var(--glass-secondary);text-transform:uppercase}
+#place-card h3{margin:0;font:700 19px/1.25 var(--font);letter-spacing:-.025em;color:var(--glass-ink);overflow-wrap:anywhere}
+#place-card p{margin:1px 0 0;font:500 12.5px/1.45 var(--font);color:var(--glass-secondary);font-variant-numeric:tabular-nums;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#place-card #place-close{display:grid;place-items:center;flex:none;width:32px;height:32px;margin:-3px -3px 0 0;border:0;border-radius:50%;background:var(--glass-selection);color:var(--glass-secondary);box-shadow:inset 0 1px 0 var(--glass-edge)}
+#place-card .place-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+#place-card .place-actions button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border:0;border-radius:var(--r-capsule);background:var(--glass-selection);color:var(--glass-ink);font:600 12.5px var(--font);box-shadow:inset 0 1px 0 var(--glass-edge);white-space:nowrap}
+#place-card .place-actions button .icon{width:15px;height:15px;color:var(--field-accent)}
+#place-card .place-actions #place-locate{background:linear-gradient(160deg,#2f8b78,#1d6a5a);color:#fff;box-shadow:inset 0 1px 0 #ffffff55,0 2px 8px -2px #1d6a5a88}
+#place-card .place-actions #place-locate .icon{color:#fff}
+.view-root.night-ui #place-card .place-actions #place-locate{background:linear-gradient(160deg,#5ec7ad,#2f8b78);color:#07211b}
+.view-root.night-ui #place-card .place-actions #place-locate .icon{color:#07211b}
+.view-root #place-card button:not(:disabled):active{background-color:var(--field-press);scale:.97}
+@media(hover:hover){.view-root #place-card button:hover{background-color:var(--glass-glow)}}
+@media(pointer:coarse){#place-card .place-actions button{min-height:44px}#place-card #place-close{width:40px;height:40px;margin-top:-6px}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){.view-root #place-card{background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 0 1px var(--glass-secondary)}}
+@media(prefers-reduced-motion:reduce){.view-root #place-card{transition:none}}
+html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* Tablets and short landscape phones: the card sits at the lower left above the credit line, clear of the camera toolbar. */
+@media (max-width:730px), (max-height:500px) and (max-width:960px){
+  .view-root #place-card{bottom:calc(var(--foot) + 60px)}
+}
+@media(max-height:500px) and (max-width:960px) and (orientation:landscape){
+  .view-root #place-card{left:var(--leading);right:auto;width:min(300px,46vw);bottom:calc(var(--foot) + 58px)}
+}

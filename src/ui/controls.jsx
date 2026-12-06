@@ -19,6 +19,7 @@ const paths = {
   fit: 'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',
   name: 'M4 5h16v12h-7l-4 4v-4H4zM8 10h8',
   info: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 11v6m0-10v.5',
+  copy: 'M9 9h10v11H9zM5 15V4h10',
 };
 export function Icon({ name }) {
   return (

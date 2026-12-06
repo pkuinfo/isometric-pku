@@ -152,6 +152,49 @@ function unavailable(reason){
   for(const [name,node] of groups)if(name!=='校园地标')place.append(node);
   let initialized=false,treeCut=null;
   let dirty=0,detailTimer,hashTimer,selected='',ready=false,architecture,thuArchitecture,surface,landmarks,streetLife,regionalRoads;
+  // The selection is one state: the engine's `selected`, the place select and the place card.
+  const card=el('place-card');
+  const toLonLat=(x,z)=>[39.992-z/111034.48,116.304+x/85403.82];
+  // The world point a place is known by: its model's origin, the centre of a group's box, its
+  // map point, or the pin anchor.
+  function placePoint(id){
+    const p=places.get(id),m=byId.get(id);
+    if(m)return [m.origin[0],m.origin[2]];
+    if(p?.bounds)return [(p.bounds[0]+p.bounds[3])/2,(p.bounds[2]+p.bounds[5])/2];
+    if(p?.point)return p.point;
+    const a=pins.anchor(p);return [a.x,a.z];
+  }
+  function fillCard(id){
+    const p=places.get(id);
+    if(!p){card.hidden=true;return;}
+    const campus=p.campus==='thu' || (p.district||'').startsWith('清华')?'清华大学':'北京大学';
+    const group=featured.has(p.id)?'校园地标':(p.district || '建筑');
+    el('place-kicker').textContent=group.includes('清华') || group.includes('北大') || group==='校园地标'?group+' · '+campus:campus+' · '+group;
+    el('place-name').textContent=p.name;
+    // One line from the data itself: the surveyed height, else the names it is also known by.
+    const others=(p.aliases||[]).filter(a=>a && a!==p.name).sort((a,b)=>/^[\x00-\x7f]+$/.test(a)-/^[\x00-\x7f]+$/.test(b)).slice(0,2);
+    const note=p.heightNote?'高度 '+p.heightNote:others.length?'又称 '+others.join(' · '):'';
+    const noteNode=el('place-note');noteNode.textContent=note;noteNode.hidden=!note;
+    const [lat,lon]=toLonLat(...placePoint(id));
+    card.dataset.coords=lat.toFixed(5)+', '+lon.toFixed(5);
+    const copy=el('place-copy');copy.lastChild.textContent='复制坐标';copy.title=card.dataset.coords;
+    card.hidden=false;
+  }
+  function setSelected(id){
+    if(id===selected && (card.hidden===!id))return;
+    selected=id;place.value=id;fillCard(id);
+  }
+  el('place-close').onclick=()=>{setSelected('');clearCut();refresh();clearTimeout(hashTimer);hashTimer=setTimeout(save,100);};
+  el('place-locate').onclick=()=>{if(selected)focus(selected);};
+  el('place-sun').onclick=()=>{const b=el('env-button');if(b.getAttribute('aria-expanded')!=='true')b.click();};
+  el('place-copy').onclick=async()=>{
+    const button=el('place-copy'),label=button.lastChild;
+    try{await navigator.clipboard.writeText(card.dataset.coords);label.textContent='已复制';}
+    catch{label.textContent=card.dataset.coords;}
+    clearTimeout(button._reset);button._reset=setTimeout(()=>{label.textContent='复制坐标';},1800);
+  };
+  // Phones stack the camera toggle above the card: its height is published for the stylesheet.
+  new ResizeObserver(()=>{root.style.setProperty('--place-card-h',(card.hidden?0:card.offsetHeight)+'px');}).observe(card);
   const architectureGroup=new T.Group();scene.add(architectureGroup);
   const frames=gestureFrame(renderer);
   // Avenue rows (campus avenues, 未名湖 shore) are drawn on every tier: a row every 6 m is what makes 五四路 or 学堂路 recognisable.
@@ -198,6 +241,33 @@ function unavailable(reason){
     renderer.render(scene,projection);
   }
   function requestFrame(){if(ready && initialized && active() && !dirty)dirty=requestAnimationFrame(render);}
+  // Adaptive glass tint: the chrome that sits over the map (brand pill, compass) reads the frame
+  // beneath it once the camera rests. A busy or mid-tone backdrop (tree canopy, grey ground)
+  // gets a denser tint than clear sky; night is handled by the night palette already.
+  let lastChromeSample=0;
+  const chromeSurfaces=[...root.querySelectorAll('.brand,.orientation,.location')];
+  const chromePixels=new Uint8Array(32*32*4);
+  function sampleChrome(){
+    const gl=renderer.getContext();
+    if(!gl || renderer.getRenderTarget())return;
+    const cr=canvas.getBoundingClientRect(),dpr=renderer.getPixelRatio();
+    for(const surface of chromeSurfaces){
+      const r=surface.getBoundingClientRect();
+      if(!r.width || r.bottom<cr.top || r.top>cr.bottom || r.right<cr.left || r.left>cr.right)continue;
+      const w=Math.min(32,Math.max(1,Math.round(r.width*dpr))),h=Math.min(32,Math.max(1,Math.round(r.height*dpr)));
+      // A 32×32 window at the surface's centre (stretched over the surface by stepping).
+      const x=Math.round((r.left-cr.left+r.width/2)*dpr-w/2),y=Math.round((cr.bottom-r.bottom+r.height/2)*dpr-h/2);
+      try{gl.readPixels(Math.max(0,x),Math.max(0,y),w,h,gl.RGBA,gl.UNSIGNED_BYTE,chromePixels);}catch{return;}
+      let sum=0,sq=0,n=0;
+      for(let i=0;i<w*h*4;i+=16){const l=(chromePixels[i]*.299+chromePixels[i+1]*.587+chromePixels[i+2]*.114)/255;sum+=l;sq+=l*l;n++;}
+      const mean=sum/n,sd=Math.sqrt(Math.max(0,sq/n-mean*mean));
+      // Clear sky (bright, even) and deep night keep the clear tint; canopy, ground and water
+      // (mid or dark and textured) get the denser one.
+      const dense=mean<.64 && (mean>.1 || sd>.06);
+      if(window.__orbit)(window.__orbit.chrome??={})[surface.className.split(' ')[0]]={mean:+mean.toFixed(3),sd:+sd.toFixed(3),dense};
+      if((surface.dataset.backdrop==='dense')!==dense){if(dense)surface.dataset.backdrop='dense';else delete surface.dataset.backdrop;}
+    }
+  }
   function refresh(){frames.invalidate();requestFrame();}
   function render(){
     dirty=0;if(!active())return;
@@ -231,6 +301,7 @@ function unavailable(reason){
       span()<850 && waterPass.eligible(camera)?1-T.MathUtils.smoothstep(span(),600,850):0;
     waterPass.present(camera,frame,waveStrength);
     layerState.center=controls.target;pins.render(camera,view,span(),selected,layerState);
+    if(!manipulating && now-lastChromeSample>280){lastChromeSample=now;sampleChrome();}
     if(!canvas.dataset.ready){
       canvas.dataset.ready='true';status.textContent='';
       onFirstFrame?.(true);firstFramePainted();
@@ -370,7 +441,7 @@ function unavailable(reason){
     // A group (a row of halls, a dormitory quarter) is framed as one box over its members.
     const m=byId.get(id) || (members?{bounds:p.bounds}:null);
     if(!p)return;
-    selected=id;place.value=id;refocus=null;clearCut();
+    setSelected(id);refocus=null;clearCut();
     const spec=REGISTRY.find(r=>r.place===id && r.at);
     let center,box;
     if(m){box=m.bounds;center=members?new T.Vector3((box[0]+box[3])/2,box[1],(box[2]+box[5])/2):new T.Vector3(...m.origin);}
@@ -492,7 +563,7 @@ function unavailable(reason){
     setView(target,best.a,pitch,best.extent);
   }
   function fit(){
-    selected='';place.value='';
+    setSelected('');
     if(handheld()){
       // Both campuses' full hulls: about -30° stands the PKU→THU diagonal up a portrait screen.
       frameHull([...PKU_HULL,...THU_HULL],{pitch:59,from:-60,to:50,prefer:10,side:1.1,cost:.001});
@@ -513,7 +584,7 @@ function unavailable(reason){
     env.restore(q);
     const at=q.get('at')?.split(',').map(Number),orbit=q.get('orbit')?.split(',').map(Number);
     if(at?.length===3 && orbit?.length===3 && [...at,...orbit].every(Number.isFinite) && orbit[2]>0){
-      selected=places.has(id)?id:'';place.value=selected;
+      setSelected(places.has(id)?id:'');
       setView(new T.Vector3(clamp(at[0],thu.info.bounds[0],thu.info.bounds[2]),clamp(at[1],-10,100),clamp(at[2],thu.info.bounds[1],thu.info.bounds[3])),orbit[0],orbit[1],orbit[2],clamp(orbit[1],FOCUS_LOW_PITCH,20));return;
     }
     if(q.get('view')==='avenue'){campusView('avenue');return;}
@@ -524,7 +595,7 @@ function unavailable(reason){
     fit();
   }
   function campusView(which){
-    selected='';place.value='';
+    setSelected('');
     if(which==='all'){fit();return;}
     if(which==='avenue'){setView(new T.Vector3(575,0,-950),0,64,Math.max(3470,850*view.clientHeight/view.clientWidth));return;}
     if(handheld()){
@@ -583,7 +654,7 @@ function unavailable(reason){
     button.onclick=()=>{
       zoneList.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
       pku.set('activeZone',-1);thu.set('activeZone',-1);region.set('activeZone',i+1);
-      selected='';place.value='';
+      setSelected('');
       const [w,n,e,s]=d.bounds, target=new T.Vector3((w+e)/2,terrain.height(...d.center),(n+s)/2);
       setView(target,0,64,Math.max((e-w)*view.clientHeight/view.clientWidth,s-n)*1.28+35);
     };

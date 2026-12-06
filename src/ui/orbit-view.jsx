@@ -46,7 +46,13 @@ function EnvironmentPanel() {
     <section id="env-panel" aria-label="日照与天气" hidden>
       <PanelTitle title="日照与天气" button="env-button" />
       <div class="sheet-body">
-      <SkyCard />
+      <div class="sky-stack">
+        <SkyCard />
+        <div class="time-track" role="group" aria-label="时间">
+          <input id="env-slider" type="range" min="0" max="1439" step="1" aria-label="北京时间，分钟" />
+          <div class="time-ticks" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+        </div>
+      </div>
       <div class="env-group" role="group" aria-label="日期">
         <TemporalField kind="date" label="日期" />
         <SeasonChips />
@@ -60,10 +66,6 @@ function EnvironmentPanel() {
       </div>
       <div class="env-group" role="group" aria-label="时间">
         <TemporalField kind="time" label="北京时间" />
-        <div class="time-track">
-          <input id="env-slider" type="range" min="0" max="1439" step="1" aria-label="北京时间，分钟" />
-          <div class="time-ticks" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
-        </div>
         <div class="chip-row">
           <Chip id="env-live" pressed="true">跟随当前时间</Chip>
           <Chip id="env-noon">太阳正午</Chip>
@@ -97,6 +99,30 @@ function EnvironmentPanel() {
       </small>
       </div>
     </section>
+  );
+}
+
+// The selected place's card. orbit.js fills it (name, group, note, coordinates) when a place is
+// focused and empties it when the selection clears; the buttons call back into the engine.
+function PlaceCard() {
+  return (
+    <aside id="place-card" aria-label="所选地点" hidden>
+      <div class="place-head">
+        <div class="place-titles">
+          <small class="place-kicker" id="place-kicker"></small>
+          <h3 id="place-name"></h3>
+          <p id="place-note" hidden></p>
+        </div>
+        <button type="button" id="place-close" aria-label="取消选择">
+          <Icon name="close" />
+        </button>
+      </div>
+      <div class="place-actions">
+        <button type="button" id="place-locate"><Icon name="pin" />定位</button>
+        <button type="button" id="place-sun"><Icon name="sun" />在此看日照</button>
+        <button type="button" id="place-copy"><Icon name="copy" />复制坐标</button>
+      </div>
+    </aside>
   );
 }
 
@@ -252,6 +278,7 @@ export function OrbitView() {
           </select>
         </div>
         <div class="place-results" id="place-matches" aria-label="匹配地点" hidden></div>
+        <PlaceCard />
         <EnvironmentPanel />
         <LayersPanel />
         <div class="orientation">

@@ -6,6 +6,7 @@
 import {useEffect,useMemo,useRef,useState} from 'preact/hooks';
 import {sunPosition,solarEvents,clockText,civilNow} from '../shared/solar-position.js';
 import {moonPosition,moonEvents,phaseName} from '../shared/moon-position.js';
+import {moonDisc} from '../shared/moon-disc.js';
 import {weatherTypes,observedWeather} from '../shared/weather.js';
 
 // Campus centre. The controller recomputes sun events for the map centre; across
@@ -34,25 +35,38 @@ const presetIcons={clear:0,fair:1,cloud:2,overcast:3,fog:45,rime:48,drizzle:51,l
 // waxing, as seen from Beijing). `sunset` is the disc half-down on the horizon line.
 export function SkyIcon({kind,size=44,animate=false,phase=.25}){
   const cls='sky-icon sky-'+kind+(animate?' sky-live':'');
-  const rays=(cx,cy,r,count=8)=><g class="sky-rays" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style={{transformOrigin:cx+'px '+cy+'px'}}>
-    {Array.from({length:count},(_,i)=>{const a=count===8?i*Math.PI/4:Math.PI+i*Math.PI/4,r1=r+2.6,r2=r+5.6;
+  const rays=(cx,cy,r,count=8)=><g class="sky-rays" stroke="#ffd166" stroke-opacity=".8" stroke-width="1.15" stroke-linecap="round" style={{transformOrigin:cx+'px '+cy+'px'}}>
+    {Array.from({length:count},(_,i)=>{const a=count===8?i*Math.PI/4:Math.PI+i*Math.PI/4,r1=r+2.2,r2=r+4.6;
       return <line key={i} x1={cx+Math.cos(a)*r1} y1={cy+Math.sin(a)*r1} x2={cx+Math.cos(a)*r2} y2={cy+Math.sin(a)*r2}/>;})}
   </g>;
+  // The sun is a glowing disc first: a wide soft halo, a limb-darkened disc, and short low-contrast
+  // rays that read as light rather than as spokes.
   const sun=(cx,cy,r)=><g class="sky-sun" style={{transformOrigin:cx+'px '+cy+'px'}}>
-    <circle cx={cx} cy={cy} r={r} fill="url(#sky-sun-fill)"/>{rays(cx,cy,r)}</g>;
+    <circle cx={cx} cy={cy} r={r*2.3} fill="url(#sky-sun-halo)"/>
+    {rays(cx,cy,r)}
+    <circle cx={cx} cy={cy} r={r} fill="url(#sky-sun-fill)"/>
+    <circle cx={cx} cy={cy} r={r} fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".5"/></g>;
   const sunset=(cx,cy,r)=><g class="sky-sun sky-horizon-sun">
     <clipPath id="sky-horizon-clip"><rect x="0" y="0" width="32" height={cy}/></clipPath>
     <g clip-path="url(#sky-horizon-clip)"><circle cx={cx} cy={cy} r={r} fill="url(#sky-sun-fill)"/>{rays(cx,cy,r,5)}</g>
     <line x1={cx-r-5} x2={cx+r+5} y1={cy+.5} y2={cy+.5} stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
     <line x1={cx-r+1} x2={cx+r-1} y1={cy+4.5} y2={cy+4.5} stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>
   </g>;
+  // The moon at its real phase: a soft halo, the night side in earthshine, the lit side cut by
+  // the true terminator (moon-disc.js), with faint maria so it reads as a body, not a ball.
   const moon=(cx,cy,r)=>{
-    const c=Math.cos(phase*2*Math.PI),right=phase<.5;
-    const rx=Math.max(.02,Math.abs(c))*r,limb=right?1:0,terminator=(c<0)===right?1:0;
+    const disc=moonDisc(cx,cy,r,phase),clip='sky-moon-clip-'+Math.round(r*10);
     return <g class="sky-moon">
+      <clipPath id={clip}><path d={disc.path}/></clipPath>
+      <circle cx={cx} cy={cy} r={r*1.9} fill="url(#sky-moon-halo)" class="sky-moon-halo"/>
       <circle cx={cx} cy={cy} r={r} class="sky-moon-dark"/>
-      <path d={`M${cx} ${cy-r}A${r} ${r} 0 0 ${limb} ${cx} ${cy+r}A${rx.toFixed(2)} ${r} 0 0 ${terminator} ${cx} ${cy-r}Z`} fill="url(#sky-moon-fill)"/>
-      <circle cx={cx} cy={cy} r={r} fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width=".6"/>
+      <path d={disc.path} fill="url(#sky-moon-fill)"/>
+      <g clip-path={`url(#${clip})`} class="sky-moon-maria">
+        <ellipse cx={cx-r*.28} cy={cy-r*.22} rx={r*.34} ry={r*.26}/>
+        <ellipse cx={cx+r*.22} cy={cy+r*.3} rx={r*.22} ry={r*.17}/>
+        <ellipse cx={cx+r*.3} cy={cy-r*.38} rx={r*.14} ry={r*.11}/>
+      </g>
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke="#fff" stroke-opacity=".28" stroke-width=".5"/>
     </g>;
   };
   const cloud=(x,y,s,cls2='sky-cloud')=><path class={cls2} transform={`translate(${x} ${y}) scale(${s})`}
@@ -65,7 +79,9 @@ export function SkyIcon({kind,size=44,animate=false,phase=.25}){
   return <svg class={cls} viewBox="0 0 32 32" width={size} height={size} aria-hidden="true">
     <defs>
       <radialGradient id="sky-sun-fill" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#fff7d6"/><stop offset=".55" stop-color="#ffd166"/><stop offset="1" stop-color="#f59e2c"/></radialGradient>
-      <radialGradient id="sky-moon-fill" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d3e3"/></radialGradient>
+      <radialGradient id="sky-moon-fill" cx=".38" cy=".32" r=".78"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e9eef7"/><stop offset="1" stop-color="#b9c6da"/></radialGradient>
+      <radialGradient id="sky-moon-halo"><stop offset=".45" stop-color="#ffffff" stop-opacity=".32"/><stop offset=".7" stop-color="#ffffff" stop-opacity=".1"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="sky-sun-halo"><stop offset=".3" stop-color="#ffd166" stop-opacity=".55"/><stop offset=".65" stop-color="#ffc24d" stop-opacity=".16"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient>
       <linearGradient id="sky-cloud-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd9e4"/></linearGradient>
     </defs>
     {kind==='sun'&&sun(16,16,6.2)}
@@ -124,7 +140,7 @@ function SunArc({date,minutes,night,moon}){
   const [rise,set,noon]=events;
   const sx=px(minutes),sy=py(sun.apparent),mx=px(minutes),my=py(moon.altitude);
   const gradient='sky-arc-'+date.replace(/-/g,'');
-  return <svg class="sun-arc" viewBox={`0 0 ${W} ${H}`} role="img"
+  return <svg class={'sun-arc'+(up?'':' sun-arc-night')} viewBox={`0 0 ${W} ${H}`} role="img"
     aria-label={`日出 ${clockText(rise)}，日落 ${clockText(set)}，太阳正午 ${clockText(noon)} 高度 ${peak.toFixed(1)}°。沿弧线拖动可调整时间`}
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
     <defs>
@@ -264,6 +280,14 @@ export function SkyCard(){
   const measure=(label)=>current?.measurements.find(([l])=>l===label)?.[1];
   const {events:dayEvents}=dayArc(date);
   const daylight=dayEvents[1]-dayEvents[0];
+  // The time slider under the card shows this day: its track gradient takes the real sunrise,
+  // noon and sunset so the thumb crosses dawn and dusk where the arc does.
+  useEffect(()=>{
+    const track=card.current?.parentElement?.querySelector('.time-track');
+    if(!track)return;
+    const pct=m=>(m/1440*100).toFixed(1)+'%';
+    track.style.setProperty('--rise',pct(dayEvents[0]));track.style.setProperty('--noon',pct(dayEvents[2]));track.style.setProperty('--set',pct(dayEvents[1]));
+  },[date]);
   const beijingNow=civilNow(now);
   return <section class="sky-card" ref={card} data-tone={tone} aria-label="当前时间与天气">
     <div class="sky-hero">
@@ -287,7 +311,7 @@ export function SkyCard(){
       <span>{phaseName(moon.phase)} {Math.round(moon.illumination*100)}%{moon.altitude>-.25?' · 高度 '+moon.altitude.toFixed(0)+'°':''}</span>
       <span class="sky-moon-times">{moonTimes.rise!==null?'月出 '+clockText(moonTimes.rise):'今日无月出'} · {moonTimes.set!==null?'月落 '+clockText(moonTimes.set):'今日无月落'}</span>
     </p>
-    <div class="sky-facts">
+    <div class={'sky-facts'+(live&&current?' sky-facts-6':'')}>
       <span><small>太阳高度</small><b>{alt.toFixed(1)}°</b></span>
       <span><small>方位</small><b>{sun.azimuth.toFixed(0)}°</b></span>
       <span><small>云量</small><b>{cloud===null?'—':cloud+'%'}</b></span>

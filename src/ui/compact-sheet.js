@@ -19,9 +19,9 @@ export function mountCompactSheet(panel) {
     const h=panel.offsetHeight;
     if(which==='closed')return h+20;
     if(which==='full')return 0;
-    // The half sheet shows a leading card whole (the sky card's four metrics were cut below the
-    // fold, critique 7 #15), up to 72 % of the map height; otherwise about half the map.
-    const H=panel.parentElement.clientHeight,lead=panel.querySelector('.sky-card');
+    // The half sheet shows the leading stack whole (sky card with its time slider, critique 14 #4),
+    // up to 72 % of the map height; otherwise about half the map.
+    const H=panel.parentElement.clientHeight,lead=panel.querySelector('.sky-stack')||panel.querySelector('.sky-card');
     let shown=Math.max(252,Math.round(H*.52));
     if(lead && lead.offsetHeight){
       const body=panel.querySelector('.sheet-body');
@@ -100,6 +100,11 @@ export function mountCompactSheet(panel) {
     if(media.matches && open)settle(stop==='full'?'full':'middle',true);
     else{panel.style.removeProperty('transform');panel.style.removeProperty('--sheet-rest');}
   }
+  // The leading stack (sky card) changes height as its data arrives or the live rows come and go;
+  // the half stop follows it. Only the lead is observed, never the panel, so a drag never feeds back.
+  const lead=panel.querySelector('.sky-stack');
+  const follow=lead && new ResizeObserver(()=>{if(media.matches && !panel.hidden && !drag && stop==='middle')settle('middle');});
+  follow?.observe(lead);
   const events={pointerdown:down,pointermove:move,pointerup:end,pointercancel:end,lostpointercapture:end,click:toggle};
   for(const [type,fn] of Object.entries(events))grip.addEventListener(type,fn);
   // ResizeObserver isn't used here: hiding a panel or setting its stops would
@@ -109,7 +114,7 @@ export function mountCompactSheet(panel) {
   media.addEventListener('change',adapt);
   controllers.set(panel,{show});
   return ()=>{
-    cancelAnimationFrame(frame);controllers.delete(panel);
+    cancelAnimationFrame(frame);controllers.delete(panel);follow?.disconnect();
     window.removeEventListener('resize',resize);media.removeEventListener('change',adapt);
     for(const [type,fn] of Object.entries(events))grip.removeEventListener(type,fn);
   };
