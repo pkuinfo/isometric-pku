@@ -172,7 +172,7 @@ export const REGISTRY=[
   {id:'pku-xueyi-front',campus:'pku',replaces:[],at:[-195,656],radius:48,load:()=>import('./pku/canteen-fronts.js').then(m=>({default:m.XUEYI}))},
   {id:'pku-jiayuan-front',campus:'pku',replaces:[],at:[-193,604],radius:48,load:()=>import('./pku/canteen-fronts.js').then(m=>({default:m.JIAYUAN}))},
   // 燕南食堂 east front (pilasters, glass doors, gold 燕南) over the voxel hall; the old porch is clipped out.
-  {id:'pku-yannan-canteen',campus:'pku',replaces:[],at:[11.6,307.2],radius:24,
+  {id:'pku-yannan-canteen',view:{azimuth:90,tilt:18,extent:30,low:.3,front:[29.2,310.5]},campus:'pku',replaces:[],at:[11.6,307.2],radius:24,
     clip:{model:'way/446944417',boxes:[[26.7,0,304.8,31,9,317]]},load:()=>import('./pku/yannan-canteen.js')},
   // 燕南园 houses: one module, one landmark per house (HOUSES_SPEC order).
   {id:'pku-yannan-51',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277593'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[0]}))},
