@@ -222,6 +222,8 @@ export const REGISTRY=[
   {id:'thu-gymnasium',view:{azimuth:0},campus:'thu',replaces:['way/83799756'],load:()=>import('./thu/gymnasium.js')},
   {id:'thu-art-academy',view:{azimuth:0},campus:'thu',replaces:['relation/19719020'],load:()=>import('./thu/art-academy.js')},
   {id:'thu-jinchun-island',view:{azimuth:180},campus:'thu',replaces:['way/1059178271','way/1359847314'],load:()=>import('./thu/jinchun-island.js')},
+  // 零零阁: the two-storey viewing pavilion on the 近春园 hill (bare white octagon in the voxels).
+  {id:'thu-lingling-pavilion',view:{azimuth:0},campus:'thu',replaces:['way/1070554929'],load:()=>import('./thu/lingling-pavilion.js')},
   {id:'thu-lotus-hetang',campus:'thu',replaces:[],at:[827,-929],radius:120,load:()=>import('./thu/lotus.js')},
   {id:'thu-lotus-shuimu',campus:'thu',replaces:[],at:[1064,-1123],radius:66,load:()=>import('./thu/lotus.js')},
   {id:'thu-ziqing-pavilion',view:{azimuth:0},campus:'thu',replaces:[],place:'node/7988878983',at:[1136.99,-1125.07],radius:5,load:()=>import('./thu/ziqing-pavilion.js')},

@@ -17,7 +17,7 @@ import {STONE,GRANITE,BRONZE,GLASS,column,entablature,pediment,wall,archivolt,st
 // is almost neutral — median #6A6866 overcast, #929690 in full sun — with darker seams, a dark
 // band at the foot and lighter verdigris runs down single panels. Not the mint #ACE0CE of the
 // earlier guess. Albedo #63696A (the scene light brightens it), per-panel streaks below.
-const BRICK=0xa65c48,COPPER=0x63696a,SEAM=0x404743,TILE=0x9a5a45,TILE_DARK=0x7a4535,TRIM=0xebe7dc,STEP=0x9a968e;
+const BRICK=0xa65c48,COPPER=0x586f60,SEAM=0x36483e,TILE=0x9a5a45,TILE_DARK=0x7a4535,TRIM=0xebe7dc,STEP=0x9a968e;
 
 export default {
   id:'thu-auditorium',campus:'thu',replaces:['way/33457842'],
