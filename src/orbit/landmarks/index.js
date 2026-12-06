@@ -101,11 +101,11 @@ export const REGISTRY=[
   {id:'pku-haidian-road',campus:'pku',replaces:[],at:[110,790],radius:235,load:()=>import('./pku/haidian-road.js')},
   // From the avenue, a little south of east (pku_eastgate_ref.jpg: pylons and plaques in front, 理科楼
   // behind), close enough that the gate spans the phone; the extent-150 frame was roofs and road.
-  // Desktop stays at extent 70, nudged north (a wider frame reaching subway exit A, 60 m north on the
-  // same pavement, brought in the tall blocks north of it: 2.3 M triangles, half the frame rate). A
-  // portrait phone looks from the NNE along the pavement instead: the gate above and exit A with its
-  // totem below it, with less of the bare carriageway (critique 9 #7).
-  {id:'pku-east-gate',floodlit:.55,view:{azimuth:100,tilt:21,extent:70,look:[454.3,126],phone:{azimuth:158,extent:56,low:.2,look:[456.9,98.4]}},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  // Desktop stays at extent 70 (wider brought in the tall blocks north: 2.3 M triangles, half the frame
+  // rate), framed 28 m north of the gate so subway exit A (60 m north on the same pavement) stands at
+  // the right edge. A portrait phone cannot hold both: it looks from ESE (118°) at the gate alone,
+  // pylons across the frame; the NNE view along the pavement read as a bike park (critique 10 #1, #2).
+  {id:'pku-east-gate',floodlit:.55,view:{azimuth:100,tilt:21,extent:70,look:[454.3,106],phone:{azimuth:118,extent:54,low:.18,look:[454.3,127]}},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
   {id:'pku-east-forecourt',campus:'pku',replaces:[],at:[438,133],radius:76,load:()=>import('./pku/east-forecourt.js')},
   // 地铁4号线北京大学东门站 exits A–D (OSM subway_entrance nodes) on both sides of 中关村北大街.
   {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
