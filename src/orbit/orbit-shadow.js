@@ -468,6 +468,15 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   // view grazes), plus the wave pass's puddle glints at night from the lamps.
   float film=wetness*smoothstep(.55,1.,slope);
   color+=envSky*film*(.06+.22*pow(1.-nDotV,3.))*ao*(1.-.5*envDark);
+  // Wet paving and asphalt (critique 9 #14: dry-looking grey roads in heavy rain): the water film
+  // is a glossy sky mirror, uneven in long smears along the view (one value noise, hard surfaces
+  // only, medium/high tier). It lifts the darkened stone toward the sky colour, more as the view
+  // grazes, so a rainy street reads wet and not just dark.
+  if(rich && envTier>.5 && film>0. && wet>.75 && wet<.95){
+    vec2 look=normalize(envEye.xz+vec2(1e-4));
+    float smear=.55+.45*softNoise(vec2(dot(p.xz,vec2(-look.y,look.x))*.9,dot(p.xz,look)*.12));
+    color=mix(color,envSky*ao*vec3(.90,.96,1.03)*(1.-.6*envDark),film*smear*(.16+.34*pow(1.-nDotV,2.)));
+  }
   // A puddle seen from 25–60° above mirrors only a few per cent of the sky (water's Fresnel
   // there is .03–.10) over the dark wet ground below it: a darker, glossy, slightly sky-tinted
   // patch, brighter only toward grazing views, never the white sky itself.
