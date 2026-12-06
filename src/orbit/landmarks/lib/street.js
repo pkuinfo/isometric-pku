@@ -127,7 +127,10 @@ export function fasciaBoard(front,plain,p0,p1,out,y,h,[u0,u1],[v0,v1]){
   plain.push(box(len,h,.18,0x3a3a3c,cx+out[0]*.11,y,cz+out[1]*.11,ry));
   const o=.22,a=[p0[0]+out[0]*o,p0[1]+out[1]*o],b=[p1[0]+out[0]*o,p1[1]+out[1]*o];
   const pos=[],uv=[],nor=[];
+  // When p0→p1 runs right-to-left as seen from outside (north faces seen from the gate) the
+  // texture's characters would mirror: swap u so the names read.
   const e=[b[0]-a[0],b[1]-a[1]],flip=(-e[1]*out[0]+e[0]*out[1])<0;
+  if(flip)[u0,u1]=[u1,u0];
   const quad=[[a,y,u0,v0],[b,y,u1,v0],[b,y+h,u1,v1],[a,y,u0,v0],[b,y+h,u1,v1],[a,y+h,u0,v1]];
   for(const k of (flip?[0,2,1,3,5,4]:[0,1,2,3,4,5])){const [[x,z],yy,u,v]=quad[k];pos.push(x,yy,z);uv.push(u,v);nor.push(out[0],0,out[1]);}
   const g=new T.BufferGeometry();
