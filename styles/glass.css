@@ -265,9 +265,11 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 .view-root header .campus-picker :is(#campus-view,#pixel-campus){font-weight:600;color:var(--glass-ink)}
 /* Adaptive tint (orbit.js samples the frame under these surfaces): over canopy or grey ground the
    pill carries a denser fill; over clear sky or at night it stays nearly clear. */
-.view-root :is(.brand,.orientation,.location).liquid-surface{transition:background-color .35s ease-out,scale .32s cubic-bezier(.2,.8,.2,1),opacity .28s ease-out,translate .32s cubic-bezier(.2,.8,.2,1)}
-.view-root :is(.brand,.orientation,.location)[data-backdrop=dense]{--glass-tint:rgb(255 255 255 / .5);--glass-edge:rgb(255 255 255 / .7)}
-.view-root.night-ui :is(.brand,.orientation,.location)[data-backdrop=dense]{--glass-tint:rgb(10 14 20 / .62)}
+.view-root :is(.brand,.view-switch,.orientation,.location).liquid-surface{transition:background-color .35s ease-out,scale .32s cubic-bezier(.2,.8,.2,1),opacity .28s ease-out,translate .32s cubic-bezier(.2,.8,.2,1)}
+.view-root :is(.brand,.view-switch,.orientation,.location)[data-backdrop=dense]{--glass-tint:rgb(255 255 255 / .5);--glass-edge:rgb(255 255 255 / .7)}
+.view-root.night-ui :is(.brand,.view-switch,.orientation,.location)[data-backdrop=dense]{--glass-tint:rgb(10 14 20 / .62)}
+.view-root .orientation[data-backdrop=dense]{--glass-tint:rgb(255 255 255 / .68)}
+.view-root.night-ui .orientation[data-backdrop=dense]{--glass-tint:rgb(10 14 20 / .7)}
 /* 5. The compass always carries some material: its readout is 10.5 px over whatever the map shows. */
 .view-root .orientation.liquid-surface{--glass-tint:rgb(255 255 255 / .3)}
 .view-root.night-ui .orientation.liquid-surface{--glass-tint:rgb(10 14 20 / .48)}
