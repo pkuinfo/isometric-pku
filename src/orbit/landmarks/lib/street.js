@@ -1,3 +1,4 @@
+import * as T from 'three';
 import {box,cylinder,sphere,part,pose} from './geometry.js';
 import {walls,cap,bayTexture,glass} from './massing.js';
 
@@ -95,19 +96,48 @@ export function blockTexture(ctx,style,detail){
 
 // Shopfront strip for the ground floor of a shop row: glazed fronts, a red/blue signboard per
 // bay with a pale "name" bar (no readable text — the shops are not surveyed), roller doors.
-export function shopfrontTexture(ctx,detail){
-  const px=detail>1?24:detail?14:8,B=4.0;
-  return bayTexture(ctx,{bay:B*3,storey:4.2,px,draw(c,bw,bh){
-    c.fillStyle='#8c8780';c.fillRect(0,0,bw,bh);
-    const signs=['#b8322a','#2d5aa8','#c8872a'];
-    for(let k=0;k<3;k++){
+// Generic trade names (the shops are not surveyed): the usual row outside a Beijing campus gate.
+export const SHOP_NAMES=['便利店','打印复印','奶茶','眼镜','药店','水果','书店','理发','快餐','手机维修','文具','面馆'];
+export function shopfrontTexture(ctx,detail,names=SHOP_NAMES){
+  const B=4.0,n=names.length,bay=B*n,storey=4.2;
+  // Painted straight through ctx.canvas (bayTexture caps at 512 px, too few for the names):
+  // 32 px per metre at the high tier, 1 unit = 1 m, y up (flipY=false), text drawn mirrored.
+  const W=Math.min(ctx.textureSize||1024,detail>1?2048:detail?1024:512),H=Math.round(W*storey/bay);
+  const tex=ctx.canvas(W,H,(c,w,h)=>{
+    c.scale(w/bay,h/storey);
+    c.fillStyle='#8c8780';c.fillRect(0,0,bay,storey);
+    const signs=['#b8322a','#2d5aa8','#c8872a','#2f7a4a','#1f1f22','#b8322a'];
+    for(let k=0;k<n;k++){
       const x=k*B;
       glass(c,x+.25,.1,B-.5,2.6,{cols:3,rows:1,frame:'#2f3134',bar:.06,color:'rgba(30,40,50,.6)'});
-      c.fillStyle=signs[k];c.fillRect(x+.1,2.9,B-.2,1.1);
-      c.fillStyle='rgba(255,255,255,.85)';c.fillRect(x+.6,3.25,B-1.2,.4);
+      c.fillStyle=signs[k%signs.length];c.fillRect(x+.1,2.9,B-.2,1.1);
+      c.save();c.translate(x+B/2,3.45);c.scale(1,-1);c.fillStyle='#ffffff';c.font='bold .66px "Noto Sans CJK SC","Noto Sans SC",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(names[k],0,0);c.restore();
     }
-    c.fillStyle='#6f6b66';c.fillRect(0,bh-.15,bw,.15);
-  }});
+    c.fillStyle='#6f6b66';c.fillRect(0,storey-.15,bay,.15);
+  });
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;
+  return tex;
+}
+// Striped shop awning over a bay: a sloping flap `w` wide, `d` deep, hinged at height y on the
+// wall point (x,z) whose outward normal is (nx,nz).
+export function awning(parts,x,z,nx,nz,y,w,d,color){
+  const ry=Math.atan2(nx,nz);
+  const g=new T.BoxGeometry(w,.06,d);g.translate(0,0,d/2);g.rotateX(.42);g.rotateY(ry);g.translate(x+nx*.05,y,z+nz*.05);
+  parts.push({geometry:g,color});
+}
+// Rooftop signboard along a parapet edge from a to b: a 2 m board on short posts, painted on
+// both faces by the caller's texture (uv 0-1 along the board).
+export function roofBoard(parts,a,b,y,h=.9,color=0xffffff){
+  const len=Math.hypot(b[0]-a[0],b[1]-a[1]),cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2,ry=Math.atan2(-(b[1]-a[1]),b[0]-a[0]);
+  // Two single-sided panels back to back (a box's rear face would show the text mirrored).
+  for(const s of [1,-1]){
+    const g=new T.PlaneGeometry(len,h);g.translate(0,h/2,0);
+    const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));
+    g.rotateY(ry+(s>0?0:Math.PI));g.translate(cx+Math.sin(ry)*.05*s,y+.6,cz+Math.cos(ry)*.05*s);
+    parts.push({geometry:g,color});
+  }
+  const n=Math.max(2,Math.round(len/4));
+  for(let i=0;i<=n;i++){const t=i/n;parts.push(box(.1,.6,.1,0x4b4f54,a[0]+(b[0]-a[0])*t,y,a[1]+(b[1]-a[1])*t,ry));}
 }
 
 // One block: polygon `pts` (world [x,z], any winding), `levels` storeys of `storey` metres on a

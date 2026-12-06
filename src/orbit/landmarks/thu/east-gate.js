@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {box,part,pose,cylinder,lathe} from '../lib/geometry.js';
 import {walls,cap,coping,bayTexture,glass,panel} from '../lib/massing.js';
+import {busShelter,railing} from '../lib/street.js';
+import {person,car} from '../lib/forecourt.js';
 import {column,entablature,masonryTexture,planarUV} from '../lib/classical.js';
 import {deck,roofMaterial} from '../lib/roof.js';
 
@@ -21,7 +23,7 @@ import {deck,roofMaterial} from '../lib/roof.js';
 // road), pylon size (4.2 × 3.4 × 8.6 m), stele (8.4 × 1.8 m) and the planter (16 m, centre 27 m
 // south of the pylons) are measured from the ESRI aerial (pylon shadows, planter ring) and the
 // photos (±15 %); the paving fan radius (24 m) is an estimate.
-const GRANITE=0xa9a499,GRANITE_DARK=0x8d897f;
+const GRANITE=0x9d9a92,GRANITE_DARK=0x7f7c74;
 const W=4.2,D=3.4,H=6.9;
 
 export default {
@@ -30,7 +32,7 @@ export default {
     const {detail}=ctx,g=new T.Group(),stone=[],plain=[],lodge=[],green=[],decks=[];   // decks: grey membrane lodge roofs (lib/roof.js)
     const seg=detail>1?16:detail?10:6;
     // With the ashlar map (detail ≥ 1) the stone colour comes from the map.
-    const STONE=detail?0xf4f2ec:GRANITE,DARK=detail?0xd9d6ce:GRANITE_DARK;
+    const STONE=detail?0xe6e4de:GRANITE,DARK=detail?0xc9c6be:GRANITE_DARK;
     for(const s of [-1,1]){
       const cx=s*(5.7+W/2),z=2.4;
       // Pylon body with the arched niche on the road face, plinth, cornice, attic.
@@ -148,6 +150,19 @@ export default {
     if(green.length)g.add(ctx.merge(green,ctx.material({snow:.6,flat:true})));
     g.position.set(1930.7,ctx.ground(1930.7,-359.5),-359.5);
     g.rotation.y=2.76*Math.PI/180;
-    return g;
+    // Street life on the apron (critique 9 #8; Main_gate_of_Tsinghua_University.jpg: a bus stop
+    // and railings on the east pavement of 中关村东路, taxis at the kerb, people crossing to the
+    // stele). World coordinates in a sibling group; counts and positions are estimates.
+    const root=new T.Group();root.add(g);
+    const life=[],X=1930.7,Z=-359.5;
+    busShelter(life,ctx,X+21,Z+52,Math.PI/2,detail);
+    railing(life,ctx,[X+16,Z+40],[X+16,Z+62],detail);
+    railing(life,ctx,[X-16,Z+40],[X-16,Z+62],detail);
+    if(detail>0){
+      [[X+12.5,Z+44,Math.PI/2,0],[X+12.5,Z+50,Math.PI/2,5],[X-12.5,Z+47,Math.PI/2,1]].forEach(([x,z,ry,k])=>car(life,ctx,x,z,ry,k));
+      [[X-3,Z+34,.3],[X+2,Z+36,2.9],[X+8,Z+30,1.2],[X-7,Z+41,-.4],[X+5,Z+44,2.2],[X+18,Z+48,0],[X+19.5,Z+50.5,.5],[X-10,Z+20,1.5]].forEach(([x,z,ry],i)=>person(life,ctx,x,z,ry,i));
+    }
+    root.add(ctx.merge(life,ctx.material({snow:.8,flat:true,fill:.4})));
+    return root;
   }
 };

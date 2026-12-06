@@ -110,9 +110,23 @@ function court([id,ex,face],k){return {
       walls.push(tiles(...side,0,wallH,2,1,rubble),tiles(side[1],side[0],0,wallH,2,1,rubble),tiles(front[1],front[0],0,wallH,6,1,rubble));   // both faces
     }
     if(detail>0)plain.push(box(2*(wingZ-WW/2)-.4,.05,front-wz-.6,'#9b978e',0,0,(front+wz)/2));   // paved court
+    // Creepers (jy1.jpg: Boston ivy over the rubble wall and the hall's end bays, a wisteria
+    // tumbling over the gate): low green mounds along the lawn face of the wall, a thicker
+    // canopy on the gate posts. Seasonal through the lawn flag; extents are estimates.
+    const green=[];
+    if(detail>0){
+      for(const s of [-1,1]){
+        const outer=s*(wingZ+WW/2),len=Math.abs(outer)-gap-1.2,xc=s*(gap+1.2+len/2);
+        green.push(box(len*.8,wallH+.5,.7,0x4a7338,xc+s*len*.08,.15,wz+.35));
+        green.push(box(.5,WH*.8,wingL*.5,0x4d7a3b,outer-s*.1,.2,(front+wingEnd)/2));
+      }
+      green.push(box(2*gap+2.6,.9,2.2,0x4f7a44,0,wallH+.9,wz+.2));                         // wisteria over the gate
+      green.push(box(.35,wallH+.9,.6,0x6b6d64,-gap-.2,0,wz),box(.35,wallH+.9,.6,0x6b6d64,gap+.2,0,wz));   // gate posts
+    }
     const group=new T.Group();
     group.add(ctx.merge(roofTiles,ctx.material({map:tileMap(ctx),snow:1})));
     group.add(ctx.merge([...walls,...plain.map(p=>p.uv?p:{...p,uv:white})],ctx.material({map:A.texture(),snow:.6,glow:.6,flat:true})));
+    if(green.length)group.add(ctx.merge(green,ctx.material({flat:true,lawn:true,snow:.7,fill:0})));
     group.position.set(ex,anchor.ground,(z0+z1)/2);group.rotation.y=face*Math.PI/2;
     return group;
   },

@@ -176,6 +176,8 @@ export const REGISTRY=[
   {id:'pku-like-2',view:{azimuth:90},campus:'pku',replaces:['relation/14962081'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[1]}))},
   {id:'pku-like-3',view:{azimuth:-90},campus:'pku',replaces:['relation/11975585'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[2]}))},
   {id:'pku-like-5',view:{azimuth:0},campus:'pku',replaces:['relation/3249764'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[3]}))},
+  // 光华管理学院: signs, the 2号楼 glass drum and the 1号楼 canopy over the voxel blocks (view-only here; frames own `view`).
+  {id:'pku-guanghua',campus:'pku',replaces:[],at:[300,-300],radius:60,load:()=>import('./pku/guanghua.js')},
   {id:'pku-shaoyuan-sign',view:{azimuth:90},campus:'pku',replaces:[],place:'way/240832237',at:[-320.6,322.7],radius:5,load:()=>import('./pku/shaoyuan-sign.js')},
   // The two 招生办公室 (way/937833951/52, low grey houses under cedars) are rebuilt with the gate.
   {id:'thu-second-gate',floodlit:.55,view:{azimuth:0},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
@@ -220,6 +222,8 @@ export const REGISTRY=[
   {id:'thu-gymnasium',view:{azimuth:0},campus:'thu',replaces:['way/83799756'],load:()=>import('./thu/gymnasium.js')},
   {id:'thu-art-academy',view:{azimuth:0},campus:'thu',replaces:['relation/19719020'],load:()=>import('./thu/art-academy.js')},
   {id:'thu-jinchun-island',view:{azimuth:180},campus:'thu',replaces:['way/1059178271','way/1359847314'],load:()=>import('./thu/jinchun-island.js')},
+  // 零零阁: the two-storey viewing pavilion on the 近春园 hill (bare white octagon in the voxels).
+  {id:'thu-lingling-pavilion',view:{azimuth:0},campus:'thu',replaces:['way/1070554929'],load:()=>import('./thu/lingling-pavilion.js')},
   {id:'thu-lotus-hetang',campus:'thu',replaces:[],at:[827,-929],radius:120,load:()=>import('./thu/lotus.js')},
   {id:'thu-lotus-shuimu',campus:'thu',replaces:[],at:[1064,-1123],radius:66,load:()=>import('./thu/lotus.js')},
   {id:'thu-ziqing-pavilion',view:{azimuth:0},campus:'thu',replaces:[],place:'node/7988878983',at:[1136.99,-1125.07],radius:5,load:()=>import('./thu/ziqing-pavilion.js')},
