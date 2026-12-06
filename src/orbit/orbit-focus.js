@@ -133,7 +133,7 @@ export function clearView(field,box,azimuth,pitch,{turn=true,maxPitch=FOCUS_MAX_
 // object); aspect = width / height; free = share of the height between the header and the search bar,
 // shift = that band's centre above the view centre (fraction of the height); low = how far below the
 // band centre the entrance sits (fraction of the band); least = smallest extent. Returns the orbit target and extent.
-export function frontFrame(box,azimuth,pitch,{entrance=null,aspect=1,free=1,shift=0,low=.22,extent:fixed=0,least=22}={}){
+export function frontFrame(box,azimuth,pitch,{entrance=null,aspect=1,free=1,shift=0,low=.22,extent:fixed=0,least=22,wall=0,roof=1,over:limit=roof}={}){
   const r=azimuth*Math.PI/180,t=pitch*Math.PI/180,dx=Math.sin(r),dz=Math.cos(r),rx=Math.cos(r),rz=-Math.sin(r);
   const cx=(box[0]+box[3])/2,cz=(box[2]+box[5])/2,hx=(box[3]-box[0])/2,hz=(box[5]-box[2])/2;
   let ex=cx,ez=cz;
@@ -154,10 +154,23 @@ export function frontFrame(box,azimuth,pitch,{entrance=null,aspect=1,free=1,shif
   // The whole building fits above the entrance unless that would shrink the façade too far.
   const width=Math.min(x1-x0,entrance?90:1e9);
   const byWidth=1.08*width/Math.max(aspect,.8),byHeight=top/((.47+low)*free);
-  const extent=fixed || Math.max(least,byWidth,Math.min(byHeight,1.5*Math.max(byWidth,40)));
+  let extent=fixed || Math.max(least,byWidth,Math.min(byHeight,1.5*Math.max(byWidth,40)));
+  // Roof share (critique 9 #1): above the front wall's eave (wall m, default the box height) the frame
+  // shows roof, up to the box's far edge. A deep hall seen on a tall phone was 45–60 % roof; once the
+  // share passes `limit` the frame closes in on the front until the roof is at most `roof` of it, and
+  // when that would come closer than `least`, the entrance rises toward the middle instead (more
+  // forecourt, as in the photos, which are taken from there).
+  const eave=(wall || box[4]-box[1])*Math.cos(t),over=Math.max(0,top-eave);
+  let ye=shift-low*free;
+  const above=e=>Math.max(0,(.5-ye)*e-eave)/e,own=e=>Math.min(over/e,above(e));
+  const before=[own(extent),above(extent)];
+  if(before[0]>limit){
+    extent=Math.max(least,Math.min(extent,eave/Math.max(.05,.5-ye-roof)));
+    if(above(extent)>roof)ye=Math.min(shift+.08,.5-roof-eave/extent);
+  }
   // The building's middle pulls the frame sideways, but the entrance stays in the middle third.
   const seen=extent*aspect,side=Math.max(-seen/6,Math.min(seen/6,(x0+x1)/2));
   // Ground point under the band position: the entrance is u metres in front of the target.
-  const u=(low*free-shift)*extent/Math.max(.2,Math.sin(t));
-  return {target:[ex-dx*u+rx*side,box[1],ez-dz*u+rz*side],extent,entrance:[ex,ez],width:x1-x0};
+  const u=-ye*extent/Math.max(.2,Math.sin(t));
+  return {target:[ex-dx*u+rx*side,box[1],ez-dz*u+rz*side],extent,entrance:[ex,ez],width:x1-x0,roof:[...before,above(extent)]};
 }
