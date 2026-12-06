@@ -122,7 +122,7 @@ export default {
     const decks=[deck(mid,cy,[court])];
     plain.push(band(mid,cy,cy+.5,'#a7a39c'),band(court,cy-.4,cy+.5,'#8d8984',true));
     walls.push(floor(court[0][0],court[2][1],court[1][0],court[0][1],cy-.4,7,6,uvAtrium));
-    plain.push(...gear(mid,cy,{detail,seed:3,avoid:[[2,-11.5,29,11]],heads:2}));
+    plain.push(...gear(mid,cy,{detail,seed:3,avoid:[[2,-11.5,29,11]],heads:2,tank:false}));   // no tank: from the entrance forecourt it stood over the eave (critique 10 #7)
     if(detail>0){
       // Entrance canopy, steps and cheek walls; plinth course; boulder; low hedges.
       plain.push(box(E1-E0+.6,.35,3.6,'#2a2e31',(E0+E1)/2,4.6,D-ER+1.8));
