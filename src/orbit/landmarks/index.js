@@ -106,7 +106,7 @@ export const REGISTRY=[
   // rate), framed 28 m north of the gate so subway exit A (60 m north on the same pavement) stands at
   // the right edge. A portrait phone cannot hold both: it looks from ESE (118°) at the gate alone,
   // pylons across the frame; the NNE view along the pavement read as a bike park (critique 10 #1, #2).
-  {id:'pku-east-gate',floodlit:.55,view:{azimuth:118,tilt:21,extent:44,low:.18,look:[454.3,136],phone:{azimuth:118,extent:38,low:.35,look:[454.3,127]}},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  {id:'pku-east-gate',floodlit:.55,view:{azimuth:118,tilt:21,extent:62,low:.18,look:[455,112],phone:{azimuth:118,extent:38,low:.35,look:[454.3,127]}},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
   {id:'pku-east-forecourt',campus:'pku',replaces:[],at:[438,133],radius:76,load:()=>import('./pku/east-forecourt.js')},
   // 地铁4号线北京大学东门站 exits A–D (OSM subway_entrance nodes) on both sides of 中关村北大街.
   {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
