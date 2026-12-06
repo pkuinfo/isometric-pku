@@ -391,7 +391,7 @@ function unavailable(reason){
     const door=!preferred && m && !members?buildingFront(id):null;
     // Without either, buildings open from the south: most campus buildings face south.
     let azimuth=preferred?preferred.azimuth:door?door[2]:m || spec?0:deg(controls.getAzimuthalAngle()),pitch=preferred?preferred.tilt:m || spec?FRONT_PITCH:Math.min(45,90-deg(controls.getPolarAngle()));
-    let entrance=preferred?.front || (door?door.slice(0,2):null);
+    let entrance=preferred?.look || preferred?.front || (door?door.slice(0,2):null);
     // Rebuilt landmarks are often taller than the voxel box they replace (gates with roofs).
     if(preferred)extent=Math.max(extent,30);
     if(preferred?.extent)extent=preferred.extent;
@@ -420,7 +420,8 @@ function unavailable(reason){
         wall:preferred?.wall,...(roofCap(preferred,m && !members,pitch))});
       if(window.__orbit)window.__orbit.focus={id,azimuth,pitch,...frame};
       extent=frame.extent;target=new T.Vector3(...frame.target);
-      layerState.focusPin=preferred?.front?{id,pt:new T.Vector3(frame.entrance[0],box[4]+1.3,frame.entrance[1])}:null;
+      const pin=preferred?.look?preferred.front:frame.entrance;
+      layerState.focusPin=preferred?.front?{id,pt:new T.Vector3(pin[0],box[4]+1.3,pin[1])}:null;
       // Crowns between the entrance and the camera are left out while the view stays on it; trees
       // beside the door (they frame every photo) stay.
       const withTrees=occlusion(field,box,azimuth,pitch,true,frame.entrance);
