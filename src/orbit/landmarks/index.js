@@ -169,6 +169,9 @@ export const REGISTRY=[
   {id:'pku-xuewu-front',campus:'pku',replaces:[],at:[-270.5,506],radius:48,load:()=>import('./pku/canteen-fronts.js').then(m=>({default:m.XUEWU}))},
   {id:'pku-xueyi-front',campus:'pku',replaces:[],at:[-195,656],radius:48,load:()=>import('./pku/canteen-fronts.js').then(m=>({default:m.XUEYI}))},
   {id:'pku-jiayuan-front',campus:'pku',replaces:[],at:[-193,604],radius:48,load:()=>import('./pku/canteen-fronts.js').then(m=>({default:m.JIAYUAN}))},
+  // 燕南食堂 east front (pilasters, glass doors, gold 燕南) over the voxel hall; the old porch is clipped out.
+  {id:'pku-yannan-canteen',campus:'pku',replaces:[],at:[11.6,307.2],radius:24,
+    clip:{model:'way/446944417',boxes:[[26.7,0,304.8,31,9,317]]},load:()=>import('./pku/yannan-canteen.js')},
   // 燕南园 houses: one module, one landmark per house (HOUSES_SPEC order).
   {id:'pku-yannan-51',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277593'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[0]}))},
   {id:'pku-yannan-52',view:{azimuth:0,extent:60},campus:'pku',replaces:['way/866277594'],load:()=>import('./pku/yannan.js').then(m=>({default:m.HOUSES_SPEC[1]}))},
@@ -192,8 +195,8 @@ export const REGISTRY=[
   {id:'pku-like-2',view:{azimuth:90},campus:'pku',replaces:['relation/14962081'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[1]}))},
   {id:'pku-like-3',view:{azimuth:-90},campus:'pku',replaces:['relation/11975585'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[2]}))},
   {id:'pku-like-5',view:{azimuth:0},campus:'pku',replaces:['relation/3249764'],load:()=>import('./pku/like.js').then(m=>({default:m.LIKE_SPEC[3]}))},
-  // 光华管理学院: signs, the 2号楼 glass drum and the 1号楼 canopy over the voxel blocks (view-only here; frames own `view`).
-  {id:'pku-guanghua',campus:'pku',replaces:[],at:[300,-300],radius:60,load:()=>import('./pku/guanghua.js')},
+  // 光华管理学院: 1号楼 rebuilt (banded cream block, tower, canopy), 2号楼 drum and signs over its voxels (frames own `view`).
+  {id:'pku-guanghua',campus:'pku',replaces:['way/240825567'],at:[300,-300],radius:60,load:()=>import('./pku/guanghua.js')},
   {id:'pku-shaoyuan-sign',view:{azimuth:90},campus:'pku',replaces:[],place:'way/240832237',at:[-320.6,322.7],radius:5,load:()=>import('./pku/shaoyuan-sign.js')},
   // The two 招生办公室 (way/937833951/52, low grey houses under cedars) are rebuilt with the gate.
   {id:'thu-second-gate',floodlit:.55,view:{azimuth:0},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
