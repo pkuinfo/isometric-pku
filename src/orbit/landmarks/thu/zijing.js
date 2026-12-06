@@ -26,7 +26,11 @@ import {deck,roofMaterial} from '../lib/roof.js';
 // photo and painted ≈ 0.75× so the scene light (sunlit walls ≈ 1.4×) lands on them (estimate ± one step).
 const IDS=['way/79696972','way/79696973','way/79696974','way/79696964','way/79696965','way/79696966','way/79696968','way/79696969','way/79696955','way/79696956','way/79696957','way/79696958','way/79696959'];
 const FOOT=[[[-75.3,37.5],[27.7,32.5],[76.4,-23.6],[59.7,-37.5],[17.9,10.9],[-76.4,15.4]],[[-81.3,-11.2],[6.9,-16.2],[45.8,-58.8],[30.2,-72.3],[-1.8,-35.8],[-82.0,-31.6]],[[-84.3,-55.6],[-6.7,-58.5],[-7.5,-77.3],[-85.0,-74.3]],[[95.4,-49.3],[157.1,-125.1],[197.8,-126.5],[197.6,-146.5],[147.5,-145.4],[79.8,-62.4]],[[57.9,-74.6],[133.5,-167.7],[168.6,-168.6],[167.2,-188.4],[124.6,-186.8],[43.5,-87.6]],[[41.0,-121.6],[117.9,-215.7],[150.8,-216.4],[150.0,-234.5],[108.6,-232.9],[25.0,-133.8]],[[20.1,-168.5],[61.6,-218.7],[49.5,-228.6],[8.0,-178.4]],[[215.8,-126.3],[325.1,-131.3],[324.0,-153.1],[214.8,-148.1]],[[238.9,-194.8],[239.7,-174.0],[323.4,-177.3],[322.6,-198.1]],[[262.2,-220.3],[322.2,-223.2],[321.3,-242.2],[261.3,-239.3]],[[342.0,-131.5],[448.5,-136.3],[447.5,-157.8],[341.0,-153.0]],[[339.1,-178.1],[415.3,-181.8],[414.3,-203.0],[338.1,-199.3]],[[335.8,-222.6],[381.5,-225.2],[380.4,-244.9],[334.7,-242.3]]];
-const ST=3.2,BASE=2.2,EAVE=BASE+6*ST,SLATE=0x7e8996,BAY=3.3,PROJ=.9,PITCH=13.2,CREAM='#dcd5c3',CREAM_HEX=0xdcd5c3;
+// Round 12 (critique 11 #8): the render still read white — only the base turned ochre. Now the
+// cream is a step darker, every floor carries an ochre-tan spandrel under its sage balcony band
+// (the tile band wraps every floor in thu_zijing_ref.jpg's near block), and the bay gables sample
+// the same wall sheet at the top storey instead of a flat cream, so the sawtooth is striped too.
+const ST=3.2,BASE=2.2,EAVE=BASE+6*ST,SLATE=0x7e8996,BAY=3.3,PROJ=.9,PITCH=13.2,CREAM='#d6cdb4',CREAM_HEX=0xd6cdb4,OCHRE='#b48f5e';
 
 export default {
   id:'thu-zijing',campus:'thu',replaces:IDS,
@@ -44,6 +48,9 @@ export default {
           c.fillStyle='#b8905a';c.fillRect(0,y,bw,ST);
           c.fillStyle='rgba(0,0,0,.06)';for(let j=0;j<ST;j+=.2)c.fillRect(0,y+j,bw,.02);for(let i=0;i<bw;i+=.4)c.fillRect(i,y,.02,ST);
         }
+        // Ochre spandrel between the floor line and the balcony parapet on every storey.
+        c.fillStyle=OCHRE;c.fillRect(0,y,bw,.3);c.fillStyle='rgba(0,0,0,.06)';for(let j=0;j<.3;j+=.2)c.fillRect(0,y+j,bw,.02);
+        c.fillStyle=OCHRE;c.fillRect(0,y+ST-.62,bw,.4);c.fillStyle='rgba(0,0,0,.06)';for(let j=0;j<.4;j+=.2)c.fillRect(0,y+ST-.62+j,bw,.02);for(let i=0;i<bw;i+=.4)c.fillRect(i,y+ST-.62,.02,.4);
         c.fillStyle='#8f8d87';c.fillRect(0,y+ST-.28,bw,.28);                     // grey floor band
         // Continuous grey-sage balcony parapet across the bay with the window recessed above it
         // (thu_zijing_ref.jpg: every floor; critique 7 #5), a pale blue pipe rail on its top and
@@ -64,6 +71,9 @@ export default {
       // are the roofline seen from the overview; bay walls from detail 1).
       const gable=new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-BAY/2-.45,0),new T.Vector2(BAY/2+.45,0),new T.Vector2(0,3.1)]),{depth:PROJ+3.2,bevelEnabled:false});
       gable.translate(0,0,-3.0);
+      // UVs: the gable faces sample the wall sheet at the top storey (u across the bay, v up from
+      // the storey line), so the spandrel, parapet and rail stripes continue into the sawtooth.
+      {const p=gable.attributes.position,uv=gable.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/BAY+.5,(BASE+5*ST+p.getY(i)*.6)/EAVE);}
       const sg=Math.sign(area(pts));
       for(let i=0;i<pts.length;i++){
         const a=pts[i],b=pts[(i+1)%pts.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
@@ -78,7 +88,7 @@ export default {
             wall.push(walls(bay,BASE,EAVE,{bay:3.3,storey:EAVE,u0:2.4,skip:j=>j===0}));
             plain.push(cap(offset(bay,.1),EAVE,CREAM_HEX));
           }
-          plain.push(part(gable,CREAM_HEX,pose(cx,EAVE-.05,cz,ry)));
+          wall.push(part(gable,0xffffff,pose(cx,EAVE-.05,cz,ry)));
         }
       }
     }

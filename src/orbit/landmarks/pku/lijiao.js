@@ -12,10 +12,10 @@
 // heights and bay width (3.9 m) are photo estimates; the east front is not photographed and repeats
 // the long-front bay (estimate).
 import {atlas} from '../lib/paint.js';
-import {box,sphere} from '../lib/geometry.js';
-import {tiles,floor,ring} from '../lib/facade.js';
+import {box,sphere,part} from '../lib/geometry.js';
+import {tiles,ring} from '../lib/facade.js';
 import {metres,elevation,brickWall,pane,letters,plate,band} from '../lib/campus.js';
-import {deck,gear,roofMaterial,hipSlopes,metalMaterial} from '../lib/roof.js';
+import {deck,gear,roofMaterial,metalMaterial} from '../lib/roof.js';
 
 const CX=264.6,CZ=193.2,SKEW=.045;
 const BRICK=[148,145,140],PIER='#d4cbb6',WHITE='#ecebe6',SOFFIT='#cdb27a';
@@ -99,29 +99,70 @@ export default {
     // the pitch (≈ 17°) is an estimate: the ridges stay hidden behind the eaves from the street.
     // $S/refs/pku-teaching/lijiao_east.jpg (glazed dormers in sloped roofs) is the 1999 building
     // before the raise, which turned that mansard into today's glazed fifth storey.
-    const cy=BRICK_TOP+F5,ey=cy+.6,OV=1.5;
+    // Round 12 (critique 11 #5): the east face in $S/refs/pku-teaching/lijiao_east.jpg is 60 %
+    // roof — a dark grey mansard whose steep lower slope carries rows of glazed panels, flaring
+    // out at the foot over a white 1 m cornice on the ochre soffit, then a low upper slope to a
+    // flat top. One mansard per wing (north wing across the block, the two side wings); the flat
+    // middle keeps its plant but the atrium skylight is covered (it never shows from the street
+    // and read as a white slab from above). Profile: flare 1.2 m in / 0.9 m up, steep 2.2 m in /
+    // 4.1 m up (≈ 62°), upper 3.6 m in / 1.1 m up (≈ 17°); estimates from the photo.
+    const cy=BRICK_TOP+F5,ey=cy+1.0,OV=1.5,METAL=8,MANSARD='#4c5056';
     const WZ=13.6,EZ=-13.8;                                                      // side wings' inner faces
     const wings=[[-W,-D,E0,D,{n:OV,w:OV,e:OV}],[E1,WZ,W,D,{s:OV,w:OV}],[E1,-D,W,EZ,{s:OV,e:OV}]];
-    const slopes=[];
+    const slopes=[],PROFILE=[[0,0],[1.2,.9],[3.4,5.0],[7.0,6.1]];
+    // Sloped band between two rectangles (outer at y0, inner at y1), faces up/outward; UVs in
+    // metres over the metal sheet (u along the edge, v down the slope).
+    const skirt=(o,i,y0,y1)=>{
+      const pos=[],uvs=[],run=Math.hypot(i[0]-o[0],y1-y0);
+      for(let k=0;k<4;k++){
+        const a=[o[k][0],y0,o[k][1]],b=[o[(k+1)%4][0],y0,o[(k+1)%4][1]],c=[i[(k+1)%4][0],y1,i[(k+1)%4][1]],d=[i[k][0],y1,i[k][1]];
+        const len=Math.hypot(b[0]-a[0],b[2]-a[2]);
+        pos.push(...a,...b,...c,...a,...c,...d);uvs.push(0,0,len/METAL,0,len/METAL,run/METAL,0,0,len/METAL,run/METAL,0,run/METAL);
+      }
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));g.computeVertexNormals();
+      return {geometry:g,color:MANSARD};
+    };
+    const rectCW=(x0,z0,x1,z1)=>[[x0,z0],[x0,z1],[x1,z1],[x1,z0]];   // wound so skirt faces point outward
     for(const [x0,z0,x1,z1,o] of wings){
       const X0=x0-(o.n||0),X1=x1+(o.s||0),Z0=z0-(o.e||0),Z1=z1+(o.w||0);
       // Soffit: from the wall line at cy up to the fascia at the eave edge (ochre, faces down).
-      const inner=[[x0,cy,z0],[x1,cy,z0],[x1,cy,z1],[x0,cy,z1]],outer=[[X0,ey-.6,Z0],[X1,ey-.6,Z0],[X1,ey-.6,Z1],[X0,ey-.6,Z1]];
+      const inner=[[x0,cy,z0],[x1,cy,z0],[x1,cy,z1],[x0,cy,z1]],outer=[[X0,ey-1,Z0],[X1,ey-1,Z0],[X1,ey-1,Z1],[X0,ey-1,Z1]];
       const sof=[];
       for(let i=0;i<4;i++){const a=inner[i],b=inner[(i+1)%4],c=outer[(i+1)%4],d=outer[i];sof.push(...a,...c,...b,...a,...d,...c);}
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(sof,3));g.computeVertexNormals();
       plain.push({geometry:g,color:SOFFIT});
-      plain.push(band([[X0,Z0],[X1,Z0],[X1,Z1],[X0,Z1]],ey-.6,ey,WHITE));
-      const rise=Math.min(X1-X0,Z1-Z0)/2*.3;
-      slopes.push(hipSlopes(X0,Z0,X1,Z1,ey,rise));
+      plain.push(band([[X0,Z0],[X1,Z0],[X1,Z1],[X0,Z1]],ey-1,ey,WHITE));         // 1 m white cornice
+      const half=Math.min(X1-X0,Z1-Z0)/2-.6;
+      const ring=([d,h])=>{const dd=Math.min(d,half);return [rectCW(X0+dd,Z0+dd,X1-dd,Z1-dd),ey+h];};
+      for(let k=1;k<PROFILE.length;k++){const [o0,y0]=ring(PROFILE[k-1]),[o1,y1]=ring(PROFILE[k]);slopes.push(skirt(o0,o1,y0,y1));}
+      const [top,ty]=ring(PROFILE[PROFILE.length-1]);
+      plain.push(plate(top,ty,'#4e5257'));
+      // Glazed panels in the steep slope (lijiao_east.jpg: rows of lit skylights), 2.6 × 1.5 m,
+      // every 3.9 m along each long face, lying on the slope.
+      if(detail>0){
+        const [r1,y1]=ring(PROFILE[1]),[r2,y2]=ring(PROFILE[2]),ang=Math.atan2(y2-y1,PROFILE[2][0]-PROFILE[1][0]);
+        const faces=[[r1[0],r1[1],r2[0],r2[1]],[r1[1],r1[2],r2[1],r2[2]],[r1[2],r1[3],r2[2],r2[3]],[r1[3],r1[0],r2[3],r2[0]]];
+        for(const [a,b,c2,d2] of faces){
+          const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<12)continue;
+          const ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len,n=Math.floor((len-2)/3.9),s0=(len-(n-1)*3.9)/2;
+          const t=.45;                                              // panel centre at 45 % up the slope
+          const px=a[0]+(d2[0]-a[0])*t,pz=a[1]+(d2[1]-a[1])*t,py=y1+(y2-y1)*t;
+          const ry=Math.atan2(uz,ux),nx=d2[0]-a[0],nz=d2[1]-a[1],nl=Math.hypot(nx,nz)||1;
+          for(let i=0;i<n;i++){
+            const cx=px+ux*(s0+i*3.9),cz=pz+uz*(s0+i*3.9);
+            const g=new T.BoxGeometry(2.6,1.5,.12);
+            g.rotateX(-(Math.PI/2-ang));g.rotateY(-ry);
+            g.translate(cx-(nx/nl)*.08,py,cz-(nz/nl)*.08);
+            walls.push({...part(g,'#ffffff'),uv:uvAtrium});
+          }
+        }
+      }
     }
-    // Flat middle: the strip behind the glass recess and the court between the side wings, round
-    // the atrium (glass at the old court level, steel frame).
-    const court=[[3,10],[28,10],[28,-10.5],[3,-10.5]];
+    // Flat middle: the strip behind the glass recess and the court between the side wings; the
+    // atrium skylight is roofed over with the same membrane.
     const mid=[[E0,D-ER],[E0,-D],[E1,-D],[E1,EZ],[W,EZ],[W,WZ],[E1,WZ],[E1,D-ER]];
-    const decks=[deck(mid,cy,[court])];
-    plain.push(band(mid,cy,cy+.5,'#a7a39c'),band(court,cy-.4,cy+.5,'#8d8984',true));
-    walls.push(floor(court[0][0],court[2][1],court[1][0],court[0][1],cy-.4,7,6,uvAtrium));
+    const decks=[deck(mid,cy)];
+    plain.push(band(mid,cy,cy+.5,'#a7a39c'));
     plain.push(...gear(mid,cy,{detail,seed:3,avoid:[[2,-11.5,29,11]],heads:2,tank:false}));   // no tank: from the entrance forecourt it stood over the eave (critique 10 #7)
     if(detail>0){
       // Entrance canopy, steps and cheek walls; plinth course; boulder; low hedges.
