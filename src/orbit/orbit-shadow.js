@@ -216,7 +216,7 @@ float roofSnow(vec3 n,vec2 q){
   float cover=smoothstep(0.,.45,fall)*(.80+.20*snowPatch(q*.13))-(1.-fine)*(1.-smoothstep(.3,.85,fall))*.55;
   return hold*clamp(cover,0.,1.);
 }
-const vec3 ROOF_SNOW=vec3(.83,.86,.89);
+const vec3 ROOF_SNOW=vec3(.86,.87,.89);
 // Ground detail shared by terrain, paving and path shaders. Every pattern fades with the
 // pixel footprint (metres per pixel) so distant views keep a calm, unshimmering tone.
 float grainNoise(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
