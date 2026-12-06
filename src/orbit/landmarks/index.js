@@ -155,7 +155,7 @@ export const REGISTRY=[
   // From the north-east over the plaza (nongyuan/01.jpg): glass prism and high canopy at the bottom,
   // the tiled gables above. Ten metres of wall cannot fill a phone without losing the building, so
   // the phone frame is tight on the prism with the gables, not the plant roof, above it.
-  {id:'pku-nongyuan',view:{azimuth:135,tilt:22,front:[212,457],phone:{extent:48,low:.3}},campus:'pku',replaces:['relation/21822650'],load:()=>import('./pku/nongyuan.js')},
+  {id:'pku-nongyuan',view:{azimuth:135,tilt:22,front:[212,457],phone:{tilt:16,extent:48,low:.25}},campus:'pku',replaces:['relation/21822650'],load:()=>import('./pku/nongyuan.js')},
   {id:'pku-xueyi',view:{azimuth:0},campus:'pku',replaces:['way/372945805'],load:()=>import('./pku/xueyi.js')},
   {id:'pku-yiyuan',view:{azimuth:90},campus:'pku',replaces:['way/188712163'],load:()=>import('./pku/yiyuan.js')},
   {id:'pku-dorms45',view:{azimuth:0},campus:'pku',replaces:['way/272303341','way/272303337','way/272303338'],load:()=>import('./pku/dorms45.js')},
