@@ -106,7 +106,7 @@ export const REGISTRY=[
   // rate), framed 28 m north of the gate so subway exit A (60 m north on the same pavement) stands at
   // the right edge. A portrait phone cannot hold both: it looks from ESE (118°) at the gate alone,
   // pylons across the frame; the NNE view along the pavement read as a bike park (critique 10 #1, #2).
-  {id:'pku-east-gate',floodlit:.55,view:{azimuth:100,tilt:21,extent:70,look:[454.3,126],phone:{azimuth:118,extent:38,low:.35,look:[454.3,127]}},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
+  {id:'pku-east-gate',floodlit:.55,view:{azimuth:118,tilt:21,extent:44,low:.18,look:[454.3,136],phone:{azimuth:118,extent:38,low:.35,look:[454.3,127]}},campus:'pku',replaces:[],place:'node/2748949454',at:[453.43,134.83],radius:16,load:()=>import('./pku/east-gate.js')},
   {id:'pku-east-forecourt',campus:'pku',replaces:[],at:[438,133],radius:76,load:()=>import('./pku/east-forecourt.js')},
   // 地铁4号线北京大学东门站 exits A–D (OSM subway_entrance nodes) on both sides of 中关村北大街.
   {id:'pku-subway-east-gate',campus:'pku',replaces:[],at:[500,163],radius:100,load:()=>import('./pku/subway-east-gate.js')},
@@ -156,12 +156,12 @@ export const REGISTRY=[
   // From the north-east over the plaza (nongyuan/01.jpg): glass prism and high canopy at the bottom,
   // the tiled gables above. Ten metres of wall cannot fill a phone without losing the building, so
   // the phone frame is tight on the prism with the gables, not the plant roof, above it.
-  {id:'pku-nongyuan',view:{azimuth:135,tilt:16,extent:40,low:.3,front:[212,457],phone:{tilt:16,extent:48,low:.25}},campus:'pku',replaces:['relation/21822650'],load:()=>import('./pku/nongyuan.js')},
+  {id:'pku-nongyuan',view:{azimuth:135,tilt:16,extent:30,low:.3,front:[212,457],phone:{tilt:16,extent:48,low:.25}},campus:'pku',replaces:['relation/21822650'],load:()=>import('./pku/nongyuan.js')},
   {id:'pku-xueyi',view:{azimuth:0},campus:'pku',replaces:['way/372945805'],load:()=>import('./pku/xueyi.js')},
   {id:'pku-yiyuan',view:{azimuth:90},campus:'pku',replaces:['way/188712163'],load:()=>import('./pku/yiyuan.js')},
   {id:'pku-dorms45',view:{azimuth:0},campus:'pku',replaces:['way/272303341','way/272303337','way/272303338'],load:()=>import('./pku/dorms45.js')},
   // 28/29/30/32楼 south dorm quarter: typed tile facades, doors with canopies and bike rows (one module, four blocks).
-  {id:'pku-dorms28',view:{azimuth:90,extent:70,low:.3,phone:{tilt:16,extent:45}},campus:'pku',replaces:['way/240832247','way/240832245','way/240832246','way/240825546'],load:()=>import('./pku/dorms28.js')},
+  {id:'pku-dorms28',view:{azimuth:90,tilt:16,extent:50,low:.3,phone:{tilt:16,extent:45}},campus:'pku',replaces:['way/240832247','way/240832245','way/240832246','way/240825546'],load:()=>import('./pku/dorms28.js')},
   // Ground slab of the 花神庙山门 voxel model cut back to the gate (it overhung 未名湖); y from the model base.
   {id:'pku-huashen-shore',campus:'pku',replaces:[],at:[20,-100],radius:26,
     clip:{model:'heritage/temple-gate',boxes:[[-3.5,-.5,-119,45,2.6,-90.2],[-3.5,-.5,-90.2,19.2,2.6,-79],[30.2,-.5,-90.2,45,2.6,-79]]},load:()=>import('./pku/huashen-shore.js')},
@@ -204,7 +204,7 @@ export const REGISTRY=[
   {id:'pku-guanghua',view:{azimuth:50,tilt:28,extent:45,low:.3,front:[281.5,-306.3],look:[288,-311],phone:{extent:76,low:0,look:[281.5,-306.3]}},campus:'pku',replaces:['way/240825567'],at:[300,-300],radius:60,load:()=>import('./pku/guanghua.js')},
   {id:'pku-shaoyuan-sign',view:{azimuth:90},campus:'pku',replaces:[],place:'way/240832237',at:[-320.6,322.7],radius:5,load:()=>import('./pku/shaoyuan-sign.js')},
   // The two 招生办公室 (way/937833951/52, low grey houses under cedars) are rebuilt with the gate.
-  {id:'thu-second-gate',floodlit:.55,view:{azimuth:0,look:[1218.5,-866.3]},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
+  {id:'thu-second-gate',floodlit:.55,view:{azimuth:0,look:[1218.5,-872.3],phone:{look:[1218.5,-866.3]}},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
   {id:'thu-auditorium',floodlit:.75,floodReach:14,view:{azimuth:0},campus:'thu',replaces:['way/33457842'],load:()=>import('./thu/auditorium.js')},
   // Front = the south-west corner pavilion with the 清華學堂 plaque, the view of every photo.
   {id:'thu-xuetang',view:{azimuth:-35,front:[1273.2,-997]},campus:'thu',replaces:['way/83805067','way/1337329588'],load:()=>import('./thu/xuetang.js')},
@@ -219,7 +219,7 @@ export const REGISTRY=[
   // south-west-facing diagonal of the plan, "城堡式塔楼衔接", tsinghua.edu.cn/info/1182/128310), from the
   // south-west, wide and with the entrance above centre so 大礼堂 stands in the foreground (critique 8:
   // the north-west frame over the north bar was half roof and lost 大礼堂).
-  {id:'thu-old-library',view:{azimuth:-35,tilt:14,extent:150,low:.3,front:[1280,-1274]},campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
+  {id:'thu-old-library',view:{azimuth:-35,tilt:14,extent:60,low:.3,front:[1280,-1274],phone:{extent:45}},campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
   // West plaza front: the gold-framed lobby (new-xuetang.js ex = cx-R), framed tight so the drum wall
   // fills the frame and the flat drum roof is cropped (at 30° it was half the picture); desktop from
   // plaza height (14°: at 20° the roof was 45 % of it, critique 10 #9).
@@ -245,7 +245,7 @@ export const REGISTRY=[
   // From the south-west forecourt on A's knife-edge prow (thu_liujiao_ref.jpg: C's glazed drum on the
   // left, the C–A bridge behind the prow), at forecourt height (critique 10 #11). No phone roof cap:
   // it closed in on the prow face alone.
-  {id:'thu-sixth-teaching',view:{azimuth:-40,tilt:10,extent:70,low:.3,front:[1650.8,-1015.4],phone:{extent:50,low:.3}},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
+  {id:'thu-sixth-teaching',view:{azimuth:-40,tilt:10,extent:55,low:.3,front:[1650.8,-1015.4],phone:{extent:50,low:.3}},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
   {id:'thu-north-library',view:{azimuth:180},campus:'thu',replaces:['way/852646108'],load:()=>import('./thu/north-library.js')},
   {id:'thu-gymnasium',view:{azimuth:0},campus:'thu',replaces:['way/83799756'],load:()=>import('./thu/gymnasium.js')},
   {id:'thu-art-academy',view:{azimuth:0},campus:'thu',replaces:['relation/19719020'],load:()=>import('./thu/art-academy.js')},
