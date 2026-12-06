@@ -1,1 +1,0 @@
-import{g as D}from"./app-0fyfvnpk.js";import"./app-97we7epg.js";import"./app-cd1wenxv.js";import"./app-xvcb1306.js";import"./app-wesgqew0.js";var F={id:"thu-wen-pavilion",campus:"thu",replaces:[],build(q){let y=D(q,{sides:6,R:2.3,COL:3,mound:1.6,bell:!0}),{anchor:A}=q,B=A.center.x,C=A.center.z;return y.position.set(B,q.ground(B,C),C),y}};export{F as default};
