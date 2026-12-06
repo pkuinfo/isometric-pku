@@ -369,12 +369,32 @@ export async function loadGeography(folder='art/3d/'){
         // and weedy parts olive (#4c5e48), never the saturated teal the old mix gave; the
         // mirrored sky is desaturated by the turbid water (haze and silt), so its blue is
         // damped and the body tint carries green over blue.
+        // Critique 9 #9 (pku_lake_ref.jpg, clear October morning): the open lake is a sky mirror,
+        // mid blue near the viewer and paler toward the far bank where the view grazes; the bank
+        // margins are shallow and show the lighter, greener bed. The orthographic view has a
+        // single angle, so the grazing gradient follows depth into the frame (as the haze does):
+        // farther water mirrors more sky. Clear skies keep more of their blue, cloud greys it.
         float facing=clamp(-envEye.y,0.,1.);
-        float reflectance=.30+.58*pow(1.-facing,5.);
-        vec3 dome=envSky*vec3(.90,.97,1.02);
-        dome=mix(dome,vec3(dot(dome,vec3(.3,.59,.11))),.38+.30*envWeather.x);
-        vec3 body=lit*vec3(.38,.43,.38);
-        vec3 lake=mix(body,dome,reflectance);
+        float away=clamp(.45+dot(ground-envFocus,envEye)/max(90.,envSpan*.8),0.,1.);
+        float reflectance=.44+.46*pow(1.-facing,5.)+.26*away*away;
+        // Near water mirrors the high sky (a deeper blue than the hemisphere's mean), far water the
+        // pale sky over the horizon.
+        // Under cloud the dome is one grey (#757775 on overcast photos): no deep zenith blue.
+        vec3 zenith=mix(envSky*vec3(.66,.86,1.20),envSky*vec3(.80,.84,.86),envWeather.x);
+        vec3 dome=mix(zenith,envSky*vec3(1.02,1.07,1.12),away*away*(1.-.5*envWeather.x));
+        dome=mix(dome,vec3(dot(dome,vec3(.3,.59,.11))),.10+.75*envWeather.x);
+        // Shallow margins: water share of eight cover taps 4 and 9 m around (medium/high tier).
+        float shallow=0.;
+        if(envTier>.5 && pixel<1.5){
+          vec2 r1=vec2(4.)/bounds.zw,r2=vec2(9.)/bounds.zw;
+          float wet=0.;
+          #define WATERTAP(o) step(.5,texture2D(cover,mapUV+(o)).g*255.)
+          wet+=WATERTAP(vec2(r1.x,0.))+WATERTAP(vec2(-r1.x,0.))+WATERTAP(vec2(0.,r1.y))+WATERTAP(vec2(0.,-r1.y));
+          wet+=WATERTAP(r2*.7)+WATERTAP(-r2*.7)+WATERTAP(vec2(r2.x,-r2.y)*.7)+WATERTAP(vec2(-r2.x,r2.y)*.7);
+          shallow=(1.-wet/8.)*(1.-smoothstep(.6,1.5,pixel));
+        }
+        vec3 body=lit*mix(vec3(.32,.42,.46),vec3(.66,.74,.60),shallow);
+        vec3 lake=mix(body,dome,reflectance*(1.-.45*shallow));
         lit=mix(lit,lake,1.-envDark);
       }
       if(openWater && !frozen && envPhysical>.5 && envDark>.01){

@@ -19,7 +19,9 @@ const NEAR_LIMITS=[{count:12,span:130,radius:64,detail:.5},{count:32,span:220,ra
   // towards the frame edge, so adjacent frames meet without a seam.
   {count:8000,span:400,radius:420,detail:.78,flat:true}];
 const TILE=800;
-const uniforms={...environmentUniforms,treeAtlas:{value:null},treeDay:{value:180},treeDepth:{value:0},treeBark:{value:[]}};
+const idleSlice=globalThis.requestIdleCallback?fn=>requestIdleCallback(fn,{timeout:200}):fn=>setTimeout(fn,16);
+// treeClumps: close-range leaf clusters on the hulls (medium/high tree detail; not toggled by the lean switch).
+const uniforms={...environmentUniforms,treeAtlas:{value:null},treeDay:{value:180},treeDepth:{value:0},treeBark:{value:[]},treeClumps:{value:1}};
 
 const vertexShader=`
 attribute float kind,drop,ao;attribute vec3 treeInfo;
@@ -85,8 +87,14 @@ void main(){
 }`;
 const fragmentShader=`
 ${shadowGLSL}
-uniform sampler2D treeAtlas;uniform float treeDepth;
+uniform sampler2D treeAtlas;uniform float treeDepth,treeClumps;
 varying vec3 vWorld,vNormal;varying vec2 vUv;varying float vKind,vAo,vSeed,vSpecies,vSpring,vAutumn,vLeaf,vBase,vBud;
+float leafHash(vec3 c){return fract(sin(dot(c,vec3(127.1,311.7,74.7)))*43758.5453);}
+float leafNoise(vec3 p){
+  vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(mix(leafHash(i),leafHash(i+vec3(1.,0.,0.)),f.x),mix(leafHash(i+vec3(0.,1.,0.)),leafHash(i+vec3(1.,1.,0.)),f.x),f.y),
+             mix(mix(leafHash(i+vec3(0.,0.,1.)),leafHash(i+vec3(1.,0.,1.)),f.x),mix(leafHash(i+vec3(0.,1.,1.)),leafHash(i+1.),f.x),f.y),f.z);
+}
 // Lit autumn colour (research/trees.md photo samples) and how far the last leaves brown
 // before they drop: ginkgo falls still gold, 法桐 hangs on brown.
 vec4 autumnTint(float s){
@@ -106,6 +114,9 @@ void main(){
   vec2 texel=vUv*vec2(1024.,1536.);
   float footprint=max(length(dFdx(texel)),length(dFdy(texel)));
   float cut=vKind>3.5?mix(.5,.3,clamp(log2(max(footprint,1.))*.5,0.,1.)):.5;
+  // Night willows: the ropes' soft leaf margins count as leaf, so the curtain closes into a mass
+  // instead of thin strands over the dark ground (critique 9 #14).
+  if(vKind>.5&&vKind<1.5&&vSpecies>3.5&&vSpecies<4.5)cut-=.26*envDark;
   if(vKind>.5&&vKind!=2.&&t.a<cut)discard;
   if(vKind>1.5&&vKind<2.5){
     // Far hull: a crown is a cluster of leaf clumps, not a ball. World-space cells of ≈0.6 m carve
@@ -122,6 +133,38 @@ void main(){
   }
   if(treeDepth>.5){gl_FragColor=packDepthToRGBA(gl_FragCoord.z);return;}
   vec3 ink=t.rgb;
+  // Close up (a pixel under ~12 cm) the hull's atlas cell stretched over metre-wide facets into a
+  // camouflage pattern (critique 9 #4: 二校门's foreground crown, 清华学堂, 28楼). There the hull is
+  // shaded as packed leaf clusters: ≈0.5 m clumps around jittered 3D cell points, each rounded
+  // toward the sun with its own tint, dark creases where clumps meet (light passing into the
+  // crown) and a leaf-scale speckle; the colour is the atlas cell's local mean, so season and
+  // species tints still apply below. Only those pixels pay for the eight cell hashes.
+  vec3 clumpN=vec3(0.);float clumpOn=0.;
+  if(treeClumps>.5&&vKind>1.5&&vKind<2.5){
+    // The pixel's size across the view (the smaller axis: facets seen edge-on stretch the other).
+    float metre=min(length(dFdx(vWorld)),length(dFdy(vWorld)));
+    clumpOn=1.-smoothstep(.06,.14,metre);
+    if(clumpOn>0.){
+      vec3 q=vWorld*1.25+vSeed*31.,base=floor(q-.5);
+      float f1=9.,f2=9.,id=0.;vec3 nearest=vec3(0.);
+      for(int k=0;k<8;k++){
+        vec3 c=base+vec3(float(k&1),float((k>>1)&1),float(k>>2));
+        vec3 h=fract(sin(vec3(dot(c,vec3(127.1,311.7,74.7)),dot(c,vec3(269.5,183.3,246.1)),dot(c,vec3(113.5,271.9,124.6))))*43758.5453);
+        vec3 d=c+.15+.7*h-q;float r=dot(d,d);
+        if(r<f1){f2=f1;f1=r;id=h.x;nearest=d;}else if(r<f2)f2=r;
+      }
+      float inner=smoothstep(0.,.55,sqrt(f2)-sqrt(f1));
+      clumpN=normalize(-nearest+normalize(vNormal)*.5);
+      float lobe=.66+.34*max(0.,dot(clumpN,envSun));
+      // Leaves: two octaves of value noise; low values open gaps into the dark crown, more of
+      // them toward a clump's edge, so outlines fray instead of drawing cells.
+      float leaf=leafNoise(vWorld*7.)*.6+leafNoise(vWorld*17.+5.)*.4;
+      float gap=smoothstep(.30,.52,leaf+.22*inner-.10);
+      vec3 mean=textureLod(treeAtlas,vUv,5.).rgb;
+      vec3 leafy=mean*(.84+.30*id)*lobe*mix(.36,1.06,gap)*(.86+.28*leaf);
+      ink=mix(ink,leafy,clumpOn);
+    }
+  }
   // 石灰涂白: avenue trunks are lime-washed to about 1.1 m, with a slightly ragged edge.
   if(vKind<.5&&vBase<1.1+.08*sin(vWorld.x*9.+vWorld.z*7.))ink=vec3(.84,.84,.80)*(.9+.1*t.g);
   bool foliage=vKind>.5&&vKind<2.5;
@@ -143,6 +186,21 @@ void main(){
   }
   vec3 n=normalize(vNormal);
   if(vKind<.5&&!gl_FrontFacing)n=-n;
+  if(clumpOn>0.)n=normalize(mix(n,clumpN,.6*clumpOn));
+  if(foliage && envDark>0.){
+    // Night: without the sun and the light through the leaves, card-to-card normal and occlusion
+    // steps were all that showed, and a willow's hanging curtain read as vertical stripes
+    // (critique 9 #14). Under the sky and the lamps a crown reads as one soft mass: the normal
+    // turns toward the sky and the occlusion contrast halves (most for willows).
+    float soften=envDark*(vSpecies>3.5&&vSpecies<4.5?.85:.55);
+    n=normalize(mix(n,vec3(0.,1.,0.),soften*.75));
+    ink=mix(ink,ink/mix(.52,1.,vAo)*mix(.80,1.,vAo),soften);
+    // The leaf texture's own light-dark banding along each hanging rope evens out toward its
+    // local mean (mip 4), so strands melt into one mass instead of striping.
+    vec3 lum=vec3(.3,.59,.11);
+    float even=clamp(dot(textureLod(treeAtlas,vUv,4.).rgb,lum)/max(dot(t.rgb,lum),.03),.5,2.);
+    ink*=mix(1.,even,soften);
+  }
   float snow=foliage?(vSpecies>4.5&&vSpecies<8.5?1.:.6):.5;
   vec3 color=sceneLight(ink,vWorld,n,snow,.18,.14);
   if(foliage){
@@ -250,8 +308,9 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
   const farMaterial=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide});
   const pose=new T.Object3D();
   const farRefs=new Map(),near=new Map();let ready=false,last,limits=NEAR_LIMITS[qualityFlags().treeDetail]||NEAR_LIMITS[2];
-  let farMeshes=[],farLow=false,buildFar=null,coarseHulls=false;
+  let farMeshes=[],farLow=false,farPending=null,farJob=0,buildFar=null,coarseHulls=false;
   const lowTier=()=>!qualityFlags().treeDetail;
+  uniforms.treeClumps.value=lowTier()?0:1;
   let shown=new Set(),shownSpan=0;
   const variantOf=t=>Math.abs(Math.round(t[1]*7+t[2]*13))%2;
   const seedOf=t=>Math.abs(Math.sin(t[1]*12.9898+t[2]*78.233)*43758.5453)%1;
@@ -282,55 +341,82 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     // Far hulls: all species of an 800 m tile baked into one static mesh (one draw call per
     // tile). A tree shown as a card template is hidden by collapsing its vertex range. The low
     // tier bakes the 30-triangle hulls instead of the 70-triangle ones.
-    buildFar=low=>{
-      for(const mesh of farMeshes){group.remove(mesh);mesh.geometry.dispose();}
-      farMeshes=[];farRefs.clear();farLow=low;
+    // One tile's far mesh. The vertex loop works on the placement matrix's elements directly
+    // (rotation about y, uniform scale, translation): through Vector3/Matrix3 helpers a tier
+    // change rebaked every tile in one 400 ms task mid-drag (critique 9 jank).
+    const bakeTile=(items,low)=>{
+      let vertices=0,indices=0,coarseCount=0;
+      const parts=items.map(i=>{const g=geometry(SPECIES[speciesOf[i]]+(low?'-farlow-':'-far-')+variantOf(kept[i]));vertices+=g.attributes.position.count;indices+=g.index.count;
+        g.userData.coarse??=coarseIndex(g)||Array.from(g.index.array);coarseCount+=g.userData.coarse.length;return g;});
+      const position=new Float32Array(vertices*3),normal=new Int8Array(vertices*3),uv=new Uint16Array(vertices*2);
+      const kind=new Uint8Array(vertices),drop=new Uint8Array(vertices),ao=new Uint8Array(vertices),info=new Float32Array(vertices*3);
+      const index=new Uint32Array(indices),coarse=new Uint32Array(coarseCount),refs=new Map();let vo=0,io=0,co=0;
+      items.forEach((i,k)=>{
+        const g=parts[k],count=g.attributes.position.count,e=placeTree(kept[i]).elements;
+        const p=g.attributes.position.array,n=g.attributes.normal.array,species=speciesOf[i],seed=seedOf(kept[i]);
+        for(let j=0,o=3*vo;j<count;j++,o+=3){
+          const x=p[3*j],y=p[3*j+1],z=p[3*j+2];
+          position[o]=e[0]*x+e[4]*y+e[8]*z+e[12];position[o+1]=e[1]*x+e[5]*y+e[9]*z+e[13];position[o+2]=e[2]*x+e[6]*y+e[10]*z+e[14];
+          // Int8 normals; the uniform scale cancels in the normalisation.
+          const a=n[3*j],b=n[3*j+1],c=n[3*j+2];
+          const nx=e[0]*a+e[4]*b+e[8]*c,ny=e[1]*a+e[5]*b+e[9]*c,nz=e[2]*a+e[6]*b+e[10]*c,l=127/(Math.hypot(nx,ny,nz)||1);
+          normal[o]=Math.round(nx*l);normal[o+1]=Math.round(ny*l);normal[o+2]=Math.round(nz*l);
+          info[o]=species;info[o+1]=seed;info[o+2]=1;
+        }
+        uv.set(g.attributes.uv.array,vo*2);kind.set(g.attributes.kind.array,vo);drop.set(g.attributes.drop.array,vo);ao.set(g.attributes.ao.array,vo);
+        for(let j=0;j<g.index.count;j++)index[io+j]=g.index.array[j]+vo;
+        for(const j of g.userData.coarse)coarse[co++]=j+vo;
+        refs.set(i,{start:vo,count,template:g});
+        vo+=count;io+=g.index.count;
+      });
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.BufferAttribute(position,3));
+      g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
+      g.setAttribute('uv',new T.BufferAttribute(uv,2,true));
+      g.setAttribute('kind',new T.BufferAttribute(kind,1));
+      g.setAttribute('drop',new T.BufferAttribute(drop,1));
+      g.setAttribute('ao',new T.BufferAttribute(ao,1));
+      g.setAttribute('treeInfo',new T.BufferAttribute(info,3));
+      g.setIndex(new T.BufferAttribute(index,1));
+      const mesh=new T.Mesh(g,farMaterial);mesh.renderOrder=OCCLUDERS;mesh.layers.enable(3);
+      mesh.userData.full=g.index;mesh.userData.coarse=new T.BufferAttribute(coarse,1);
+      g.computeBoundingSphere();
+      for(const ref of refs.values())ref.mesh=mesh;
+      return {mesh,refs};
+    };
+    const tileGroups=()=>{
       const tiles=new Map();
       kept.forEach((t,i)=>{
         const key=[Math.floor(t[1]/TILE),Math.floor(t[2]/TILE)].join('/');
         if(!tiles.has(key))tiles.set(key,[]);
         tiles.get(key).push(i);
       });
-      const v3=new T.Vector3(),n3=new T.Vector3(),normalMatrix=new T.Matrix3();
-      for(const items of tiles.values()){
-        let vertices=0,indices=0,coarseCount=0;
-        const parts=items.map(i=>{const g=geometry(SPECIES[speciesOf[i]]+(low?'-farlow-':'-far-')+variantOf(kept[i]));vertices+=g.attributes.position.count;indices+=g.index.count;
-          g.userData.coarse??=coarseIndex(g)||Array.from(g.index.array);coarseCount+=g.userData.coarse.length;return g;});
-        const position=new Float32Array(vertices*3),normal=new Int8Array(vertices*3),uv=new Uint16Array(vertices*2);
-        const kind=new Uint8Array(vertices),drop=new Uint8Array(vertices),ao=new Uint8Array(vertices),info=new Float32Array(vertices*3);
-        const index=new Uint32Array(indices),coarse=new Uint32Array(coarseCount);let vo=0,io=0,co=0;
-        items.forEach((i,k)=>{
-          const g=parts[k],count=g.attributes.position.count,matrix=placeTree(kept[i]).clone();
-          normalMatrix.getNormalMatrix(matrix);
-          const p=g.attributes.position,n=g.attributes.normal;
-          for(let j=0;j<count;j++){
-            v3.fromBufferAttribute(p,j).applyMatrix4(matrix).toArray(position,3*(vo+j));
-            n3.set(n.getX(j),n.getY(j),n.getZ(j)).applyMatrix3(normalMatrix).normalize();
-            normal[3*(vo+j)]=Math.round(n3.x*127);normal[3*(vo+j)+1]=Math.round(n3.y*127);normal[3*(vo+j)+2]=Math.round(n3.z*127);
-            info[3*(vo+j)]=speciesOf[i];info[3*(vo+j)+1]=seedOf(kept[i]);info[3*(vo+j)+2]=1;
-          }
-          uv.set(g.attributes.uv.array,vo*2);kind.set(g.attributes.kind.array,vo);drop.set(g.attributes.drop.array,vo);ao.set(g.attributes.ao.array,vo);
-          for(let j=0;j<g.index.count;j++)index[io+j]=g.index.array[j]+vo;
-          for(const j of g.userData.coarse)coarse[co++]=j+vo;
-          farRefs.set(i,{start:vo,count,template:g});
-          vo+=count;io+=g.index.count;
-        });
-        const g=new T.BufferGeometry();
-        g.setAttribute('position',new T.BufferAttribute(position,3));
-        g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
-        g.setAttribute('uv',new T.BufferAttribute(uv,2,true));
-        g.setAttribute('kind',new T.BufferAttribute(kind,1));
-        g.setAttribute('drop',new T.BufferAttribute(drop,1));
-        g.setAttribute('ao',new T.BufferAttribute(ao,1));
-        g.setAttribute('treeInfo',new T.BufferAttribute(info,3));
-        g.setIndex(new T.BufferAttribute(index,1));
-        const mesh=new T.Mesh(g,farMaterial);mesh.renderOrder=OCCLUDERS;mesh.layers.enable(3);
-        mesh.userData.full=g.index;mesh.userData.coarse=new T.BufferAttribute(coarse,1);
-        if(coarseHulls)g.setIndex(mesh.userData.coarse);
-        mesh.geometry.computeBoundingSphere();group.add(mesh);farMeshes.push(mesh);
-        for(const i of items)farRefs.get(i).mesh=mesh;
+      return [...tiles.values()];
+    };
+    // The old tiles keep drawing until every new one is baked, then all swap in one go.
+    const swapFar=(baked,low)=>{
+      for(const mesh of farMeshes){group.remove(mesh);mesh.geometry.dispose();}
+      farMeshes=[];farRefs.clear();farLow=low;farPending=null;
+      for(const {mesh,refs} of baked){
+        if(coarseHulls)mesh.geometry.setIndex(mesh.userData.coarse);
+        group.add(mesh);farMeshes.push(mesh);
+        for(const [i,ref] of refs)farRefs.set(i,ref);
       }
       for(const i of new Set([...shown,...cutHidden]))farVisible(i,false);
+    };
+    // Tier changes rebake one tile per idle slice (a few ms each) instead of all at once.
+
+    buildFar=(low,sliced=false)=>{
+      const job=++farJob,tiles=tileGroups();
+      if(!sliced){swapFar(tiles.map(items=>bakeTile(items,low)),low);return;}
+      const baked=[];farPending=low;
+      const step=()=>{
+        if(job!==farJob){for(const b of baked)b.mesh.geometry.dispose();return;}
+        baked.push(bakeTile(tiles[baked.length],low));
+        if(baked.length<tiles.length){idleSlice(step);return;}
+        swapFar(baked,low);refresh();
+      };
+      idleSlice(step);
     };
     buildFar(lowTier());
     if(hedges.length)group.add(hedgeMesh(hedges,height,farMaterial));
@@ -390,8 +476,9 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     shown=next;shownSpan=span;refresh();
   }
   onQualityChange((tier,flags)=>{
-    limits=NEAR_LIMITS[flags.treeDetail]||NEAR_LIMITS[2];shownSpan=0;
-    if(buildFar && farLow!==!flags.treeDetail){buildFar(!flags.treeDetail);refresh();}
+    limits=NEAR_LIMITS[flags.treeDetail]||NEAR_LIMITS[2];shownSpan=0;uniforms.treeClumps.value=flags.treeDetail>0?1:0;
+    const want=!flags.treeDetail;
+    if(buildFar){if(want===farLow){farJob++;farPending=null;}else if(want!==farPending)buildFar(want,true);}
     if(last)update(...last);
   });
   return {group,update,loaded:loaded.then(()=>{},()=>{}),

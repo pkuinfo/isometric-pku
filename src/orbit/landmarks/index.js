@@ -346,6 +346,15 @@ export function landmarkMaterial(opts={}){
           else if(above>-1. && above<.9 && chroma<.16 && l>.25 && l<.92)ink=plazaDetail(ink,vLocal.xz,px);
         }
         #endif
+        // Snow on roofs, eaves and ledges above the base (orbit-shadow.js roofSnow); the far batch
+        // (no base level) takes it on every upward face, which from there are roofs.
+        if(envWeather.z>0. && (groundLevel<-1e3 || world.y-groundLevel>.6)){
+          float lid=roofSnow(n,world.xz);
+          #ifndef BATCH
+          lid*=1.-glassy*.6;
+          #endif
+          ink=mix(ink,ROOF_SNOW,lid);
+        }
         // sceneLight() with the material's own fill term; normal + sunward offset against self-shadow acne.
         vec3 c=surfaceLightFill(ink,world+n*.14+envSun*.4,n,snowCover,wetness,.12,.86,.02,fillAmount,false);
         #ifndef BATCH
@@ -513,7 +522,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // Re-render the cached sun shadow map once things settle (one pass, not one per landmark build).
   let shadowTimer=0;
   const shadowsChanged=()=>{clearTimeout(shadowTimer);shadowTimer=setTimeout(reshadow,700);};
-  if(new URLSearchParams(location.hash.slice(1)).get('landmarks')==='0')return {update(){},pick(){},top(){return null;},dispose(){}};
+  if(new URLSearchParams(location.hash.slice(1)).get('landmarks')==='0')return {update(){},motion(){},pick(){},top(){return null;},dispose(){}};
   const group=new T.Group();group.name='landmarks';scene.add(group);
   const frustum=new T.Frustum(),projection=new T.Matrix4();
   const entries=[];
@@ -707,7 +716,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // 20–250 ms of main thread; run inline from update() they froze the drag that brought the
   // landmark into view. Missing builds are queued instead, largest on screen first, and run one per
   // idle slice; until then the entry keeps what it showed (its voxels, or its previous build).
-  const queue=new Map();let queued=0;
+  const queue=new Map();let queued=0,moving=false;
   const idle=globalThis.requestIdleCallback?fn=>requestIdleCallback(fn,{timeout:250}):fn=>setTimeout(fn,30);
   function runQueue(){
     queued=0;
@@ -720,6 +729,9 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     let next=null;
     for(const [entry,job] of queue)if(!next || job.priority>next[1].priority)next=[entry,job];
     if(!next)return;
+    // While the camera moves, a new geometry build (20-70 ms of main thread, critique 9 jank) waits
+    // for it to settle; painting slices (≤ 8 ms) and swaps of finished builds go on.
+    if(moving && !next[0].prebuilt.has(next[1].far?'far':next[1].detail) && !fresh(next[0],next[1].detail,next[1].far)){queued=setTimeout(runQueue,200);return;}
     queue.delete(next[0]);
     show(next[0],next[1].detail,next[1].far);
     if(queue.size || painting)queued=idle(runQueue);
@@ -777,6 +789,8 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   const tops=new WeakMap();
   return {
     update,
+    // Camera manipulation in progress (orbit.js controls start/end): defer new builds.
+    motion(on){moving=on;},
     // Diagnostics (window.__iso with debug=1): what each landmark in view shows.
     state(){
       const view=last;if(!view)return [];

@@ -198,6 +198,25 @@ float snowPatch(vec2 point){
   return mix(mix(snowGrain(cell),snowGrain(cell+vec2(1.,0.)),f.x),
              mix(snowGrain(cell+vec2(0.,1.)),snowGrain(cell+1.),f.x),f.y);
 }
+// Snow lying on roofs (critique 9 #5: under snow the ground whitened while every roof stayed
+// bare). Roofs are colder than the ground and hold snow from the first flakes: the upward faces
+// of buildings and landmarks take a cover that thins with slope (flat and gently pitched roofs
+// fill, glazed tile sheds it from ~55°, walls never hold it), broken into drifts and bare patches
+// while the fall is light and closing up as it gets heavy. n = the face normal (not the bump
+// normal); q = metres in the roof plane. 0 without snow or on the plain map.
+float roofSnow(vec3 n,vec2 q){
+  float fall=envWeather.z;
+  if(fall<=0. || envPhysical<.5)return 0.;
+  float hold=smoothstep(.52,.84,n.y);
+  if(hold<=0.)return 0.;
+  // A light fall is an even frosting with 20-40 cm flecks of bare roof (averaged out where a pixel
+  // spans more than ~0.4 m), thinning a little in broad 8 m patches; heavy snow closes it up.
+  float px=length(fwidth(q)),flecks=1.-smoothstep(.12,.45,px);
+  float fine=mix(.5,snowPatch(q*2.3)*.5+snowPatch(q*5.7+3.)*.5,flecks);
+  float cover=smoothstep(0.,.45,fall)*(.80+.20*snowPatch(q*.13))-(1.-fine)*(1.-smoothstep(.3,.85,fall))*.55;
+  return hold*clamp(cover,0.,1.);
+}
+const vec3 ROOF_SNOW=vec3(.86,.87,.89);
 // Ground detail shared by terrain, paving and path shaders. Every pattern fades with the
 // pixel footprint (metres per pixel) so distant views keep a calm, unshimmering tone.
 float grainNoise(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -449,6 +468,15 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   // view grazes), plus the wave pass's puddle glints at night from the lamps.
   float film=wetness*smoothstep(.55,1.,slope);
   color+=envSky*film*(.06+.22*pow(1.-nDotV,3.))*ao*(1.-.5*envDark);
+  // Wet paving and asphalt (critique 9 #14: dry-looking grey roads in heavy rain): the water film
+  // is a glossy sky mirror, uneven in long smears along the view (one value noise, hard surfaces
+  // only, medium/high tier). It lifts the darkened stone toward the sky colour, more as the view
+  // grazes, so a rainy street reads wet and not just dark.
+  if(rich && envTier>.5 && film>0. && wet>.75 && wet<.95){
+    vec2 look=normalize(envEye.xz+vec2(1e-4));
+    float smear=.55+.45*softNoise(vec2(dot(p.xz,vec2(-look.y,look.x))*.9,dot(p.xz,look)*.12));
+    color=mix(color,envSky*ao*vec3(.90,.96,1.03)*(1.-.6*envDark),film*smear*(.16+.34*pow(1.-nDotV,2.)));
+  }
   // A puddle seen from 25–60° above mirrors only a few per cent of the sky (water's Fresnel
   // there is .03–.10) over the dark wet ground below it: a darker, glossy, slightly sky-tinted
   // patch, brighter only toward grazing views, never the white sky itself.
