@@ -11,7 +11,8 @@
 import {box,cylinder,sphere} from '../lib/geometry.js';
 import {bikeRow} from '../lib/forecourt.js';
 
-const GRANITE=0xb0aca3,KERB=0xa6a29a,LAWN=0x97b956,HEDGE=0x4a7340,ASPHALT=0x5e5f5c;
+// LAWN matches the map's own lawns (rendered ≈ #70983f at noon; 0x97b956 read as lime, critique 9 #7).
+const GRANITE=0xb0aca3,KERB=0xa6a29a,LAWN=0x60803a,HEDGE=0x4a7340,ASPHALT=0x5e5f5c;
 const FENCE=449.6;                  // inner face of the gate fence (x)
 const ROAD=[132.2,138.4];           // gate road (z)
 
