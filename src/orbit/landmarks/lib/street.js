@@ -94,8 +94,9 @@ export function blockTexture(ctx,style,detail){
   }});
 }
 
-// Shopfront strip for the ground floor of a shop row: glazed fronts, a red/blue signboard per
-// bay with a pale "name" bar (no readable text — the shops are not surveyed), roller doors.
+// Shopfront strip for the ground floor of a shop row: glazed fronts and a white signboard per
+// bay with red (or blue / green) characters, as the boards over the doors opposite 南门 are
+// (pku_southgate_ref.jpg: small white fascias at door height), roller doors.
 // Generic trade names (the shops are not surveyed): the usual row outside a Beijing campus gate.
 export const SHOP_NAMES=['便利店','打印复印','奶茶','眼镜','药店','水果','书店','理发','快餐','手机维修','文具','面馆'];
 export function shopfrontTexture(ctx,detail,names=SHOP_NAMES){
@@ -106,17 +107,35 @@ export function shopfrontTexture(ctx,detail,names=SHOP_NAMES){
   const tex=ctx.canvas(W,H,(c,w,h)=>{
     c.scale(w/bay,h/storey);
     c.fillStyle='#8c8780';c.fillRect(0,0,bay,storey);
-    const signs=['#b8322a','#2d5aa8','#c8872a','#2f7a4a','#1f1f22','#b8322a'];
+    const inks=['#b8322a','#2d5aa8','#b8322a','#2f7a4a','#b8322a','#2d5aa8'];
     for(let k=0;k<n;k++){
-      const x=k*B;
+      const x=k*B,ink=inks[k%inks.length];
       glass(c,x+.25,.1,B-.5,2.6,{cols:3,rows:1,frame:'#2f3134',bar:.06,color:'rgba(30,40,50,.6)'});
-      c.fillStyle=signs[k%signs.length];c.fillRect(x+.1,2.9,B-.2,1.1);
-      c.save();c.translate(x+B/2,3.45);c.scale(1,-1);c.fillStyle='#ffffff';c.font='bold .66px "Noto Sans CJK SC","Noto Sans SC",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(names[k],0,0);c.restore();
+      c.fillStyle=ink;c.fillRect(x+.1,2.9,B-.2,1.1);c.fillStyle='#f4f2ec';c.fillRect(x+.16,2.96,B-.32,.98);
+      c.save();c.translate(x+B/2,3.45);c.scale(1,-1);c.fillStyle=ink;c.font='bold .62px "Noto Sans CJK SC","Noto Sans SC",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(names[k],0,0);c.restore();
     }
     c.fillStyle='#6f6b66';c.fillRect(0,storey-.15,bay,.15);
   });
   tex.wrapS=tex.wrapT=T.RepeatWrapping;
   return tex;
+}
+// Fascia board over one shop bay: a box `h` high standing .22 m proud of the wall between plan
+// points p0 and p1 (outward normal `out`), its front face mapped onto the shopfront texture's
+// sign band (uv u0–u1 along, v0–v1 up) so the board shows the same name as the wall behind it.
+export function fasciaBoard(front,plain,p0,p1,out,y,h,[u0,u1],[v0,v1]){
+  const len=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),cx=(p0[0]+p1[0])/2,cz=(p0[1]+p1[1])/2,ry=Math.atan2(-(p1[1]-p0[1]),p1[0]-p0[0]);
+  plain.push(box(len,h,.18,0x3a3a3c,cx+out[0]*.11,y,cz+out[1]*.11,ry));
+  const o=.22,a=[p0[0]+out[0]*o,p0[1]+out[1]*o],b=[p1[0]+out[0]*o,p1[1]+out[1]*o];
+  const pos=[],uv=[],nor=[];
+  // When p0→p1 runs right-to-left as seen from outside (north faces seen from the gate) the
+  // texture's characters would mirror: swap u so the names read.
+  const e=[b[0]-a[0],b[1]-a[1]],flip=(-e[1]*out[0]+e[0]*out[1])<0;
+  if(flip)[u0,u1]=[u1,u0];
+  const quad=[[a,y,u0,v0],[b,y,u1,v0],[b,y+h,u1,v1],[a,y,u0,v0],[b,y+h,u1,v1],[a,y+h,u0,v1]];
+  for(const k of (flip?[0,2,1,3,5,4]:[0,1,2,3,4,5])){const [[x,z],yy,u,v]=quad[k];pos.push(x,yy,z);uv.push(u,v);nor.push(out[0],0,out[1]);}
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  front.push(part(g,0xffffff));
 }
 // Striped shop awning over a bay: a sloping flap `w` wide, `d` deep, hinged at height y on the
 // wall point (x,z) whose outward normal is (nx,nz).

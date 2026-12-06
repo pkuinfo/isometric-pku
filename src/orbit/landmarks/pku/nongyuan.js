@@ -14,12 +14,12 @@
 // gable over the east range and an east–west gable behind the stair tower; Esri World Imagery
 // (reference only) adds a narrow gable along the west range with the flat kitchen roof between.
 import {atlas} from '../lib/paint.js';
-import {box,cylinder,part,pose} from '../lib/geometry.js';
+import {box,cylinder,sphere,part,pose} from '../lib/geometry.js';
 import {offset} from '../lib/massing.js';
 import {metres,elevation,pane,plate,band,letters} from '../lib/campus.js';
 import {roofTiles,tiles} from '../lib/facade.js';
 import {deck,gear,roofMaterial} from '../lib/roof.js';
-import {bikeRow,hedge} from '../lib/forecourt.js';
+import {bikeRow} from '../lib/forecourt.js';
 
 const X0=183,Z0=496,SKEW=.035,H=10.3,STONE='#8f8c8b';
 // Footprint (local x east, z south, origin X0,Z0), edges ordered with outward normals on the left.
@@ -65,6 +65,8 @@ export default {
     const uvGableEnd=A.add('gend',32,32,metres(3,3,(c,w,h)=>panels(c,w,h)));
     // 农园 sign: metal characters on the stone (03), one 6 × 3 m cell.
     const uvSign=A.add('sign',128,64,metres(6,3,(c,w,h)=>{panels(c,w,h);letters(c,'农园',w/2,h/2,1.6,'#e4e2dc',{font:'"Noto Serif CJK SC","Songti SC",serif',spacing:.3});}));
+    // 农园 on the glass by the doors (03: white characters on the upper-floor glazing), 1.2 × 3.4 m.
+    const uvGlassSign=A.add('gsign',32,96,metres(1.2,3.4,(c,w,h)=>{c.fillStyle='rgba(38,48,56,.9)';c.fillRect(0,0,w,h);[...'农园'].forEach((ch,i)=>letters(c,ch,w/2,1.0+i*1.45,1.0,'#f2f1ec',{font:'"Noto Serif CJK SC","Songti SC",serif'}));}));
     const walls=[],plain=[];
     FOOT.forEach((a,i)=>{
       const b=FOOT[(i+1)%FOOT.length],dx=b[0]-a[0],dz=b[1]-a[1];
@@ -78,6 +80,7 @@ export default {
     });
     COURT.forEach((a,i)=>walls.push(...elevation(a,COURT[(i+1)%4],0,4,[[H,(c)=>uvS[c%2]]])));
     walls.push(tiles([XE+.04,-33],[XE+.04,-39],6.4,3,1,1,uvSign));
+    walls.push(tiles([XE+.06,-41.6],[XE+.06,-42.8],5.6,3.4,1,1,uvGlassSign));
     const decks=[deck(FOOT,H,[COURT])];   // flat kitchen roof between the gables: membrane (lib/roof.js)
     plain.push(...gear(FOOT,H,{detail,seed:11,heads:0,rows:0,tank:false,avoid:[[8,-56,30,-6]]}));
     const roofs=[];
@@ -131,20 +134,29 @@ export default {
     plain.push(band(offset(FOOT,.1),H-.1,H+.5,'#6f6d6c'));
 
     // ---- East front: the sail canopy, its columns, the glass prism, the steps (03, 04, 05, 06) ----
-    // Canopy: side profile (x out from the wall, y) extruded along z; 1.0 m deep at the wall thinning
-    // to a 0.2 m blade at the edge, the whole plane tilted ≈ 2.5° up and outward.
+    // Canopy (critique 10 #12): a folded plate, not a flat sheet — from the wall the plate climbs
+    // to a ridge 6.5 m out, then eases down to the outer blade (03: the fold runs the length of the
+    // sail, the outer edge tilted up; 04: the dark grey soffit over the columns). Section (x out
+    // from the wall, y): top W–R–E, 0.6 m deep at the ridge and the blade, 0.4 m fascia.
     {
-      const tilt=.045,s=new T.Shape();
-      s.moveTo(-2,0);s.lineTo(CAN.out,CAN.out*tilt);s.lineTo(CAN.out,CAN.out*tilt+.2);s.lineTo(-2,1.0);s.closePath();
-      const g=new T.ExtrudeGeometry(s,{depth:CAN.z1-CAN.z0,bevelEnabled:false});
-      g.translate(XE,CAN.y,CAN.z0);
-      plain.push(part(g,CANOPY));
-      // White soffit panels under the blade; standing seams across the top every 2 m (01, 02).
-      plain.push(plate([[XE-1.8,CAN.z0+.2],[XE+CAN.out-.3,CAN.z0+.2],[XE+CAN.out-.3,CAN.z1-.2],[XE-1.8,CAN.z1-.2]],CAN.y-.02,WHITE,[],true));
-      if(detail>0)for(let z=CAN.z0+2;z<CAN.z1;z+=2){
-        const b=new T.BoxGeometry(CAN.out+1.6,.05,.08);b.rotateZ(tilt);b.translate(XE+CAN.out/2-1,CAN.y+.6+(CAN.out/2-1)*tilt,z);
-        plain.push(part(b,'#d9dcdc'));
-      }
+      const W=[XE-2,CAN.y+.3],R=[XE+6.5,CAN.y+1.35],E=[XE+CAN.out,CAN.y+.75],D=.6;
+      const sec=new T.Shape();
+      sec.moveTo(W[0],W[1]);sec.lineTo(R[0],R[1]);sec.lineTo(E[0],E[1]);sec.lineTo(E[0],E[1]-D);sec.lineTo(R[0],R[1]-D);sec.lineTo(W[0],W[1]-D-.3);sec.closePath();
+      const body=new T.ExtrudeGeometry(sec,{depth:CAN.z1-CAN.z0,bevelEnabled:false});body.translate(0,0,CAN.z0);
+      plain.push(part(body,'#3b3e41'));                                   // dark soffit, fascias and ends
+      // Pale top sheets on the two planes (faces wound to point up) with standing seams every 2 m.
+      const sheet=(a,b)=>{
+        const g=new T.BufferGeometry(),z0=CAN.z0+.02,z1=CAN.z1-.02,y=.03;
+        const p=[a[0],a[1]+y,z0, b[0],b[1]+y,z0, b[0],b[1]+y,z1, a[0],a[1]+y,z1];
+        g.setAttribute('position',new T.Float32BufferAttribute([...p.slice(0,3),...p.slice(9,12),...p.slice(6,9), ...p.slice(0,3),...p.slice(6,9),...p.slice(3,6)],3));
+        g.computeVertexNormals();plain.push(part(g,CANOPY));
+        if(detail>0){
+          const len=Math.hypot(b[0]-a[0],b[1]-a[1]),ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+          for(let z=CAN.z0+2;z<CAN.z1;z+=2){const s=new T.BoxGeometry(len-.4,.05,.08);s.rotateZ(ang);s.translate((a[0]+b[0])/2,(a[1]+b[1])/2+.08,z);plain.push(part(s,'#d9dcdc'));}
+        }
+      };
+      sheet(W,R);sheet(R,E);
+      plain.push(box(.16,D+.1,CAN.z1-CAN.z0,'#c9cccb',E[0]-.02,E[1]-D-.05,(CAN.z0+CAN.z1)/2));   // pale blade fascia
     }
     const seg=detail>1?12:detail?8:6;
     for(let k=0;k<5;k++){                                          // outer column row at the blade
@@ -176,14 +188,24 @@ export default {
     plain.push(box(2.5,.9,.5,'#9a9792',XE+1.25,0,-35.8));                            // side cheek
     group.add(ctx.merge([...walls,...roofs,...plain.map(q=>({...q,uv:uvWhite}))],ctx.material({map:A.texture(),snow:.6,glow:.8,flat:true})));
     group.add(ctx.merge(decks,roofMaterial(ctx)));
-    // Rose bed in front of the prism and the bike rows along the plaza (01, 02, 05): world
-    // coordinates on the untransformed root (the 2° skew is below their size).
+    // Rose beds along the plaza (03: pink roses in a kerbed bed in front of the prism; critique 10
+    // #12) and the bike rows (01, 02, 05): world coordinates on the untransformed root (the 2° skew
+    // is below their size). A bed = granite kerb, 0.5 m clipped green mass, rose heads at detail ≥ 1.
     const street=[];
     const wx=x=>X0+x,wz=z=>Z0+z;
-    hedge(street,ctx,[wx(XE+9.6),wz(-35)],[wx(XE+9.6),wz(-15)],1.4,.5);
+    const roseBed=(a,b,w,seed)=>{
+      const len=Math.hypot(b[0]-a[0],b[1]-a[1]),cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2,ry=Math.atan2(-(b[1]-a[1]),b[0]-a[0]),y=ctx.ground(cx,cz);
+      street.push(box(len+.3,.28,w+.3,'#a9a6a0',cx,y+.05,cz,ry),box(len,.55,w,'#4f6d3c',cx,y+.2,cz,ry));
+      if(!detail)return;
+      let s=seed;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+      const ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len,n=Math.round(len*(detail>1?1.6:.9));
+      for(let i=0;i<n;i++){const t=.4+r()*(len-.8),o=(r()-.5)*(w-.4);street.push(sphere(.17,r()<.7?'#d4477a':'#f0a7bd',a[0]+ux*t-uz*o,y+.72+r()*.15,a[1]+uz*t+ux*o,5,4));}
+    };
+    roseBed([wx(XE+10.4),wz(-36)],[wx(XE+10.4),wz(-14)],1.5,3);
+    roseBed([wx(XE+17.5),wz(-33)],[wx(XE+17.5),wz(-18)],1.3,5);
     if(detail>0){
       bikeRow(street,ctx,[wx(XE+15),wz(-58)],[wx(XE+15),wz(-38)],[1,0],detail,3);
-      bikeRow(street,ctx,[wx(XE+14),wz(-32)],[wx(XE+14),wz(-8)],[1,0],detail,9);
+      bikeRow(street,ctx,[wx(XE+13.4),wz(-12)],[wx(XE+13.4),wz(4)],[1,0],detail,9);
     }
     root.add(ctx.merge(street,ctx.material({snow:.9,flat:true,fill:.4})));
     return root;
