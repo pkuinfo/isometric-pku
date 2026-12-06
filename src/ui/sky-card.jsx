@@ -98,8 +98,24 @@ function dayArc(date){
 const W=320,H=112,HORIZON=80,SCALE=.8;
 const px=m=>m/1440*W, py=alt=>HORIZON-Math.max(-24,Math.min(78,alt))*SCALE;
 
+// The arc is also the time scrubber: dragging along it writes the minute to #env-slider,
+// whose input handler owns the simulation (the card never drives the scene directly).
+function scrub(svg,event){
+  const slider=svg.closest('#env-panel')?.querySelector('#env-slider');
+  if(!slider)return;
+  const r=svg.getBoundingClientRect();
+  const minute=Math.round(Math.min(1,Math.max(0,(event.clientX-r.left)/r.width))*1439);
+  if(Number(slider.value)===minute)return;
+  slider.value=minute;slider.dispatchEvent(new Event('input',{bubbles:true}));
+}
 function SunArc({date,minutes,night,moon}){
   const {samples,events,peak,moon:moonSamples}=dayArc(date);
+  const onPointerDown=e=>{
+    if(e.button!==0&&e.pointerType==='mouse')return;
+    const svg=e.currentTarget;svg.setPointerCapture(e.pointerId);svg.dataset.scrubbing='';scrub(svg,e);
+  };
+  const onPointerMove=e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))scrub(e.currentTarget,e);};
+  const onPointerUp=e=>{const svg=e.currentTarget;if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);delete svg.dataset.scrubbing;};
   const path=useMemo(()=>samples.map((alt,i)=>(i?'L':'M')+px(i*20).toFixed(1)+' '+py(alt).toFixed(1)).join(''),[date]);
   // The moon's own arc (only while it is up) is a thin pale trace behind the sun's.
   const moonPath=useMemo(()=>moonSamples.map((alt,i)=>(i?'L':'M')+px(i*20).toFixed(1)+' '+py(alt).toFixed(1)).join(''),[date]);
@@ -109,7 +125,8 @@ function SunArc({date,minutes,night,moon}){
   const sx=px(minutes),sy=py(sun.apparent),mx=px(minutes),my=py(moon.altitude);
   const gradient='sky-arc-'+date.replace(/-/g,'');
   return <svg class="sun-arc" viewBox={`0 0 ${W} ${H}`} role="img"
-    aria-label={`日出 ${clockText(rise)}，日落 ${clockText(set)}，太阳正午 ${clockText(noon)} 高度 ${peak.toFixed(1)}°`}>
+    aria-label={`日出 ${clockText(rise)}，日落 ${clockText(set)}，太阳正午 ${clockText(noon)} 高度 ${peak.toFixed(1)}°。沿弧线拖动可调整时间`}
+    onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
     <defs>
       <linearGradient id={gradient} x1="0" x2="1"><stop offset={rise/1440} stop-color="#ffb35c"/><stop offset={noon/1440} stop-color="#ffe9a8"/><stop offset={set/1440} stop-color="#ff9a62"/></linearGradient>
       <clipPath id="sun-arc-day"><rect x="0" y="0" width={W} height={HORIZON}/></clipPath>
@@ -251,7 +268,7 @@ export function SkyCard(){
   return <section class="sky-card" ref={card} data-tone={tone} aria-label="当前时间与天气">
     <div class="sky-hero">
       <div class="sky-clock">
-        <span class="sky-label">{live?'北京时间':'模拟时间'}{!live&&<em>模拟</em>}</span>
+        <span class="sky-label">{live?'北京时间':'模拟时间'}</span>
         <time class="sky-time" datetime={date+'T'+clockText(minutes)}>{clockText(minutes)}{seconds!==null&&<small>:{String(seconds).padStart(2,'0')}</small>}</time>
         <span class="sky-date">{d.getUTCFullYear()} 年 {d.getUTCMonth()+1} 月 {d.getUTCDate()} 日 · 周{weekdays[d.getUTCDay()]} · {seasonOf(d.getUTCMonth()+1)}季</span>
       </div>
