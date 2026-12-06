@@ -3,6 +3,7 @@ import {fetchRetry} from './orbit-retry.js';
 import * as T from 'three';
 import {early,secondary,afterPaint} from './orbit-loading.js';
 import {tiledMesh} from './orbit-chunks.js';
+import {GROUND_COVER} from './orbit-warm.js';
 
 const folder='art/tsinghua/';
 export async function regionJSON(file){
@@ -41,8 +42,12 @@ export function createRegionalStreets(scene,terrain,request,refresh){
         if(kind==3.)c=mix(vec3(.62,.60,.54),vec3(.50,.49,.47),near);
         if(kind==4.)c=vec3(.45,.46,.44);if(kind==5.)c=vec3(.69,.68,.60);
         if(kind==6.)c=vec3(.89,.88,.81);if(kind==7.)c=vec3(.83,.75,.51);
-        vec3 city=citySample(p);if(envPhysical>.5)c=mix(campusInk(city,true),c,smoothstep(.05,.98,city.g));
-        gl_FragColor=vec4(sceneLight(c,p,vec3(0.,1.,0.),.42,.82,1.),waterMask?.97:1.);}`});
+        vec3 city=citySample(p);float inCampus=smoothstep(.05,.98,city.g);
+        if(envPhysical>.5)c=mix(campusInk(city,true),c,inCampus);
+        vec3 lit=sceneLight(c,p,vec3(0.,1.,0.),.42,.82,1.);
+        // Streets leaving the campus fade into the city plane's own shading (cityGround).
+        if(envPhysical>.5 && inCampus<1.)lit=mix(cityGround(city,p,vec3(0.,1.,0.),true),lit,inCampus);
+        gl_FragColor=vec4(lit,waterMask?.97:1.);}`});
   for(let i=0;i<packed.length;i+=7){
     const style=packed[i+6],key=Math.floor(packed[i]/24000)+','+Math.floor(packed[i+1]/24000);
     if(!chunks.has(key))chunks.set(key,{pos:[],kind:[]});
@@ -56,6 +61,8 @@ export function createRegionalStreets(scene,terrain,request,refresh){
   if(chunks.size){
     tiled=tiledMesh(group,surfaceMaterial,[...chunks.values()].map(dst=>({position:dst.pos,roadType:dst.kind})),{position:3,roadType:1});
     tiled.setWide(wide);
+    // Paving draws before the terrain it lies on, so early depth skips the terrain shading under it.
+    group.traverse(m=>{if(m.isMesh)m.renderOrder=GROUND_COVER;});
   }
   const fieldPositions=[];
   for(const points of lines)for(let i=1;i<points.length;i++){

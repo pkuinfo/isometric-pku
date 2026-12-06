@@ -285,7 +285,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // Flat roofs of the voxel buildings (concrete 11, membrane 7, render 2 and panel 13 tops
           // above the ground floor) take a grey membrane with roll seams and weathering instead of
           // the pale wall colour: from the air a roof is never the brightest surface (critique 5
-          // #1; aerials ≈ #6a6a66–#8b8a84). A hash and a fract, no texture fetch; the grain fades
+          // #1; aerials ≈ #6a6a66–#8b8a84). Detail from roofDetail() (no texture fetch), fading
           // with distance. Dark roofs (l < .3) already read right and keep their colour.
           // Flat lids in the tile class 6 (Tsinghua's footprint models, PKU's city blocks such as
           // 方正大厦 and 物理学院楼) carry the orthophoto's sunlit roof mean (≈ #C3BCAD) and read as
@@ -295,11 +295,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           if(n.y>.9 && aboveBase>3.5 && (sw==11.||sw==7.||sw==2.||sw==13.||sw==6. && roofChroma<.13)){
             float l=dot(rgb,vec3(.3,.59,.11));
             float fp=max(length(dFdx(world.xz)),length(dFdy(world.xz)));
-            float fade=1.-smoothstep(.3,1.2,fp);
-            float grain=fract(sin(dot(floor(world.xz*1.5),vec2(12.9898,78.233)))*43758.5453);
-            float stain=fract(sin(dot(floor(world.xz*.15),vec2(39.3467,11.135)))*23421.63);
-            vec3 membrane=vec3(.43,.43,.42)*(.80+.30*min(l,1.))*(1.+(grain-.5)*.12*fade+(stain-.5)*.10);
-            membrane+=step(.95,fract(world.z))*.05*fade;
+            vec3 membrane=vec3(.43,.43,.42)*(.80+.30*min(l,1.));
+            // Stains, seams, gravel and painted roof plant (orbit-shadow.js roofDetail).
+            membrane=roofDetail(membrane,world.xz,fp,mod(vOwner,97.),true);
             rgb=mix(rgb,membrane,smoothstep(.30,.45,l));
           }
           vec3 baseColour=rgb;

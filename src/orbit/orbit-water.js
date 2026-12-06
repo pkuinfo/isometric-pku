@@ -20,6 +20,13 @@ export function createWaterPass(renderer, tiles, refresh) {
       uniform vec3 envEye,envSun,envBeam,envWind,envSky;
       uniform vec4 envWeather;
       varying vec2 uvMap;
+      float h21(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+      // Value noise with its analytic gradient: xy = gradient, z = value (0–1).
+      vec3 noised(vec2 p){
+        vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f),du=6.*f*(1.-f);
+        float a=h21(i),b=h21(i+vec2(1.,0.)),c=h21(i+vec2(0.,1.)),d=h21(i+1.);
+        return vec3(du*(vec2(b-a,c-a)+(a-b-c+d)*u.yx),a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y);
+      }
       void main(){
         vec4 base=texture2D(frame,uvMap*crop.xy+crop.zw);
         if(waves<=0. || base.a>.64 || base.a<.12){gl_FragColor=vec4(base.rgb,1.);return;}
@@ -29,24 +36,45 @@ export function createWaterPass(renderer, tiles, refresh) {
         vec2 p=nearPoint.xz+envEye.xz*((level-nearPoint.y)/envEye.y);
         float scale=length(dFdx(nearPoint.xz))+length(dFdy(nearPoint.xz));
 
-        float t=seconds*(.55+min(envWind.z,12.)*.14+.4*envWeather.y);
-        vec2 dir=channel?vec2(.35,.94):envWind.xy;
-        vec2 v=vec2(dot(p,dir),dot(p,vec2(-dir.y,dir.x)));
-        float a=v.x*.86+1.8*sin(v.y*.18+v.x*.055)-t*1.75;
-        float b=v.x*2.3+v.y*.87+sin(v.y*.61-t*.26)-t*3.1;
-        float c=v.x*.27-v.y*.14+sin(v.y*.115)-t*.67;
+        // Calm-lake ripples (critique 8 #6: three fixed sinusoids drew a repeating white
+        // "fish-scale" hatch). Four octaves of gradient value noise, each turned a little off the
+        // wind and stretched along the crests, drift downwind at their own speeds, so the field
+        // never tiles; slow catspaw patches decide where the breeze roughens the water and where
+        // it lies glassy and mirrors the sky and the bank. No crest whitening: ripples only tilt
+        // the mirrored sky (lighter and darker by a few per cent) and break up the reflections.
+        float t=seconds*(.35+min(envWind.z,12.)*.06+.25*envWeather.y);
+        vec2 dir=channel?vec2(.35,.94):normalize(envWind.xy+vec2(1e-4));
+        vec2 side=vec2(-dir.y,dir.x);
+        vec2 v=vec2(dot(p,dir),dot(p,side));
         float fine=1.-smoothstep(.25,1.6,scale);
-        float slope=.47*cos(a)+.22*cos(b)*fine+.31*cos(c);
-        float crest=smoothstep(.38,.90,slope);
-        vec3 normal=normalize(vec3(dir.x*slope*.16,1.,dir.y*slope*.16+.055*cos(b)*fine));
-        float packet=.38+.62*smoothstep(-.65,.85,sin(v.y*.33+v.x*.12-t*.21)+.55*cos(v.x*.26-v.y*.16));
-        // The orthographic camera sees every point of the lake at the same angle, so a broad
-        // lobe would light the whole surface at once; a tight lobe on rippled facets, broken
-        // by travelling packets, reads as glitter instead.
-        float spec=pow(max(dot(normal,normalize(envSun-envEye)),0.),260.)*packet*packet;
-        float light=(.022*slope+.058*crest*packet)*(1.-smoothstep(1.6,5.,scale));
-        vec3 color=base.rgb+light*mix(vec3(.70,.96,1.),vec3(.48,.64,.91),envDark);
-        color+=vec3(1.,.90,.68)*spec*length(envBeam)*.30;
+        vec2 grad=vec2(0.);
+        float wl=6.5,amp=1.;
+        for(int k=0;k<4;k++){
+          float fade=k<2?1.:fine;
+          if(fade<=0.)break;
+          float a=.31*float(k)-.4;
+          mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+          vec2 q=turn*v;
+          // Crests run across the wind: stretched 2.2× along them.
+          vec3 n=noised(vec2(q.x,q.y*.45)/wl+vec2(-t*(.55-.08*float(k)),float(k)*17.3));
+          grad+=amp*fade*(transpose(turn)*vec2(n.x,n.y*.45));
+          wl*=.43;amp*=.62;
+        }
+        // Catspaws: 25–60 m patches of ruffled water drifting slowly downwind; rain roughens all.
+        float patchField=noised(v*vec2(.026,.040)-vec2(t*.05,0.)).z*.7+noised(v*vec2(.07,.11)+vec2(3.1-t*.09,5.7)).z*.3;
+        float breeze=clamp(.15+min(envWind.z,10.)*.06,0.,.8);
+        float rough=mix(.22,1.,smoothstep(.62-breeze*.5,.95-breeze*.4,patchField));
+        rough=min(1.,rough+.8*envWeather.y);
+        vec2 slope2=grad*rough*.06;
+        vec3 normal=normalize(vec3(-(slope2.x*dir.x+slope2.y*side.x),1.,-(slope2.x*dir.y+slope2.y*side.y)));
+        // Signed tilt toward the viewer: facets turned to the camera mirror higher (deeper) sky.
+        vec2 look=normalize(envEye.xz+vec2(1e-4));
+        float slope=dot(normal.xz,look)*9.;
+        float sparkle=pow(max(dot(normal,normalize(envSun-envEye)),0.),300.)*rough*rough;
+        float light=-.018*slope*(1.-smoothstep(1.6,5.,scale));
+        vec3 color=base.rgb*(1.+light);
+        color+=vec3(1.,.92,.74)*sparkle*length(envBeam)*.18;
+        float crest=smoothstep(.15,.6,-slope)*rough;
         // Fresnel sky reflection: the lake mirrors more sky where the view grazes the surface.
         float facing=clamp(dot(normal,-envEye),0.,1.);
         float fresnel=.02+.98*pow(1.-facing,5.);
@@ -77,7 +105,7 @@ export function createWaterPass(renderer, tiles, refresh) {
             // Ripples shear the image more the taller the reflection; it dims with height
             // (chop breaks a tower's image up, a bank of willows stays solid) and at night
             // gives way to the lamp-lit water.
-            vec2 shear=vec2(slope*.35+.12*sin(v.y*.9-t*1.3),0.)*length(stepUV)*min(2.2,.25+hi*.12);
+            vec2 shear=vec2(dot(normal.xz,vec2(1.,0.))*4.+.04*rough*sin(v.y*.9-t*1.3),0.)*length(stepUV)*min(2.2,.25+hi*.12);
             vec4 mirrored=texture2D(frame,frameUV+stepUV*2.*hi+shear);
             if(STANDS(mirrored.a)>-11.){
               float strength=(.62-.26*smoothstep(8.,45.,hi))*(1.-smoothstep(.45,.85,envDark));

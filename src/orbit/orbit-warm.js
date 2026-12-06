@@ -15,7 +15,10 @@ export function warm(object,attach){
 
 // Draw order: three sorts opaque objects by material before depth, so the terrain (created
 // first) used to be shaded in full and then covered by buildings. Buildings, landmarks and
-// trees draw first instead (renderOrder -1, after the city backdrop at -2): the ground hidden
+// trees draw first instead (renderOrder -1): the ground hidden
 // behind them fails the depth test before its expensive shader runs. Same pixels, ~9 % less GPU
 // time at mid zoom on a GTX 750 Ti.
 export const OCCLUDERS=-1;
+// Paving and street meshes draw next (they lie on the terrain), then the terrain (0); the city
+// backdrop plane comes last among the opaque layers and fills only what is left.
+export const GROUND_COVER=-.5,BACKDROP=2.5;
