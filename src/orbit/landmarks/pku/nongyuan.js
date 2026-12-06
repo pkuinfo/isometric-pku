@@ -64,9 +64,11 @@ export default {
     const uvTile=A.add('tile',64,64,roofTiles('#585c60',12,18));     // one cell = 3 × 3 m of tiles
     const uvGableEnd=A.add('gend',32,32,metres(3,3,(c,w,h)=>panels(c,w,h)));
     // 农园 sign: metal characters on the stone (03), one 6 × 3 m cell.
-    const uvSign=A.add('sign',128,64,metres(6,3,(c,w,h)=>{panels(c,w,h);letters(c,'农园',w/2,h/2,1.6,'#e4e2dc',{font:'"Noto Serif CJK SC","Songti SC",serif',spacing:.3});}));
-    // 农园 on the glass by the doors (03: white characters on the upper-floor glazing), 1.2 × 3.4 m.
-    const uvGlassSign=A.add('gsign',32,96,metres(1.2,3.4,(c,w,h)=>{c.fillStyle='rgba(38,48,56,.9)';c.fillRect(0,0,w,h);[...'农园'].forEach((ch,i)=>letters(c,ch,w/2,1.0+i*1.45,1.0,'#f2f1ec',{font:'"Noto Serif CJK SC","Songti SC",serif'}));}));
+    const uvSign=A.add('sign',160,80,metres(6,3,(c,w,h)=>{panels(c,w,h);letters(c,'农园',w/2,h/2,2.3,'#f7f6f2',{font:'"Noto Serif CJK SC","Songti SC",serif',spacing:.35});}));
+    // 农园 on the glass by the doors (03: white characters stacked on the upper-floor glazing).
+    // Round 13 (critique 12): 1.7 m characters on a 4.4 × 2.2 m board just above the floor slab, side by
+    // side — the search frames look down past the canopy blade, which hides the glazing above ≈ 6.5 m.
+    const uvGlassSign=A.add('gsign',112,56,metres(4.4,2.2,(c,w,h)=>{c.fillStyle='rgba(34,44,52,.94)';c.fillRect(0,0,w,h);letters(c,'农园',w/2,h/2,1.7,'#ffffff',{font:'"Noto Serif CJK SC","Songti SC",serif',spacing:.3});}));
     const walls=[],plain=[];
     FOOT.forEach((a,i)=>{
       const b=FOOT[(i+1)%FOOT.length],dx=b[0]-a[0],dz=b[1]-a[1];
@@ -80,7 +82,7 @@ export default {
     });
     COURT.forEach((a,i)=>walls.push(...elevation(a,COURT[(i+1)%4],0,4,[[H,(c)=>uvS[c%2]]])));
     walls.push(tiles([XE+.04,-33],[XE+.04,-39],6.4,3,1,1,uvSign));
-    walls.push(tiles([XE+.06,-41.6],[XE+.06,-42.8],5.6,3.4,1,1,uvGlassSign));
+    walls.push(tiles([XE+.06,-39.8],[XE+.06,-44.2],5.0,2.2,1,1,uvGlassSign));   // between the −37 and −44 columns, inside both search frames
     const decks=[deck(FOOT,H,[COURT])];   // flat kitchen roof between the gables: membrane (lib/roof.js)
     plain.push(...gear(FOOT,H,{detail,seed:11,heads:0,rows:0,tank:false,avoid:[[8,-56,30,-6]]}));
     const roofs=[];
@@ -141,11 +143,11 @@ export default {
     {
       // Round 12 (critique 11 #6): the fold was too faint (7°/6°) — both planes now sit at ≈ 12°
       // so the ridge reads in flat shading, and a dark seam runs along it.
-      const W=[XE-2,CAN.y],R=[XE+6.5,CAN.y+1.8],E=[XE+CAN.out,CAN.y+.65],D=.6;
+      const W=[XE-2,CAN.y],R=[XE+6.5,CAN.y+1.8],E=[XE+CAN.out,CAN.y+.65],D=.8;   // round 13: deeper, darker fascia so the soffit colour shows from above
       const sec=new T.Shape();
       sec.moveTo(W[0],W[1]);sec.lineTo(R[0],R[1]);sec.lineTo(E[0],E[1]);sec.lineTo(E[0],E[1]-D);sec.lineTo(R[0],R[1]-D);sec.lineTo(W[0],W[1]-D-.3);sec.closePath();
       const body=new T.ExtrudeGeometry(sec,{depth:CAN.z1-CAN.z0,bevelEnabled:false});body.translate(0,0,CAN.z0);
-      plain.push(part(body,'#3b3e41'));                                   // dark soffit, fascias and ends
+      plain.push(part(body,'#474b4e'));                                   // dark soffit, fascias and ends
       // Pale top sheets on the two planes (faces wound to point up) with standing seams every 2 m.
       const sheet=(a,b)=>{
         const g=new T.BufferGeometry(),z0=CAN.z0+.02,z1=CAN.z1-.02,y=.03;
@@ -159,7 +161,7 @@ export default {
       };
       sheet(W,R);sheet(R,E);
       plain.push(box(.36,.12,CAN.z1-CAN.z0,'#4a4e50',R[0],R[1]+.03,(CAN.z0+CAN.z1)/2));   // fold seam on the ridge
-      plain.push(box(.16,D+.1,CAN.z1-CAN.z0,'#c9cccb',E[0]-.02,E[1]-D-.05,(CAN.z0+CAN.z1)/2));   // pale blade fascia
+      plain.push(box(.2,.1,CAN.z1-CAN.z0,'#d9dcdc',E[0]-.02,E[1]+.02,(CAN.z0+CAN.z1)/2));   // pale lip on the blade's top edge; the fascia below stays dark
     }
     const seg=detail>1?12:detail?8:6;
     for(let k=0;k<5;k++){                                          // outer column row at the blade
