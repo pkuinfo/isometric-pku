@@ -176,6 +176,8 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 .fixed-projection #north:disabled{opacity:1;cursor:default}
 
 .view-root.night-ui #pins .marker{color:#e0e8ea;background:#2d414de6;border-color:#a9bfcb55;box-shadow:0 1px 4px #10243345}
+/* The selected place reads as the one filled pill (day: pine on cream; night: amber). */
+.view-root #pins .marker.selected{color:#f3fbf6;background:#1f5a49f0;border-color:#9dd3bd80;box-shadow:0 1px 4px #0f2d2340}
 .view-root.night-ui #pins .marker.selected{color:#fff0cd;background:#514831ed;border-color:#e3ce9580}
 /* Minor tier (close views): smaller, lighter pills so the major names still lead. */
 .view-root #pins .marker.minor{font:560 10px/1.3 var(--font);padding:1px 5px 2px;border-radius:6px;background:#fffdf1c4;border-color:#62746340;color:#2f4a3e;box-shadow:0 1px 2px #1a352518}
@@ -253,7 +255,7 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 }
 .view-root .liquid-surface:not(.view-switch)::before{content:"";position:absolute;z-index:-1;left:var(--glint-x,50%);top:var(--glint-y,50%);width:0;height:0;border-radius:50%;pointer-events:none;background:radial-gradient(circle,var(--glass-glow),transparent 70%);transform:translate(-50%,-50%);opacity:0;transition:width .45s ease-out,height .45s ease-out,opacity .5s ease-out}
 .view-root .liquid-surface:not(.view-switch)[data-pressed]::before{width:220px;height:220px;opacity:.9;transition:width .32s cubic-bezier(.2,.8,.3,1),height .32s cubic-bezier(.2,.8,.3,1),opacity .12s}
-.view-root .liquid-surface {transition:scale 320ms cubic-bezier(.2,.9,.25,1.28),opacity .25s ease-out}
+.view-root .liquid-surface {transition:scale 240ms cubic-bezier(.2,.8,.2,1),opacity .25s ease-out}
 .view-root :is(.view-switch,.header-actions,.zoom):has(:is(a,button):active){scale:1.015 .975}
 .view-root .brand h1,.view-root .map-header .glass :is(a,button),
 .view-root .location :is(#find-place,#place,#inspect-model),.view-root .zoom button,.view-root .zoom :is(#fit,#human),.view-root .compass b {color:var(--glass-ink)}
@@ -263,7 +265,7 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 .view-switch::before,.drag-mode::before{
   content:"";position:absolute;pointer-events:none;border-radius:inherit;background:var(--glass-selection);
   box-shadow:inset 0 1px 1px #ffffffd0,inset 0 -1px 1px #18334420,0 1px 4px #18334418;
-  transition:transform 360ms cubic-bezier(.18,.92,.22,1.12);
+  transition:transform 300ms cubic-bezier(.2,.8,.2,1);
 }
 .view-switch::before{inset:4px auto 4px 4px;width:calc((100% - 8px - var(--segment-gap))/2)}
 .view-switch:has([data-resume=orbit][aria-current])::before{transform:translateX(calc(100% + var(--segment-gap)))}
@@ -401,6 +403,7 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 #place-matches button:is(:hover,:focus-visible){background:var(--glass-selection);border-radius:10px;outline:none}
 #place-matches button:focus-visible{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--field-focus) 70%,transparent)}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.view-root #place-matches:not([hidden]){background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 0 1px var(--glass-secondary)}}
+#place-matches button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #place-matches button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:0;border-radius:0;width:100%;min-height:40px;background:transparent;color:inherit;font:560 14px var(--font)}
 #place-matches button+button{border-top:1px solid var(--glass-edge)}
 #place-matches small{color:var(--glass-secondary);font-size:11px;flex:none}
@@ -416,9 +419,11 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
   .view-root :is(#map-layers,#env-panel) :is(select,.panel-title button,#env-date-open,#env-time-open,#env-live,#env-noon,#env-night,#env-grid){min-height:44px}
   .view-root .map-credit{padding-inline:var(--leading) var(--trailing)}
 }
+/* An open panel sits where the compass is; the compass moves to the free bottom-right corner. */
+@media (min-width:731px) and (max-width:1200px) and (min-height:501px){.view-root:has(.header-actions [aria-expanded=true]) .orientation{top:auto;bottom:calc(85px + env(safe-area-inset-bottom))}}
+@media (min-width:1201px){.view-root:has(.header-actions [aria-expanded=true]) .orientation{right:calc(var(--gutter) + min(330px,100% - 24px) + 12px)}}
 @media (min-width:731px) and (max-width:1200px) and (min-height:501px){
   .view-root :is(#map-layers,#env-panel){width:clamp(308px,36vw,360px);max-height:calc(100% - var(--top) - 150px);right:var(--trailing,var(--gutter))}
-  .view-root:has(.header-actions [aria-expanded=true]) .orientation{top:auto;bottom:calc(85px + env(safe-area-inset-bottom))}
 }
 @media (max-width:730px), (max-height:500px) and (max-width:960px){
   .view-root #camera-tools.zoom{left:auto;right:var(--trailing);bottom:calc(var(--foot) + 60px);transform:none;
@@ -637,7 +642,8 @@ html[data-quality=medium] .view-root :is(#env-panel,#map-layers).liquid-surface{
 .sky-temp i{font-style:normal;font-weight:500;color:var(--sky-sub)}
 .sky-temp-sim{font-size:19px;margin-top:2px}
 .sky-condition{font:500 11.5px/1.3 var(--font);color:var(--sky-sub);margin-top:3px}
-.sun-arc{display:block;width:100%;height:auto;margin:2px 0 0;overflow:visible;color:var(--sky-ink)}
+.sun-arc{display:block;width:100%;height:auto;margin:2px 0 0;overflow:visible;color:var(--sky-ink);cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.sun-arc[data-scrubbing] .arc-sun{transition:none}
 .sun-arc .arc-horizon{stroke:currentColor;stroke-opacity:.32;stroke-width:1}
 .sun-arc .arc-night{fill:none;stroke:currentColor;stroke-opacity:.28;stroke-width:1.2;stroke-dasharray:2 4}
 .sun-arc .arc-day{fill:none;stroke-width:2.6;stroke-linecap:round;filter:drop-shadow(0 0 3px rgb(255 190 90 / .55))}
@@ -711,7 +717,8 @@ html[data-quality=medium] .view-root :is(#env-panel,#map-layers).liquid-surface{
 .view-root.night-ui :is(#map-layers .select-chips,#env-panel .weather-chips) button[aria-pressed=true]{background:linear-gradient(160deg,#5ec7ad,#2f8b78);color:#07211b}
 @media(forced-colors:active){.view-root :is(#map-layers .select-chips,#env-panel .weather-chips) button[aria-pressed=true]{background:Highlight;color:HighlightText}}
 .view-root #map-layers fieldset{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
-.view-root #map-layers fieldset legend{grid-column:1/-1;padding:0;margin:0 0 6px;font:600 11px/1.3 var(--font);letter-spacing:.04em;color:var(--glass-secondary);text-transform:uppercase}
+/* A floated legend is laid out as an ordinary child, inside the group box, instead of on its border. */
+.view-root #map-layers fieldset legend,.view-root #map-layers .chip-setting>span{float:left;grid-column:1/-1;padding:0;margin:0 0 6px;font:600 11px/1.3 var(--font);letter-spacing:.04em;color:var(--glass-secondary);text-transform:uppercase}
 .view-root #map-layers fieldset+fieldset{padding-top:10px}
 .view-root #map-layers .layer-switch{min-height:36px;padding:0;font-weight:500}
 .view-root #map-layers .layer-switch input{width:34px;height:20px;border:0;background:color-mix(in srgb,var(--glass-secondary) 28%,transparent);box-shadow:inset 0 1px 2px #0f2d3a33}

@@ -726,7 +726,7 @@ function unavailable(reason){
       matches.replaceChildren();
       for(const option of hits.slice(0,8)){
         const result=document.createElement('button'),district=document.createElement('small');
-        result.type='button';result.append(option.textContent);
+        result.type='button';const name=document.createElement('span');name.textContent=option.textContent;result.title=option.textContent;result.append(name);
         // The other campus says so: 图书馆 · 清华.
         const campus=places.get(option.value)?.campus==='thu'?'thu':'pku',group=groupFor.get(option).label;
         district.textContent=campus===context.campus || group.includes(CAMPUS_TAG[campus])?group:group+' · '+CAMPUS_TAG[campus];
@@ -739,7 +739,7 @@ function unavailable(reason){
       if(!compactSearch.matches){
         const pill=search.closest('.location');
         matches.style.top=pill.offsetTop+pill.offsetHeight+8+'px';matches.style.left=pill.offsetLeft+'px';
-        matches.style.width=Math.max(pill.offsetWidth,300)+'px';
+        matches.style.width=Math.max(pill.offsetWidth,340)+'px';
       }
       matches.hidden=false;
     }
