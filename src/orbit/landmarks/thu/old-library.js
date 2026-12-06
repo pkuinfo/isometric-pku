@@ -1,20 +1,41 @@
 import {GRANITE,steps,lampPost,hipRoof,box,prism,planarUV} from '../lib/classical.js';
+import {bikeRow} from '../lib/forecourt.js';
 
 // 清华图书馆老馆 (Murphy 1916–19 east wing; 杨廷宝 1930–31 extension): red-brown brick with grey
 // granite plinth, tall round-arched steel-sash windows on the upper floor over rectangular ones,
 // broad-eaved grey-tile hipped roofs, and a granite double stair with two globe lamp standards at
 // the entrance (west front of the 1931 block). Plan = OSM relation 20779765 (outer ring with the
 // inner light-well). 15.7 m is the remote-sensing roof median; eave 12.5 m is an estimate.
-const BRICK='#a8695a',TILE=0x6f6b60,FASCIA=0x5e3b2d,TRIM=0xcfc7b8,TRIM_CSS='#cfc7b8';
+// Round 11 (critique 10 #13): the brick is a pink-red face brick (2018年清華老館正門.jpg in low sun,
+// Old_library_of_Tsinghua_University.jpg overcast: salmon #c89080 lit, #a8695a in shade), painted
+// as running-bond courses with per-brick tint so it reads as masonry, not a flat red; the roofs are
+// a pale weathered grey tile (Esri aerial: #b6ae98 lit, #7d785f shade — the old 0x6f6b60 read khaki),
+// drawn with tile rows; Boston ivy covers the south faces of the 1919 wing too; bikes stand in
+// rows below the entrance stair (both photos). Brick tones are estimates ± one step.
+const TILE='#86826f',FASCIA=0x5e3b2d,TRIM=0xcfc7b8,TRIM_CSS='#cfc7b8';
+const BRICKS=['#b4786c','#ab6e62','#bd8276','#a3665a','#b77b6e'],MORTAR='#c8b6ab';
 // Roofs: low hips of weathered grey clay tile over very broad eaves with a dark-brown timber fascia
 // and exposed brackets (2018年清華老館正門.jpg, Old_library_of_Tsinghua_University.jpg).
 const OUTER=[[35.6,65.0],[50.8,65.1],[50.9,42.9],[75.6,43.3],[75.0,-6.2],[48.5,-6.9],[32.1,-23.2],[-0.2,-22.2],[-0.8,-49.2],[-1.1,-63.2],[-36.6,-62.5],[-49.1,-62.5],[-74.6,-61.7],[-74.9,-47.6],[-17.6,-47.3],[-17.4,-21.7],[-39.5,-21.0],[-39.2,-5.7],[-17.4,-5.9],[-17.4,-2.2],[0.5,-2.3],[0.4,-6.4],[20.2,-6.5],[25.5,-1.0],[35.2,9.0],[35.0,26.1],[31.1,26.3],[31.3,43.2],[35.0,43.3]];
+
+// Clay tile sheet (4 × 4 m when projected at pitch 4): 0.5 m courses with a shaded lower edge, pan
+// seams and per-tile tonal jitter, coarse enough to read at the search extent (critique 10 #13).
+function tileSheet(base,shade='rgba(0,0,0,.30)'){
+  return (c,w,h)=>{
+    c.fillStyle=base;c.fillRect(0,0,w,h);
+    let s=5;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+    const rows=8,cols=16,rh=h/rows,cw=w/cols;
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){c.fillStyle=`rgba(${r()>.5?255:0},${r()>.5?255:0},0,${(.04+r()*.09).toFixed(3)})`;c.fillRect(i*cw,j*rh,cw,rh);}
+    c.fillStyle=shade;for(let j=0;j<rows;j++)c.fillRect(0,j*rh+rh*.72,w,rh*.28);
+    c.fillStyle='rgba(255,255,255,.10)';for(let i=0;i<cols;i++)c.fillRect(i*cw,0,Math.max(1,cw*.12),h);
+  };
+}
 
 export default {
   id:'thu-old-library',campus:'thu',replaces:['relation/20779765'],
   build(ctx){
     const {THREE:T,detail,anchor}=ctx;
-    const group=new T.Group(),walls=[],plain=[];
+    const group=new T.Group(),walls=[],plain=[],roofs=[];
     const plinth=1.2,eave=12.5;
     plain.push(prism(OUTER.map(([x,z])=>[x*1.003,z*1.003]),plinth,GRANITE,0,0,0));
     walls.push(prism(OUTER,eave-plinth,0xffffff,0,plinth,0));
@@ -22,10 +43,10 @@ export default {
     // Hipped red-tile roofs over the main rectangular wings of the plan.
     const wing=(x0,z0,x1,z1,rise)=>{
       const w=Math.abs(x1-x0),d=Math.abs(z1-z0);
-      const r=hipRoof({w:Math.max(w,d),d:Math.min(w,d),rise,color:TILE,overhang:1.2,ridge:Math.abs(w-d)});
+      const r=hipRoof({w:Math.max(w,d),d:Math.min(w,d),rise,color:0xffffff,overhang:1.2,ridge:Math.abs(w-d)});   // tinted by the tile map
       const m=new T.Matrix4().makeTranslation((x0+x1)/2,eave-.2,(z0+z1)/2);
       if(d>w)m.multiply(new T.Matrix4().makeRotationY(Math.PI/2));
-      r.matrix=m.multiply(r.matrix);plain.push(r);
+      r.matrix=m.multiply(r.matrix);roofs.push(r);
     };
     wing(-75,-62,-1,-47,3.2);                          // north bar
     wing(-17.5,-47,0.5,-2,3.4);                         // 1931 west stack block
@@ -53,8 +74,10 @@ export default {
     const map=ctx.canvas(128,detail?352:176,(c,w,h)=>{
       c.translate(0,h);c.scale(1,-1);
       const sx=w/4.2,sy=h/11.3;
-      c.fillStyle=BRICK;c.fillRect(0,0,w,h);
-      c.fillStyle='rgba(0,0,0,.07)';for(let y=0;y<h;y+=sy*.3)c.fillRect(0,y,w,1);
+      // Running-bond courses, 0.15 m (two real courses) × 0.52 m so they still read at the texel size.
+      c.fillStyle=MORTAR;c.fillRect(0,0,w,h);
+      {let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;const ch=sy*.15,cw=sx*.525,rows=Math.round(h/ch),cols=Math.round(w/cw);
+        for(let j=0;j<rows;j++)for(let i=-1;i<=cols;i++){c.fillStyle=BRICKS[(r()*BRICKS.length)|0];c.fillRect(i*cw+(j%2)*cw/2+.6,j*ch+.5,cw-1.2,ch-1);}}
       const win=(x,y,ww,hh,arch)=>{
         c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x-sx*.08,y-sy*.06,ww+sx*.16,sy*.12);
         c.fillStyle='#4a4440';c.fillRect(x,y,ww,hh);c.fillStyle='#4e5e66';c.fillRect(x+sx*.07,y+sy*.07,ww-sx*.14,hh-sy*.14);
@@ -92,7 +115,9 @@ export default {
       leaves.wrapS=leaves.wrapT=T.ClampToEdgeWrapping;
       const inside=(x,z)=>{let hit=false;for(let i=0,j=OUTER.length-1;i<OUTER.length;j=i++){const [xi,zi]=OUTER[i],[xj,zj]=OUTER[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)hit=!hit;}return hit;};
       const sheets=[];
-      for(const [a,b,y0,y1,doorway] of [[[20.2,-6.5],[35.2,9.0],plinth,eave-.4,true],[[35.2,9.0],[35.0,26.1],plinth,eave-.4,false]]){
+      // South faces of the 1919 east wing and the south-east wing carry the ivy as well (critique 10 #13).
+      for(const [a,b,y0,y1,doorway] of [[[20.2,-6.5],[35.2,9.0],plinth,eave-.4,true],[[35.2,9.0],[35.0,26.1],plinth,eave-.4,false],
+        [[50.9,42.9],[75.6,43.3],plinth,eave-.6,false],[[35.6,65.0],[50.8,65.1],plinth,eave-.6,false]]){
         const len=Math.hypot(b[0]-a[0],b[1]-a[1]);let nx=-(b[1]-a[1])/len,nz=(b[0]-a[0])/len;
         const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(inside(mx+nx,mz+nz)){nx=-nx;nz=-nz;}
         const g=new T.PlaneGeometry(len,y1-y0);
@@ -105,9 +130,26 @@ export default {
     }
     const mesh=ctx.merge(walls,ctx.material({map,snow:.5,flat:true}));
     planarUV(mesh.geometry,[4.2,11.3],[2.1,-plinth]);
-    group.add(mesh,ctx.merge(plain,ctx.material({snow:.8,flat:true})));
+    // Tile rows on the roofs: top-down projection of a 3 × 3 m tile sheet (rows read on every slope).
+    const tiles=ctx.canvas(detail?128:64,detail?128:64,tileSheet(TILE,'rgba(0,0,0,.22)'));
+    tiles.wrapS=tiles.wrapT=T.RepeatWrapping;
+    const roofMesh=ctx.merge(roofs,ctx.material({map:tiles,snow:1,flat:true}));
+    planarUV(roofMesh.geometry,4);
+    group.add(mesh,roofMesh,ctx.merge(plain,ctx.material({snow:.8,flat:true})));
     group.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     group.rotation.y=3.0*Math.PI/180;
-    return group;
+    const root=new T.Group();root.add(group);
+    // Bikes in rows on the forecourt below the stair (both photos), in world metres: the stair
+    // centre is local (27.7, 1.25) turned by the group's 3°, facing south-west.
+    if(detail>0){
+      const c=Math.cos(3*Math.PI/180),sn=Math.sin(3*Math.PI/180),W=(x,z)=>[anchor.center.x+x*c+z*sn,anchor.center.z-x*sn+z*c];
+      const bikes=[],out=[-Math.SQRT1_2,Math.SQRT1_2];
+      for(const [d,len] of [[11.5,18],[14.5,14]]){
+        const mx=27.7+out[0]*d,mz=1.25+out[1]*d,ux=out[1],uz=-out[0];
+        bikeRow(bikes,ctx,W(mx-ux*len/2,mz-uz*len/2),W(mx+ux*len/2,mz+uz*len/2),out,detail,d|0);
+      }
+      root.add(ctx.merge(bikes,ctx.material({snow:.6,flat:true})));
+    }
+    return root;
   }
 };
