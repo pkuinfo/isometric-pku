@@ -134,7 +134,7 @@ export const REGISTRY=[
   // the roof only shows at the top. Framed on the glass entrance with the lettered north wing
   // (lijiao.js E0…E1); on the phone the hip roofs (to ≈ 22.5 m) and at most a quarter of flat roof
   // beyond them (critique 9 #10: the plant roof and tank filled the top third).
-  {id:'pku-lijiao',view:{azimuth:-90,tilt:20,extent:56,front:[228,178],wall:22.5,roof:.25},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
+  {id:'pku-lijiao',view:{azimuth:-90,tilt:17,phone:{tilt:15},extent:56,front:[228,178],wall:22.5,roof:.25},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
   {id:'pku-waiwen',view:{azimuth:0},campus:'pku',replaces:['way/240832215'],load:()=>import('./pku/waiwen.js')},
   {id:'pku-huaxue-north',view:{azimuth:180},campus:'pku',replaces:['way/226704221'],load:()=>import('./pku/huaxue-north.js')},
   {id:'pku-minzhu',view:{azimuth:-90},campus:'pku',replaces:['way/240832218'],load:()=>import('./pku/minzhu.js')},
