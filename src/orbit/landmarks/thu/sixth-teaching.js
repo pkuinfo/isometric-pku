@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box,cylinder,part,pose} from '../lib/geometry.js';
+import {box,cylinder,part,pose,surface} from '../lib/geometry.js';
 import {walls,cap,coping,offset,bayTexture,glass} from '../lib/massing.js';
 import {deck,gear,roofMaterial} from '../lib/roof.js';
 
@@ -19,7 +19,7 @@ const ST=3.9,GROUND=4.2;
 export default {
   id:'thu-sixth-teaching',campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],
   build(ctx){
-    const {detail,anchor}=ctx,g=new T.Group(),wall=[],bands=[],plain=[],decks=[];
+    const {detail,anchor}=ctx,g=new T.Group(),wall=[],bands=[],plain=[],decks=[],glazed=[];
     // Solid terracotta panel walls with deep punched openings (critique 8 #11: the old full-width
     // glass band per storey read as red/blue stripes). Two-bay pattern (7.2 m) from 6jiao.jpg and
     // 6jiao_bridge.jpg: a 2 m window in a deep reveal with sloping aluminium louvre blades across
@@ -64,17 +64,24 @@ export default {
         for(let k=1;k<n;k++){const t=k/n;plain.push(cylinder(.32,.32,GROUND,0xeeece6,a[0]+(b[0]-a[0])*t,0,a[1]+(b[1]-a[1])*t,detail>1?10:6));}
       }
     }
-    // Curved glass atrium roof over zone A (aerial).
-    const ring=new T.RingGeometry(18,28,detail>1?32:16,1,0,Math.PI);ring.rotateX(Math.PI/2);ring.translate(5.5,21.6,1.4);
-    const n=ring.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);
-    {const idx=ring.index.array;for(let i=0;i<idx.length;i+=3){const t=idx[i];idx[i]=idx[i+2];idx[i+2]=t;}}
-    // Dull grey-green glass (#7D8F83 in the aerial), not sky blue; steel ribs every 9°.
-    plain.push(part(ring,0x6f7f78));
+    // Curved glass atrium roof over zone A (aerial): a half-ring vault of dark glazing in a white
+    // steel grid, rising 2.6 m over the ring's middle (critique 9 #11: the flat sage disc). Painted
+    // as 2 × 2 m panes, uv u round the ring (≈ 72 m), v across it (10 m); glass alpha < 1 lights at night.
+    const vault=surface(detail>1?36:detail?20:12,detail>1?6:4,(u,v)=>{const a=Math.PI*u,r=18+10*v;
+      return [5.5+Math.cos(a)*r,21.6+2.6*Math.sin(Math.PI*v),1.4+Math.sin(a)*r];},'#ffffff',[36,5]);
+    {const n=vault.geometry.attributes.normal;let sy=0;for(let i=0;i<n.count;i++)sy+=n.getY(i);
+      if(sy<0){const idx=vault.geometry.index.array;for(let i=0;i<idx.length;i+=3){const t=idx[i];idx[i]=idx[i+2];idx[i+2]=t;}vault.geometry.computeVertexNormals();}}
+    glazed.push(vault);
+    // Ring beam at the eaves and the radial steel ribs every 9°, lifted onto the vault.
+    plain.push(box(.3,.5,.3,0x9aa19c,5.5+18,21.3,1.4),box(.3,.5,.3,0x9aa19c,5.5-18,21.3,1.4));
     if(detail>0)for(let k=1;k<20;k++){const a=k*Math.PI/20;
-      plain.push(box(.18,.12,10,0x9aa19c,5.5+Math.cos(a)*23,21.62,1.4+Math.sin(a)*23,Math.PI/2-a));}
+      const rib=new T.BoxGeometry(.16,.12,10.4);rib.rotateX(0);rib.translate(0,0,0);
+      plain.push({...part(rib,0xe4e6e3),matrix:new T.Matrix4().makeRotationY(Math.PI/2-a).setPosition(5.5+Math.cos(a)*23,21.6+1.4,1.4+Math.sin(a)*23)});}
     // Glass sky-bridge between B and A at the second and third floors.
     if(detail>0)plain.push(box(4,7.4,12,0x7d98a8,9,GROUND+ST,-22,-.72),box(4.3,.3,12.2,0x8c5a4c,9,GROUND+ST+7.4,-22,-.72));
+    const glassMap=bayTexture(ctx,{bay:2,storey:2,px:detail>1?32:16,draw(c,bw,bh){glass(c,0,0,bw,bh,{cols:1,rows:1,frame:'#e8eae6',bar:.09,color:'rgba(44,60,70,.62)'});}});
     g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(bands,ctx.material({map:bandMap,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
+    g.add(ctx.merge(glazed,ctx.material({map:glassMap,snow:.5,glow:.9,side:T.DoubleSide})));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     return g;
   }
