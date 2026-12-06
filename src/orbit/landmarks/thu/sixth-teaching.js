@@ -2,6 +2,8 @@ import * as T from 'three';
 import {box,cylinder,part,pose,surface} from '../lib/geometry.js';
 import {walls,cap,coping,offset,bayTexture,glass} from '../lib/massing.js';
 import {deck,gear,roofMaterial} from '../lib/roof.js';
+import {bikeRow,hedge,person} from '../lib/forecourt.js';
+import {lampPost,planarUV} from '../lib/classical.js';
 
 // 第六教学楼 (裕元楼, zones A/B/C), the busiest teaching building. From 6jiao.jpg, 6jiao_bridge.jpg
 // (Baidu, reference only) and No.6_Teaching_Building_of_Tsinghua_University.jpg (そらみみ, CC BY-SA
@@ -11,6 +13,12 @@ import {deck,gear,roofMaterial} from '../lib/roof.js';
 // frames: not modelled) with aluminium louvre blades; a recessed glazed ground floor on slim white round columns; glass sky-bridges.
 // ESRI aerial: A is the big triangle with a curved glass atrium roof, B the northern wedge, C the
 // half-drum with a light roof. Storey 3.9 m, band and fin sizes are photo estimates.
+// Round 11 (critique 10 #11, refs/critique7/thu_liujiao_ref.jpg): the knife-edge prow is zone A's
+// south-west corner; from the forecourt its sunlit south face carries the window bands in
+// projecting frames, the north-west face plain punched windows, and a glazed bridge links C to A
+// behind the prow over an open passage. The roof of A keeps its south third clear of plant so a
+// low frame sees a clean edge; both bridges are glazed (the blue block read as a stair); the
+// forecourt gets bike rows along the south face, lamps, a hedge and people.
 const A=[[-41.7,45.5],[25.6,43.7],[41.7,25.6],[39.4,-45.5],[23.1,-28.1],[15.7,-19.2],[-16.2,16.1],[-22.8,23.9]];
 const B=[[-48.3,-39.9],[22.6,-43.8],[15.1,-35.6],[7.3,-26.6],[-10.9,-6.2],[-23.5,-17.4]];
 const C=[[-36.0,22.0],[-30.6,16.0],[-24.4,9.1],[-14.2,-2.0],[-27.2,-13.5],[-38.8,-24.4],[-46.1,-15.7],[-49.8,-5.7],[-48.8,4.4],[-43.1,15.6]];
@@ -50,7 +58,11 @@ export default {
     for(const [pts,h,light] of [[A,21.4,false],[B,24.0,false],[C,22.1,true]]){
       // Recessed glazed ground floor with white columns, terracotta bands above.
       const inner=offset(pts,-1.2);
-      plain.push(walls(inner,0,GROUND,{color:0x3d4a52}),cap(pts,GROUND,0x8c5a4c,true));
+      // The voxel base (anchor.ground) lies up to ≈ 4.7 m above the terrain along the south and
+      // west faces (terrain probe, round 11): the recessed glazed storey and its columns run on
+      // down to the ground there instead of leaving a void under the walls.
+      const dip=Math.min(0,...pts.map(([x,z])=>ctx.ground(anchor.center.x+x,anchor.center.z+z)-anchor.ground));
+      plain.push(walls(inner,dip,GROUND,{color:0x3d4a52}),cap(pts,GROUND,0x8c5a4c,true));
       wall.push(walls(pts,GROUND,h,{bay:7.2,storey:ST,v0:GROUND,skip:pts===A?southA:null}));
       if(pts===A)bands.push(walls(pts,GROUND,h,{bay:7.2,storey:ST,v0:GROUND,skip:i=>!southA(i)}));
       // Roofs: the shared membrane deck (lib/roof.js). The ESRI aerial (winter sun) has C's drum
@@ -58,10 +70,10 @@ export default {
       // deck texture warmer and lighter; A keeps the atrium ring clear of plant.
       decks.push(deck(pts,h,[],light?'#ddd6c4':'#ffffff'));
       plain.push(...coping(pts,h,.5,0x7f4a3a,.1));
-      plain.push(...gear(pts,h,{detail,seed:8+pts.length,heads:light?0:1,rows:light?1:2,tank:false,avoid:pts===A?[[-24,-28,36,32]]:[]}));
+      plain.push(...gear(pts,h,{detail,seed:8+pts.length,heads:pts===B?1:0,rows:light?1:pts===A?1:2,tank:false,avoid:pts===A?[[-24,-28,36,32],[-45,20,45,50]]:[]}));
       if(detail>0)for(let i=0;i<pts.length;i++){
         const a=pts[i],b=pts[(i+1)%pts.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.floor(len/7.2);
-        for(let k=1;k<n;k++){const t=k/n;plain.push(cylinder(.32,.32,GROUND,0xeeece6,a[0]+(b[0]-a[0])*t,0,a[1]+(b[1]-a[1])*t,detail>1?10:6));}
+        for(let k=1;k<n;k++){const t=k/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,y0=Math.min(0,ctx.ground(anchor.center.x+x,anchor.center.z+z)-anchor.ground);plain.push(cylinder(.32,.32,GROUND-y0,0xeeece6,x,y0,z,detail>1?10:6));}
       }
     }
     // Curved glass atrium roof over zone A (aerial): a half-ring vault of dark glazing in a white
@@ -77,12 +89,24 @@ export default {
     if(detail>0)for(let k=1;k<20;k++){const a=k*Math.PI/20;
       const rib=new T.BoxGeometry(.16,.12,10.4);rib.rotateX(0);rib.translate(0,0,0);
       plain.push({...part(rib,0xe4e6e3),matrix:new T.Matrix4().makeRotationY(Math.PI/2-a).setPosition(5.5+Math.cos(a)*23,21.6+1.4,1.4+Math.sin(a)*23)});}
-    // Glass sky-bridge between B and A at the second and third floors.
-    if(detail>0)plain.push(box(4,7.4,12,0x7d98a8,9,GROUND+ST,-22,-.72),box(4.3,.3,12.2,0x8c5a4c,9,GROUND+ST+7.4,-22,-.72));
+    // Glass sky-bridges at the second and third floors: B–A, and C–A behind the prow (photo).
     const glassMap=bayTexture(ctx,{bay:2,storey:2,px:detail>1?32:16,draw(c,bw,bh){glass(c,0,0,bw,bh,{cols:1,rows:1,frame:'#e8eae6',bar:.09,color:'rgba(44,60,70,.62)'});}});
+    for(const [w,len,x,z,ry] of [[4,12,9,-22,-.72],[4,15,-19.4,11.8,0]]){
+      const b=box(w,7.4,len,0xffffff,x,GROUND+ST,z,ry);planarUV(b.geometry,2);glazed.push(b);
+      plain.push(box(w+.3,.3,len+.2,0x8c5a4c,x,GROUND+ST+7.4,z,ry),box(w+.3,.3,len+.2,0x8c5a4c,x,GROUND+ST-.3,z,ry));
+    }
     g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(bands,ctx.material({map:bandMap,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
     g.add(ctx.merge(glazed,ctx.material({map:glassMap,snow:.5,glow:.9,side:T.DoubleSide})));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
-    return g;
+    // Forecourt south of A in the world frame, each piece on the terrain: bike rows along the
+    // face, two lamps, a hedge at the road and (detail ≥ 1) a few people (photo; positions ±3 m).
+    const root=new T.Group();root.add(g);
+    const cx=anchor.center.x,cz=anchor.center.z,fc=[];
+    for(const [x0,x1] of [[-38,-6],[-2,24]])bikeRow(fc,ctx,[cx+x0,cz+48.5],[cx+x1,cz+48.5],[0,1],detail,x0|0);
+    for(const x of [-32,8])for(const q of lampPost({x:cx+x,y:ctx.ground(cx+x,cz+54),z:cz+54,h:4.5,detail}))fc.push(q);
+    hedge(fc,ctx,[cx-45,cz+56.5],[cx+28,cz+56.5],.7,.7);
+    if(detail>0)[[-20,52,.4],[-18.6,53,2.5],[4,51,1.2],[14,53.5,3.6]].forEach(([x,z,ry],k)=>person(fc,ctx,cx+x,cz+z,ry,k));
+    root.add(ctx.merge(fc,ctx.material({snow:.6,flat:true})));
+    return root;
   }
 };
