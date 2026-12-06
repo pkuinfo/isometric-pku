@@ -1530,6 +1530,27 @@
    "h": 14,
    "species": 0,
    "source": "清华大草坪两侧行道树（国槐，推定）：Esri 冬季影像中草坪东西两侧各一行规则落叶树冠（约 10 m 间距、距草坪边约 4 m）；refs critique7/thu_hall_ref.jpg 两侧大冠乔木；树种按北京校园行道树常例推定"
+  },
+  {
+   "x": 1263.6,
+   "z": -993.3,
+   "h": 15,
+   "species": 0,
+   "source": "清华学堂西南角楼前的大国槐（西株）：refs/critique7/thu_xuetang_ref.jpg、refs/thu-misc/Tsinghua_Xuetang.jpg；Esri 影像落叶树冠，位置为估计（±3 m）"
+  },
+  {
+   "x": 1272.7,
+   "z": -986.9,
+   "h": 16,
+   "species": 0,
+   "source": "清华学堂西南角楼前的大国槐（南株）：同上"
+  },
+  {
+   "x": 1301.0,
+   "z": -987.5,
+   "h": 14,
+   "species": 0,
+   "source": "清华学堂南立面前的国槐：Esri 影像落叶树冠；树种按照片推定（±3 m）"
   }
  ]
 }
