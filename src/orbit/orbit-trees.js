@@ -20,7 +20,8 @@ const NEAR_LIMITS=[{count:12,span:130,radius:64,detail:.5},{count:32,span:220,ra
   {count:8000,span:400,radius:420,detail:.78,flat:true}];
 const TILE=800;
 const idleSlice=globalThis.requestIdleCallback?fn=>requestIdleCallback(fn,{timeout:200}):fn=>setTimeout(fn,16);
-const uniforms={...environmentUniforms,treeAtlas:{value:null},treeDay:{value:180},treeDepth:{value:0},treeBark:{value:[]}};
+// treeClumps: close-range leaf clusters on the hulls (medium/high tree detail; not toggled by the lean switch).
+const uniforms={...environmentUniforms,treeAtlas:{value:null},treeDay:{value:180},treeDepth:{value:0},treeBark:{value:[]},treeClumps:{value:1}};
 
 const vertexShader=`
 attribute float kind,drop,ao;attribute vec3 treeInfo;
@@ -86,7 +87,7 @@ void main(){
 }`;
 const fragmentShader=`
 ${shadowGLSL}
-uniform sampler2D treeAtlas;uniform float treeDepth;
+uniform sampler2D treeAtlas;uniform float treeDepth,treeClumps;
 varying vec3 vWorld,vNormal;varying vec2 vUv;varying float vKind,vAo,vSeed,vSpecies,vSpring,vAutumn,vLeaf,vBase,vBud;
 float leafHash(vec3 c){return fract(sin(dot(c,vec3(127.1,311.7,74.7)))*43758.5453);}
 float leafNoise(vec3 p){
@@ -139,7 +140,7 @@ void main(){
   // crown) and a leaf-scale speckle; the colour is the atlas cell's local mean, so season and
   // species tints still apply below. Only those pixels pay for the eight cell hashes.
   vec3 clumpN=vec3(0.);float clumpOn=0.;
-  if(vKind>1.5&&vKind<2.5){
+  if(treeClumps>.5&&vKind>1.5&&vKind<2.5){
     // The pixel's size across the view (the smaller axis: facets seen edge-on stretch the other).
     float metre=min(length(dFdx(vWorld)),length(dFdy(vWorld)));
     clumpOn=1.-smoothstep(.06,.14,metre);
@@ -309,6 +310,7 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
   const farRefs=new Map(),near=new Map();let ready=false,last,limits=NEAR_LIMITS[qualityFlags().treeDetail]||NEAR_LIMITS[2];
   let farMeshes=[],farLow=false,farPending=null,farJob=0,buildFar=null,coarseHulls=false;
   const lowTier=()=>!qualityFlags().treeDetail;
+  uniforms.treeClumps.value=lowTier()?0:1;
   let shown=new Set(),shownSpan=0;
   const variantOf=t=>Math.abs(Math.round(t[1]*7+t[2]*13))%2;
   const seedOf=t=>Math.abs(Math.sin(t[1]*12.9898+t[2]*78.233)*43758.5453)%1;
@@ -474,7 +476,7 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     shown=next;shownSpan=span;refresh();
   }
   onQualityChange((tier,flags)=>{
-    limits=NEAR_LIMITS[flags.treeDetail]||NEAR_LIMITS[2];shownSpan=0;
+    limits=NEAR_LIMITS[flags.treeDetail]||NEAR_LIMITS[2];shownSpan=0;uniforms.treeClumps.value=flags.treeDetail>0?1:0;
     const want=!flags.treeDetail;
     if(buildFar){if(want===farLow){farJob++;farPending=null;}else if(want!==farPending)buildFar(want,true);}
     if(last)update(...last);
