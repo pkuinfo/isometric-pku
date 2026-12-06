@@ -3,7 +3,9 @@ import {box,sphere,part} from '../lib/geometry.js';
 import {bikeRow,person,bench} from '../lib/forecourt.js';
 import {offset} from '../lib/massing.js';
 import {plate,band} from '../lib/campus.js';
-import {rubble} from '../lib/facade.js';
+import {rubble,tiles} from '../lib/facade.js';
+import {atlas} from '../lib/paint.js';
+import {metres} from '../lib/campus.js';
 
 // 三角地: the triangular island at the fork of the roads south of 百年讲堂, by the north-west
 // corner of 新太阳. Its notice-board fence (refs pku-daily/sanjiaodi/01, 03: poster boards on iron
@@ -16,6 +18,11 @@ import {rubble} from '../lib/facade.js';
 // OSM way/1100981978 (leisure=garden). The pines and junipers are scene trees
 // (data/photo-trees.json); fence and wall heights, the shrubs and which edge counts as "south"
 // (the one facing 新太阳) are estimates. No stone or sign marks the place today (none in any photo).
+// The poster wall is kept on purpose (critique 10 #5): what every alumnus remembers of 三角地 is
+// the continuous run of paper-plastered notice boards along the kerb under the pines
+// (refs/pku-daily/sanjiaodi/01, 03, 04 and pku_sanjiaodi_ref.jpg: boards ≈ 1.6 m high on iron
+// frames, ≈ 20 m on each road side, posters overlapping edge to edge). They stand 0.6 m off the
+// ground on the north and west kerbs, the sides the roads and the search frame look at.
 const A=[24.19,438.73],B=[41.26,437.59],C=[25.02,457.56];
 const KERB=0xa9a69e,EARTH=0x6f6150,LAWN=0x5f7a44,IRON=0x26282a,SHRUB=0x56603a;
 
@@ -36,7 +43,7 @@ export default {
       const ring=inner.map(p=>[(p[0]*2+mid[0])/3,(p[1]*2+mid[1])/3]);
       plain.push(plate(inner,.17,LAWN,[ring]));
       // Low hoop fence .5 m inside the kerb (posts 1.5 m apart, top and bottom rails).
-      const fence=offset(tri,-.45);
+      const fence=offset(tri,-1.2);   // behind the poster boards
       for(let i=0;i<3;i++){
         if(i===1)continue;   // the B–C side has the rubble wall instead
         const a=fence[i],b=fence[(i+1)%3],len=Math.hypot(b[0]-a[0],b[1]-a[1]),ry=Math.atan2(-(b[1]-a[1]),b[0]-a[0]);
@@ -63,6 +70,37 @@ export default {
     for(let i=0;i<uv.count;i++)uv.setXY(i,(pos.getX(i)+len/2)/6,(pos.getY(i))/2.5);
     walls.push(part(wall,0xffffff,new T.Matrix4().makeRotationY(ry).setPosition(cx,.1,cz)));
     plain.push(box(len+.1,.08,.55,0xbdb8ae,cx,1.2,cz,ry));
+    // Poster wall (see the header): one continuous board, 1.6 m high from 0.6 m up, 0.5 m inside
+    // the kerb on the A–B (north) and C–A (west) sides, posters on the road face, dark green back,
+    // iron posts every 2 m and a 5 cm cap rail. Texture: a 6 × 1.6 m paper mosaic cell.
+    const A2=atlas(ctx,detail>1?512:256),posters=[];
+    const uvPosters=A2.add('p',detail>1?480:240,detail>1?128:64,metres(6,1.6,(c,w,h)=>{
+      c.fillStyle='#3c4a3a';c.fillRect(0,0,w,h);
+      let s=41;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+      const paper=['#f4f1e8','#efe9d6','#f6d9d4','#f3e6a8','#dfe9f2','#f8f4ee','#e8f0dc','#f1c9c4'];
+      for(let i=0;i<230;i++){
+        const big=r()<.18,pw=big?.42+r()*.3:.2+r()*.1,ph=big?.6+r()*.3:.28+r()*.06,x=r()*(w+.2)-.2,y=r()*(h-ph*.6)-.02;
+        c.fillStyle=paper[Math.floor(r()*paper.length)];c.fillRect(x,y,pw,ph);
+        c.fillStyle='rgba(0,0,0,.08)';c.fillRect(x,y+ph-.012,pw,.012);
+        if(big){c.fillStyle=r()<.5?'#c0282b':'#223a6a';c.fillRect(x+pw*.1,y+.05,pw*.8,.09);}
+        c.fillStyle='rgba(40,40,46,.55)';for(let l=0;l<(big?6:3);l++)c.fillRect(x+pw*.1,y+(big?.2:.07)+l*(big?.065:.06),pw*(.5+r()*.35),.018);
+      }
+      c.fillStyle='rgba(0,0,0,.18)';c.fillRect(0,0,w,.03);c.fillRect(0,h-.03,w,.03);
+    }));
+    {
+      const mid=[(A[0]+B[0]+C[0])/3,(A[1]+B[1]+C[1])/3],inner=offset(tri,-.5);
+      for(const [i,j] of [[0,1],[2,0]]){   // A–B (north kerb), C–A (west kerb)
+        let a=inner[i],b=inner[j];
+        const ex=b[0]-a[0],ez=b[1]-a[1],nx=-ez,nz=ex;   // tiles(): outward normal = left of a→b
+        if(nx*((a[0]+b[0])/2-mid[0])+nz*((a[1]+b[1])/2-mid[1])<0)[a,b]=[b,a];
+        const len=Math.hypot(ex,ez),ry=Math.atan2(-(b[1]-a[1]),b[0]-a[0]),cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2;
+        const ox=-(b[1]-a[1])/len,oz=(b[0]-a[0])/len;   // outward unit normal
+        posters.push(tiles([a[0]+ox*.04,a[1]+oz*.04],[b[0]+ox*.04,b[1]+oz*.04],.16+.6,1.6,Math.max(1,Math.round(len/6)),1,uvPosters));
+        plain.push(box(len,1.6,.06,0x3c4a3a,cx,.16+.6,cz,ry),box(len+.1,.05,.14,IRON,cx,.16+2.2,cz,ry));
+        const n=Math.max(2,Math.round(len/2));
+        for(let k=0;k<=n;k++){const t=k/n;plain.push(box(.06,2.25,.06,IRON,a[0]+(b[0]-a[0])*t-ox*.06,.16,a[1]+(b[1]-a[1])*t-oz*.06));}
+      }
+    }
     // Lived-in (critique 9 #13): bikes nose-in to the kerb on the road sides (every day, as the
     // 2004 and 2010 photos show the island used from the road), a bench on the 新太阳 side and a
     // few people on the corner. World coordinates, placed in a sibling group; counts are estimates.
@@ -75,6 +113,7 @@ export default {
       [[22.2,436.5,.4],[44,440,-1.2],[27,460,2.6],[42.5,452,1.9]].forEach(([x,z,ry],i)=>person(life,ctx,x,z,ry,i));
     }
     g.add(ctx.merge(plain,ctx.material({flat:true,lawn:true,snow:.9})));
+    g.add(ctx.merge(posters,ctx.material({map:A2.texture(),flat:true,snow:.2,fill:.5})));
     if(life.length){const lg=new T.Group();lg.add(ctx.merge(life,ctx.material({snow:.9,flat:true,fill:.4})));lg.position.y=-y0;g.add(lg);}
     if(detail>0){
       const map=ctx.canvas(384,160,(c,w,h)=>rubble(c,w,h));
