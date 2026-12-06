@@ -236,7 +236,7 @@ export const REGISTRY=[
   {id:'thu-mechanical',view:{azimuth:0},campus:'thu',replaces:['way/83810378'],load:()=>import('./thu/mechanical.js')},
   {id:'thu-zijingyuan',view:{azimuth:0},campus:'thu',replaces:['way/79696970'],load:()=>import('./thu/c-zijingyuan.js')},
   {id:'thu-taoliyuan',view:{azimuth:60},campus:'thu',replaces:['way/79696971'],load:()=>import('./thu/c-taoliyuan.js')},
-  {id:'thu-qingfenyuan',view:{azimuth:-90,front:[1518.6,-1410],wall:15.4,roof:.25},campus:'thu',replaces:['way/544328791'],load:()=>import('./thu/c-qingfenyuan.js')},
+  {id:'thu-qingfenyuan',view:{azimuth:-90,tilt:25,extent:36,front:[1518.6,-1410],wall:15.4,roof:.25,phone:{extent:0}},campus:'thu',replaces:['way/544328791'],load:()=>import('./thu/c-qingfenyuan.js')},
   {id:'thu-guanchou-front',campus:'thu',replaces:[],at:[1079,-1508],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.GUANCHOU}))},
   {id:'thu-qingfen-front',campus:'thu',replaces:[],at:[1512,-1398],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.QINGFEN}))},
   {id:'thu-taoli-front',campus:'thu',replaces:[],at:[1396,-1969],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.TAOLI}))},
