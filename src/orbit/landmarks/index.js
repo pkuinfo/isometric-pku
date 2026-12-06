@@ -242,9 +242,10 @@ export const REGISTRY=[
   {id:'thu-guanchou-front',campus:'thu',replaces:[],at:[1079,-1508],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.GUANCHOU}))},
   {id:'thu-qingfen-front',campus:'thu',replaces:[],at:[1512,-1398],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.QINGFEN}))},
   {id:'thu-taoli-front',campus:'thu',replaces:[],at:[1396,-1969],radius:52,load:()=>import('./thu/canteen-fronts.js').then(m=>({default:m.TAOLI}))},
-  // From the north-east down the passage between A and B (6jiao.jpg, 6jiao_bridge.jpg: B's wedge tip
-  // with fins on the right, glass sky-bridges over the passage), low and tight to crop the flat roofs.
-  {id:'thu-sixth-teaching',view:{azimuth:135,tilt:16,extent:58,low:.3,front:[1719,-1100],phone:{extent:58}},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
+  // From the south-west forecourt on A's knife-edge prow (thu_liujiao_ref.jpg: C's glazed drum on the
+  // left, the C–A bridge behind the prow), at forecourt height (critique 10 #11). No phone roof cap:
+  // it closed in on the prow face alone.
+  {id:'thu-sixth-teaching',view:{azimuth:-40,tilt:16,extent:90,low:.3,front:[1650.8,-1015.4],phone:{extent:80,low:.35}},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
   {id:'thu-north-library',view:{azimuth:180},campus:'thu',replaces:['way/852646108'],load:()=>import('./thu/north-library.js')},
   {id:'thu-gymnasium',view:{azimuth:0},campus:'thu',replaces:['way/83799756'],load:()=>import('./thu/gymnasium.js')},
   {id:'thu-art-academy',view:{azimuth:0},campus:'thu',replaces:['relation/19719020'],load:()=>import('./thu/art-academy.js')},
