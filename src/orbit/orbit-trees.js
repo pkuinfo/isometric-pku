@@ -88,6 +88,12 @@ const fragmentShader=`
 ${shadowGLSL}
 uniform sampler2D treeAtlas;uniform float treeDepth;
 varying vec3 vWorld,vNormal;varying vec2 vUv;varying float vKind,vAo,vSeed,vSpecies,vSpring,vAutumn,vLeaf,vBase,vBud;
+float leafHash(vec3 c){return fract(sin(dot(c,vec3(127.1,311.7,74.7)))*43758.5453);}
+float leafNoise(vec3 p){
+  vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(mix(leafHash(i),leafHash(i+vec3(1.,0.,0.)),f.x),mix(leafHash(i+vec3(0.,1.,0.)),leafHash(i+vec3(1.,1.,0.)),f.x),f.y),
+             mix(mix(leafHash(i+vec3(0.,0.,1.)),leafHash(i+vec3(1.,0.,1.)),f.x),mix(leafHash(i+vec3(0.,1.,1.)),leafHash(i+1.),f.x),f.y),f.z);
+}
 // Lit autumn colour (research/trees.md photo samples) and how far the last leaves brown
 // before they drop: ginkgo falls still gold, 法桐 hangs on brown.
 vec4 autumnTint(float s){
@@ -107,6 +113,9 @@ void main(){
   vec2 texel=vUv*vec2(1024.,1536.);
   float footprint=max(length(dFdx(texel)),length(dFdy(texel)));
   float cut=vKind>3.5?mix(.5,.3,clamp(log2(max(footprint,1.))*.5,0.,1.)):.5;
+  // Night willows: the ropes' soft leaf margins count as leaf, so the curtain closes into a mass
+  // instead of thin strands over the dark ground (critique 9 #14).
+  if(vKind>.5&&vKind<1.5&&vSpecies>3.5&&vSpecies<4.5)cut-=.26*envDark;
   if(vKind>.5&&vKind!=2.&&t.a<cut)discard;
   if(vKind>1.5&&vKind<2.5){
     // Far hull: a crown is a cluster of leaf clumps, not a ball. World-space cells of ≈0.6 m carve
@@ -123,6 +132,38 @@ void main(){
   }
   if(treeDepth>.5){gl_FragColor=packDepthToRGBA(gl_FragCoord.z);return;}
   vec3 ink=t.rgb;
+  // Close up (a pixel under ~12 cm) the hull's atlas cell stretched over metre-wide facets into a
+  // camouflage pattern (critique 9 #4: 二校门's foreground crown, 清华学堂, 28楼). There the hull is
+  // shaded as packed leaf clusters: ≈0.5 m clumps around jittered 3D cell points, each rounded
+  // toward the sun with its own tint, dark creases where clumps meet (light passing into the
+  // crown) and a leaf-scale speckle; the colour is the atlas cell's local mean, so season and
+  // species tints still apply below. Only those pixels pay for the eight cell hashes.
+  vec3 clumpN=vec3(0.);float clumpOn=0.;
+  if(vKind>1.5&&vKind<2.5){
+    // The pixel's size across the view (the smaller axis: facets seen edge-on stretch the other).
+    float metre=min(length(dFdx(vWorld)),length(dFdy(vWorld)));
+    clumpOn=1.-smoothstep(.06,.14,metre);
+    if(clumpOn>0.){
+      vec3 q=vWorld*1.25+vSeed*31.,base=floor(q-.5);
+      float f1=9.,f2=9.,id=0.;vec3 nearest=vec3(0.);
+      for(int k=0;k<8;k++){
+        vec3 c=base+vec3(float(k&1),float((k>>1)&1),float(k>>2));
+        vec3 h=fract(sin(vec3(dot(c,vec3(127.1,311.7,74.7)),dot(c,vec3(269.5,183.3,246.1)),dot(c,vec3(113.5,271.9,124.6))))*43758.5453);
+        vec3 d=c+.15+.7*h-q;float r=dot(d,d);
+        if(r<f1){f2=f1;f1=r;id=h.x;nearest=d;}else if(r<f2)f2=r;
+      }
+      float inner=smoothstep(0.,.55,sqrt(f2)-sqrt(f1));
+      clumpN=normalize(-nearest+normalize(vNormal)*.5);
+      float lobe=.66+.34*max(0.,dot(clumpN,envSun));
+      // Leaves: two octaves of value noise; low values open gaps into the dark crown, more of
+      // them toward a clump's edge, so outlines fray instead of drawing cells.
+      float leaf=leafNoise(vWorld*7.)*.6+leafNoise(vWorld*17.+5.)*.4;
+      float gap=smoothstep(.30,.52,leaf+.22*inner-.10);
+      vec3 mean=textureLod(treeAtlas,vUv,5.).rgb;
+      vec3 leafy=mean*(.84+.30*id)*lobe*mix(.36,1.06,gap)*(.86+.28*leaf);
+      ink=mix(ink,leafy,clumpOn);
+    }
+  }
   // 石灰涂白: avenue trunks are lime-washed to about 1.1 m, with a slightly ragged edge.
   if(vKind<.5&&vBase<1.1+.08*sin(vWorld.x*9.+vWorld.z*7.))ink=vec3(.84,.84,.80)*(.9+.1*t.g);
   bool foliage=vKind>.5&&vKind<2.5;
@@ -144,6 +185,21 @@ void main(){
   }
   vec3 n=normalize(vNormal);
   if(vKind<.5&&!gl_FrontFacing)n=-n;
+  if(clumpOn>0.)n=normalize(mix(n,clumpN,.6*clumpOn));
+  if(foliage && envDark>0.){
+    // Night: without the sun and the light through the leaves, card-to-card normal and occlusion
+    // steps were all that showed, and a willow's hanging curtain read as vertical stripes
+    // (critique 9 #14). Under the sky and the lamps a crown reads as one soft mass: the normal
+    // turns toward the sky and the occlusion contrast halves (most for willows).
+    float soften=envDark*(vSpecies>3.5&&vSpecies<4.5?.85:.55);
+    n=normalize(mix(n,vec3(0.,1.,0.),soften*.75));
+    ink=mix(ink,ink/mix(.52,1.,vAo)*mix(.80,1.,vAo),soften);
+    // The leaf texture's own light-dark banding along each hanging rope evens out toward its
+    // local mean (mip 4), so strands melt into one mass instead of striping.
+    vec3 lum=vec3(.3,.59,.11);
+    float even=clamp(dot(textureLod(treeAtlas,vUv,4.).rgb,lum)/max(dot(t.rgb,lum),.03),.5,2.);
+    ink*=mix(1.,even,soften);
+  }
   float snow=foliage?(vSpecies>4.5&&vSpecies<8.5?1.:.6):.5;
   vec3 color=sceneLight(ink,vWorld,n,snow,.18,.14);
   if(foliage){
