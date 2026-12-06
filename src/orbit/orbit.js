@@ -311,12 +311,12 @@ function unavailable(reason){
   controls.addEventListener('start',()=>{
     clearTimeout(settleTimer);
     if(manipulating)return;
-    manipulating=true;root.classList.add('manipulating');
+    manipulating=true;root.classList.add('manipulating');landmarks?.motion(true);
   });
   controls.addEventListener('end',()=>{
     clearTimeout(settleTimer);
     settleTimer=setTimeout(()=>{
-      manipulating=false;root.classList.remove('manipulating');lastDrawn=false;
+      manipulating=false;root.classList.remove('manipulating');lastDrawn=false;landmarks?.motion(false);
       // Quality first: lean surface detail only ever spares slow devices during motion; whatever
       // the camera rests on is drawn in full (a uniform switch, no shader rebuild).
       if(quality.lean && !detailPinned){setQualityLean(false);leanGovernor.reset('high');}
@@ -815,7 +815,7 @@ function unavailable(reason){
       save();scheduleDetails();refresh();
     },
     suspend(){
-      touchCamera.cancel();env.suspend();frames.release();waterPass.release();clearTimeout(settleTimer);manipulating=false;root.classList.remove('manipulating');
+      touchCamera.cancel();env.suspend();frames.release();waterPass.release();clearTimeout(settleTimer);manipulating=false;root.classList.remove('manipulating');landmarks?.motion(false);
       clearTimeout(hashTimer);clearTimeout(detailTimer);detailTimer=0;
       cancelAnimationFrame(dirty);dirty=0;panel(false);
       if(el('env-button').getAttribute('aria-expanded')==='true')el('env-button').click();
