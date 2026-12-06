@@ -16,7 +16,7 @@ import {makeLabels} from './orbit-labels.js';
 import {OrbitControls} from '../../vendor/OrbitControls.js';
 import {createArchitecture,addTrees,loadOverview} from './orbit-scene.js';
 import {createLandmarks,landmarkView,REGISTRY} from './landmarks/index.js';
-import {heightField,clearView,occlusion,frontFrame,FOCUS_MAX_PITCH,FOCUS_MIN_PITCH,FRONT_PITCH} from './orbit-focus.js';
+import {heightField,clearView,occlusion,frontFrame,FOCUS_MAX_PITCH,FOCUS_MIN_PITCH,FOCUS_LOW_PITCH,FRONT_PITCH} from './orbit-focus.js';
 import {createStreetLife} from './orbit-street-life.js';
 import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange,initQuality,qualityOverride,createGovernor} from './orbit-quality.js';
 import {retry,fetchRetry,contextGuard} from './orbit-retry.js';
@@ -280,11 +280,15 @@ function unavailable(reason){
   }
   function clearCut(){if(treeCut){treeCut=null;trees.cut(null);}}
   function change(){
-    if(treeCut && (selected!==treeCut.id || span()>320 || Math.hypot(controls.target.x-treeCut.x,controls.target.z-treeCut.z)>45))clearCut();
+    if(treeCut && (selected!==treeCut.id || span()>320 || Math.hypot(controls.target.x-treeCut.tx,controls.target.z-treeCut.tz)>45))clearCut();
     constrainView(camera,controls,thu.info.bounds);requestFrame();scheduleDetails();clearTimeout(hashTimer);hashTimer=setTimeout(save,220);}
   controls.addEventListener('change',change);
-  function setView(target,azimuth,pitch,extent){
-    const angle=rad(pixelStyle?45:azimuth),tilt=rad(pixelStyle?30:clamp(pitch,20,65)),r=3600;
+  // floor: lowest pitch allowed (20°, the controls' limit). A landmark's hand-tuned front may open
+  // lower (FOCUS_LOW_PITCH, forecourt eye height as in the photos); the controls then keep that floor
+  // until the next view that does not ask for it.
+  function setView(target,azimuth,pitch,extent,floor=20){
+    controls.maxPolarAngle=rad(90-floor);
+    const angle=rad(pixelStyle?45:azimuth),tilt=rad(pixelStyle?30:clamp(pitch,floor,65)),r=3600;
     controls.target.copy(target);
     camera.position.set(target.x+r*Math.sin(angle)*Math.cos(tilt),target.y+r*Math.sin(tilt),target.z+r*Math.cos(angle)*Math.cos(tilt));
     camera.zoom=clamp(200/extent,controls.minZoom,controls.maxZoom);
@@ -410,7 +414,10 @@ function unavailable(reason){
       }
       // A known front turns only a little and is never given up for a tree (crowns in the way are
       // cut below); other buildings may turn all the way round. Pitch stays at most 35° so facades read.
-      const best=clearView(field,box,azimuth,clamp(pitch,FOCUS_MIN_PITCH,FOCUS_MAX_PITCH),
+      // A landmark's front below the controls' floor is a hand-tuned forecourt view: kept as it is
+      // (a neighbour's eave in its lower corner is what the photos show too).
+      const low=preferred?.tilt<FOCUS_MIN_PITCH;
+      const best=low?{azimuth,pitch:Math.max(FOCUS_LOW_PITCH,pitch)}:clearView(field,box,azimuth,clamp(pitch,FOCUS_MIN_PITCH,FOCUS_MAX_PITCH),
         {turn:true,maxPitch:FOCUS_MAX_PITCH,turnLimit:preferred?30:known?45:90,trees:!known,entrance});
       // Turned away from a known door: frame the side now facing the camera instead.
       if(Math.abs(best.azimuth-azimuth)>20)entrance=null;
@@ -425,14 +432,17 @@ function unavailable(reason){
       // Crowns between the entrance and the camera are left out while the view stays on it; trees
       // beside the door (they frame every photo) stay.
       const withTrees=occlusion(field,box,azimuth,pitch,true,frame.entrance);
-      if(withTrees-occlusion(field,box,azimuth,pitch,false,frame.entrance)>.05){
+      // A low forecourt frame looks through every crown on its axis (六教: the lower 40 % was trees).
+      if(low || withTrees-occlusion(field,box,azimuth,pitch,false,frame.entrance)>.05){
         const a=rad(azimuth);
-        treeCut={id,x:frame.entrance[0],z:frame.entrance[1],dx:Math.sin(a),dz:Math.cos(a),r:clamp(.3*frame.width,4,14),
-          length:clamp(16/Math.tan(rad(pitch)),25,60)};
+        // Low frames clear the whole width of the frame's foreground, but nothing behind the front.
+        treeCut={id,x:frame.entrance[0],z:frame.entrance[1],dx:Math.sin(a),dz:Math.cos(a),
+          r:low?clamp(.45*frame.extent*view.clientWidth/view.clientHeight,4,40):clamp(.3*frame.width,4,14),
+          tx:frame.target[0],tz:frame.target[2],...(low?{back:6}:{}),length:clamp((low?20:16)/Math.tan(rad(pitch)),25,low?80:60)};
         trees.cut(treeCut);
       }
     }
-    setView(target,azimuth,pitch,extent);
+    setView(target,azimuth,pitch,extent,Math.min(FOCUS_MIN_PITCH,pitch));
     if(refocus){refocus.view=camera.position.clone();refocus.zoom=camera.zoom;}
   }
   // Both campuses' built-up cores (world m, +x east, +z south): 燕园 and the Tsinghua campus,
@@ -504,7 +514,7 @@ function unavailable(reason){
     const at=q.get('at')?.split(',').map(Number),orbit=q.get('orbit')?.split(',').map(Number);
     if(at?.length===3 && orbit?.length===3 && [...at,...orbit].every(Number.isFinite) && orbit[2]>0){
       selected=places.has(id)?id:'';place.value=selected;
-      setView(new T.Vector3(clamp(at[0],thu.info.bounds[0],thu.info.bounds[2]),clamp(at[1],-10,100),clamp(at[2],thu.info.bounds[1],thu.info.bounds[3])),orbit[0],orbit[1],orbit[2]);return;
+      setView(new T.Vector3(clamp(at[0],thu.info.bounds[0],thu.info.bounds[2]),clamp(at[1],-10,100),clamp(at[2],thu.info.bounds[1],thu.info.bounds[3])),orbit[0],orbit[1],orbit[2],clamp(orbit[1],FOCUS_LOW_PITCH,20));return;
     }
     if(q.get('view')==='avenue'){campusView('avenue');return;}
     if(q.get('view')==='thu'){campusView('thu');return;}
@@ -599,7 +609,7 @@ function unavailable(reason){
   onQualityChange(()=>{governor.reset(quality.tier);resize();scheduleDetails();refresh();});
 
   function turn(delta,tilt=0){
-    setView(controls.target.clone(),deg(controls.getAzimuthalAngle())+delta,90-deg(controls.getPolarAngle())+tilt,span());
+    setView(controls.target.clone(),deg(controls.getAzimuthalAngle())+delta,90-deg(controls.getPolarAngle())+tilt,span(),90-deg(controls.maxPolarAngle));
   }
   function zoomBy(f){
     camera.zoom=clamp(camera.zoom*f,controls.minZoom,controls.maxZoom);

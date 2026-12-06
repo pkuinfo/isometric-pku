@@ -23,7 +23,9 @@ A landmark module lives in src/orbit/landmarks/<campus>/<name>.js and exports de
     //   looking north, -90 = camera west), so gates and halls open on their street / front side. front:[x,z] = the main entrance (world m,
     //   from photos), framed in the lower middle of the screen; without it the view ray from the
     //   box centre meets the box edge, which is right for plain blocks but not rotated or L-shaped
-    //   plans. tilt: 20-35° (20 for low, broad halls whose roof would fill the frame); extent:
+    //   plans. tilt: 20-35° (20 for low, broad halls whose roof would fill the frame); 14-19° is a
+    //   hand-tuned forecourt view, kept as given (no turn away from neighbours, crowns across the
+    //   foreground cut; orbit.js focus, FOCUS_LOW_PITCH); extent:
     //   fixed frame height in m (a tight frame crops a wide flat roof at the top); low: where the
     //   entrance sits below the free band's centre (fraction of the band, default .22; negative
     //   puts it above, leaving the foreground: 博雅塔 over the lake); wall: height of the front wall up to
