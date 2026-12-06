@@ -1,4 +1,5 @@
 import {GRANITE,steps,lampPost,hipRoof,box,prism,planarUV} from '../lib/classical.js';
+import {sphere} from '../lib/geometry.js';
 import {bikeRow} from '../lib/forecourt.js';
 
 // 清华图书馆老馆 (Murphy 1916–19 east wing; 杨廷宝 1930–31 extension): red-brown brick with grey
@@ -66,7 +67,13 @@ export default {
     const dp=[];
     dp.push(...steps({w:7,n:9,rise:.16,tread:.33,x:0,z:-2.2,cheeks:true}));
     dp.push(box(8,1.44,2.2,GRANITE,0,0,-1.1));
-    for(const s of [-1,1])dp.push(...lampPost({x:s*3.2,y:1.44,z:-1.6,h:3.2,detail}));
+    // Two lamp standards on the stair cheeks (thu_library_ref.jpg): a granite pedestal on the
+    // cheek wall, a dark post and a cluster of five globes (critique 11 #7).
+    for(const s of [-1,1]){
+      dp.push(box(.9,1.5,.9,GRANITE,s*3.6,1.44,-2.0),box(1.1,.18,1.1,GRANITE,s*3.6,2.94,-2.0));
+      dp.push(...lampPost({x:s*3.6,y:3.1,z:-2.0,h:2.6,detail}));
+      if(detail>0)for(const [dx,dz] of [[.42,0],[-.42,0],[0,.42],[0,-.42]])dp.push(sphere(.2,0xf2efe6,s*3.6+dx,5.2,-2.0+dz,6,5));
+    }
     dp.push(box(2.6,3.8,.2,0x3a3028,0,1.44,-.08));
     door.add(ctx.merge(dp,ctx.material({snow:.8,flat:true})));
     group.add(door);
@@ -101,12 +108,24 @@ export default {
         c.clearRect(0,0,w,h);
         let s=17;const r=()=>(s=(s*16807)%2147483647)/2147483647;
         const greens=['#3f5c2c','#4c6a34','#5a7a3d','#466233','#365227'];
-        for(let i=0;i<4000;i++){
-          const x=r()*w,y=r()*h,edge=Math.min(x,w-x)/w;          // thinner towards the sheet edges
-          if(r()>.35+edge*2.6)continue;
-          if(y<h*.12 && r()>.4)continue;                           // ragged top under the eaves
-          c.fillStyle=greens[(r()*greens.length)|0];c.beginPath();c.arc(x,y,4+r()*8,0,7);c.fill();
+        // Round 12 (critique 11 #7): an irregular cover, not a rectangle — coverage is a low-
+        // frequency field (three sines) that rises from the ground, fades to nothing well below the
+        // eaves with climbing fingers, and bites in from the sides at different heights per sheet
+        // half; bare brick shows through as holes where the field dips.
+        const field=(x,y)=>{
+          const u=x/w,v=y/h;                                      // v = 0 at the eaves, 1 at the plinth
+          let f=.55+.5*v-.7*Math.max(0,.18-v)/.18;
+          f+=.22*Math.sin(u*19+v*3)+.18*Math.sin(u*7.3-v*11+1.7)+.16*Math.sin(u*31+v*23+.4)+.12*Math.sin(v*41+u*5);
+          f-=.35*Math.pow(Math.max(0,.1-Math.min(u,1-u))/.1,2);     // ragged sides
+          return f;
+        };
+        for(let i=0;i<5200;i++){
+          const x=r()*w,y=r()*h;
+          if(r()>field(x,y))continue;
+          c.fillStyle=greens[(r()*greens.length)|0];c.beginPath();c.arc(x,y,3.5+r()*7,0,7);c.fill();
         }
+        // Tendrils climbing above the mass towards the eaves.
+        for(let k=0;k<9;k++){const x=w*(.05+r()*.9),top=h*(.02+r()*.2);c.fillStyle=greens[1];for(let y=top;y<h*.45;y+=5){c.beginPath();c.arc(x+Math.sin(y*.05+k)*8,y,2+r()*3,0,7);c.fill();}}
         // Windows peep through; the right half (used by the entrance face) keeps the door and
         // landing clear at its centre bottom.
         for(let i=0;i<14;i++){const x=r()*w,y=h*.2+r()*h*.7;c.clearRect(x,y,w*.05,h*.05);}

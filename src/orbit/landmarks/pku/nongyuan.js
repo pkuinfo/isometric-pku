@@ -139,7 +139,9 @@ export default {
     // sail, the outer edge tilted up; 04: the dark grey soffit over the columns). Section (x out
     // from the wall, y): top W–R–E, 0.6 m deep at the ridge and the blade, 0.4 m fascia.
     {
-      const W=[XE-2,CAN.y+.3],R=[XE+6.5,CAN.y+1.35],E=[XE+CAN.out,CAN.y+.75],D=.6;
+      // Round 12 (critique 11 #6): the fold was too faint (7°/6°) — both planes now sit at ≈ 12°
+      // so the ridge reads in flat shading, and a dark seam runs along it.
+      const W=[XE-2,CAN.y],R=[XE+6.5,CAN.y+1.8],E=[XE+CAN.out,CAN.y+.65],D=.6;
       const sec=new T.Shape();
       sec.moveTo(W[0],W[1]);sec.lineTo(R[0],R[1]);sec.lineTo(E[0],E[1]);sec.lineTo(E[0],E[1]-D);sec.lineTo(R[0],R[1]-D);sec.lineTo(W[0],W[1]-D-.3);sec.closePath();
       const body=new T.ExtrudeGeometry(sec,{depth:CAN.z1-CAN.z0,bevelEnabled:false});body.translate(0,0,CAN.z0);
@@ -156,6 +158,7 @@ export default {
         }
       };
       sheet(W,R);sheet(R,E);
+      plain.push(box(.36,.12,CAN.z1-CAN.z0,'#4a4e50',R[0],R[1]+.03,(CAN.z0+CAN.z1)/2));   // fold seam on the ridge
       plain.push(box(.16,D+.1,CAN.z1-CAN.z0,'#c9cccb',E[0]-.02,E[1]-D-.05,(CAN.z0+CAN.z1)/2));   // pale blade fascia
     }
     const seg=detail>1?12:detail?8:6;
