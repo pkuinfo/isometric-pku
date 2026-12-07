@@ -3,7 +3,7 @@
 // both CC BY-SA 4.0): in summer the 荷塘 is a near-continuous mass of round leaves (#4E7D3A–#6C9F4A)
 // standing ≈ 0.5 m above the water with a few pink flowers; 水木清华池 has smaller patches along its
 // edges. Through winter only broken brown stalks stick out of the ice. Cheap layer: clumps of
-// alpha-tested 7 m quads, each painted as a round clump, (one draw, ≈ 1100 triangles) at points scattered over the OSM pond outlines
+// alpha-tested 7 m quads (plus gap-filling clumps inside the bed, round 34), each painted as a round clump, (one draw, ≈ 1100 triangles) at points scattered over the OSM pond outlines
 // (inset 2.5 m) with a smooth noise mask (≈ 60 % cover on the 荷塘, a shore band on 水木清华池 —
 // cover and clump layout are estimates, generated once). The season comes from the scene's leaf
 // phenology in the vertex shader: leaves from ≈ June to September, browning in autumn, dry stalks
@@ -19,17 +19,23 @@ function paint(c,w,h){
   let s=19;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
   const half=w/2;
   // Points inside a disc per cell, so each quad reads as a round clump, not a square.
-  const disc=(cx)=>{const a=rnd()*6.28,r=Math.sqrt(rnd())*h*.36;return [cx+Math.cos(a)*r,h/2+Math.sin(a)*r];};
+  const disc=(cx,k=.36)=>{const a=rnd()*6.28,r=Math.sqrt(rnd())*h*k;return [cx+Math.cos(a)*r,h/2+Math.sin(a)*r];};
   // Summer cell (left): overlapping round leaves with a notch, radial veins, lighter rims.
-  for(let i=0;i<90;i++){
-    const [x,y]=disc(half/2),r=6+rnd()*10,a=rnd()*6.28;
-    const g=['#44702f','#4f7c36','#5e8c40','#3d652f','#56853f'][Math.floor(rnd()*5)];
+  // Round 34 (critique 32, refs/critique7/thu_hetang_ref.jpg, summer): the pond reads as one
+  // continuous sheet of large glaucous blue-green leaves, not dark green pads with water between;
+  // the clump now fills its quad (the quads overlap, below), leaves are the photo's pale grey-green
+  // and each casts a dark shadow onto the leaves under it, so the sheet has depth. Few flowers.
+  for(let i=0;i<150;i++){
+    const [x,y]=disc(half/2,.36),r=7+rnd()*10,a=rnd()*6.28;
+    const g=['#5d8a5a','#6a9766','#749f6c','#55804f','#7fa676','#638f5e'][Math.floor(rnd()*6)];
+    c.fillStyle='rgba(28,48,30,.55)';c.beginPath();c.arc(x+r*.25,y+r*.3,r,0,6.28);c.fill();
     c.fillStyle=g;c.beginPath();c.moveTo(x,y);c.arc(x,y,r,a+.25,a+6.03);c.closePath();c.fill();
-    c.strokeStyle='rgba(205,225,160,.35)';c.lineWidth=1;
+    c.fillStyle='rgba(200,225,190,.16)';c.beginPath();c.arc(x-r*.25,y-r*.25,r*.55,0,6.28);c.fill();
+    c.strokeStyle='rgba(215,232,200,.30)';c.lineWidth=1;
     for(let k=0;k<7;k++){const b=a+.5+k*.83;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(b)*r*.9,y+Math.sin(b)*r*.9);c.stroke();}
-    c.strokeStyle='rgba(30,60,25,.45)';c.beginPath();c.arc(x,y,r,a+.25,a+6.03);c.stroke();
+    c.strokeStyle='rgba(40,70,40,.4)';c.beginPath();c.arc(x,y,r,a+.25,a+6.03);c.stroke();
   }
-  for(let i=0;i<5;i++){const [x,y]=disc(half/2);c.fillStyle='#e05b8e';c.beginPath();c.arc(x,y,3.2,0,6.28);c.fill();c.fillStyle='#f4b6cc';c.beginPath();c.arc(x,y,1.5,0,6.28);c.fill();}
+  for(let i=0;i<2;i++){const [x,y]=disc(half/2,.4);c.fillStyle='#e07aa0';c.beginPath();c.arc(x,y,2.6,0,6.28);c.fill();c.fillStyle='#f6c8d8';c.beginPath();c.arc(x,y,1.2,0,6.28);c.fill();}
   // Winter cell (right): broken brown stalks and a few curled dead leaves.
   c.lineCap='round';
   for(let i=0;i<60;i++){
@@ -50,9 +56,23 @@ export default {
     const parts=[];
     let s=5;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
     const quad=new T.PlaneGeometry(SIZE,SIZE);quad.rotateX(-Math.PI/2);
-    for(let i=0;i<pond.p.length;i+=2){
-      const x=pond.at[0]+pond.p[i],z=pond.at[1]+pond.p[i+1],k=.75+rnd()*.5;
-      const m=new T.Matrix4().compose(new T.Vector3(x,ground(x,z)+.5+rnd()*.15,z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),rnd()*6.28),new T.Vector3(k,1,k));
+    // Summer cover is near-continuous (thu_hetang_ref.jpg): besides the clump points, gaps between
+    // them are filled on a 4 m grid wherever clumps lie within 9 m in at least three of the four
+    // quadrants — holes inside the bed close, the outer edge (clumps on one side only) stays put,
+    // so the leaves never spill onto the bank. Leaves stand at 0.3–0.8 m on their stalks.
+    const pts=[];for(let i=0;i<pond.p.length;i+=2)pts.push([pond.at[0]+pond.p[i],pond.at[1]+pond.p[i+1]]);
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+    const fill=[];
+    for(let x=x0;x<=x1;x+=4)for(let z=z0;z<=z1;z+=4){
+      let q=0,near=Infinity;
+      for(const [px,pz] of pts){const dx=px-x,dz=pz-z,d=dx*dx+dz*dz;if(d<near)near=d;if(d<81)q|=(dx>=0?1:2)*(dz>=0?1:4);}
+      // quadrant bits: dx≥0&dz≥0 → 1, dx<0&dz≥0 → 2, dx≥0&dz<0 → 4, dx<0&dz<0 → 8
+      const quads=[1,2,4,8].filter(b=>q&b).length;
+      if(quads>=3 && near>6)fill.push([x+(rnd()-.5)*2,z+(rnd()-.5)*2]);
+    }
+    for(const [x,z] of pts.concat(fill)){
+      const k=.95+rnd()*.3;
+      const m=new T.Matrix4().compose(new T.Vector3(x,ground(x,z)+.35+rnd()*.4,z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),rnd()*6.28),new T.Vector3(k,1,k));
       parts.push({geometry:quad,color:0xffffff,matrix:m});
     }
     const map=ctx.canvas(256,128,paint);map.wrapS=map.wrapT=T.ClampToEdgeWrapping;

@@ -19,7 +19,9 @@ const CX=29.8,CZ=369.5,ANGLE=47*Math.PI/180;
 // Stone and pier tones set by rendered pixels against the 2023-12-03 Commons front (12:22, sun on
 // the front): lit fly-tower face ≈ #d1c4b2, lit wing walls ≈ #f5eedc, piers in their own shade ≈
 // #bcb8ae; the old #d6c8b0 rendered the tower ≈ #eae7dd (too pale and cool). Dark glazed roof tile.
-const STONE='#bbac9c',PIER='#c9beaf',DARK='#3b3d40',ROOF='#46494e';
+// Round 34 (critique 32, refs/critique7/pku_centennial_ref.jpg, low winter sun): the walls rendered
+// peach; the photo's stone is a warm grey-beige, so the stone loses a little red.
+const STONE='#b4aa9d',PIER='#c9beaf',DARK='#3b3d40',ROOF='#46494e';
 const BOUNDS=[0.3,320,92.3,425];   // voxel model / OSM block, world x0,z0,x1,z1
 
 // Clip polygon to z <= zc (local frame).
@@ -114,6 +116,10 @@ export default {
       const wx=s*37.5,wz=19.5,ww=15,wd=19;
       walls.push(...ring(rect(wx,wz,ww,wd),0,15.6,3.75,3.9,(c,r)=>r===3?uvWingTop:uvStone));
       walls.push(...hipRoof(ww,wd,2.6,1.6,wx,15.6,wz,'#ffffff',uvRoof,DARK));
+      // Ground-floor loggia in each wing's front (pku_centennial_ref.jpg: a deep dark opening on
+      // two piers at the plaza level of both wings).
+      plain.push(box(ww*.62,4.6,.12,'#2b2b2a',wx+s*ww*.1,0,wz+wd/2+.03));
+      for(const px of [-1,1])plain.push(box(.7,4.6,.5,PIER,wx+s*ww*.1+px*ww*.31,0,wz+wd/2+.1));
     }
 
     // Plaza: granite paving with dark bands, black reflecting pool, the round stone disc.

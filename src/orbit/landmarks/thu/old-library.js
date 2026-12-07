@@ -13,7 +13,12 @@ import {bikeRow} from '../lib/forecourt.js';
 // a pale weathered grey tile (Esri aerial: #b6ae98 lit, #7d785f shade — the old 0x6f6b60 read khaki),
 // drawn with tile rows; Boston ivy covers the south faces of the 1919 wing too; bikes stand in
 // rows below the entrance stair (both photos). Brick tones are estimates ± one step.
-const TILE='#86826f',FASCIA=0x5e3b2d,TRIM=0xcfc7b8,TRIM_CSS='#cfc7b8';
+// Round 34 (critique 32, Old_library_of_Tsinghua_University.jpg + thu11/aerial_library.jpg): the
+// tile read pale olive-sage in the render; the aerial's lit slopes are a neutral warm grey and the
+// photo's roof edge dark, so the tile is a darker neutral grey and the jitter carries no yellow.
+// The eaves were a zero-thickness edge: they are now ≈ 2 m deep with a dark timber soffit, a
+// fascia board and rafter-end brackets under them (the photo's deep shadowed eave line).
+const TILE='#6f6c66',FASCIA=0x4a3228,SOFFIT=0x3a2c24,TRIM=0xcfc7b8,TRIM_CSS='#cfc7b8';
 // Round 28 (critique 30, refs/critique7/thu_library_ref.jpg, overcast): the brick is a brown-red,
 // not salmon — the old tones rendered pink under the scene light; mortar a light grey.
 const BRICKS=['#a3644f','#985a46','#ac6c57','#8f523f','#a66853'],MORTAR='#bba99b';
@@ -28,7 +33,7 @@ function tileSheet(base,shade='rgba(0,0,0,.30)'){
     c.fillStyle=base;c.fillRect(0,0,w,h);
     let s=5;const r=()=>(s=(s*16807)%2147483647)/2147483647;
     const rows=8,cols=16,rh=h/rows,cw=w/cols;
-    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){c.fillStyle=`rgba(${r()>.5?255:0},${r()>.5?255:0},0,${(.015+r()*.025).toFixed(3)})`;c.fillRect(i*cw,j*rh,cw,rh);}
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const v=r()>.5?255:0;c.fillStyle=`rgba(${v},${v},${v},${(.02+r()*.035).toFixed(3)})`;c.fillRect(i*cw,j*rh,cw,rh);}
     c.fillStyle=shade;for(let j=0;j<rows;j++)c.fillRect(0,j*rh+rh*.72,w,rh*.28);
     c.fillStyle='rgba(255,255,255,.07)';for(let i=0;i<cols;i++)c.fillRect(i*cw,0,Math.max(1,cw*.12),h);
   };
@@ -42,14 +47,24 @@ export default {
     const plinth=1.2,eave=12.5;
     plain.push(prism(OUTER.map(([x,z])=>[x*1.003,z*1.003]),plinth,GRANITE,0,0,0));
     walls.push(prism(OUTER,eave-plinth,0xffffff,0,plinth,0));
-    plain.push(prism(OUTER.map(([x,z])=>[x*1.02,z*1.02]),.5,FASCIA,0,eave-.5,0));   // eaves fascia
-    // Hipped red-tile roofs over the main rectangular wings of the plan.
+        // Hipped red-tile roofs over the main rectangular wings of the plan.
+    const OH=2.0;
     const wing=(x0,z0,x1,z1,rise)=>{
       const w=Math.abs(x1-x0),d=Math.abs(z1-z0);
-      const r=hipRoof({w:Math.max(w,d),d:Math.min(w,d),rise,color:0xffffff,overhang:1.2,ridge:Math.abs(w-d)});   // tinted by the tile map
+      const r=hipRoof({w:Math.max(w,d),d:Math.min(w,d),rise,color:0xffffff,overhang:OH,ridge:Math.abs(w-d)});   // tinted by the tile map
       const m=new T.Matrix4().makeTranslation((x0+x1)/2,eave-.2,(z0+z1)/2);
       if(d>w)m.multiply(new T.Matrix4().makeRotationY(Math.PI/2));
       r.matrix=m.multiply(r.matrix);roofs.push(r);
+      // Eave: a dark soffit slab under the whole overhang, a fascia board round its edge, and
+      // rafter-end brackets every 1.6 m along the long sides (detail ≥ 1).
+      const cx=(x0+x1)/2,cz=(z0+z1)/2,W=w+2*OH,D=d+2*OH;
+      plain.push(box(W,.3,D,SOFFIT,cx,eave-.5,cz));
+      plain.push(box(W+.1,.35,.12,FASCIA,cx,eave-.55,cz+D/2),box(W+.1,.35,.12,FASCIA,cx,eave-.55,cz-D/2),
+        box(.12,.35,D+.1,FASCIA,cx+W/2,eave-.55,cz),box(.12,.35,D+.1,FASCIA,cx-W/2,eave-.55,cz));
+      if(detail>0){
+        for(let t=-W/2+.8;t<W/2;t+=1.6)for(const s of [-1,1])plain.push(box(.16,.32,OH-.2,FASCIA,cx+t,eave-.82,cz+s*(d/2+OH/2)));
+        for(let t=-D/2+.8;t<D/2;t+=1.6)for(const s of [-1,1])plain.push(box(OH-.2,.32,.16,FASCIA,cx+s*(w/2+OH/2),eave-.82,cz+t));
+      }
     };
     wing(-75,-62,-1,-47,3.2);                          // north bar
     wing(-17.5,-47,0.5,-2,3.4);                         // 1931 west stack block
@@ -140,7 +155,7 @@ export default {
         // half; bare brick shows through as holes where the field dips.
         const field=(x,y)=>{
           const u=x/w,v=y/h;                                      // v = 0 at the eaves, 1 at the plinth
-          let f=.55+.5*v-.7*Math.max(0,.18-v)/.18;
+          let f=.62+.45*v-.7*Math.max(0,.05-v)/.05;
           f+=.22*Math.sin(u*19+v*3)+.18*Math.sin(u*7.3-v*11+1.7)+.16*Math.sin(u*31+v*23+.4)+.12*Math.sin(v*41+u*5);
           f-=.35*Math.pow(Math.max(0,.1-Math.min(u,1-u))/.1,2);     // ragged sides
           return f;
