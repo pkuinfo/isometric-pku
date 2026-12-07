@@ -673,11 +673,12 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   const batchMaterial=landmarkMaterial({batch:true,flat:true,side:T.DoubleSide,snow:.8,wet:.4,hidden:hiddenTex,hiddenCount:slots});
   const batches=new Map();   // campus → {mesh, dirty}
   let batchQueued=false;
-  function setHidden(entry,on){setBatchFade(entry,on?1:0);}
+  function setHidden(entry,on){return setBatchFade(entry,on?1:0);}
   // 0: the batch draws the entry; 1: hidden; between: it keeps the dither ranks ≥ the value.
+  // True when the value changed.
   function setBatchFade(entry,h){
-    const v=Math.round(h*255);if(hiddenData[entry.slot]===v)return;
-    hiddenData[entry.slot]=v;hiddenTex.needsUpdate=true;
+    const v=Math.round(h*255);if(hiddenData[entry.slot]===v)return false;
+    hiddenData[entry.slot]=v;hiddenTex.needsUpdate=true;return true;
   }
   // Entries waiting for their bake to reach the batch (crossFade) switch once it has.
   function retarget(){for(const e of entries)if(e.target==='far' && e.shown!=='far' && e.shown!==null && batchReady(e))crossFade(e,'far');}
@@ -687,10 +688,15 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // batch); until then the current look stays.
   const FADE_MS=260,fading=new Set();let fadeFrame=0;
   const batchReady=entry=>{const b=batches.get(entry.spec.campus);return Boolean(entry.baked && b?.mesh && !b.dirty && b.mesh.parent);};
+  // True when it changed what is drawn (a fade cut short, a build shown or hidden, the batch).
   function settle(entry){
-    entry.fade=null;fading.delete(entry);
-    for(const [level,built] of entry.built){built.visible=level===entry.shown;built.userData.fade?.value.set(0,1);}
-    setHidden(entry,entry.shown!=='far');
+    let changed=fading.delete(entry);entry.fade=null;
+    for(const [level,built] of entry.built){
+      const visible=level===entry.shown,fade=built.userData.fade?.value;
+      if(built.visible!==visible || (fade && (fade.x!==0 || fade.y!==1)))changed=true;
+      built.visible=visible;fade?.set(0,1);
+    }
+    return setHidden(entry,entry.shown!=='far') || changed;
   }
   function fadeStep(now){
     fadeFrame=0;
@@ -712,13 +718,15 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   }
   function crossFade(entry,to){
     const from=entry.fade?entry.fade.to:entry.shown;
-    if(entry.fade)settle(entry);
+    const cut=entry.fade?settle(entry):false;
     const ready=to==='far'?batchReady(entry):entry.built.has(to);
     const visible=from!==null && (from==='far'?batchReady(entry):entry.built.has(from));
     // The bake reaches the batch a moment later (rebuildBatches): keep the close-up until then.
-    if(to==='far' && !ready && visible)return;
+    if(to==='far' && !ready && visible){if(cut)refresh();return;}
     entry.shown=to;
-    if(from===to || !ready || !visible){settle(entry);refresh();return;}
+    // Nothing to fade: refresh only if the drawn look changed (re-entering the view as the same
+    // far bake changes nothing, and a forced redraw there cost a full frame mid-pan).
+    if(from===to || !ready || !visible){if(settle(entry) || cut)refresh();return;}
     entry.fade={from,to,start:performance.now()};fading.add(entry);
     if(!fadeFrame)fadeFrame=requestAnimationFrame(fadeStep);
   }
@@ -874,8 +882,8 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
         if(entry.shown===null)crossFade(entry,'far');
       }else crossFade(entry,detail);
     }
+    // crossFade, replace() and clip() redraw when they change what is drawn.
     replaceVoxels(entry);
-    refresh();
   }
   // The landmark takes over from the catalog model's voxels once it draws something.
   function replaceVoxels(entry){
@@ -922,11 +930,12 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   function hide(entry){
     if(entry.shown===null)return;
     entry.target=null;
-    if(entry.fade){entry.fade=null;fading.delete(entry);}
-    for(const built of entry.built.values()){built.visible=false;built.userData.fade?.value.set(0,1);}
+    let changed=fading.delete(entry);entry.fade=null;
+    for(const built of entry.built.values()){changed||=built.visible;built.visible=false;built.userData.fade?.value.set(0,1);}
     // A culled entry stays in the batch (no extra draw); only its close-up meshes are hidden.
-    if(entry.baked)setHidden(entry,false);
-    entry.shown=null;refresh();
+    if(entry.baked)changed=setHidden(entry,false) || changed;
+    // A far entry leaving the view changes no pixel: no forced redraw (a full frame mid-pan).
+    entry.shown=null;if(changed)refresh();
   }
   let last=null;
   function update(camera,view,span){
