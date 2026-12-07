@@ -304,9 +304,12 @@ export function SkyCard(){
     const track=card.current?.parentElement?.querySelector('.time-track');
     if(!track)return;
     track.style.setProperty('--at',String(minutes/1439));
+    // Sun below the horizon: the thumb turns into a dimmed moon disc.
+    const down=minutes<dayEvents[0]||minutes>dayEvents[1]?'down':'up';
+    if(track.dataset.sun!==down)track.dataset.sun=down;
     const readout=track.querySelector('.time-readout');
     if(readout&&readout.textContent!==clockText(minutes))readout.textContent=clockText(minutes);
-  },[minutes]);
+  },[minutes,date]);
   const beijingNow=civilNow(now);
   // The hero's light source sits over the sun's place on the arc (left at dawn, right at dusk).
   const sunX=Math.round(8+84*Math.min(1,Math.max(0,minutes/1440)))+'%';
@@ -357,10 +360,10 @@ export function SkyCard(){
     </div>}
     {/* A simulated date shows today's real observation as a quiet footer, dated so it never
         reads as the simulated day's weather. Hidden when the observation is missing. */}
-    {!live&&current&&Number.isFinite(current.temperature)&&<p class="sky-live-row" aria-label="此刻实况">
-      <span class="sky-live-tag">实况</span>
-      <SkyIcon kind={iconFor(outlook.current.weather_code,outlook.current.is_day!==0)} size={26} phase={moonPosition(beijingNow.date,beijingNow.minutes,LAT,LON).phase}/>
-      <span class="sky-live-text"><b>{current.label} {Math.round(current.temperature)}°</b><small>今天 {Number(beijingNow.date.slice(5,7))} 月 {Number(beijingNow.date.slice(8,10))} 日 {clockText(beijingNow.minutes)}</small></span>
+    {!live&&current&&Number.isFinite(current.temperature)&&<p class="sky-live-row" aria-label="北京此刻实况">
+      <span class="sky-live-tag">北京此刻</span>
+      <SkyIcon kind={iconFor(outlook.current.weather_code,outlook.current.is_day!==0)} size={18} phase={moonPosition(beijingNow.date,beijingNow.minutes,LAT,LON).phase}/>
+      <span class="sky-live-text"><b>{current.label} {Math.round(current.temperature)}°</b><small>{Number(beijingNow.date.slice(5,7))} 月 {Number(beijingNow.date.slice(8,10))} 日 {clockText(beijingNow.minutes)}</small></span>
     </p>}
     <p class="sky-source">{live?status||(outlook?'校园网格 · Open-Meteo · '+(outlook.current.time||'').replace('T',' '):''):''}</p>
   </section>;
