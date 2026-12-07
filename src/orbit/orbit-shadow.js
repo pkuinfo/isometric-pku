@@ -8,7 +8,7 @@ export const environmentUniforms={
   envShadow:{value:null},envShadowMatrix:{value:new T.Matrix4()},envMapSize:{value:2048},
   envCityMap:{value:null},envLampMap:{value:null},envLampBounds:{value:new T.Vector4(-1704,-3168,5124,4512)},
   envWind:{value:new T.Vector3(.86,.51,2.5)},envIce:{value:0},envWeather:{value:new T.Vector4()},envPhenology:{value:new T.Vector4(1,0,0,0)},envDark:{value:0},
-  envHaze:{value:new T.Vector3()},envFocus:{value:new T.Vector3()},envEye:{value:new T.Vector3(0,0,1)},
+  envHaze:{value:new T.Vector3()},envGlow:{value:new T.Vector3()},envFocus:{value:new T.Vector3()},envEye:{value:new T.Vector3(0,0,1)},
   envSpan:{value:320},envShadowOn:{value:0},envPhysical:{value:1},
   // World size of one shadow-map texel (orbit-environment.js), for the normal offset.
   envShadowTexel:{value:1},
@@ -113,7 +113,7 @@ vec3 campusInk(vec3 c,bool roads){
 }
 uniform mat4 envShadowMatrix,envTopMatrix;
 uniform vec4 envWeather,envPhenology,envLampBounds,envTopInfo;
-uniform vec3 envSun,envBeam,envSky,envGround,envHaze,envFocus,envEye;
+uniform vec3 envSun,envBeam,envSky,envGround,envHaze,envGlow,envFocus,envEye;
 uniform float envDark,envShadowOn,envMapSize,envPhysical,envTier,envAO,envHeightMask;
 // Frame alpha of an upright surface (buildings, landmarks, trees) while the water pass
 // captures the scene: world height −12…68 m encoded as .96 → .66 (≈ 1 m steps), between
@@ -377,6 +377,36 @@ vec3 grassDetail(vec3 base,vec2 p,float px){
   float worn=smoothstep(.62,.9,patchy)*.14;
   return mix(colour,colour*vec3(1.08,.98,.82),worn*broad);
 }
+// Highlight shoulder above .86, applied to the brightest channel and scaled through the others
+// so a lit surface keeps its hue: under the near-white noon sun this is the old per-channel
+// roll-off, but a golden-hour key on white render or pale stone stays cream-amber instead of
+// clipping each channel to the same white.
+vec3 shoulder(vec3 c){
+  float m=max(c.r,max(c.g,c.b));
+  return m>.86?c*((.86+(m-.86)/(1.+(m-.86)*5.))/m):c;
+}
+// Aerial perspective: distance and weather haze toward the haze colour, plus (golden hour
+// only, envGlow > 0) warm light scattered toward the viewer on the side of the low sun.
+vec3 airLight(vec3 color,vec3 p){
+  float away=clamp(.30+dot(p-envFocus,envEye)/max(170.,envSpan*1.35),0.,1.);
+  float aerial=away*away*smoothstep(150.,1450.,envSpan)*(.13+.10*envWeather.w);
+  // Fog and haze thicken with depth even in a close view (the far bank of the moat whitens
+  // behind 西门), not only with the map extent.
+  float depth=clamp(.40+dot(p-envFocus,envEye)/max(120.,envSpan*.9),0.,1.);
+  color=mix(color,envHaze,envWeather.w*(.08+.30*away+.42*depth*depth)+aerial);
+  if(envGlow.r>0.){
+    float toward=.5+.5*dot(normalize(envEye.xz+vec2(1e-4)),normalize(envSun.xz+vec2(1e-4)));
+    color+=envGlow*(.30+.70*toward*toward)*(.35+.65*depth);
+  }
+  return color;
+}
+// Golden hour: the half of the sky around the low sun is bright and amber, the far half blue.
+// Up-facing surfaces see both (a warm-neutral fill on lawns and roofs); walls turned to the
+// sunset see the warm half, walls turned away keep the blue fill. Zero when envGlow is.
+vec3 warmSky(vec3 n){
+  float facing=dot(n.xz,normalize(envSun.xz+vec2(1e-4)));
+  return envGlow*(1.1*max(0.,n.y)+1.6*max(0.,facing));
+}
 // Low tier: the original single-hemisphere model (sky + sun, four shadow taps, snow, wet
 // darkening, lamps, haze) — no occlusion, specular, sheen or tone curve.
 vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools){
@@ -390,7 +420,7 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
   }
   float soak=smoothstep(0.,.62,envWeather.y)*wet*(.18+.36*slope);
   ink*=1.-soak;
-  vec3 illumination=envSky*(.80+.20*slope)+envBeam*max(0.,dot(normal,envSun))*lightAt(p+shadowLift(normal));
+  vec3 illumination=envSky*(.80+.20*slope)+warmSky(normal)+envBeam*max(0.,dot(normal,envSun))*lightAt(p+shadowLift(normal));
   illumination+=envSky*envWeather.y*wet*smoothstep(.55,1.,slope)*.16;
   float skyFace=.5+.5*dot(normal,vec3(-.56,.65,.51));
   illumination+=envSky*(skyFace-.45)*(.10*envWeather.x+.28*envDark);
@@ -400,14 +430,8 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
     float light=lampPool(p),spread=1.+1.3*smoothstep(250.,1200.,envSpan);
     color+=(vec3(.44,.29,.14)*light*spread+vec3(.39,.34,.22)*light*light)*envDark*pools*(.72+.28*wet);
   }
-  vec3 highlight=max(color-.86,0.);
-  color=min(color,.86)+highlight/(1.+highlight*5.);
-  float away=clamp(.30+dot(p-envFocus,envEye)/max(170.,envSpan*1.35),0.,1.);
-  float aerial=away*away*smoothstep(150.,1450.,envSpan)*(.13+.10*envWeather.w);
-  // Fog and haze thicken with depth even in a close view (the far bank of the moat whitens
-  // behind 西门), not only with the map extent.
-  float depth=clamp(.40+dot(p-envFocus,envEye)/max(120.,envSpan*.9),0.,1.);
-  return mix(color,envHaze,envWeather.w*(.08+.30*away+.42*depth*depth)+aerial);
+  color=shoulder(color);
+  return airLight(color,p);
 }
 // Physically motivated surface response in display space: hemisphere ambient with ground
 // bounce, sun with soft shadows, roughness-driven specular and a Fresnel sky sheen.
@@ -455,7 +479,7 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   // Masonry walls also see the sunlit ground and neighbouring facades; display-space photos
   // of shaded 青砖 and brick hold ~0.6 of the sunlit value, so vertical faces get extra fill.
   // Foliage passes fill 0: its shaded flanks should stay deep.
-  vec3 ambient=mix(envGround,envSky,.5+.5*normal.y)*ao*(1.+fill*(1.-abs(normal.y))*(1.-envDark));
+  vec3 ambient=mix(envGround,envSky,.5+.5*normal.y)*ao*(1.+fill*(1.-abs(normal.y))*(1.-envDark))+warmSky(normal)*ao;
   vec3 illumination=ambient+envBeam*max(0.,nDotL)*shadow;
   // Horizon glow: within an hour of sunrise/sunset the sky around the sun is bright and warm,
   // and vertical faces turned towards it pick that up even where a building further along
@@ -516,18 +540,12 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   }
   // Roll bright paint, glints and road markings into a smooth highlight shoulder, then a
   // gentle contrast curve: real photographs of the campus hold deeper shade than flat shading.
-  vec3 highlight=max(color-.86,0.);
-  color=min(color,.86)+highlight/(1.+highlight*5.);
+  color=shoulder(color);
   // The curve steepens mid-tones only: shade on walls keeps its brick and window detail
   // (photos of shaded 青砖 sit near #4A4A46, not black).
   color=mix(color,color*color*(3.-2.*color),.18*smoothstep(.12,.42,color));
   color=mix(vec3(dot(color,vec3(.3,.59,.11))),color,1.10);
-  float away=clamp(.30+dot(p-envFocus,envEye)/max(170.,envSpan*1.35),0.,1.);
-  float aerial=away*away*smoothstep(150.,1450.,envSpan)*(.13+.10*envWeather.w);
-  // Fog and haze thicken with depth even in a close view (the far bank of the moat whitens
-  // behind 西门), not only with the map extent.
-  float depth=clamp(.40+dot(p-envFocus,envEye)/max(120.,envSpan*.9),0.,1.);
-  return mix(color,envHaze,envWeather.w*(.08+.30*away+.42*depth*depth)+aerial);
+  return airLight(color,p);
 }
 vec3 surfaceLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools,float rough,float f0){
   return surfaceLightFill(ink,p,normal,snowCover,wet,pools,rough,f0,.30,true);

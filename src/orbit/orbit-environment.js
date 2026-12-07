@@ -36,7 +36,7 @@ export function exposedDaylight(params){
     light.beam=light.beam.map(c=>c*(1+(hold-1)*.5));
   }
   const k=smooth(alt,3,14);
-  if(k<=0)return light;
+  if(k<=0)return goldenHour(light,params);
   const reference=daylightColours({...params,alt:Math.max(alt,55),daylight:1});
   const b=luma(light.beam),r=luma(reference.beam);
   if(b>1e-4 && r>1e-4)light.beam=light.beam.map((c,i)=>c+(reference.beam[i]*b/r-c)*.85*k);
@@ -45,7 +45,42 @@ export function exposedDaylight(params){
   const target=luma(reference.beam)*s+luma(reference.sky);
   const gain=1+(Math.min(1.25,Math.max(1,Math.sqrt(target/Math.max(.05,horizontal(light)))))-1)*k;
   for(const key of ['beam','sky','ground'])light[key]=light[key].map(c=>c*gain);
-  return light;
+  return goldenHour(light,params);
+}
+// Golden and blue hour under a clear sky. The camera exposes for the sunlit faces, so the low
+// sun stays a strong key while the skylight it is measured against drops: photos of Beijing
+// at a 3–12° sun show amber-orange walls and treetops, long shadows filled by a cool blue sky
+// and a key-to-fill ratio far above the flat, grey-blue balance the raw model gives there
+// (its held sky outshone a dim beam ≈ 5:1 on the ground). After sunset the exposure holds a
+// dim cobalt blue hour until the lamps take over. Above ≈ 22° and below ≈ −8° (noon, night)
+// nothing changes; in between the grade is a smooth weight of altitude, so the slider never
+// pops. Overcast, rain, snow and fog keep the model's own even light.
+const lerp3=(a,b,t)=>a.map((c,i)=>c+(b[i]-c)*t);
+export function goldenHour(light,{alt,cloud,rain,snow,haze}){
+  const clear=Math.max(0,1-cloud*1.6)*Math.max(0,1-rain*2)*Math.max(0,1-snow*2)*(1-.5*haze);
+  const w=smooth(alt,-8,-3.5)*(1-smooth(alt,9,22))*clear;
+  if(w<=0)return light;
+  // Beam: amber at 10°, orange on the horizon (sunlit render and 西门's red columns at sunset
+  // photograph ≈ #ffb070); key ≈ 1.3 × the fill's luma-normalised strength above 8°, fading into the horizon haze below 3°.
+  const t=Math.min(1,Math.max(0,(alt-.5)/14));
+  const tint=[1,.56+.35*t,.27+.50*t**1.3],tl=luma(tint);
+  const strength=(1+.32*smooth(alt,0,8))*smooth(alt,-1,3)*(1-cloud*.94);
+  const beam=tint.map(c=>c/tl*strength);
+  // Fill: a cooler, dimmer skylight (shade under a golden-hour sky is blue-violet), then the
+  // cobalt of the blue hour, dimmer still.
+  // Around sunset itself the exposure opens as the beam fades and the bright western sky adds
+  // a lavender-warm fill; the cobalt takes over once the sun is ≈ 2° down.
+  const sky=lerp3(lerp3([.32,.42,.64],[.45,.45,.54],smooth(alt,-2.5,.5)),[.36,.41,.52],smooth(alt,1,6));
+  const ground=sky.map((c,i)=>c*[.66,.63,.55][i]+beam[i]*.20*[1,.93,.80][i]);
+  return {beam:lerp3(light.beam,beam,w),sky:lerp3(light.sky,sky,w),ground:lerp3(light.ground,ground,w)};
+}
+// Warm in-scattered light toward the low sun (display RGB, pre-multiplied by its strength):
+// the hazy amber veil over the half of the view that faces the sunset. Zero by day and night.
+export function sunGlow({alt,cloud,rain,snow,haze}){
+  const clear=Math.max(0,1-cloud*1.6)*Math.max(0,1-rain*2)*Math.max(0,1-snow*2);
+  const k=smooth(alt,-3.5,.5)*(1-smooth(alt,7,18))*clear*(1+.6*haze);
+  // Strongest as the disc sinks into the horizon haze (≈ 0–3°), a light veil by 10°.
+  return lerp3([1,.55,.30],[1,.78,.52],smooth(alt,-2,10)).map(c=>c*k*(.10+.12*(1-smooth(alt,2,9))));
 }
 export function createEnvironment(scene,renderer,trees,metadata,height,refresh,save,id,active){
   const atmosphere=createAtmosphere(id('view'),id('precipitation'));
@@ -56,7 +91,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   const cacheKey='campus-weather-beijing-v2';
   try {const raw=JSON.parse(localStorage.getItem(cacheKey));if(raw)observation=observedWeather(raw);} catch {}
   let lat=39.992,lon=116.304,eventsKey='',events,solar,shadowKey='',lastBright=-1;
-  const backdrop=new T.Color(),night=new T.Color(0x2c3a52),neutral=new T.Color(0xe7e5d6),daySky=new T.Color(0xaadafa),overcast=new T.Color(0xdbe5e9),afterglowSky=new T.Color(0xceb9b0);
+  const backdrop=new T.Color(),night=new T.Color(0x2c3a52),neutral=new T.Color(0xe7e5d6),daySky=new T.Color(0xaadafa),overcast=new T.Color(0xdbe5e9),afterglowSky=new T.Color(0xceb9b0),goldenSky=new T.Color(0xe2c6a4),blueHourSky=new T.Color(0x4a6296),lowSky=new T.Color();
   // Shadow-map resolution follows the device tier (1024 / 2048 / 3072).
   const shadowSize=()=>Math.min(qualityFlags().shadowSize,renderer.capabilities.maxTextureSize);
   const mapSize=shadowSize();
@@ -122,6 +157,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     const light=exposedDaylight({alt,cloud,rain,snow,haze,day:dayOfYear,twilight,daylight});
     u.envSun.value.fromArray(solar.direction);
     u.envBeam.value.fromArray(light.beam);u.envSky.value.fromArray(light.sky);u.envGround.value.fromArray(light.ground);
+    u.envGlow.value.fromArray(sunGlow({alt,cloud,rain,snow,haze}));
     // Diffuse twilight persists after the solar disc drops below the horizon.
     // Suppress the warm contribution under dense cloud or precipitation.
     // The warm cast stays small: in the blue hour the ambient is cobalt, and the amber lives
@@ -148,6 +184,14 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     const autumn=smooth(day,245,295)*(1-smooth(day,306,331));
     u.envPhenology.value.set(leaf,spring,autumn,1-leaf);trees.season(leaf,day);
     backdrop.copy(night).lerp(daySky,twilight).lerp(afterglowSky,afterglow*.53).lerp(overcast,cloud*.8*twilight);
+    // Under a clear sky the haze colour follows the light instead: the day's pale blue, a warm
+    // sand-gold veil in the golden hour, cobalt in the blue hour, then night. The old mix pulled
+    // navy into the haze while the sun was still up (the grey-lavender scrim over the map at 18:05).
+    const clearSky=Math.max(0,1-cloud*1.6)*Math.max(0,1-rain*2)*Math.max(0,1-snow*2)*(1-.5*haze);
+    if(clearSky>0){
+      lowSky.copy(night).lerp(blueHourSky,smooth(alt,-9,-4)).lerp(goldenSky,smooth(alt,-4,.5)).lerp(daySky,smooth(alt,5,18)).lerp(overcast,cloud*.8*twilight);
+      backdrop.lerp(lowSky,clearSky);
+    }
     scene.background=physical?backdrop:neutral;
     u.envHaze.value.setFromColor(scene.background.clone().convertLinearToSRGB());
     beacons.visible=physical&&u.envDark.value>.04;
@@ -267,7 +311,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   return {renderShadow, suspend(){atmosphere.suspend();clearTimeout(blendTimer);blend=null;},resume(){atmosphere.resume();}, invalidate(){dirty=true;lastBright=-1;apply();},
     focus(p,camera){
       // Cache a padded light frustum while the user pans. Near views resolve sub-metre roof edges.
-      if(skyWash.dataset.tone==='dusk'){
+      if(skyWash.dataset.tone==='sky'&&solar.apparent<16&&solar.apparent>-9){
         const azimuth=Math.atan2(camera.position.x-p.x,camera.position.z-p.z);
         const side=Math.cos(azimuth)*u.envSun.value.x-Math.sin(azimuth)*u.envSun.value.z;
         const position=Math.round(50+side*64);
