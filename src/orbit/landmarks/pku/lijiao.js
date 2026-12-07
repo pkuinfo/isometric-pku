@@ -2,7 +2,7 @@
 // courtyard roofed in glass as an atrium. From photos $S/refs/pku-daily/lijiao/01–06 (06 = CETL's
 // front elevation): split-face grey stone-look brick, four brick storeys on a raised ground floor,
 // a recessed fifth storey (set back 1.3 m) of continuous dark glazing between pale piers under a
-// thin white eave slab (0.5 m) overhanging 2 m with an ochre soffit and a very low grey hip above. The west (street) front is two brick wings either side
+// thin white eave slab (0.5 m) overhanging ≈ 2.5 m with a flat pale-yellow soffit and a very low grey hip above. The west (street) front is two brick wings either side
 // of a recessed four-storey glass curtain wall with a dark steel canopy and a wide flight of steps;
 // each wing front has two pairs of narrow slot windows and a wide two-light window rising through
 // all floors, the "黄廷方楼 | NG TENG FONG BUILDING" letters at the top of the north wing (04), a
@@ -18,7 +18,7 @@ import {metres,elevation,brickWall,pane,letters,plate,band} from '../lib/campus.
 import {deck,gear,roofMaterial,hipSlopes} from '../lib/roof.js';
 
 const CX=264.6,CZ=193.2,SKEW=.045;
-const BRICK=[148,145,140],PIER='#d9d2bf',WHITE='#f3f2ed',SOFFIT='#c9a45e',CAP='#6f6d69';   // up-facing plain faces render ≈ 1.5× brighter: this reads mid grey
+const BRICK=[148,145,140],PIER='#d9d2bf',WHITE='#f3f2ed',SOFFIT='#e4d283',CAP='#6f6d69';   // up-facing plain faces render ≈ 1.5× brighter: this reads mid grey
 const W=36.25,D=35.5;                    // half extents: x along the west front (north → south), z towards the west
 const E0=-15.2,E1=-4.2,ER=2;             // entrance glass between x E0…E1, recessed ER
 const PL=1.4,FL=3.6,FR=.6,F5=3.3,SET=1.3; // plinth, storey, frieze, glazed top storey and its set-back
@@ -101,7 +101,9 @@ export default {
     // silhouette is slab + a sliver of roof, as in 02.
     // $S/refs/pku-teaching/lijiao_east.jpg (glazed dormers in sloped roofs) is the 1999 building
     // before the raise, which turned that mansard into today's glazed fifth storey.
-    const cy=BRICK_TOP+F5,SLAB=.5,ey=cy+SLAB,OV=2.0;
+    // Round 36 (critique 35): p9_lijiao_refs.jpg (top left, 02) shows the soffit as a deep, flat,
+    // pale-yellow plane (≈ 0.75 of the 3.3 m glazed storey out from it, ≈ 2.5 m), not ochre.
+    const cy=BRICK_TOP+F5,SLAB=.5,ey=cy+SLAB,OV=2.5;
     const WZ=13.6,EZ=-13.8;                                                      // side wings' inner faces
     const wings=[[-W,-D,E0,D,{n:OV,w:OV,e:OV}],[E1,WZ,W,D,{s:OV,w:OV}],[E1,-D,W,EZ,{s:OV,e:OV}]];
     for(const [x0,z0,x1,z1,o] of wings){
@@ -132,6 +134,15 @@ export default {
       for(let i=0;i<8;i++)plain.push(box(E1-E0,PL-(i+1)*.175,.4,'#b4b0a8',(E0+E1)/2,0,D-ER+2.6+i*.4));
       for(const x of [E0+.2,E1-.2])plain.push(box(.35,PL+.9,5.6,'#8f8a83',x,0,D-ER+2.8));
       plain.push(sphere(1.6,'#b2a898',-28.5,.7,D+3.2,8,6,1.7,.75,1.05,.3));
+      // Red carved inscription on the boulder's street face (p9_lijiao_refs.jpg 01, 04, 06: a red
+      // brush character on the boulder by the steps; too small in the photos to read, so drawn as
+      // generic brush strokes, not a specific character). Strokes sit on the sphere's west bulge.
+      {
+        const bz=D+3.2+1.55,red='#b3261e';
+        for(const [x,y,w,h,r] of [[-.1,1.22,.7,.09,.06],[-.15,1.02,.1,.42,0],[.15,1.0,.09,.4,-.3],[0,.8,.6,.08,-.04]]){
+          const g=new T.BoxGeometry(w,h,.25);g.rotateZ(r);g.translate(-28.5+x,y,bz);plain.push({geometry:g,color:red});
+        }
+      }
       if(detail>1){
         for(const [x0,x1] of [[-W+1,E0-1.2],[E1+1.2,W-1]])plain.push(box(x1-x0,.75,1.1,'#4f6a3e',(x0+x1)/2,0,D+1.6));
         for(let i=0;i<14;i++)plain.push(box(.05,.9,1.6,'#5b6064',E1+3+i*.8,0,D+5.5));   // bike-rack stands
