@@ -558,8 +558,18 @@ vec3 sceneLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pool
 // backdrop plane, the terrain outside the campus detail, municipal street meshes fading out):
 // with separate lighting the terrain's lobed outline and the street ends showed as hard tonal
 // steps wherever weather, snow or night pulled the layers apart (critique 8 #3).
+// Lit as level ground, whatever normal the caller passes: beyond the campus survey the terrain
+// grids are surface models (buildings and tree crowns in the heights), and a low sun picked
+// their 100–300 m humps out as soft grey-and-cream "cloud" blotches over the Tsinghua-side city
+// while the flat backdrop beside it stayed even (haze31).
 vec3 cityGround(vec3 c,vec3 p,vec3 n,bool roads){
-  vec3 lit=sceneLight(cityInk(c,roads),p,n,.35,.65,0.);
+  vec3 ink=cityInk(c,roads),lit=sceneLight(ink,p,vec3(0.,1.,0.),.35,.65,0.);
+  // The plane stands in for blocks it does not model. Under a low sun the street canyons fall
+  // into shade (less open sky) and the walls turned to the sun catch the warm beam: a flat
+  // plane under that light came out a neutral mauve-grey at 17:16 where photos of the city
+  // read warm. Zero from ~33° up (noon unchanged) and once the disc is down (blue hour, night).
+  float low=(1.-smoothstep(.15,.55,envSun.y))*smoothstep(-.02,.04,envSun.y)*(1.-envDark);
+  if(low>0.)lit+=ink*low*(envBeam*.15-envSky*.17*(1.-envWeather.x));
   // Streets outside the campus lamp map: a sodium-white glow along the road ink at night.
   if(envDark>.01 && envPhysical>.5)lit+=envDark*(roads?c.r:0.)*(.50+.50*c.g)*vec3(.30,.21,.12)*(.55+.45*smoothstep(400.,1600.,envSpan));
   return lit;

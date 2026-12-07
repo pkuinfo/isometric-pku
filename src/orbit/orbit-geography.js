@@ -353,7 +353,16 @@ export async function loadGeography(folder='art/3d/'){
       vec3 lit;
       if(detail<=0. && !openWater && envPhysical>.5)lit=cityGround(city,ground,n,roads);
       else{
-        lit=surfaceLight(tint,ground,n,openWater?0.:r>0.?.2:.78,openWater?1.:.65,1.,openWater?.92:r==1.?.90:.80,openWater?0.:.02);
+        // Relief only where the ground is surveyed: in the fade toward the city plane the grid is
+        // a surface model (blocks and crowns in the heights), lit as level ground like the city.
+        vec3 relief=detail<1. && envPhysical>.5?normalize(mix(vec3(0.,1.,0.),n,detail*detail)):n;
+        #ifdef REGIONAL
+        // Tsinghua's 12 m grid is a filtered 30 m surface model, not a survey: its 2–4 m humps are
+        // smoothed blocks, and a low sun lit them as cream and grey smudges across a campus that is
+        // level in fact. A third of the tilt keeps the gentle fall of the land.
+        if(envPhysical>.5 && !openWater)relief=normalize(vec3(relief.x*.3,relief.y,relief.z*.3));
+        #endif
+        lit=surfaceLight(tint,ground,relief,openWater?0.:r>0.?.2:.78,openWater?1.:.65,1.,openWater?.92:r==1.?.90:.80,openWater?0.:.02);
         if(detail<1. && !openWater && envPhysical>.5)lit=mix(cityGround(city,ground,n,roads),lit,detail);
       }
       if(openWater && !frozen && envPhysical>.5){
