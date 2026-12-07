@@ -5,7 +5,8 @@
 // pavement between the fence and the kerb (data/zhongguancun-avenue.json west edge x ≈ 464 / 478).
 // Form: the standard Line 4 street exit — a glass-and-steel barrel canopy (≈ 9 × 4.6 m, 3.6 m to
 // the crown) over a stair pit, grey granite kerb round the pit, low glass balustrades, a dark-blue
-// totem with the white "北京地铁" ring logo and the exit letter at the street end. Dimensions are
+// totem with the white "北京地铁" ring logo, the teal Line 4 badge and the exit letter at the street end,
+// and a grey fascia over the stair mouth with the Line 4 teal block, 北京大学东门站 and the letter. Dimensions are
 // estimates from photographs of the line's exits (±15 %).
 import {box,surface,loft,v3} from '../lib/geometry.js';
 import {atlas} from '../lib/paint.js';
@@ -16,7 +17,7 @@ const EXITS=[
   {ref:'C',x:544.2,z:152.6,ry:0},
   {ref:'D',x:473.0,z:250.2,ry:0},
 ];
-const STEEL=0x7d838a,GRANITE=0x9d9a92,PIT=0x2e3134,GLASS=0x9fb6c2,TOTEM=0x16327a;
+const LINE4='#008e9c',STEEL=0x7d838a,GRANITE=0x9d9a92,PIT=0x2e3134,GLASS=0x9fb6c2,TOTEM=0x16327a;
 
 export default {
   id:'pku-subway-east-gate',campus:'pku',replaces:[],
@@ -32,10 +33,26 @@ export default {
       c.strokeStyle='#ffffff';c.lineWidth=w*.06;c.beginPath();c.arc(w/2,h*.17,w*.24,0,Math.PI*2);c.stroke();
       c.fillStyle='#ffffff';c.fillRect(w/2-w*.03,h*.05,w*.06,h*.24);
       c.font=`bold ${w*.3}px "Noto Sans CJK SC","Noto Sans SC",sans-serif`;c.textAlign='center';c.textBaseline='middle';
-      c.fillText('北京地铁',w/2,h*.42);
-      c.font=`bold ${w*.6}px "Noto Sans","Noto Sans CJK SC",sans-serif`;c.fillText(ref,w/2,h*.78);
+      c.fillText('北京地铁',w/2,h*.4);
+      // Line 4 badge in the line colour, then the exit letter.
+      c.fillStyle=LINE4;c.fillRect(w*.22,h*.49,w*.56,h*.17);
+      c.fillStyle='#ffffff';c.font=`bold ${w*.4}px "Noto Sans",sans-serif`;c.fillText('4',w/2,h*.58);
+      c.font=`bold ${w*.5}px "Noto Sans","Noto Sans CJK SC",sans-serif`;c.fillText(ref,w/2,h*.83);
     };
-    const uvOf={};for(const e of EXITS)uvOf[e.ref]=A.add(e.ref,120,240,cell(e.ref));
+    // Fascia over the stair mouth: grey steel board, Line 4 teal block with the line number,
+    // the station name in white and the exit letter (as on the line's street exits).
+    const fascia=ref=>(c,w,h)=>{
+      c.fillStyle='#4a5057';c.fillRect(0,0,w,h);
+      c.fillStyle=LINE4;c.fillRect(0,0,h*1.1,h);c.fillRect(0,h*.86,w,h*.14);
+      c.fillStyle='#ffffff';c.textAlign='center';c.textBaseline='middle';
+      c.font=`bold ${h*.62}px "Noto Sans",sans-serif`;c.fillText('4',h*.55,h*.45);
+      c.font=`bold ${h*.42}px "Noto Sans CJK SC","Noto Sans SC",sans-serif`;c.fillText('北京大学东门站',w*.5,h*.44);
+      c.fillStyle='#ffffff';c.fillRect(w-h*1.0,h*.1,h*.7,h*.66);
+      c.fillStyle='#16327a';c.font=`bold ${h*.52}px "Noto Sans",sans-serif`;c.fillText(ref,w-h*.65,h*.45);
+    };
+    const uvOf={},fasciaOf={};
+    for(const e of EXITS)uvOf[e.ref]=A.add(e.ref,120,240,cell(e.ref));
+    for(const e of EXITS)fasciaOf[e.ref]=A.add('f'+e.ref,480,60,fascia(e.ref));
     const labels=[];
     for(const e of EXITS){
       const y0=ctx.ground(e.x,e.z);
@@ -48,7 +65,7 @@ export default {
       for(const s of [-1,1]){
         glass.push(at(.06,1.1,L-1.2,GLASS,s*(Wd/2-.1),.18,.3));
         frame.push(at(.08,.08,L-1.0,STEEL,s*(Wd/2-.1),1.28,.3));
-        for(let k=0;k<=5;k++)frame.push(at(.1,Hc-.2,.1,STEEL,s*(Wd/2-.05),.18,-L/2+.8+k*(L-1.6)/5));
+        for(let k=0;k<=5;k++)frame.push(at(.1,Hc-1.1-.18,.1,STEEL,s*(Wd/2-.05),.18,-L/2+.8+k*(L-1.6)/5));   // up to the canopy's edge
       }
       // Barrel canopy: glass sheet with steel ribs, closed at the street end by a glass gable.
       const n=detail>1?10:6;
@@ -62,6 +79,10 @@ export default {
         rib.matrix=new T.Matrix4().makeRotationY(e.ry).setPosition(e.x,y0,e.z);frame.push(rib);
       }
       frame.push(at(Wd+.1,.12,.12,STEEL,0,Hc-1.15,-L/2+.6),at(Wd+.1,.12,.12,STEEL,0,Hc-1.15,L/2-.6));
+      // Sign board across the stair mouth at the totem end, on the spring-line beam.
+      const sign=box(Wd+.1,.6,.1,0xffffff,0,0,0,0,fasciaOf[e.ref]);
+      sign.matrix=new T.Matrix4().makeRotationY(e.ry).setPosition(e.x,y0,e.z).multiply(new T.Matrix4().setPosition(0,Hc-1.03,-L/2+.5));
+      labels.push(sign);
       // Totem at the street end with the exit letter.
       const tx=Wd/2+.7,tz=-L/2-.4;
       plain.push(at(.5,.3,.5,GRANITE,tx,0,tz));
