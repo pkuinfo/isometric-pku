@@ -308,7 +308,9 @@ export function SkyCard(){
     if(readout&&readout.textContent!==clockText(minutes))readout.textContent=clockText(minutes);
   },[minutes]);
   const beijingNow=civilNow(now);
-  return <section class="sky-card" ref={card} data-tone={tone} aria-label="当前时间与天气">
+  // The hero's light source sits over the sun's place on the arc (left at dawn, right at dusk).
+  const sunX=Math.round(8+84*Math.min(1,Math.max(0,minutes/1440)))+'%';
+  return <section class="sky-card" ref={card} data-tone={tone} data-mode={live?'live':'sim'} style={{'--sun-x':sunX}} aria-label="当前时间与天气">
     <div class="sky-hero">
       <div class="sky-clock">
         <span class="sky-label">{live?'北京时间':'模拟时间'}</span>
@@ -328,7 +330,7 @@ export function SkyCard(){
     </div>
     <SunArc date={date} minutes={minutes} night={night} moon={moon}/>
     <div class="sky-moon-row" role="group" aria-label="月相与月出月落">
-      <SkyIcon kind="moon" size={30} phase={moon.phase}/>
+      <SkyIcon kind="moon" size={46} phase={moon.phase}/>
       <span class="sky-moon-main"><b>{phaseName(moon.phase)}</b><small>照亮 {Math.round(moon.illumination*100)}%{moon.altitude>-.25?' · 高度 '+moon.altitude.toFixed(0)+'°':' · 在地平线下'}</small></span>
       <span class="sky-moon-times">
         <span><small>月出</small><b>{moonTimes.rise!==null?clockText(moonTimes.rise):'—'}</b></span>
@@ -357,8 +359,8 @@ export function SkyCard(){
         reads as the simulated day's weather. Hidden when the observation is missing. */}
     {!live&&current&&Number.isFinite(current.temperature)&&<p class="sky-live-row" aria-label="此刻实况">
       <span class="sky-live-tag">实况</span>
-      <SkyIcon kind={iconFor(outlook.current.weather_code,outlook.current.is_day!==0)} size={18} phase={moonPosition(beijingNow.date,beijingNow.minutes,LAT,LON).phase}/>
-      <span class="sky-live-text">今天 {Number(beijingNow.date.slice(5,7))} 月 {Number(beijingNow.date.slice(8,10))} 日 {clockText(beijingNow.minutes)} · {current.label} {Math.round(current.temperature)}°</span>
+      <SkyIcon kind={iconFor(outlook.current.weather_code,outlook.current.is_day!==0)} size={26} phase={moonPosition(beijingNow.date,beijingNow.minutes,LAT,LON).phase}/>
+      <span class="sky-live-text"><b>{current.label} {Math.round(current.temperature)}°</b><small>今天 {Number(beijingNow.date.slice(5,7))} 月 {Number(beijingNow.date.slice(8,10))} 日 {clockText(beijingNow.minutes)}</small></span>
     </p>}
     <p class="sky-source">{live?status||(outlook?'校园网格 · Open-Meteo · '+(outlook.current.time||'').replace('T',' '):''):''}</p>
   </section>;
