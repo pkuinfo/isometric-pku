@@ -1407,3 +1407,82 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
   box-shadow:inset 0 1px 2.5px rgb(0 0 0 / .32),inset 0 0 0 .5px rgb(255 255 255 / .16),0 .5px 0 rgb(255 255 255 / .55)}
 .view-root #env-panel .time-ticks{background:repeating-linear-gradient(to right,color-mix(in srgb,var(--glass-ink) 38%,transparent) 0 1px,transparent 1px calc((100% - 1px)/8))
   calc(var(--thumb)/2 - .5px) 0/calc(100% - var(--thumb) + 1px) 5px no-repeat}
+
+/* ---- sun30: the sun panel, Apple Weather + Clock restraint ---------------------------------- */
+/* Hero: one large light-weight clock, a quiet grey date line, one line that tells the light's story.
+   The condition is secondary, top right. Details sit behind one calm disclosure row. */
+.sky-card{gap:0;padding:16px 16px 4px;text-shadow:0 .5px 1px rgb(0 24 64 / .28)}
+@media(max-width:730px){.sky-card{padding:15px 15px 4px}}
+.sky-hero{align-items:flex-start;gap:8px}
+.sky-clock{gap:0}
+.sky-card .sky-time,.sky-card .sky-time:has(small){font:300 64px/1 var(--font);letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:-4px 0 0 -3px;color:var(--sky-ink)}
+.sky-card .sky-date{font:500 13px/1.35 var(--font);color:var(--sky-sub);margin-top:6px;letter-spacing:.01em}
+.sky-card .sky-story{margin:10px 0 0;font:500 15px/1.35 var(--font);color:var(--sky-sub);letter-spacing:.01em}
+.view-root #env-panel .sky-card .sky-story{color:var(--sky-sub)}
+.sky-card .sky-story b{font-weight:600;color:var(--sky-ink)}
+.sky-card[data-light=golden] .sky-story b{color:#ffe1a8}
+.sky-card[data-light=blue] .sky-story b{color:#c9dcff}
+.sky-now{gap:2px;padding-top:4px}
+.sky-now-main{gap:6px}
+.sky-card .sky-now .sky-icon{filter:none}
+.sky-card .sky-cond,.sky-card .sky-cond-long{font:600 17px/1.2 var(--font);letter-spacing:0;color:var(--sky-ink)}
+.sky-card .sky-now .sky-temp{font:300 30px/1 var(--font);letter-spacing:-.02em;margin:0}
+.sky-card .sky-condition{font:500 12px/1.3 var(--font);margin:0;color:var(--sky-sub)}
+.sky-card .sun-arc{margin:6px 0 0}
+.sky-card .sky-hourly{margin:8px -16px 0}
+@media(max-width:730px){.sky-card .sky-hourly{margin-inline:-15px}}
+/* Disclosure row: label left, a quiet summary, a chevron that turns a quarter on open. */
+.view-root #env-panel .sky-card .sky-more{display:flex;align-items:center;gap:8px;width:calc(100% + 32px);min-height:44px;margin:6px -16px 0;padding:0 16px;
+  border:0;border-top:.5px solid rgb(255 255 255 / .22);border-radius:0;background:none;color:var(--sky-ink);font:600 14px/1.3 var(--font);text-align:left;cursor:pointer;text-shadow:inherit}
+@media(max-width:730px){.view-root #env-panel .sky-card .sky-more{width:calc(100% + 30px);margin-inline:-15px;padding-inline:15px}}
+.view-root #env-panel .sky-card .sky-more small{margin-left:auto;font:500 12.5px/1.3 var(--font);color:var(--sky-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sky-more svg{flex:none;opacity:.7;transition:transform .32s cubic-bezier(.25,.1,.25,1)}
+.sky-more[aria-expanded=true] svg{transform:rotate(90deg)}
+.view-root #env-panel .sky-card .sky-more:focus-visible{outline:2px solid rgb(255 255 255 / .8);outline-offset:-4px;border-radius:10px}
+@media(hover:hover){.view-root #env-panel .sky-card .sky-more:hover{background:rgb(255 255 255 / .06)}}
+.sky-details{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .34s cubic-bezier(.25,.1,.25,1),opacity .26s ease-out}
+.sky-details[data-open]{grid-template-rows:1fr;opacity:1}
+.sky-details-inner{min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.sky-details .sky-moon-row{margin:4px 0 0}
+.sky-details .sky-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 12px;margin:14px 0 4px;padding-top:12px;border-top:.5px solid rgb(255 255 255 / .18)}
+.sky-details .sky-facts-6{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sky-details .sky-facts b{font:500 19px/1.2 var(--font)}
+.sky-details .sky-facts b.sky-below{font:500 15px/1.6 var(--font);color:var(--sky-sub)}
+.sky-details .sky-source{margin:4px 0 8px}
+.sky-details .sky-source:empty{display:none}
+.sky-details-inner>:last-child:not(.sky-source){margin-bottom:12px}
+@media(prefers-reduced-motion:reduce){.sky-details,.sky-more svg{transition:none}}
+/* Day: a deeper, cleaner blue so white type is crisp (white ≥ 4.5:1 to the foot, a hairline shadow only). */
+.sky-card[data-tone=day]{background:radial-gradient(60% 46% at var(--sun-x,50%) 42%,rgb(255 240 205 / .3),rgb(255 226 170 / .08) 55%,transparent 80%),
+  linear-gradient(172deg in oklab,#1a56b2 0%,#2869bf 60%,#3276c6 100%);--sky-sub:rgb(255 255 255 / .86)}
+/* Golden hour under a clear sky: the same blue, warmed only around the sun on the arc. */
+.sky-card[data-tone=day][data-light=golden]{background:radial-gradient(34% 26% at var(--sun-x,80%) 66%,rgb(255 196 120 / .42),rgb(255 180 110 / .1) 60%,transparent 100%),
+  linear-gradient(172deg in oklab,#1a56b2 0%,#2869bf 60%,#3276c6 100%)}
+/* Dusk: a clean evening sky, deep blue overhead to one thin warm band on the horizon. The band is
+   a fixed 22 px under the last row (the card's foot is padded for it), so type never sits on it. */
+.sky-card[data-tone=dusk]{padding-bottom:16px;--sky-sub:rgb(255 255 255 / .76);text-shadow:0 .5px 1px rgb(8 14 40 / .4);
+  background:radial-gradient(36% 26px at var(--sun-x,80%) 100%,rgb(255 186 112 / .6),transparent 100%),
+    linear-gradient(to top,#ea9f66 0,#c98063 5px,rgb(64 84 148 / .55) 15px,rgb(51 80 143 / 0) 24px),
+    linear-gradient(180deg in oklab,#0f1c48 0%,#1b3070 46%,#33508f 100%)}
+.sky-card[data-tone=dusk]::before{background:none}
+/* The header chip: today's real reading, quiet, beside the title; tapping it returns to now. */
+.view-root #env-panel .panel-title{gap:8px}
+.view-root #env-panel .panel-title :is(.sky-now-chip,#_){display:inline-flex;align-items:center;gap:5px;width:auto;height:28px;min-height:28px;margin:0 2px 0 auto;padding:0 10px;border:0;border-radius:999px;
+  background:rgb(0 0 0 / .05);box-shadow:none;color:var(--glass-secondary,#5b6770);font:500 12px/1 var(--font);white-space:nowrap;font-variant-numeric:tabular-nums;position:relative}
+.view-root #env-panel .panel-title .sky-now-chip b{font-weight:600;color:var(--glass-ink,var(--ink))}
+.view-root #env-panel .panel-title .sky-now-chip i{width:6px;height:6px;border-radius:50%;background:#34c759}
+.view-root #env-panel .panel-title button.sky-now-chip{cursor:pointer}
+.view-root #env-panel .panel-title button.sky-now-chip::after{content:"";position:absolute;inset:-8px -2px}
+@media(hover:hover){.view-root #env-panel .panel-title button.sky-now-chip:hover{background:rgb(0 0 0 / .08)}}
+.view-root.night-ui #env-panel .panel-title .sky-now-chip{background:rgb(255 255 255 / .08)}
+.view-root #env-panel .panel-title h2{flex:none}
+.view-root #env-panel .panel-title h2+button:not(.sky-now-chip){margin-left:auto}
+/* After the hourly strip the disclosure row needs no second hairline. */
+.view-root #env-panel .sky-card .sky-hourly+.sky-more{margin-top:0;border-top:0}
+.sky-card .sky-hourly{border-bottom:0}
+/* Night: stars only in the open sky right of the large clock and above the arc, never behind type. */
+.sky-card[data-tone=night]::before{background:
+  radial-gradient(1.1px 1.1px at 58% 7%,#fff,transparent),radial-gradient(.9px .9px at 67% 18%,#fffc,transparent),
+  radial-gradient(1px 1px at 62% 27%,#fffb,transparent),radial-gradient(1.2px 1.2px at 77% 31%,#fff,transparent),
+  radial-gradient(.8px .8px at 91% 34%,#fffb,transparent),radial-gradient(1px 1px at 83% 41%,#fff,transparent),
+  radial-gradient(.8px .8px at 72% 44%,#fffa,transparent)}

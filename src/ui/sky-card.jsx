@@ -16,6 +16,46 @@ const cacheKey='campus-sky-outlook-v1';
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const weekdays='日一二三四五六';
 const seasonOf=month=>month>=3&&month<=5?'春':month>=6&&month<=8?'夏':month>=9&&month<=11?'秋':'冬';
+const detailsKey='sky-card-details-open';
+// Temperatures use a true minus sign, like Apple Weather.
+const degrees=t=>{const n=Math.round(t);return (n<0?'\u2212'+(-n):String(n))+'°';};
+const span=m=>{m=Math.max(1,Math.round(m));const h=Math.floor(m/60),r=m%60;return h?h+' 小时'+(r?' '+r+' 分':''):r+' 分';};
+const addDay=date=>{const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);};
+
+// One line that tells the story of the light, from the sun's altitude and the day's events.
+// Golden hour runs from 10° down to −4°, the blue hour from −4° to −8° (the same bands the
+// scene's lighting uses), night below that.
+export function lightStory(date,minutes,alt){
+  const {events:[rise,set,noon],peak}=dayArc(date),am=minutes<noon;
+  if(alt>=10){
+    if(Math.abs(minutes-noon)<=15)return {phase:'noon',lead:'正午',rest:'太阳高度 '+Math.round(peak)+'°'};
+    return am?{phase:'day',lead:'上午',rest:'距正午 '+span(noon-minutes)}:{phase:'day',lead:'下午',rest:'距日落 '+span(set-minutes)};
+  }
+  if(alt>=-.833)return {phase:'golden',lead:'金色时刻',rest:am?'日出后 '+span(minutes-rise):'距日落 '+span(set-minutes)};
+  if(alt>=-4)return am?{phase:'twilight',lead:'破晓',rest:'距日出 '+span(rise-minutes)}:{phase:'twilight',lead:'暮光',rest:'日落后 '+span(minutes-set)};
+  if(alt>=-8)return {phase:'blue',lead:'蓝调时刻',rest:am?'距日出 '+span(rise-minutes):'日落后 '+span(minutes-set)};
+  const next=am?rise:1440+solarEvents(addDay(date),LAT,LON)[0];
+  return {phase:'night',lead:'夜晚',rest:'距日出 '+span(next-minutes)};
+}
+
+// Today's real observation, published by the card for the quiet chip in the panel header.
+// A simulated time or weather must never sit next to a contradicting real reading inside the card.
+let nowValue=null;const nowListeners=new Set();
+function publishNow(value){
+  if(JSON.stringify(value)===JSON.stringify(nowValue))return;
+  nowValue=value;for(const listener of nowListeners)listener(value);
+}
+export function NowChip(){
+  const [value,setValue]=useState(nowValue);
+  useEffect(()=>{nowListeners.add(setValue);setValue(nowValue);return ()=>nowListeners.delete(setValue);},[]);
+  if(!value)return null;
+  const body=<><i aria-hidden="true"/><span>北京此刻</span><b>{value.label} {value.temp}</b></>;
+  // Tapping it while the clock is simulated reuses 跟随当前时间 (#env-live).
+  const snap=e=>e.currentTarget.closest('#env-panel')?.querySelector('#env-live')?.click();
+  return value.snap
+    ?<button type="button" class="sky-now-chip" onClick={snap} title="回到当前时间" aria-label={`北京此刻 ${value.label} ${value.temp}，回到当前时间`}>{body}</button>
+    :<span class="sky-now-chip" aria-label={`北京此刻 ${value.label} ${value.temp}`}>{body}</span>;
+}
 
 // WMO code → icon family. Simulation presets map through their weatherTypes key.
 function iconFor(code,day=true){
@@ -226,6 +266,8 @@ export function SkyCard(){
   const [outlook,setOutlook]=useState(cachedOutlook);
   const [status,setStatus]=useState('');
   const [tick,setTick]=useState(0);
+  const [open,setOpen]=useState(()=>{try{return localStorage.getItem(detailsKey)==='1';}catch{return false;}});
+  const toggle=()=>setOpen(was=>{try{localStorage.setItem(detailsKey,was?'0':'1');}catch{}return !was;});
   const outlookRef=useRef(outlook);outlookRef.current=outlook;
   useEffect(()=>{
     const panel=card.current.closest('#env-panel'),root=panel.closest('.view-root');
@@ -283,7 +325,6 @@ export function SkyCard(){
   const {moonEvents:moonTimes}=dayArc(date);
   const conditionLabel=simWeather?preset.label:current?current.label:null;
   const cloud=simWeather?Math.round(preset.cloud*100):current?Math.round(current.cloud*100):null;
-  const seconds=live?new Date(now+8*3600000).getUTCSeconds():null;
   const d=new Date(date+'T12:00:00Z'); // civil date fields via UTC getters, independent of the viewer's zone
   const items=live&&outlook?hourlyItems(outlook,now):[];
   const today=outlook?.daily;
@@ -310,61 +351,67 @@ export function SkyCard(){
     const readout=track.querySelector('.time-readout');
     if(readout&&readout.textContent!==clockText(minutes))readout.textContent=clockText(minutes);
   },[minutes,date]);
-  const beijingNow=civilNow(now);
+  const observed=current&&Number.isFinite(current.temperature)?{label:current.label,temp:degrees(current.temperature)}:null;
+  useEffect(()=>{publishNow(observed&&(!live||simWeather)?{...observed,snap:!live}:null);},[observed?.label,observed?.temp,live,simWeather]);
+  useEffect(()=>()=>publishNow(null),[]);
+  const story=lightStory(date,minutes,alt);
+  const below=alt<-.833;
   // The hero's light source sits over the sun's place on the arc (left at dawn, right at dusk).
   const sunX=Math.round(8+84*Math.min(1,Math.max(0,minutes/1440)))+'%';
-  return <section class="sky-card" ref={card} data-tone={tone} data-mode={live?'live':'sim'} style={{'--sun-x':sunX}} aria-label="当前时间与天气">
+  return <section class="sky-card" ref={card} data-tone={tone} data-light={story.phase} data-mode={live?'live':'sim'} style={{'--sun-x':sunX}} aria-label={(live?'北京时间':'模拟时间')+'与天气'}>
     <div class="sky-hero">
       <div class="sky-clock">
-        <span class="sky-label">{live?'北京时间':'模拟时间'}</span>
-        <time class="sky-time" datetime={date+'T'+clockText(minutes)}>{clockText(minutes)}{seconds!==null&&<small>:{String(seconds).padStart(2,'0')}</small>}</time>
-        <span class="sky-date">{d.getUTCFullYear()} 年 {d.getUTCMonth()+1} 月 {d.getUTCDate()} 日 · 周{weekdays[d.getUTCDay()]} · {seasonOf(d.getUTCMonth()+1)}季</span>
+        <time class="sky-time" datetime={date+'T'+clockText(minutes)}>{clockText(minutes)}</time>
+        <span class="sky-date">{d.getUTCMonth()+1} 月 {d.getUTCDate()} 日 周{weekdays[d.getUTCDay()]} · {seasonOf(d.getUTCMonth()+1)}季{live?'':' · 模拟'}</span>
       </div>
       <div class="sky-now">
         <div class="sky-now-main">
-          <SkyIcon kind={kind} size={40} animate={!reducedMotion()} phase={moon.phase}/>
-          {live&&current?<b class="sky-temp">{Math.round(current.temperature)}<i>°</i></b>
-            :<b class={'sky-cond'+((conditionLabel||'').length>3?' sky-cond-long':'')}>{conditionLabel||'—'}</b>}
+          <SkyIcon kind={kind} size={30} animate={!reducedMotion()} phase={moon.phase}/>
+          {live&&current?<b class="sky-temp">{degrees(current.temperature)}</b>
+            :<b class="sky-cond">{conditionLabel||'—'}</b>}
         </div>
         <span class="sky-condition">{live
-          ?(current?current.label+(today?' · '+Math.round(today.temperature_2m_max[0])+'° / '+Math.round(today.temperature_2m_min[0])+'°':''):status||'天气读取中')
+          ?(current?current.label+(today?' · '+degrees(today.temperature_2m_max[0])+' / '+degrees(today.temperature_2m_min[0]):''):status||'天气读取中')
           :simWeather?'模拟天气':conditionLabel?'跟随校园天气':'模拟'}</span>
       </div>
     </div>
+    <p class="sky-story"><b>{story.lead}</b> · {story.rest}</p>
     <SunArc date={date} minutes={minutes} night={night} moon={moon}/>
-    <div class="sky-moon-row" role="group" aria-label="月相与月出月落">
-      <SkyIcon kind="moon" size={46} phase={moon.phase}/>
-      <span class="sky-moon-main"><b>{phaseName(moon.phase)}</b><small>照亮 {Math.round(moon.illumination*100)}%{moon.altitude>-.25?' · 高度 '+moon.altitude.toFixed(0)+'°':' · 在地平线下'}</small></span>
-      <span class="sky-moon-times">
-        <span><small>月出</small><b>{moonTimes.rise!==null?clockText(moonTimes.rise):'—'}</b></span>
-        <span><small>月落</small><b>{moonTimes.set!==null?clockText(moonTimes.set):'—'}</b></span>
-      </span>
-    </div>
-    <div class={'sky-facts'+(live&&current?' sky-facts-6':'')}>
-      <span><small>太阳高度</small><b>{alt.toFixed(1)}°</b></span>
-      <span><small>方位</small><b>{sun.azimuth.toFixed(0)}°</b></span>
-      <span><small>云量</small><b>{cloud===null?'—':cloud+'%'}</b></span>
-      {live&&current?<>
-        <span><small>体感</small><b>{Number.isFinite(outlook.current.apparent_temperature)?Math.round(outlook.current.apparent_temperature)+'°':'—'}</b></span>
-        <span><small>湿度</small><b>{measure('相对湿度')??'—'}%</b></span>
-        <span><small>风</small><b>{current.wind} m/s</b></span>
-      </>:<span><small>昼长</small><b>{Math.floor(daylight/60)}<i class="unit">时</i>{daylight%60}<i class="unit">分</i></b></span>}
-    </div>
     {items.length>0&&<div class="sky-hourly" role="list" aria-label="逐小时预报">
       {items.map(item=><div class={'sky-hour'+(item.event?' sky-hour-event':'')} role="listitem" key={item.at+item.label}>
         <small>{item.label}</small>
         <SkyIcon kind={item.icon} size={24} phase={(()=>{const c=civilNow(item.at);return moonPosition(c.date,c.minutes,LAT,LON).phase;})()}/>
-        {item.event?<b class="sky-hour-text">{item.text}</b>:<b>{Math.round(item.temp)}°</b>}
+        {item.event?<b class="sky-hour-text">{item.text}</b>:<b>{degrees(item.temp)}</b>}
         <em>{!item.event&&item.pop>=20?item.pop+'%':''}</em>
       </div>)}
     </div>}
-    {/* A simulated date shows today's real observation as a quiet footer, dated so it never
-        reads as the simulated day's weather. Hidden when the observation is missing. */}
-    {!live&&current&&Number.isFinite(current.temperature)&&<p class="sky-live-row" aria-label="北京此刻实况">
-      <span class="sky-live-tag">北京此刻</span>
-      <SkyIcon kind={iconFor(outlook.current.weather_code,outlook.current.is_day!==0)} size={18} phase={moonPosition(beijingNow.date,beijingNow.minutes,LAT,LON).phase}/>
-      <span class="sky-live-text"><b>{current.label} {Math.round(current.temperature)}°</b><small>{Number(beijingNow.date.slice(5,7))} 月 {Number(beijingNow.date.slice(8,10))} 日 {clockText(beijingNow.minutes)}</small></span>
-    </p>}
-    <p class="sky-source">{live?status||(outlook?'校园网格 · Open-Meteo · '+(outlook.current.time||'').replace('T',' '):''):''}</p>
+    <button type="button" class="sky-more" aria-expanded={open} aria-controls="sky-details" onClick={toggle}>
+      <span>详细信息</span>
+      <small>{phaseName(moon.phase)} · 昼长 {Math.floor(daylight/60)} 时 {daylight%60} 分</small>
+      <svg viewBox="0 0 8 13" width="7" height="12" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5 1.5 11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="sky-details" id="sky-details" data-open={open?'':undefined}>
+      <div class="sky-details-inner" inert={!open}>
+        <div class="sky-moon-row" role="group" aria-label="月相与月出月落">
+          <SkyIcon kind="moon" size={46} phase={moon.phase}/>
+          <span class="sky-moon-main"><b>{phaseName(moon.phase)}</b><small>照亮 {Math.round(moon.illumination*100)}%{moon.altitude>-.25?' · 高度 '+moon.altitude.toFixed(0)+'°':' · 在地平线下'}</small></span>
+          <span class="sky-moon-times">
+            <span><small>月出</small><b>{moonTimes.rise!==null?clockText(moonTimes.rise):'—'}</b></span>
+            <span><small>月落</small><b>{moonTimes.set!==null?clockText(moonTimes.set):'—'}</b></span>
+          </span>
+        </div>
+        <div class={'sky-facts'+(live&&current?' sky-facts-6':'')}>
+          <span><small>太阳高度</small>{below?<b class="sky-below">地平线下 {Math.round(-alt)}°</b>:<b>{alt.toFixed(1)}°</b>}</span>
+          <span><small>方位</small><b>{sun.azimuth.toFixed(0)}°</b></span>
+          <span><small>云量</small><b>{cloud===null?'—':cloud+'%'}</b></span>
+          {live&&current?<>
+            <span><small>体感</small><b>{Number.isFinite(outlook.current.apparent_temperature)?degrees(outlook.current.apparent_temperature):'—'}</b></span>
+            <span><small>湿度</small><b>{measure('相对湿度')??'—'}%</b></span>
+            <span><small>风</small><b>{current.wind} m/s</b></span>
+          </>:<span><small>昼长</small><b>{Math.floor(daylight/60)}<i class="unit">时</i>{daylight%60}<i class="unit">分</i></b></span>}
+        </div>
+        <p class="sky-source">{live?status||(outlook?'校园网格 · Open-Meteo · '+(outlook.current.time||'').replace('T',' '):''):''}</p>
+      </div>
+    </div>
   </section>;
 }

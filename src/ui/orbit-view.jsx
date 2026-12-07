@@ -1,5 +1,5 @@
 import {TemporalField} from './temporal-field.jsx';
-import {SkyCard} from './sky-card.jsx';
+import {SkyCard,NowChip} from './sky-card.jsx';
 import { CameraTools, Header, Icon, MapFooter, PanelTitle } from './controls.jsx';
 
 function Chip({id,children,pressed}){
@@ -44,7 +44,7 @@ function SelectChips({id,label,options,initial}){
 function EnvironmentPanel() {
   return (
     <section id="env-panel" aria-label="日照与天气" hidden>
-      <PanelTitle title="日照与天气" button="env-button" />
+      <PanelTitle title="日照与天气" button="env-button" extra={<NowChip />} />
       <div class="sheet-body">
       <div class="sky-stack">
         <SkyCard />

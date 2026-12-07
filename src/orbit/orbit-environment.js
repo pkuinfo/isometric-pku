@@ -187,9 +187,10 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     // Under a clear sky the haze colour follows the light instead: the day's pale blue, a warm
     // sand-gold veil in the golden hour, cobalt in the blue hour, then night. The old mix pulled
     // navy into the haze while the sun was still up (the grey-lavender scrim over the map at 18:05).
+    // The gold holds until the sun is ≈ 8° up, so a clear 17:16 in September (≈ 10°) reads warm.
     const clearSky=Math.max(0,1-cloud*1.6)*Math.max(0,1-rain*2)*Math.max(0,1-snow*2)*(1-.5*haze);
     if(clearSky>0){
-      lowSky.copy(night).lerp(blueHourSky,smooth(alt,-9,-4)).lerp(goldenSky,smooth(alt,-4,.5)).lerp(daySky,smooth(alt,5,18)).lerp(overcast,cloud*.8*twilight);
+      lowSky.copy(night).lerp(blueHourSky,smooth(alt,-9,-4)).lerp(goldenSky,smooth(alt,-4,.5)).lerp(daySky,smooth(alt,8,22)).lerp(overcast,cloud*.8*twilight);
       backdrop.lerp(lowSky,clearSky);
     }
     scene.background=physical?backdrop:neutral;

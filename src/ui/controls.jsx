@@ -164,7 +164,7 @@ export function CameraTools({children}) {
     </div>
   );
 }
-export function PanelTitle({ title, button }) {
+export function PanelTitle({ title, button, extra }) {
   const close = (e) => {
     const trigger = e.currentTarget.closest('.view-root').querySelector('#' + button);
     trigger.click();
@@ -174,6 +174,7 @@ export function PanelTitle({ title, button }) {
     <div class="panel-title">
       <button type="button" class="sheet-grip" aria-label="展开面板" aria-expanded="false"><i /></button>
       <h2>{title}</h2>
+      {extra}
       <button type="button" aria-label={'关闭' + title} onClick={close}>
         <Icon name="close" />
       </button>
