@@ -16,7 +16,7 @@ import {lion} from '../lib/timber.js';
 // red lanterns hang inside it (both in every photo since 2011). The voxel footprint only holds
 // the 4 × 11 m centre. Ashlar: ≈ 2 × 0.9 m blocks with fine, barely darker joints — the 2011
 // close-up shows the joints as hairlines, not a brick grid. Sunlit granite ≈ #C4B8A3, shaded
-// ≈ #A9A397; block tones vary ±6 % (2017 photo: some blocks warmer, some greyer) (the pale paving and the sunlit wings bounce light back, hence `fill:.7`).
+// ≈ #A9A397; block tones vary only ±2–3 % (2017 photo: a few blocks warmer, most even) (the pale paving and the sunlit wings bounce light back, hence `fill:.7`).
 const GRANITE=0xc0b7a9,DARK=0x9a9387,LION='#cfcac0';
 
 export default {
@@ -82,7 +82,9 @@ export default {
       }
     }
     if(detail){
-      const map=masonryTexture(ctx,{size:detail>1?512:256,pitch:8.0,brick:[2.0,.9],joint:.035,mortar:'#b8b0a2',colors:['#c6bdae','#b8af9f','#cfc6b6','#bfb5a4','#b1a998','#c9c1b3']});
+      // Tones within ±2.5 % and a slightly darker hairline joint: the 2017/2011 photos read as one
+      // even warm-grey mass with drawn joints, not a patchwork of light and dark blocks.
+      const map=masonryTexture(ctx,{size:detail>1?512:256,pitch:8.0,brick:[2.0,.9],joint:.03,mortar:'#a69f92',colors:['#c1b9aa','#bdb5a6','#c4bcad','#bfb7a8']});
       const mesh=ctx.merge(stone,ctx.material({map,snow:.7,fill:.7,side:T.DoubleSide}));planarUV(mesh.geometry,8.0);group.add(mesh);
     }else group.add(ctx.merge(stone,ctx.material({snow:.7,fill:.7,side:T.DoubleSide})));
     group.add(ctx.merge(trim.concat(cut),ctx.material({side:T.DoubleSide,fill:.5})));

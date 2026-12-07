@@ -9,11 +9,12 @@ import {STONE,GRANITE,column,window_,balustrade,hipRoof,box,lathe,part,pose,pris
 // Round 11 (critique 10 #14, refs/critique7/thu_xuetang_ref.jpg, refs/thu-misc/Tsinghua_Xuetang.jpg,
 // Esri aerial): the roofs are drawn as red clay tile rows with a darker ridge cap and small
 // dormers (two per long slope in the aerial), the mansards get the same tile relief; the brick is
-// the bluer 青砖 of the photos; the big 国槐 before the south-west pavilion come from
+// the bluer 青砖 of the photos, dark enough (round 22, Tsinghua_Xuetang.jpg ≈ #5f646a in shade)
+// that the white string courses, surrounds and the frontispiece stand out as they do on site; the big 国槐 before the south-west pavilion come from
 // data/photo-trees.json. 动振小楼 (way/1337329588), the four-storey block inside the U that opened
 // as a cream slab, is built here as a grey-brick annex with dark punched windows, a white parapet
 // and the glazed roof lantern the aerial shows — no photo of it was found: facade is an estimate.
-const GREY=0x8b8c8a,TILE='#9c4e40',RIDGE=0x6b3328,WHITE=0xece8dd,FRAME=0x3a2a22,PANE=0x30363a;
+const GREY=0x6a6d70,TILE='#9c4e40',RIDGE=0x6b3328,WHITE=0xece8dd,FRAME=0x3a2a22,PANE=0x30363a;
 // 动振小楼 footprint, world metres (art/tsinghua/campus.geojson), 15.2 m to the parapet (CNBH).
 const DZ=[[1326.4,-1050.9],[1326.2,-1052.9],[1307.9,-1051.0],[1310.1,-1029.3],[1327.6,-1031.0],[1328.7,-1033.7],[1347.1,-1035.1],[1344.6,-1052.7]];
 const ROT=4.9*Math.PI/180;
@@ -140,7 +141,7 @@ export default {
     if(!detail){group.add(ctx.merge(stone.concat(brick),ctx.material({})));dz.add(ctx.merge(dzPlain.concat(dzBrick),ctx.material({})));}
     else{
       group.add(ctx.merge(stone,ctx.material({})));
-      const map=masonryTexture(ctx,{size:detail>1?512:256,pitch:1.2,brick:[.3,.09],mortar:'#9a9c9b',colors:['#7d8085','#74777c','#868a8e','#6e7176']});
+      const map=masonryTexture(ctx,{size:detail>1?512:256,pitch:1.2,brick:[.3,.09],mortar:'#8a8c8c',colors:['#63676d','#5c6066','#6a6e74','#575b61']});
       const brickMesh=ctx.merge(brick,ctx.material({map}));planarUV(brickMesh.geometry,1.2);group.add(brickMesh);
       group.add(ctx.merge(signs,ctx.material({map:plaqueTexture(ctx,{text:'清華學堂',w:512,h:128,seals:true})})));
       const dzMesh=ctx.merge(dzBrick,ctx.material({map}));planarUV(dzMesh.geometry,1.2);dz.add(dzMesh,ctx.merge(dzPlain,ctx.material({})));

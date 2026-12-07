@@ -11,7 +11,8 @@
 // Canopy (same photos): a deep flat slab of grey granite panels overhanging front and back, dark
 // downlights in its soffit; under it, between the centre piers, a recessed black-granite frieze
 // with gilt "北京大学" and the round PKU badge (dark disc, gold rim) over each side bay; the piers'
-// heads are wrapped in a dark bronze band; the piers are panelled grey granite. The side bays are open: the glazed guard rooms stand ≈ 3 m inside, behind
+// heads are wrapped in a dark bronze band; the piers are panelled grey granite — a mid grey
+// (≈ #a4a5a2 under overcast in south_gate.jpg), darker than the white guard rooms, never near-white. The side bays are open: the glazed guard rooms stand ≈ 3 m inside, behind
 // the piers, not in the openings. Street furniture at the gate from the same photo: a red-white
 // barrier arm across the carriageway, granite bollards and white railings at the side bays,
 // red-flower planters at the pier feet. The bus shelter on the south pavement of 海淀路 opposite
@@ -19,7 +20,7 @@
 import {box,cylinder} from '../lib/geometry.js';
 import {atlas,granite} from '../lib/paint.js';
 
-const AT=[124.39,747.26],CONCRETE='#a09f9c',DARK='#7f7c75',GLASS_FRAME='#e9e7e1';
+const AT=[124.39,747.26],CONCRETE='#868581',DARK='#6f6c66',GLASS_FRAME='#e9e7e1';
 
 // Flags fly on national holidays; otherwise the nine poles stand bare (ordinary-day photos).
 function holiday(){
@@ -46,7 +47,7 @@ export default {
       // Granite panels ≈ 0.65 × 0.6 m (piers 1.3 m wide: two panels across), pale joints.
       granite(CONCRETE)(c,w,h);
       for(let k=0;k<2;k++)for(let j=0;j<8;j++){const v=(j*7+k*3)%5;c.fillStyle=`rgba(${v<2?255:0},${v<2?255:0},${v<2?255:0},${.02+.008*v})`;c.fillRect(k*w/2,j*h/8,w/2,h/8);}
-      c.fillStyle='rgba(205,202,195,.45)';
+      c.fillStyle='rgba(190,188,182,.4)';
       for(let j=1;j<8;j++)c.fillRect(0,j*h/8-1,w,2);
       c.fillRect(w/2-1,0,2,h);
     });
@@ -57,7 +58,7 @@ export default {
       c.fillStyle='#c9a54a';c.font=`bold ${w*.22}px "Noto Serif CJK SC",serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('北大',w/2,h/2+2);
     });
     const uvSoffit=A.add('soffit',128,64,(c,w,h)=>{
-      c.fillStyle='#bdbab3';c.fillRect(0,0,w,h);
+      c.fillStyle='#a19f99';c.fillRect(0,0,w,h);
       c.fillStyle='#3a3c3e';for(const x of [.2,.5,.8])c.fillRect(w*x-9,h*.4,18,h*.2);   // downlights
     });
     const painted=[],plain=[];
@@ -75,8 +76,8 @@ export default {
     const sof=new T.PlaneGeometry(span-.1,pierD+2*OV-.1);sof.rotateX(Math.PI/2);sof.translate(0,pierH-.01,0);
     const suv=sof.attributes.uv;for(let i=0;i<suv.count;i++)suv.setXY(i,uvSoffit[0]+suv.getX(i)*uvSoffit[2],uvSoffit[1]+suv.getY(i)*uvSoffit[3]);
     painted.push({geometry:sof,color:'#ffffff'});
-    plain.push(box(span+.06,.06,pierD+2*OV+.06,'#c9c6be',0,pierH+SLAB,0),box(span-.5,.07,pierD+2*OV-.5,'#8e8b85',0,pierH+SLAB,0));   // coping, grey top
-    for(let j=1;j<8;j++)for(const f of [-1,1])plain.push(box(.04,SLAB-.1,.02,'#cfccc4',-span/2+j*span/8,pierH+.05,f*(pierD/2+OV+.01)));
+    plain.push(box(span+.06,.06,pierD+2*OV+.06,'#a3a19b',0,pierH+SLAB,0),box(span-.5,.07,pierD+2*OV-.5,'#7c7a75',0,pierH+SLAB,0));   // coping, grey top
+    for(let j=1;j<8;j++)for(const f of [-1,1])plain.push(box(.04,SLAB-.1,.02,'#a9a7a1',-span/2+j*span/8,pierH+.05,f*(pierD/2+OV+.01)));
     // Frieze between the centre piers (and over the side bays), set back under the slab.
     const fy=pierH-1.15;
     painted.push(box(centre,1.15,.25,'#ffffff',0,fy,pierD/2-.1,0,uvSign));
@@ -130,7 +131,7 @@ export default {
       plain.push(box(4.4,.06,.4,'#8a8a86',0,.45,sz-.2));
       for(const dx of [-1.8,1.8])plain.push(box(.06,.45,.4,'#8a8a86',dx,0,sz-.2));
     }
-    group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.6,flat:true,fill:.6,glow:.5})));
+    group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.6,flat:true,fill:.45,glow:.5})));
     group.add(ctx.merge(plain,ctx.material({snow:.6,flat:true,fill:.4})));
     return group;
   },
