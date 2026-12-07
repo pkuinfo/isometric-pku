@@ -25,24 +25,26 @@ function paint(c,w,h){
   // continuous sheet of large glaucous blue-green leaves, not dark green pads with water between;
   // the clump now fills its quad (the quads overlap, below), leaves are the photo's pale grey-green
   // and each casts a dark shadow onto the leaves under it, so the sheet has depth. Few flowers.
-  for(let i=0;i<150;i++){
-    const [x,y]=disc(half/2,.36),r=7+rnd()*10,a=rnd()*6.28;
-    const g=['#5d8a5a','#6a9766','#749f6c','#55804f','#7fa676','#638f5e'][Math.floor(rnd()*6)];
-    c.fillStyle='rgba(28,48,30,.55)';c.beginPath();c.arc(x+r*.25,y+r*.3,r,0,6.28);c.fill();
-    c.fillStyle=g;c.beginPath();c.moveTo(x,y);c.arc(x,y,r,a+.25,a+6.03);c.closePath();c.fill();
-    c.fillStyle='rgba(200,225,190,.16)';c.beginPath();c.arc(x-r*.25,y-r*.25,r*.55,0,6.28);c.fill();
-    c.strokeStyle='rgba(215,232,200,.30)';c.lineWidth=1;
-    for(let k=0;k<7;k++){const b=a+.5+k*.83;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(b)*r*.9,y+Math.sin(b)*r*.9);c.stroke();}
-    c.strokeStyle='rgba(40,70,40,.4)';c.beginPath();c.arc(x,y,r,a+.25,a+6.03);c.stroke();
+  // Round 42 (critique 41: "lotus reads as a blobby mat"; thu_hetang_ref.jpg): the 150 big leaves
+  // each had a dark drop shadow and a pale highlight blob, so at search distance every clump read
+  // as a bumpy, foamy cauliflower. The photo's surface is flat: many small (≈ 0.5–0.8 m) glaucous
+  // leaves of nearly one tone, edges just a shade darker, slivers of dark water between them.
+  // Leaves are drawn darker than the photo because up-facing faces render ≈ 1.5× brighter.
+  const S=w/256;                                                   // canvas scale (texture 512 px)
+  for(let i=0;i<340;i++){
+    const [x,y]=disc(half/2,.37),r=(6+rnd()*5)*S,a=rnd()*6.28;
+    const g=['#486f4e','#4f7754','#557d59','#4b7350','#5a825d'][Math.floor(rnd()*5)];
+    c.fillStyle=g;c.beginPath();c.moveTo(x,y);c.arc(x,y,r,a+.2,a+6.08);c.closePath();c.fill();
+    c.strokeStyle='rgba(30,52,36,.35)';c.lineWidth=S;c.beginPath();c.arc(x,y,r-.5*S,a+.2,a+6.08);c.stroke();
   }
-  for(let i=0;i<2;i++){const [x,y]=disc(half/2,.4);c.fillStyle='#e07aa0';c.beginPath();c.arc(x,y,2.6,0,6.28);c.fill();c.fillStyle='#f6c8d8';c.beginPath();c.arc(x,y,1.2,0,6.28);c.fill();}
+  for(let i=0;i<2;i++){const [x,y]=disc(half/2,.38);c.fillStyle='#e07aa0';c.beginPath();c.arc(x,y,2.4*S,0,6.28);c.fill();c.fillStyle='#f6c8d8';c.beginPath();c.arc(x,y,1.1*S,0,6.28);c.fill();}
   // Winter cell (right): broken brown stalks and a few curled dead leaves.
   c.lineCap='round';
   for(let i=0;i<60;i++){
-    const [x,y]=disc(half*1.5),l=5+rnd()*10,a=rnd()*6.28,k=.4+rnd()*1.2;
-    c.strokeStyle=['#6b5236','#7d6040','#5a4430'][Math.floor(rnd()*3)];c.lineWidth=1.4;
+    const [x,y]=disc(half*1.5),l=(5+rnd()*10)*S,a=rnd()*6.28,k=.4+rnd()*1.2;
+    c.strokeStyle=['#6b5236','#7d6040','#5a4430'][Math.floor(rnd()*3)];c.lineWidth=1.4*S;
     c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);c.lineTo(x+Math.cos(a+k)*l*1.5,y+Math.sin(a+k)*l*1.5);c.stroke();
-    if(rnd()<.3){c.fillStyle='#5e4a33';c.beginPath();c.arc(x+Math.cos(a)*l,y+Math.sin(a)*l,3+rnd()*3,0,3.5);c.fill();}
+    if(rnd()<.3){c.fillStyle='#5e4a33';c.beginPath();c.arc(x+Math.cos(a)*l,y+Math.sin(a)*l,(3+rnd()*3)*S,0,3.5);c.fill();}
   }
 }
 
@@ -75,7 +77,7 @@ export default {
       const m=new T.Matrix4().compose(new T.Vector3(x,ground(x,z)+.35+rnd()*.4,z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),rnd()*6.28),new T.Vector3(k,1,k));
       parts.push({geometry:quad,color:0xffffff,matrix:m});
     }
-    const map=ctx.canvas(256,128,paint);map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
+    const map=ctx.canvas(512,256,paint);map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
     const mat=ctx.material({map,alphaTest:.5,side:T.DoubleSide,snow:.35,wet:.6});
     // Season in the vertex shader (no rebuild when the date changes): leaves while the trees are in
     // full leaf, browning with autumn, otherwise the dry-stalk half of the map, lowered to the water.
