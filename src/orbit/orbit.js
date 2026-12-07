@@ -245,7 +245,7 @@ function unavailable(reason){
   // beneath it once the camera rests. A busy or mid-tone backdrop (tree canopy, grey ground)
   // gets a denser tint than clear sky; night is handled by the night palette already.
   let lastChromeSample=0;
-  const chromeSurfaces=[...root.querySelectorAll('.brand,.view-switch,.orientation,.location')];
+  const chromeSurfaces=[...root.querySelectorAll('.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card')];
   const chromePixels=new Uint8Array(32*32*4);
   function sampleChrome(){
     const gl=renderer.getContext();

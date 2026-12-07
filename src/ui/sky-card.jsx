@@ -111,8 +111,12 @@ function dayArc(date){
   arcCache.set(date,arc);
   return arc;
 }
-const W=320,H=112,HORIZON=80,SCALE=.8;
-const px=m=>m/1440*W, py=alt=>HORIZON-Math.max(-24,Math.min(78,alt))*SCALE;
+// Geometry: the day is drawn tall (its peak always lands near the top, so the card never opens
+// on an empty band), the night shallow beneath the horizon, and the event labels under the whole
+// track. Winter days still read lower: the stretch is capped at 1.5×.
+const W=320,TOP=13,DAY_H=66,HORIZON=TOP+DAY_H,NIGHT_H=15,H=HORIZON+NIGHT_H+29;
+const px=m=>m/1440*W;
+const yOf=scale=>alt=>alt>=0?Math.max(4,HORIZON-Math.min(80,alt)*scale):HORIZON+Math.min(NIGHT_H,-alt*.6);
 
 // The arc is also the time scrubber: dragging along it writes the minute to #env-slider,
 // whose input handler owns the simulation (the card never drives the scene directly).
@@ -132,7 +136,10 @@ function SunArc({date,minutes,night,moon}){
   };
   const onPointerMove=e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))scrub(e.currentTarget,e);};
   const onPointerUp=e=>{const svg=e.currentTarget;if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);delete svg.dataset.scrubbing;};
+  const py=useMemo(()=>yOf(Math.min(1.5,DAY_H/Math.max(1,peak))),[date]);
   const path=useMemo(()=>samples.map((alt,i)=>(i?'L':'M')+px(i*20).toFixed(1)+' '+py(alt).toFixed(1)).join(''),[date]);
+  // The daylight under the curve: a soft wash from the arc down to the horizon.
+  const area=useMemo(()=>path+`L${W} ${HORIZON}L0 ${HORIZON}Z`,[date]);
   // The moon's own arc (only while it is up) is a thin pale trace behind the sun's.
   const moonPath=useMemo(()=>moonSamples.map((alt,i)=>(i?'L':'M')+px(i*20).toFixed(1)+' '+py(alt).toFixed(1)).join(''),[date]);
   const sun=sunPosition(date,minutes,LAT,LON);
@@ -140,15 +147,18 @@ function SunArc({date,minutes,night,moon}){
   const [rise,set,noon]=events;
   const sx=px(minutes),sy=py(sun.apparent),mx=px(minutes),my=py(moon.altitude);
   const gradient='sky-arc-'+date.replace(/-/g,'');
+  const labelY=HORIZON+NIGHT_H+12;
   return <svg class={'sun-arc'+(up?'':' sun-arc-night')} viewBox={`0 0 ${W} ${H}`} role="img"
     aria-label={`日出 ${clockText(rise)}，日落 ${clockText(set)}，太阳正午 ${clockText(noon)} 高度 ${peak.toFixed(1)}°。沿弧线拖动可调整时间`}
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
     <defs>
       <linearGradient id={gradient} x1="0" x2="1"><stop offset={rise/1440} stop-color="#ffb35c"/><stop offset={noon/1440} stop-color="#ffe9a8"/><stop offset={set/1440} stop-color="#ff9a62"/></linearGradient>
+      <linearGradient id="sun-arc-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".55"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></linearGradient>
       <clipPath id="sun-arc-day"><rect x="0" y="0" width={W} height={HORIZON}/></clipPath>
       <clipPath id="sun-arc-night"><rect x="0" y={HORIZON} width={W} height={H-HORIZON}/></clipPath>
       <radialGradient id="sun-arc-glow"><stop offset="0" stop-color="#fff2c4" stop-opacity=".95"/><stop offset=".45" stop-color="#ffd37a" stop-opacity=".45"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient>
     </defs>
+    <path class="arc-fill" d={area} fill="url(#sun-arc-fill)" clip-path="url(#sun-arc-day)"/>
     <line class="arc-horizon" x1="0" x2={W} y1={HORIZON} y2={HORIZON}/>
     <path class="arc-moon-path" d={moonPath} clip-path="url(#sun-arc-day)"/>
     {moonUp&&<g class="arc-moon" transform={`translate(${(mx-8).toFixed(1)} ${(my-8).toFixed(1)})`}>
@@ -157,13 +167,14 @@ function SunArc({date,minutes,night,moon}){
     <path class="arc-night" d={path} clip-path="url(#sun-arc-night)"/>
     <path class="arc-day" d={path} stroke={`url(#${gradient})`} clip-path="url(#sun-arc-day)"/>
     <line class="arc-noon" x1={px(noon)} x2={px(noon)} y1={py(peak)-6} y2={py(peak)-1}/>
-    {[rise,set].map((m,i)=><g key={i} class="arc-event" transform={`translate(${px(m)} ${HORIZON})`}>
-      <circle r="2.4"/><text y={17} text-anchor={m<W*.1?'start':m>1440*.9?'end':'middle'}>{clockText(m)}</text>
-      <text y={28} text-anchor={m<W*.1?'start':m>1440*.9?'end':'middle'} class="arc-caption">{i?'日落':'日出'}</text>
+    {[rise,set].map((m,i)=><g key={i} class="arc-event" transform={`translate(${px(m)} 0)`}>
+      <circle r="2.4" cy={HORIZON}/><line class="arc-event-stem" y1={HORIZON+4} y2={labelY-10}/>
+      <text y={labelY} text-anchor={m<W*.1?'start':m>1440*.9?'end':'middle'}>{clockText(m)}</text>
+      <text y={labelY+11} text-anchor={m<W*.1?'start':m>1440*.9?'end':'middle'} class="arc-caption">{i?'日落':'日出'}</text>
     </g>)}
     <g class={'arc-sun'+(up?'':' arc-sun-under')} transform={`translate(${sx.toFixed(1)} ${sy.toFixed(1)})`}>
       {up&&<circle r="15" fill="url(#sun-arc-glow)"/>}
-      <circle class="arc-disc" r={up?5:4}/>
+      <circle class="arc-disc" r={up?5.5:4}/>
       {night&&!up&&<circle class="arc-moon-shade" r="3.2" cx="-2" cy="-1.3"/>}
     </g>
   </svg>;
@@ -259,7 +270,7 @@ export function SkyCard(){
   const moon=moonPosition(date,minutes,LAT,LON);
   // Night for the glyphs once the disc is fully down (−0.83°); the card's dusk tint runs
   // through civil twilight, the night tint from nautical twilight.
-  const night=alt<-6,dusk=alt<8,sunDown=alt<-.83,horizon=alt>=-.83&&alt<1.2;
+  const night=alt<-6,dusk=alt<6,sunDown=alt<-.83,horizon=alt>=-.83&&alt<1.2;
   const current=useMemo(()=>{try{return outlook&&observedWeather(outlook.current,now);}catch{return null;}},[outlook,Math.floor(now/60000)]);
   // Live readings belong to the live clock only. A simulated date/time shows the
   // simulated condition (the #env-weather choice, or the campus condition type when it
@@ -288,6 +299,14 @@ export function SkyCard(){
     const pct=m=>(m/1440*100).toFixed(1)+'%';
     track.style.setProperty('--rise',pct(dayEvents[0]));track.style.setProperty('--noon',pct(dayEvents[2]));track.style.setProperty('--set',pct(dayEvents[1]));
   },[date]);
+  // The readout above the slider rides with its thumb.
+  useEffect(()=>{
+    const track=card.current?.parentElement?.querySelector('.time-track');
+    if(!track)return;
+    track.style.setProperty('--at',String(minutes/1439));
+    const readout=track.querySelector('.time-readout');
+    if(readout&&readout.textContent!==clockText(minutes))readout.textContent=clockText(minutes);
+  },[minutes]);
   const beijingNow=civilNow(now);
   return <section class="sky-card" ref={card} data-tone={tone} aria-label="当前时间与天气">
     <div class="sky-hero">
@@ -297,20 +316,25 @@ export function SkyCard(){
         <span class="sky-date">{d.getUTCFullYear()} 年 {d.getUTCMonth()+1} 月 {d.getUTCDate()} 日 · 周{weekdays[d.getUTCDay()]} · {seasonOf(d.getUTCMonth()+1)}季</span>
       </div>
       <div class="sky-now">
-        <SkyIcon kind={kind} size={54} animate={!reducedMotion()} phase={moon.phase}/>
-        {live&&current?<b class="sky-temp">{Math.round(current.temperature)}<i>°</i></b>
-          :<b class="sky-temp sky-temp-sim">{conditionLabel||'—'}</b>}
+        <div class="sky-now-main">
+          <SkyIcon kind={kind} size={40} animate={!reducedMotion()} phase={moon.phase}/>
+          {live&&current?<b class="sky-temp">{Math.round(current.temperature)}<i>°</i></b>
+            :<b class={'sky-cond'+((conditionLabel||'').length>3?' sky-cond-long':'')}>{conditionLabel||'—'}</b>}
+        </div>
         <span class="sky-condition">{live
           ?(current?current.label+(today?' · '+Math.round(today.temperature_2m_max[0])+'° / '+Math.round(today.temperature_2m_min[0])+'°':''):status||'天气读取中')
           :simWeather?'模拟天气':conditionLabel?'跟随校园天气':'模拟'}</span>
       </div>
     </div>
     <SunArc date={date} minutes={minutes} night={night} moon={moon}/>
-    <p class="sky-moon-row" aria-label="月相与月出月落">
-      <SkyIcon kind="moon" size={18} phase={moon.phase}/>
-      <span>{phaseName(moon.phase)} {Math.round(moon.illumination*100)}%{moon.altitude>-.25?' · 高度 '+moon.altitude.toFixed(0)+'°':''}</span>
-      <span class="sky-moon-times">{moonTimes.rise!==null?'月出 '+clockText(moonTimes.rise):'今日无月出'} · {moonTimes.set!==null?'月落 '+clockText(moonTimes.set):'今日无月落'}</span>
-    </p>
+    <div class="sky-moon-row" role="group" aria-label="月相与月出月落">
+      <SkyIcon kind="moon" size={30} phase={moon.phase}/>
+      <span class="sky-moon-main"><b>{phaseName(moon.phase)}</b><small>照亮 {Math.round(moon.illumination*100)}%{moon.altitude>-.25?' · 高度 '+moon.altitude.toFixed(0)+'°':' · 在地平线下'}</small></span>
+      <span class="sky-moon-times">
+        <span><small>月出</small><b>{moonTimes.rise!==null?clockText(moonTimes.rise):'—'}</b></span>
+        <span><small>月落</small><b>{moonTimes.set!==null?clockText(moonTimes.set):'—'}</b></span>
+      </span>
+    </div>
     <div class={'sky-facts'+(live&&current?' sky-facts-6':'')}>
       <span><small>太阳高度</small><b>{alt.toFixed(1)}°</b></span>
       <span><small>方位</small><b>{sun.azimuth.toFixed(0)}°</b></span>
