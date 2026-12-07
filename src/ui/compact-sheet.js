@@ -20,13 +20,15 @@ export function mountCompactSheet(panel) {
     if(which==='closed')return h+20;
     if(which==='full')return 0;
     // The half sheet shows the leading stack whole (sky card with its time slider, critique 14 #4),
-    // up to 72 % of the map height; otherwise about half the map.
+    // up to 80 % of the map height; otherwise about half the map.
     const H=panel.parentElement.clientHeight,lead=panel.querySelector('.sky-stack')||panel.querySelector('.sky-card');
     let shown=Math.max(252,Math.round(H*.52));
     if(lead && lead.offsetHeight){
       const body=panel.querySelector('.sheet-body');
-      const bottom=lead.getBoundingClientRect().bottom-panel.getBoundingClientRect().top+(body?.scrollTop||0)+14;
-      shown=Math.max(shown,Math.min(Math.round(H*.72),Math.ceil(bottom)));
+      // 34 px past the stack: the next group's top edge peeks above the sheet's foot, the cue that
+      // the sheet scrolls on.
+      const bottom=lead.getBoundingClientRect().bottom-panel.getBoundingClientRect().top+(body?.scrollTop||0)+34;
+      shown=Math.max(shown,Math.min(Math.round(H*.8),Math.ceil(bottom)));
     }
     return Math.max(0,h-Math.min(h,shown));
   }

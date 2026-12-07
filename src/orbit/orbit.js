@@ -4,6 +4,7 @@ import {environmentUniforms} from './orbit-shadow.js';
 import {buildingAliases,applyPlaceFixes,createPlaceSearch,displayAliases,PLACE_REDIRECTS} from '../shared/campus-place-aliases.js';
 import {persistentMapPanel} from '../ui/compact-sheet.js';
 import {showGlassPanel} from '../ui/liquid-glass.js';
+import {placeGlyph} from '../ui/place-glyph.js';
 import {constrainView} from './orbit-bounds.js';
 import {gestureFrame} from './orbit-gesture.js';
 import {regionJSON,createRegionalStreets,loadRegionalStreets} from './orbit-tsinghua.js';
@@ -801,7 +802,7 @@ function unavailable(reason){
         result.type='button';result.title=option.textContent;
         const glyph=document.createElement('i'),text=document.createElement('span'),name=document.createElement('b');
         glyph.className='match-glyph';glyph.setAttribute('aria-hidden','true');
-        glyph.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>';
+        glyph.innerHTML=placeGlyph(option.textContent,groupFor.get(option).label);
         name.textContent=option.textContent;text.append(name);result.append(glyph,text);
         // The other campus says so: 图书馆 · 清华.
         const campus=places.get(option.value)?.campus==='thu'?'thu':'pku',group=groupFor.get(option).label;
