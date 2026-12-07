@@ -13,7 +13,7 @@
 import {atlas} from '../lib/paint.js';
 import {box,cylinder} from '../lib/geometry.js';
 import {deck,gear,roofMaterial} from '../lib/roof.js';
-import {tiles,ring,rect,cap,floor,hipRoof,cladding,windowBay,curtain,roofTiles,inscription,glass,noise} from '../lib/facade.js';
+import {tiles,ring,rect,cap,floor,hipRoof,cladding,windowBay,curtain,inscription,glass,noise} from '../lib/facade.js';
 
 const CX=29.8,CZ=369.5,ANGLE=47*Math.PI/180;
 // Stone and pier tones set by rendered pixels against the 2023-12-03 Commons front (12:22, sun on
@@ -53,7 +53,6 @@ export default {
     const uvUpper=A.add('upper',192,256,(c,w,h)=>{curtain({frame:'#2a2b2c',tint:'#1a1d20',alpha:.85,cols:3,rows:2})(c,w,h);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(0,0,w,h*.25);});
     const uvWingTop=A.add('wingtop',192,256,windowBay({wall:STONE,frame:'#2a2c2e',win:[.06,.08,.88,.62],mullions:[3,2]}));
     const uvPodium=A.add('podium',192,240,windowBay({wall:STONE,frame:'#4a4844',win:[.1,.36,.8,.2],mullions:[3,1]}));
-    const uvRoof=A.add('roof',256,256,roofTiles(ROOF,32,64));
     const uvRelief=A.add('relief',300,200,inscription('百周年纪念讲堂',{ground:'#d4ccbd',ink:'#8b8274'}));
     // Fly-tower front: stone, octagonal window centred between 3 + 3 vertical slits.
     const uvTower=A.add('tower',352,176,(c,w,h)=>{
@@ -109,13 +108,13 @@ export default {
     walls.push(...ring(rect(0,tz,tw,td),17,12.6,4,4.2,uvStone));
     walls.push(tiles([-tw/2,tz+td/2+.08],[tw/2,tz+td/2+.08],17,12.6,1,1,uvTower));
     plain.push(box(tw+.8,.5,td+.8,PIER,0,29.6,tz));
-    walls.push(...hipRoof(tw+.8,td+.8,3.9,1.2,0,30.1,tz,'#ffffff',uvRoof,DARK));
+    plain.push(...hipRoof(tw+.8,td+.8,3.9,1.2,0,30.1,tz,ROOF,null,DARK));   // tile colour, not a stretched tile map (critique 38)
 
     // End wings with hip roofs, closing the colonnade.
     for(const s of [-1,1]){
       const wx=s*37.5,wz=19.5,ww=15,wd=19;
       walls.push(...ring(rect(wx,wz,ww,wd),0,15.6,3.75,3.9,(c,r)=>r===3?uvWingTop:uvStone));
-      walls.push(...hipRoof(ww,wd,2.6,1.6,wx,15.6,wz,'#ffffff',uvRoof,DARK));
+      plain.push(...hipRoof(ww,wd,2.6,1.6,wx,15.6,wz,ROOF,null,DARK));
       // Ground-floor loggia in each wing's front (pku_centennial_ref.jpg: a deep dark opening on
       // two piers at the plaza level of both wings).
       plain.push(box(ww*.62,4.6,.12,'#2b2b2a',wx+s*ww*.1,0,wz+wd/2+.03));

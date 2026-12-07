@@ -450,8 +450,8 @@ export function landmarkMaterial(opts={}){
         }
         #endif
         #ifndef BATCH
-        // Plain (untextured) grey flat parts: roofs above the base take the shared membrane, plant
-        // and skylights, parts at the base the granite plaza grid, in the landmark's own frame
+        // Plain (untextured) grey flat parts: roofs above the base take the shared membrane, parts at
+        // the base the granite plaza grid, in the landmark's own frame
         // (orbit-shadow.js roofDetail / plazaDetail; critique 8 #1, #10).
         // Membrane decks already textured by lib/roof.js take the stains only.
         if(hasMap>.5 && n.y>.92 && envPhysical>.5 && groundLevel>-1e3 && world.y-groundLevel>2.5)
@@ -459,7 +459,7 @@ export function landmarkMaterial(opts={}){
         if(hasMap<.5 && glassy<.5 && n.y>.92 && envPhysical>.5 && groundLevel>-1e3){
           float chroma=max(max(ink.r,ink.g),ink.b)-min(min(ink.r,ink.g),ink.b),l=dot(ink,vec3(.3,.59,.11));
           float px=max(length(dFdx(vLocal.xz)),length(dFdy(vLocal.xz))),above=world.y-groundLevel;
-          if(above>2.5 && chroma<.045 && l>.2 && l<.86)ink=roofDetail(ink,vLocal.xz,px,fract(groundLevel*.37)*50.,planSide>=16.);
+          if(above>2.5 && chroma<.045 && l>.2 && l<.86)ink=roofDetail(ink,vLocal.xz,px,fract(groundLevel*.37)*50.);
           else if(above>-1. && above<.9 && chroma<.16 && l>.25 && l<.92)ink=plazaDetail(ink,vLocal.xz,px);
         }
         #endif

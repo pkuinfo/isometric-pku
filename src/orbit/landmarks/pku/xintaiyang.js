@@ -10,7 +10,7 @@
 // the voxel model; storey height (3.75 m), bay (3.7 m), pier count and window sizes are photo estimates.
 import {atlas} from '../lib/paint.js';
 import {box} from '../lib/geometry.js';
-import {tiles,hipRoof,roofTiles,floor} from '../lib/facade.js';
+import {tiles,hipRoof,floor} from '../lib/facade.js';
 import {metres,elevation,brickWall,pane,letters,plate,band} from '../lib/campus.js';
 import {deck,gear,roofMaterial} from '../lib/roof.js';
 
@@ -61,7 +61,6 @@ export default {
     // Court flank (wing side, 4 windows per floor) and the hall/court parapet band.
     const uvFlankG=A.add('fg',74,107,metres(BAY,PL+FL,(c,w,h)=>{wall(c,w,h,12);c.fillStyle=STONE;c.fillRect(0,h-PL,w,PL);pane(c,1.05,1.05,1.6,1.9,{cols:2,rows:2,frame:FRAME,tint:DARK});}));
     const uvSky=A.add('sky',128,128,metres(4,4,(c,w,h)=>pane(c,0,0,w,h,{cols:4,rows:4,tint:'rgba(120,150,165,.45)',frame:'#cfd3d3',bar:.09})));
-    const uvRoof=A.add('roof',256,128,roofTiles(TILE,22,44));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
 
     const walls=[],plain=[],decks=[];   // decks: grey membrane roofs (lib/roof.js)
@@ -76,7 +75,7 @@ export default {
       });
       plain.push(plate([[x0,z0],[x1,z0],[x1,z1],[x0,z1]],top+.8,'#8c8a86'));
     };
-    const roof=(b,eave,rise)=>{const [x0,z0,x1,z1]=b;plain.push(...hipRoof(x1-x0,z1-z0,rise,.9,(x0+x1)/2,eave,(z0+z1)/2,'#ffffff',uvRoof,'#56595c'));};   // white: the tile map carries the colour
+    const roof=(b,eave,rise)=>{const [x0,z0,x1,z1]=b;plain.push(...hipRoof(x1-x0,z1-z0,rise,.9,(x0+x1)/2,eave,(z0+z1)/2,TILE,null,'#56595c'));};   // tile colour: a stretched tile map streaked (critique 38)
     // West bar: all four sides but the inner (east) side where the hall abuts.
     barWalls(WEST,EAVE,LEVELS,[1,0,1,1]);roof(WEST,EAVE+.8,RISE);
     barWalls(NORTH,EAVE,LEVELS,[0,1,1,0]);roof(NORTH,EAVE+.8,RISE);

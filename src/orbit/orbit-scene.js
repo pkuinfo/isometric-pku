@@ -310,13 +310,16 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // 方正大厦 and 物理学院楼) carry the orthophoto's sunlit roof mean (≈ #C3BCAD) and read as
           // blank cream boxes beside the landmarks (critique 7 #6): grey ones take the membrane too;
           // coloured glazed tile (chroma) keeps its hue.
-          float roofChroma=max(max(rgb.r,rgb.g),rgb.b)-min(min(rgb.r,rgb.g),rgb.b);
+          float roofChroma=max(max(rgb.r,rgb.g),rgb.b)-min(min(rgb.r,rgb.g),rgb.b),surfaceSw=sw;
           if(n.y>.9 && aboveBase>3.5 && (sw==11.||sw==7.||sw==2.||sw==13.||sw==6. && roofChroma<.13)){
+            // A membrane lid of the tile class samples the concrete swatch, not the barrel tiles:
+            // up close the tile atlas turned those roofs pink-brown with ribs (critique 38, 清芬园).
+            if(sw==6.)surfaceSw=11.;
             float l=dot(rgb,vec3(.3,.59,.11));
             float fp=max(length(dFdx(world.xz)),length(dFdy(world.xz)));
             vec3 membrane=vec3(.43,.43,.42)*(.80+.30*min(l,1.));
-            // Stains, seams, gravel and painted roof plant (orbit-shadow.js roofDetail).
-            membrane=roofDetail(membrane,world.xz,fp,mod(vOwner,97.),true);
+            // Stains, seams and gravel (orbit-shadow.js roofDetail).
+            membrane=roofDetail(membrane,world.xz,fp,mod(vOwner,97.));
             rgb=mix(rgb,membrane,smoothstep(.30,.45,l));
           }
           vec3 baseColour=rgb;
@@ -324,7 +327,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           float footprint=max(length(dFdx(uv)),length(dFdy(uv)));
           // Atlas albedo keeps the voxel colour as its base; the normal map adds brick, tile
           // and panel relief to the lighting at close range (see orbit-materials.js).
-          MaterialSample m=sampleMaterial(sw,world,n,rgb);
+          MaterialSample m=sampleMaterial(surfaceSw,world,n,rgb);
           rgb=m.albedo;
           #ifdef OVERVIEW
           // The decimated overview labels whole wall strips as glass (material 12, mirror-like);

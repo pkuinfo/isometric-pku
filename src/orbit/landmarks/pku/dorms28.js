@@ -17,7 +17,7 @@ import * as T from 'three';
 import {box,cylinder,part,pose} from '../lib/geometry.js';
 import {atlas} from '../lib/paint.js';
 import {metres,elevation,brickWall,pane,letters} from '../lib/campus.js';
-import {roofTiles,hipRoof} from '../lib/facade.js';
+import {hipRoof} from '../lib/facade.js';
 import {bikeRow,noticeBoard,bench,scooter,person} from '../lib/forecourt.js';
 
 const ST=3.2,LEVELS=6,BAY=3.3,PLINTH=.7;
@@ -68,7 +68,6 @@ export default {
     const uvPlinth=A.add('pl',...cell(BAY,PLINTH),metres(BAY,PLINTH,(c,w,h)=>{c.fillStyle='#8d8a82';c.fillRect(0,0,w,h);c.fillStyle='rgba(0,0,0,.14)';for(let x=0;x<w;x+=1.1)c.fillRect(x,0,.03,h);c.fillRect(0,h*.5,w,.03);}));
     const uvDoor=A.add('door',...cell(BAY,ST),metres(BAY,ST,(c,w,h)=>{wall(c,w,h,9);c.fillStyle=RED;c.fillRect(.75,.5,1.8,2.7);c.fillStyle='rgba(0,0,0,.3)';c.fillRect(1.63,.5,.05,2.7);c.fillStyle='#d9c08a';c.fillRect(1.42,1.9,.08,.08);c.fillRect(1.78,1.9,.08,.08);
       c.fillStyle=SILL;c.fillRect(.6,.4,2.1,.1);}));
-    const uvRoof=A.add('roof',128,96,roofTiles(TILE,18,30));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
     const uvNum=(id)=>A.add('n'+id,32,32,metres(1,1,(c,w,h)=>{c.fillStyle='#2b3a6a';c.fillRect(0,0,w,h);letters(c,id.replace('楼',''),w/2,h/2,.6,'#f4f1e8');}));
     const walls=[],plain=[],street=[];
@@ -87,10 +86,11 @@ export default {
         for(let f=0;f<LEVELS;f++)bands.push([ST,(c,n)=>(f===0&&doorCol.includes(c))?uvDoor:(short&&(c*5+f*3+i)%7<3)?uvIvy:(c*5+f*3+i)%9===8?uvBlank:uvBay[(c*7+f+i)%4]]);
         const parts=elevation(a,e,0,BAY,bands);for(const p of parts)p.matrix=P;walls.push(...parts);
       });
-      // Roof: a plain eave slab, hipped grey-tile roofs over each wing (low: 17 % of the width).
+      // Roof: a plain eave slab, hipped grey-tile roofs over each wing (low: 17 % of the width), in
+      // the tile colour: one stretched tile map per slope smeared into streaks (critique 38).
       for(const [x0,z0,x1,z1] of b.roofs){
         const w=x1-x0,d=z1-z0,rise=Math.min(w,d)*.17+.4;
-        const r=hipRoof(w,d,rise,.7,(x0+x1)/2,y0+eave,(z0+z1)/2,'#ffffff',uvRoof,'#6f6a62');
+        const r=hipRoof(w,d,rise,.7,(x0+x1)/2,y0+eave,(z0+z1)/2,TILE,null,'#6f6a62');
         plain.push(...r);
       }
       // Porch at each door: tile hood (4.2 × 2.6 m) on two red columns over three steps; a blue
@@ -101,7 +101,7 @@ export default {
         for(const s of [-1.6,1.6]){const [cx,cz]=at(2.2,s);plain.push(cylinder(.14,.14,3.0,RED,cx,y+PLINTH-.1,cz,detail?8:6));}
         const [hx,hz]=at(1.4,0);
         plain.push(box(4.6,.3,3.0,'#5a5048',hx,y+PLINTH+2.9,hz,ry));                              // eave beam
-        plain.push(...hipRoof(4.6,3.0,.9,.5,hx,y+PLINTH+3.2,hz,'#ffffff',uvRoof,'#4a4a4c'));
+        plain.push(...hipRoof(4.6,3.0,.9,.5,hx,y+PLINTH+3.2,hz,TILE,null,'#4a4a4c'));
         for(let i=0;i<3;i++){const [sx,sz]=at(.6+i*.4,0);plain.push(box(3.6,.18*(3-i),.4,'#a39f98',sx,y,sz,ry));}
         const [px0,pz0]=at(.06,2.0);plain.push(box(.5,.5,.04,'#ffffff',px0,y+PLINTH+1.9,pz0,ry,uvNum(b.id)));
         if(detail>0){

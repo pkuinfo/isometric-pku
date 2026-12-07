@@ -56,7 +56,6 @@ export default {
     }));
     const uvGround=A.add('g',BAY*px|0,FL*px|0,metres(BAY,FL,(c,w,h)=>{wall(c,w,h,7);c.fillStyle='#8f8a80';c.fillRect(0,h-.6,w,.6);for(const x of [.5,2.0]){c.fillStyle=STONE;c.fillRect(x-.1,2.75,1.3,.14);pane(c,x,.6,1.1,2.15,{cols:1,rows:2,frame:FRAME,tint:LIT,bar:.07});}}));
     const uvParapet=A.add('p',BAY*px|0,PAR*px|0,metres(BAY,PAR,(c,w,h)=>{c.fillStyle=STONE;c.fillRect(0,0,w,h);noise(c,w,h,.04,8);c.fillStyle='rgba(0,0,0,.14)';c.fillRect(0,.35,w,.05);c.fillRect(0,h-.25,w,.05);}));
-    const uvRoof=A.add('roof',128,64,(c,w,h)=>{c.fillStyle=ROOF;c.fillRect(0,0,w,h);noise(c,w,h,.07,9);c.fillStyle='rgba(255,255,255,.07)';for(let x=0;x<w;x+=6)c.fillRect(x,0,1.2,h);});
     const uvGlass=A.add('gl',64,96,metres(4,6,(c,w,h)=>pane(c,0,0,w,h,{cols:4,rows:4,frame:'#3a3836',tint:'rgba(40,52,60,.55)',bar:.07})));
     const uvBrick=A.add('br',96,96,metres(4,4,(c,w,h)=>wall(c,w,h,10)));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
@@ -78,7 +77,7 @@ export default {
       const top=topOf(b),poly=[[b.x0,b.z0],[b.x1,b.z0],[b.x1,b.z1],[b.x0,b.z1]];
       if(b.levels===5){   // central hall: low dark metal roof with a clerestory band under it
         plain.push(plate(poly,top-PAR+.05,'#6a5a52'));
-        walls.push(mansard(b.x1-b.x0,b.z1-b.z0,2.6,5,.9,(b.x0+b.x1)/2,top-PAR+.3,(b.z0+b.z1)/2,uvRoof));
+        walls.push(mansard(b.x1-b.x0,b.z1-b.z0,2.6,5,.9,(b.x0+b.x1)/2,top-PAR+.3,(b.z0+b.z1)/2,uvWhite,ROOF));   // roof colour: one striped map per face streaked (critique 38)
       }else{decks.push(deck(poly,top-PAR+.05+k*.004));if(k<4)plain.push(...gear(poly,top-PAR+.05,{detail,seed:30+k,heads:0,tank:false,drains:false,rows:1}));}
     });
     // Entrance: projecting brick bay with a two-storey round arch, glazed inside, glass wall west of it, steps.
