@@ -14,7 +14,9 @@ import {bikeRow} from '../lib/forecourt.js';
 // drawn with tile rows; Boston ivy covers the south faces of the 1919 wing too; bikes stand in
 // rows below the entrance stair (both photos). Brick tones are estimates ± one step.
 const TILE='#86826f',FASCIA=0x5e3b2d,TRIM=0xcfc7b8,TRIM_CSS='#cfc7b8';
-const BRICKS=['#b4786c','#ab6e62','#bd8276','#a3665a','#b77b6e'],MORTAR='#c8b6ab';
+// Round 28 (critique 30, refs/critique7/thu_library_ref.jpg, overcast): the brick is a brown-red,
+// not salmon — the old tones rendered pink under the scene light; mortar a light grey.
+const BRICKS=['#a3644f','#985a46','#ac6c57','#8f523f','#a66853'],MORTAR='#bba99b';
 // Roofs: low hips of weathered grey clay tile over very broad eaves with a dark-brown timber fascia
 // and exposed brackets (2018年清華老館正門.jpg, Old_library_of_Tsinghua_University.jpg).
 const OUTER=[[35.6,65.0],[50.8,65.1],[50.9,42.9],[75.6,43.3],[75.0,-6.2],[48.5,-6.9],[32.1,-23.2],[-0.2,-22.2],[-0.8,-49.2],[-1.1,-63.2],[-36.6,-62.5],[-49.1,-62.5],[-74.6,-61.7],[-74.9,-47.6],[-17.6,-47.3],[-17.4,-21.7],[-39.5,-21.0],[-39.2,-5.7],[-17.4,-5.9],[-17.4,-2.2],[0.5,-2.3],[0.4,-6.4],[20.2,-6.5],[25.5,-1.0],[35.2,9.0],[35.0,26.1],[31.1,26.3],[31.3,43.2],[35.0,43.3]];
@@ -74,7 +76,10 @@ export default {
       dp.push(...lampPost({x:s*3.6,y:3.1,z:-2.0,h:2.6,detail}));
       if(detail>0)for(const [dx,dz] of [[.42,0],[-.42,0],[0,.42],[0,-.42]])dp.push(sphere(.2,0xf2efe6,s*3.6+dx,5.2,-2.0+dz,6,5));
     }
-    dp.push(box(2.6,3.8,.2,0x3a3028,0,1.44,-.08));
+    // Doorway (thu_library_ref.jpg): dark double doors with a glazed transom in a pale stone
+    // surround, set in the ivy.
+    dp.push(box(3.6,4.9,.16,TRIM,0,1.44,-.06),box(2.6,3.3,.2,0x2e2620,0,1.44,-.1),box(2.6,.9,.2,0x56646a,0,4.84,-.1));
+    dp.push(box(2.6,.12,.24,TRIM,0,4.74,-.12),box(.08,3.3,.24,0x4a3e34,0,1.44,-.12));
     door.add(ctx.merge(dp,ctx.material({snow:.8,flat:true})));
     group.add(door);
     // Facade tile 4.2 m × 11.3 m: a rectangular ground-floor window under a tall arched steel sash.
@@ -85,16 +90,33 @@ export default {
       c.fillStyle=MORTAR;c.fillRect(0,0,w,h);
       {let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;const ch=sy*.15,cw=sx*.525,rows=Math.round(h/ch),cols=Math.round(w/cw);
         for(let j=0;j<rows;j++)for(let i=-1;i<=cols;i++){c.fillStyle=BRICKS[(r()*BRICKS.length)|0];c.fillRect(i*cw+(j%2)*cw/2+.6,j*ch+.5,cw-1.2,ch-1);}}
+      // Steel sashes (thu_library_ref.jpg): thin dark frames round a dense grid of small panes —
+      // 4 across, ≈ 0.8 m courses, a fan of glazing bars in the arched head — whose glass mirrors
+      // the sky (light grey-blue above, darker low); a pale stone apron panel under each arched
+      // window and a small round oculus between the arch heads.
+      const FR='#3b3632';
+      const glassFill=(x,y,ww,hh)=>{const gr=c.createLinearGradient(0,y,0,y+hh);gr.addColorStop(0,'#3f4b51');gr.addColorStop(1,'#7f8d92');c.fillStyle=gr;c.fillRect(x,y,ww,hh);};
       const win=(x,y,ww,hh,arch)=>{
         c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x-sx*.08,y-sy*.06,ww+sx*.16,sy*.12);
-        c.fillStyle='#4a4440';c.fillRect(x,y,ww,hh);c.fillStyle='#4e5e66';c.fillRect(x+sx*.07,y+sy*.07,ww-sx*.14,hh-sy*.14);
-        if(arch){c.fillStyle='#4a4440';c.beginPath();c.arc(x+ww/2,y+hh,ww/2,0,Math.PI);c.fill();c.fillStyle='#4e5e66';c.beginPath();c.arc(x+ww/2,y+hh,ww/2-sx*.07,0,Math.PI);c.fill();}
-        c.fillStyle='#4a4440';for(let i=1;i<3;i++)c.fillRect(x+ww*i/3-1,y,2,hh+(arch?ww/2:0));
-        for(let j=1;j<Math.round(hh/sy/1.1);j++)c.fillRect(x,y+hh*j/Math.round(hh/sy/1.1)-1,ww,2);
+        c.fillStyle=FR;c.fillRect(x,y,ww,hh);
+        const b=sx*.06;glassFill(x+b,y+b,ww-2*b,hh-(arch?b:2*b));
+        if(arch){c.fillStyle=FR;c.beginPath();c.arc(x+ww/2,y+hh,ww/2,0,Math.PI);c.fill();
+          const gr=c.createLinearGradient(0,y+hh,0,y+hh+ww/2);gr.addColorStop(0,'#7f8d92');gr.addColorStop(1,'#93a0a4');c.fillStyle=gr;
+          c.beginPath();c.arc(x+ww/2,y+hh,ww/2-b,0,Math.PI);c.fill();
+          c.strokeStyle=FR;c.lineWidth=Math.max(1,sx*.035);c.beginPath();
+          for(let k=1;k<4;k++){const a=k*Math.PI/4;c.moveTo(x+ww/2,y+hh);c.lineTo(x+ww/2+Math.cos(a)*ww/2,y+hh+Math.sin(a)*ww/2);}
+          c.stroke();c.beginPath();c.arc(x+ww/2,y+hh,ww*.22,0,Math.PI);c.stroke();}
+        c.fillStyle=FR;const bar=Math.max(1,sx*.035);
+        for(let i=1;i<4;i++)c.fillRect(x+ww*i/4-bar/2,y,bar,hh);
+        const rows=Math.max(2,Math.round(hh/sy/.8));for(let j=1;j<rows;j++)c.fillRect(x,y+hh*j/rows-bar/2,ww,bar);
         c.fillStyle=TRIM_CSS;c.fillRect(x-sx*.15,y-sy*.14,ww+sx*.3,sy*.12);
       };
       win(1.3*sx,1.0*sy,1.6*sx,2.3*sy,false);
+      c.fillStyle='#bdb3a5';c.fillRect(1.0*sx,3.55*sy,2.2*sx,.85*sy);                 // stone apron under the arch
+      c.fillStyle='rgba(0,0,0,.12)';c.fillRect(1.0*sx,4.32*sy,2.2*sx,.08*sy);
       win(1.0*sx,4.4*sy,2.2*sx,4.9*sy,true);
+      for(const ox of [0,w]){c.fillStyle=TRIM_CSS;c.beginPath();c.arc(ox,9.9*sy,.42*sx,0,7);c.fill();
+        c.fillStyle='#5a6266';c.beginPath();c.arc(ox,9.9*sy,.3*sx,0,7);c.fill();}
     });
     map.wrapS=map.wrapT=T.RepeatWrapping;
     // Boston ivy (爬山虎) round the entrance (refs/critique7/thu_library_ref.jpg = Commons
@@ -104,7 +126,11 @@ export default {
     // clusters on a cut-out sheet 0.12 m off the brick, material vine: leaves in summer, red-brown
     // in autumn (shared phenology), bare in winter.
     if(detail>0){
-      const leaves=ctx.canvas(256,512,(c,w,h)=>{
+      // Landscape canvas (round 28): the sheets are ≈ 21 m wide × 11 m tall, so a portrait 256 × 512
+      // map stretched every leaf 4× sideways into streaks; 512 × 256 keeps texels square (≈ 24 px/m
+      // on the half-sheet at the door), 1.5× at full detail.
+      const LS=detail>1?1.5:1;
+      const leaves=ctx.canvas(512*LS,256*LS,(c,w,h)=>{
         c.clearRect(0,0,w,h);
         let s=17;const r=()=>(s=(s*16807)%2147483647)/2147483647;
         const greens=['#3f5c2c','#4c6a34','#5a7a3d','#466233','#365227'];
@@ -119,10 +145,15 @@ export default {
           f-=.35*Math.pow(Math.max(0,.1-Math.min(u,1-u))/.1,2);     // ragged sides
           return f;
         };
-        for(let i=0;i<5200;i++){
+        for(let i=0;i<5200*LS*LS;i++){
           const x=r()*w,y=r()*h;
           if(r()>field(x,y))continue;
-          c.fillStyle=greens[(r()*greens.length)|0];c.beginPath();c.arc(x,y,3.5+r()*7,0,7);c.fill();
+          // Depth (critique 30: the ivy read as a flat green patch): each leaf cluster casts a dark
+          // under-shadow down and to the right and catches a light rim on its upper left.
+          const rad=(3.5+r()*7)*LS;
+          c.fillStyle='rgba(22,34,14,.85)';c.beginPath();c.arc(x+rad*.35,y+rad*.45,rad,0,7);c.fill();
+          c.fillStyle=greens[(r()*greens.length)|0];c.beginPath();c.arc(x,y,rad,0,7);c.fill();
+          c.fillStyle='rgba(150,180,95,.35)';c.beginPath();c.arc(x-rad*.3,y-rad*.3,rad*.5,0,7);c.fill();
         }
         // Tendrils climbing above the mass towards the eaves.
         for(let k=0;k<9;k++){const x=w*(.05+r()*.9),top=h*(.02+r()*.2);c.fillStyle=greens[1];for(let y=top;y<h*.45;y+=5){c.beginPath();c.arc(x+Math.sin(y*.05+k)*8,y,2+r()*3,0,7);c.fill();}}

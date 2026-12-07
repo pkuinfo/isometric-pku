@@ -10,7 +10,8 @@ import {flatRoof,roofMaterial} from '../lib/roof.js';
 // a ring of tall dark-glazed diamonds sits between folded (zig-zag) panels, a continuous band of
 // downward triangles runs at a third of the height, tall door slots at the base, and the west
 // entrance is a deep bronze-gold rectangular frame around a glazed lobby.
-const BRICK='#a65a42',ROOF=0x7a7570,GOLD=0xc9a44a;
+// Round 28 (critique 30): a browner terracotta — '#a65a42' rendered orange in the sun.
+const BRICK='#97523d',ROOF=0x7a7570,GOLD=0xc9a44a;
 const BLOCK=[[-3.7,34.0],[-4.0,39.7],[30.6,39.7],[30.5,27.2],[41.5,27.3],[42.0,-37.7],[-3.7,-37.2]];
 
 export default {
@@ -42,28 +43,64 @@ export default {
       plain.push(box(.4,3.2,.4,0x6a6560,39.3,26.6,6.5),box(.4,3.2,.4,0x6a6560,39.3,26.6,-18.5));}
     // West entrance: glazed lobby under a gold-framed canopy, on a wide stone plaza.
     const ex=cx-R;
-    plain.push(box(2.2,5.6,17,0x2f3a40,ex+.4,0,cz));                                   // glazed lobby
+    plain.push(box(2.2,5.6,17,0x34403f,ex+.4,0,cz));                                   // glazed lobby
     plain.push(box(1.8,1.3,20.4,GOLD,ex-.5,5.6,cz));                                  // deep gold frame
     for(const z of [-9.6,9.6])plain.push(box(1.8,5.6,1.2,GOLD,ex-.5,0,cz+z));
     if(detail>0)for(let z=-7.5;z<=7.5;z+=3)plain.push(box(.5,5.6,.3,0x8a6f2e,ex-.6,0,cz+z));
+    if(detail>0)plain.push(box(.5,.35,17,0x8a6f2e,ex-.6,3.7,cz),box(.1,3.6,15.6,0x56666a,ex-.25,0,cz));   // transom + glass of the lobby doors
     plain.push(box(60,.25,40,0xb9ae9c,ex-28,0,cz));
-    const map=ctx.canvas(256,128,(c,w,h)=>{
-      // One tile = 6 m around × 17 m up; textures are flipY=false, so canvas row 0 = v 0 = ground.
-      c.fillStyle=BRICK;c.fillRect(0,0,w,h);
-      c.fillStyle='rgba(0,0,0,.06)';for(let y=0;y<h;y+=h/40)c.fillRect(0,y,w,1);
-      const tri=(pts,fill)=>{c.fillStyle=fill;c.beginPath();c.moveTo(...pts[0]);for(const p of pts.slice(1))c.lineTo(...p);c.closePath();c.fill();};
-      // Upper ring: folded panels (light/shade triangles) with a tall diamond window between.
-      const y0=h*.50,y1=h*.86,ym=(y0+y1)/2;
-      for(const ox of [0,w]){
-        tri([[ox,y0],[ox+w/2,ym],[ox,y1]],'rgba(0,0,0,.12)');
-        tri([[ox,y0],[ox-w/2,ym],[ox,y1]],'rgba(255,255,255,.06)');
+    // Diamond reveals in relief (round 28, critique 30): a light terracotta frame bar along each
+    // edge of every diamond, standing ≈ 0.3 m off the drum, so the windows read as framed openings
+    // and not as painted slits. Diamond: v .56-.85 of the drum, 2.4 m wide (as the map).
+    if(detail>0){
+      const bays=Math.round(2*Math.PI*R/6),rAt=y=>R+flare*y/drumH,yb=.56*drumH,yt=.85*drumH,ym=(yb+yt)/2;
+      const P=(a,y)=>new T.Vector3(cx+Math.cos(a)*(rAt(y)+.05),y,cz+Math.sin(a)*(rAt(y)+.05));
+      for(let k=0;k<bays;k++){
+        const ac=(k+.5)/bays*Math.PI*2,d=1.2/rAt(ym);
+        const v=[P(ac,yt),P(ac+d,ym),P(ac,yb),P(ac-d,ym)];
+        for(let i=0;i<4;i++){
+          const p1=v[i],p2=v[(i+1)%4],e=p2.clone().sub(p1),L=e.length();e.normalize();
+          const mid=p1.clone().add(p2).multiplyScalar(.5),n=new T.Vector3(mid.x-cx,0,mid.z-cz).normalize(),b=new T.Vector3().crossVectors(n,e).normalize();
+          const g=new T.BoxGeometry(L+.2,.16,.32);
+          plain.push(part(g,0xb27c62,new T.Matrix4().makeBasis(e,b,n).setPosition(mid.addScaledVector(n,.1))));
+        }
       }
-      tri([[w/2,y0],[w*.62,ym],[w/2,y1],[w*.38,ym]],'#c3b29f');
-      tri([[w/2,y0+h*.015],[w*.6,ym],[w/2,y1-h*.015],[w*.4,ym]],'#2f3a40');
-      // Band of downward triangles at a third of the height.
-      for(let i=0;i<4;i++){const x=i*w/4;tri([[x+w*.02,h*.38],[x+w/4-w*.02,h*.38],[x+w/8,h*.30]],'#2f3a40');}
-      // Tall door / window slots at the base.
-      c.fillStyle='#2f3a40';c.fillRect(w*.18,0,w*.14,h*.2);c.fillRect(w*.68,0,w*.14,h*.2);
+    }
+    // One tile = 6 m around × 17 m up; textures are flipY=false, so canvas row 0 = v 0 = ground.
+    // Round 28 (critique 30: the diamonds read as black slits on flat orange). Measured off
+    // New_Tsinghua_Xuetang_(20190709092306).jpg: the diamonds span v .56-.85, about 2:1 tall,
+    // 2.4 m wide (two-fifths of a bay), glazed in green-grey glass that mirrors the sky in its upper half, with a central mullion, in
+    // a reveal lit on its left/top edges and shaded on the right; folded panels between them; a
+    // row of glazed downward triangles (two per bay) at v .27-.41; terracotta panel joints.
+    const map=ctx.canvas(256,256,(c,w,h)=>{
+      c.fillStyle=BRICK;c.fillRect(0,0,w,h);
+      {let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;const pw=w/4,ph=h/28;
+        for(let j=0;j<28;j++)for(let i=0;i<4;i++){c.fillStyle=`rgba(${r()>.5?255:0},${r()>.5?200:0},${r()>.5?160:0},${(.02+r()*.035).toFixed(3)})`;c.fillRect(i*pw+((j%2)*pw/2),j*ph,pw,ph);}
+        c.fillStyle='rgba(0,0,0,.09)';for(let j=0;j<28;j++)c.fillRect(0,j*ph,w,1);}
+      const tri=(pts,fill)=>{c.fillStyle=fill;c.beginPath();c.moveTo(...pts[0]);for(const p of pts.slice(1))c.lineTo(...p);c.closePath();c.fill();};
+      // Folded panels of the upper ring: shade on the right of each fold line, light on the left.
+      const y0=h*.53,y1=h*.88,ym=(y0+y1)/2;
+      for(const ox of [0,w]){tri([[ox,y0],[ox+w/2,ym],[ox,y1]],'rgba(0,0,0,.10)');tri([[ox,y0],[ox-w/2,ym],[ox,y1]],'rgba(255,230,210,.05)');}
+      const glassD=(pts,cx,top,bot)=>{
+        const gr=c.createLinearGradient(0,top,0,bot);gr.addColorStop(0,'#26302f');gr.addColorStop(.5,'#3c4a48');gr.addColorStop(.62,'#7e8f8c');gr.addColorStop(1,'#a3b1ae');
+        tri(pts,gr);
+      };
+      // Diamond: outer reveal (left/top lit, right shaded), then the glass, then the mullion.
+      const dx=w*.2,dt=h*.56,db=h*.85,dm=(dt+db)/2,cx=w/2;
+      tri([[cx,dt-h*.012],[cx+dx+w*.02,dm],[cx,db+h*.012]],'#5e3022');
+      tri([[cx,dt-h*.012],[cx-dx-w*.02,dm],[cx,db+h*.012]],'#c09074');
+      const ix=dx-w*.035;
+      glassD([[cx,dt+h*.01],[cx+ix,dm],[cx,db-h*.01],[cx-ix,dm]],cx,dt,db);
+      c.fillStyle='#b9b4a8';c.fillRect(cx-1,dt+h*.01,2,db-dt-h*.02);c.fillRect(cx-ix*.55,dm-1,ix*1.1,2);
+      // Row of glazed downward triangles, two per bay.
+      for(let i=0;i<2;i++){const x=i*w/2+w/4,hw=w*.13,t=h*.41,b2=h*.27;
+        tri([[x-hw-w*.015,t+h*.01],[x+hw+w*.015,t+h*.01],[x,b2-h*.012]],'#c09074');
+        tri([[x+hw+w*.015,t+h*.01],[x+w*.012,t],[x,b2-h*.012]],'#5e3022');
+        const gr=c.createLinearGradient(0,b2,0,t);gr.addColorStop(0,'#2a3433');gr.addColorStop(1,'#8b9a97');
+        tri([[x-hw,t],[x+hw,t],[x,b2]],gr);c.fillStyle='#b9b4a8';c.fillRect(x-1,b2,2,t-b2);}
+      // Tall door / window slots at the base, in pairs.
+      for(const x of [w*.14,w*.32,w*.64,w*.82]){c.fillStyle='#4a261b';c.fillRect(x-w*.005,0,w*.1,h*.2);
+        const gr=c.createLinearGradient(0,0,0,h*.19);gr.addColorStop(0,'#2a3234');gr.addColorStop(1,'#5f6d70');c.fillStyle=gr;c.fillRect(x+w*.005,0,w*.08,h*.19);}
       c.fillStyle='rgba(255,255,255,.08)';c.fillRect(0,h*.95,w,h*.05);
     });
     map.wrapS=map.wrapT=T.RepeatWrapping;
