@@ -405,7 +405,7 @@ vec3 airLight(vec3 color,vec3 p){
 // sunset see the warm half, walls turned away keep the blue fill. Zero when envGlow is.
 vec3 warmSky(vec3 n){
   float facing=dot(n.xz,normalize(envSun.xz+vec2(1e-4)));
-  return envGlow*(1.1*max(0.,n.y)+1.6*max(0.,facing));
+  return envGlow*(.65*max(0.,n.y)+1.4*max(0.,facing));
 }
 // Low tier: the original single-hemisphere model (sky + sun, four shadow taps, snow, wet
 // darkening, lamps, haze) — no occlusion, specular, sheen or tone curve.

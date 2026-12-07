@@ -70,7 +70,7 @@ export function goldenHour(light,{alt,cloud,rain,snow,haze}){
   // cobalt of the blue hour, dimmer still.
   // Around sunset itself the exposure opens as the beam fades and the bright western sky adds
   // a lavender-warm fill; the cobalt takes over once the sun is ≈ 2° down.
-  const sky=lerp3(lerp3([.32,.42,.64],[.45,.45,.54],smooth(alt,-2.5,.5)),[.36,.41,.52],smooth(alt,1,6));
+  const sky=lerp3(lerp3([.32,.42,.64],[.44,.46,.55],smooth(alt,-2.5,.5)),[.36,.41,.52],smooth(alt,1,6));
   const ground=sky.map((c,i)=>c*[.66,.63,.55][i]+beam[i]*.20*[1,.93,.80][i]);
   return {beam:lerp3(light.beam,beam,w),sky:lerp3(light.sky,sky,w),ground:lerp3(light.ground,ground,w)};
 }
@@ -80,7 +80,7 @@ export function sunGlow({alt,cloud,rain,snow,haze}){
   const clear=Math.max(0,1-cloud*1.6)*Math.max(0,1-rain*2)*Math.max(0,1-snow*2);
   const k=smooth(alt,-3.5,.5)*(1-smooth(alt,7,18))*clear*(1+.6*haze);
   // Strongest as the disc sinks into the horizon haze (≈ 0–3°), a light veil by 10°.
-  return lerp3([1,.55,.30],[1,.78,.52],smooth(alt,-2,10)).map(c=>c*k*(.10+.12*(1-smooth(alt,2,9))));
+  return lerp3([1,.55,.30],[1,.78,.52],smooth(alt,-2,10)).map(c=>c*k*(.10+.06*(1-smooth(alt,2,9))));
 }
 export function createEnvironment(scene,renderer,trees,metadata,height,refresh,save,id,active){
   const atmosphere=createAtmosphere(id('view'),id('precipitation'));
