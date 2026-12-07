@@ -4,14 +4,15 @@
 // entrance positions from the model (data/facades.json `ent`). The look follows the court photo
 // of the quarter (refs/critique7/pku_dorm_court_ref.jpg = refs/pku-dorm/south_dorm_court.jpg) and
 // the Commons photo of the old women's dormitory (refs/pku-daily/dorm-old/old1.jpg, CC BY-SA 4.0
-// 葉又嘉), as critique 10 #16 asked: a grey-brick (青砖) block of FOUR storeys, not the voxel
-// model's pale six-storey slab — one 1.5 × 1.8 m window per 3.3 m room bay in a red-brown frame
+// 葉又嘉), as critique 10 #16 asked: a grey-brick (青砖) block, not the voxel model's pale slab —
+// SIX storeys (r29): the 2020 dorm.pku.edu.cn 文明宿舍 list (docs/20201210094450637823.pdf) has 28楼
+// rooms on floors 1–6 (e.g. 654) and 32楼 on 1–6, and data/model-reference.json records official
+// six-storey plans for all four blocks (3.2 m storey, 19.2 m wall) — the four storeys taken from the
+// court photo (which shows another south dorm) were wrong. One 1.5 × 1.8 m window per 3.3 m room bay in a red-brown frame
 // on a stone sill, a stone plinth, a low hipped grey-tile roof on a plain eave, and at each door
 // a Chinese entrance porch: a grey-tile 歇山-style hood on two red columns over three steps, the
 // doors painted red. Bikes stand along the wall both sides of every porch, the gable ends carry
-// Boston ivy. Storey height (3.3 m), bay pitch, porch size, ivy extent and bike counts are
-// estimates; the PKU-3D height (22.5 m) and the OSM 6 levels disagree with the photos and are not
-// used. No photo identifies which of the four blocks it shows; the type is applied to all four.
+// Boston ivy. Bay pitch, porch size, ivy extent and bike counts are estimates. No photo identifies which of the four blocks it shows; the type is applied to all four.
 import * as T from 'three';
 import {box,cylinder,part,pose} from '../lib/geometry.js';
 import {atlas} from '../lib/paint.js';
@@ -19,7 +20,7 @@ import {metres,elevation,brickWall,pane,letters} from '../lib/campus.js';
 import {roofTiles,hipRoof} from '../lib/facade.js';
 import {bikeRow,noticeBoard,bench,scooter,person} from '../lib/forecourt.js';
 
-const ST=3.3,LEVELS=4,BAY=3.3,PLINTH=.7;
+const ST=3.2,LEVELS=6,BAY=3.3,PLINTH=.7;
 const BRICK=[118,121,120],FRAME='#8e3a2a',SILL='#cfc9bc',TILE='#5e6264',RED='#a8322a';
 const BLOCKS=[
   {id:'28楼',pts:[[-14.1,504.8],[-13.4,524.1],[0.6,523.6],[1.9,562.9],[-12.1,563.4],[-11.4,581.5],[19.9,580.4],[19.3,561.7],[20.4,561.7],[19.9,546.6],[19.1,522.4],[18.0,522.4],[17.4,503.8]],
@@ -54,7 +55,7 @@ export default {
     const wall=(c,w,h,s)=>brickWall(c,0,0,w,h,{base:BRICK,course:.075,unit:[.18,.3],jitter:9,joint:'rgba(70,72,70,.5)',s});
     const LIT='rgba(66,80,88,.6)',DARK='rgba(48,56,62,.9)';
     const win=(c,x,y,w,h,lit)=>{c.fillStyle=SILL;c.fillRect(x-.14,y+h,w+.28,.12);c.fillStyle=FRAME;c.fillRect(x-.1,y-.1,w+.2,h+.2);pane(c,x,y,w,h,{cols:2,rows:2,frame:FRAME,bar:.07,tint:lit?LIT:DARK});};
-    // One room bay (3.3 × 3.3 m): brick, window, now and then a drying rack or an air-conditioner.
+    // One room bay (3.3 × 3.2 m): brick, window, now and then a drying rack or an air-conditioner.
     const bay=(lit,s,extra)=>metres(BAY,ST,(c,w,h)=>{wall(c,w,h,s);win(c,.9,.75,1.5,1.8,lit);
       if(extra===1){c.fillStyle='#e9e9e6';c.fillRect(.15,1.9,.6,.5);c.fillStyle='#9a9b98';c.fillRect(.2,1.95,.5,.1);}      // AC box beside the window
       if(extra===2){c.fillStyle='#d8aa5a';c.fillRect(1.0,.2,.4,.4);c.fillStyle='#5a7fb0';c.fillRect(1.5,.15,.35,.45);}     // laundry at the sill
@@ -65,8 +66,8 @@ export default {
     const uvIvy=A.add('ivy',...cell(BAY,ST),metres(BAY,ST,(c,w,h)=>{wall(c,w,h,8);let s=19;const r=()=>(s=(s*16807)%2147483647)/2147483647;
       for(let i=0;i<260;i++){const y=r()*h,x=r()*w;if(r()<y/h*.9)continue;c.fillStyle=r()<.5?'#3f6a33':'#55803f';c.beginPath();c.arc(x,y,.08+r()*.12,0,7);c.fill();}}));
     const uvPlinth=A.add('pl',...cell(BAY,PLINTH),metres(BAY,PLINTH,(c,w,h)=>{c.fillStyle='#8d8a82';c.fillRect(0,0,w,h);c.fillStyle='rgba(0,0,0,.14)';for(let x=0;x<w;x+=1.1)c.fillRect(x,0,.03,h);c.fillRect(0,h*.5,w,.03);}));
-    const uvDoor=A.add('door',...cell(BAY,ST),metres(BAY,ST,(c,w,h)=>{wall(c,w,h,9);c.fillStyle=RED;c.fillRect(.75,.6,1.8,2.7);c.fillStyle='rgba(0,0,0,.3)';c.fillRect(1.63,.6,.05,2.7);c.fillStyle='#d9c08a';c.fillRect(1.42,2.0,.08,.08);c.fillRect(1.78,2.0,.08,.08);
-      c.fillStyle=SILL;c.fillRect(.6,.5,2.1,.1);}));
+    const uvDoor=A.add('door',...cell(BAY,ST),metres(BAY,ST,(c,w,h)=>{wall(c,w,h,9);c.fillStyle=RED;c.fillRect(.75,.5,1.8,2.7);c.fillStyle='rgba(0,0,0,.3)';c.fillRect(1.63,.5,.05,2.7);c.fillStyle='#d9c08a';c.fillRect(1.42,1.9,.08,.08);c.fillRect(1.78,1.9,.08,.08);
+      c.fillStyle=SILL;c.fillRect(.6,.4,2.1,.1);}));
     const uvRoof=A.add('roof',128,96,roofTiles(TILE,18,30));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
     const uvNum=(id)=>A.add('n'+id,32,32,metres(1,1,(c,w,h)=>{c.fillStyle='#2b3a6a';c.fillRect(0,0,w,h);letters(c,id.replace('楼',''),w/2,h/2,.6,'#f4f1e8');}));

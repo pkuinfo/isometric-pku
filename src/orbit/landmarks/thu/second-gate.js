@@ -87,7 +87,9 @@ export default {
     // Pale stone keeps its tone in shade: the gate faces south, its back is shaded all day.
     // fill .55 (was .9): the shaded returns, arch soffits and cornice undersides now read darker
     // than the lit fronts, which is where the gate's relief shows in the photos (critique 8 #7).
-    const material=ctx.material({fill:.55});
+    // fill .42 (r29): the columns stand frontlit from the south at search time; less bounce on their
+    // turned flanks lets the shafts read round against the grey-brick piers (2019 photo).
+    const material=ctx.material({fill:.42});
     const stoneMesh=ctx.merge((detail?stone:stone.concat(brick)).concat(granite),material);group.add(stoneMesh);
     if(detail){
       const brickMap=masonryTexture(ctx,{size:detail>1?256:128,pitch:1,brick:[.24,.075],mortar:'#8d8a82',colors:['#66635c','#5d5a53','#716e66','#5a5751']});

@@ -162,7 +162,8 @@ export const REGISTRY=[
   {id:'pku-yiyuan',view:{azimuth:90},campus:'pku',replaces:['way/188712163'],load:()=>import('./pku/yiyuan.js')},
   {id:'pku-dorms45',view:{azimuth:0},campus:'pku',replaces:['way/272303341','way/272303337','way/272303338'],load:()=>import('./pku/dorms45.js')},
   // 28/29/30/32楼 south dorm quarter: typed tile facades, doors with canopies and bike rows (one module, four blocks).
-  {id:'pku-dorms28',view:{azimuth:90,tilt:16,extent:50,low:.3,phone:{tilt:16,extent:45}},campus:'pku',replaces:['way/240832247','way/240832245','way/240832246','way/240825546'],load:()=>import('./pku/dorms28.js')},
+  // Phone extent 58 (was 45): the six-storey blocks (r29) filled the portrait frame and hid the label.
+  {id:'pku-dorms28',view:{azimuth:90,tilt:16,extent:50,low:.3,phone:{tilt:16,extent:58}},campus:'pku',replaces:['way/240832247','way/240832245','way/240832246','way/240825546'],load:()=>import('./pku/dorms28.js')},
   // Ground slab of the 花神庙山门 voxel model cut back to the gate (it overhung 未名湖); y from the model base.
   {id:'pku-huashen-shore',campus:'pku',replaces:[],at:[20,-100],radius:26,
     clip:{model:'heritage/temple-gate',boxes:[[-3.5,-.5,-119,45,2.6,-90.2],[-3.5,-.5,-90.2,19.2,2.6,-79],[30.2,-.5,-90.2,45,2.6,-79]]},load:()=>import('./pku/huashen-shore.js')},

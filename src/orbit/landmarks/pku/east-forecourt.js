@@ -12,7 +12,7 @@ import {box,cylinder,sphere} from '../lib/geometry.js';
 import {bikeRow} from '../lib/forecourt.js';
 
 // LAWN matches the map's own lawns (rendered ≈ #70983f at noon; 0x97b956 read as lime, critique 9 #7).
-const GRANITE=0xb0aca3,KERB=0xa6a29a,LAWN=0x60803a,HEDGE=0x4a7340,ASPHALT=0x5e5f5c;
+const GRANITE=0xb0aca3,LOT=0x8f8d88,KERB=0xa6a29a,LAWN=0x60803a,HEDGE=0x4a7340,ASPHALT=0x5e5f5c;
 const FENCE=449.6;                  // inner face of the gate fence (x)
 const ROAD=[132.2,138.4];           // gate road (z)
 
@@ -49,10 +49,16 @@ export default {
       parts.push(cylinder(1.1,1.0,.55,KERB,x,y,z,detail?12:8));
       parts.push(sphere(.9,HEDGE,x,y+1.0,z,detail?10:7,6,1,.7,1));
     }
-    // Bikes nose to the fence at 0.62 m pitch (the OSM rows), and on the southern bed.
+    // The two OSM bike lots west of the beds (way/1100981096, x 409.5–432.6 × z 141.3–166.0, and
+    // way/1100981097, x 409.6–431.0 × z 119.8–125.9) were drawn as pale cream mats, so their mapped
+    // rows (street-life.json) read as hundreds of dark specks on a bright plaza (critique 30): pave
+    // them in the darker worn concrete of a campus bike lot instead (tone estimated).
+    slab(409.5,141.3,426.4,166.0,LOT);
+    slab(409.6,119.8,426.3,125.9,LOT);
+    // Bikes nose to the fence at 0.62 m pitch (the OSM rows). The southern bed's own row is dropped:
+    // the mapped rows of the lot already stand there (x ≈ 430–432), so it double-parked.
     bikeRow(parts,ctx,[FENCE-1.4,90],[FENCE-1.4,126],[1,0],detail,1);
     bikeRow(parts,ctx,[FENCE-1.4,146],[FENCE-1.4,186],[1,0],detail,2);
-    bikeRow(parts,ctx,[427,ROAD[1]+3],[427,170],[-1,0],detail,3);
     group.add(ctx.merge(parts,ctx.material({snow:.9,flat:true,fill:.4})));
     return group;
   },

@@ -4,7 +4,7 @@ import {deck,gear,roofMaterial} from '../lib/roof.js';
 // 西主楼 / 东主楼, the 西配楼 / 东配楼 wings and the four 过街楼 links of the 主楼 ensemble (1956–58):
 // one continuous cream-stone Soviet composition with the central 主楼 landmark (critique #6, where
 // they rendered as grey generic boxes). From West_wing_of_main_building_of_Tsinghua_University.jpg
-// and East_wing_… (CC BY-SA 4.0): five storeys of beige stone cladding (#CFC5B2 in daylight) on a
+// and East_wing_… (CC BY-SA 4.0): five storeys of grey-beige stone cladding (#CFC5B2 in daylight) on a
 // granite-grey base, pilaster strips between regular single windows with pale frames and a 3-light
 // transom, a white cornice band and flat roofs. Footprints from OSM; the links are taken at four
 // storeys and every block at a 3.6 m storey — estimates.
@@ -25,11 +25,14 @@ const BASE=1.2,STOREY=3.6;
 // with a pale frame, mullion and 3-light transom in a slightly lighter surround.
 export function sovietBay(ctx,detail){
   return bayTexture(ctx,{bay:3.6,storey:STOREY,px:detail>1?40:detail?24:12,draw(c,bw,bh){
-    c.fillStyle='#c9bea8';c.fillRect(0,0,bw,bh);
-    c.fillStyle='#d4cab6';c.fillRect(0,0,.5,bh);
-    c.fillStyle='rgba(0,0,0,.08)';c.fillRect(.5,0,.06,bh);c.fillRect(0,bh-.04,bw,.04);
+    // Grey-beige stone (lawn photo Main_building_of_Tsinghua_University.jpg: a warm grey, not the
+    // yellow cream the old #c9bea8 rendered as in sun; photo ≈ #CFC5B2 sunlit, painted at ≈ 1/1.3); the pilaster strips cast a shadow both sides.
+    c.fillStyle='#a19a8d';c.fillRect(0,0,bw,bh);
+    c.fillStyle='#ada699';c.fillRect(0,0,.5,bh);
+    c.fillStyle='rgba(0,0,0,.13)';c.fillRect(.5,0,.08,bh);c.fillStyle='rgba(0,0,0,.06)';c.fillRect(bw-.06,0,.06,bh);
+    c.fillStyle='rgba(0,0,0,.08)';c.fillRect(0,bh-.04,bw,.04);
     const x=1.05,w=1.7,y=.95,h=2.2;
-    c.fillStyle='#ddd5c4';c.fillRect(x-.12,y-.12,w+.24,h+.22);
+    c.fillStyle='#b8b2a6';c.fillRect(x-.12,y-.12,w+.24,h+.22);
     glass(c,x,y,w,h,{cols:2,rows:1,frame:'#e6e0d2',bar:.07,color:'rgba(62,74,80,.55)'});
     c.fillStyle='#e6e0d2';c.fillRect(x,y+h*.72,w,.06);c.fillRect(x+w/3,y+h*.72,.05,h*.28);
   }});

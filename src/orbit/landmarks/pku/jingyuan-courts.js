@@ -33,6 +33,20 @@ function wall(c,w,h,band){
   if(band)c.fillStyle='#86847d',c.fillRect(0,h-band-.18,w,.18);              // floor band
 }
 
+// Boston ivy over brick (jy2.jpg, Grass,_Jingyuan_Garden,_Peking_University.JPG: the halls' gable
+// ends toward the lawn are green to the eaves, a few windows left clear): overlapping leaf clumps in
+// three greens, denser low down, a ragged top edge. Coverage is a photo estimate.
+function ivy(c,w,h,seed,cover=.9){
+  let s=seed;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  const n=Math.round(w*h*34);
+  for(let i=0;i<n;i++){
+    const x=r()*w,y=r()*h,top=(1-cover)*h+Math.sin(x*1.7+seed)*.35*h*(1-cover);
+    if(y<top && r()<.85)continue;
+    const g=r();c.fillStyle=g<.4?'#3c6230':g<.8?'#4e7a3a':'#62873f';
+    c.beginPath();c.arc(x,y,.1+r()*.14,0,7);c.fill();
+  }
+}
+
 function court([id,ex,face],k){return {
   id:'pku-jingyuan-court-'+k,campus:'pku',replaces:[id],
   build(ctx){
@@ -48,12 +62,13 @@ function court([id,ex,face],k){return {
       pane(c,.62,h-3.15,2.16,.7,{cols:6,rows:2,frame:RED,bar:.05,tint:'rgba(40,36,34,.75)',sky:false});
       for(const s of [0,1.08]){c.fillStyle=RED_DARK;c.fillRect(.62+s+.12,h-2.3,.84,2.1);}
     }));
-    const hallBlank=A.add('hn',136,288,metres(3.4,HH,(c,w,h)=>{wall(c,w,h,FL);win(c,1.0,h-2*FL+1.0,1.4,1.6);}));
+    const hallBlank=A.add('hn',136,288,metres(3.4,HH,(c,w,h)=>{wall(c,w,h,FL);win(c,1.0,h-2*FL+1.0,1.4,1.6);ivy(c,w,h,7+k,.8);}));
     const wingBay=A.add('wb',120,144,metres(3.0,WH,(c,w,h)=>{wall(c,w,h,0);win(c,.55,h-WH+.7,1.9,2.0);}));
     const wingEndCell=A.add('we',216,144,metres(5.4,WH,(c,w,h)=>{
       wall(c,w,h,0);for(const x of [1.2,3.6]){c.fillStyle='#5f5d58';c.beginPath();c.arc(x,h-2.3,.33,0,7);c.fill();c.fillStyle=RED;c.beginPath();c.arc(x,h-2.3,.26,0,7);c.fill();}
+      ivy(c,w,h,3+k,1);
     }));
-    const gable=A.add('gb',96,48,metres(5.4,2.7,(c,w,h)=>{wall(c,w,h,0);}));
+    const gable=A.add('gb',96,48,metres(5.4,2.7,(c,w,h)=>{wall(c,w,h,0);ivy(c,w,h,5+k,.75);}));
     const rubble=A.add('rb',128,32,metres(4,1,(c,w,h)=>{
       c.fillStyle='#d7d3c8';c.fillRect(0,0,w,h);
       let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;
