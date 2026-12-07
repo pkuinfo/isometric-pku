@@ -15,7 +15,10 @@ export function gestureFrame(renderer) {
   // the water pass samples the frame a little beyond the viewport (ripples, shore mirror).
   const targets = new Map();
   let target = null, key = '',
-    valid = false;
+    valid = false, streak = false;
+  // Capture pixels drawn for the current capture: the whole overscan, or (scissored) the viewport
+  // and, while the water pass mirrors, everything above it. [x0, y0, x1, y1], y up.
+  const drawnRect = [0, 0, 0, 0];
   function crop(camera) {
     transform.copy(savedVP).multiply(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
     const e = transform.elements;
@@ -25,6 +28,8 @@ export function gestureFrame(renderer) {
     invalidate() {
       valid = false;
     },
+    // Diagnostics: whether the last fresh draw covered only the viewport (see capture()).
+    get scissored() { return drawnRect[2] - drawnRect[0] < (target?.width || 0) || drawnRect[3] - drawnRect[1] < (target?.height || 0); },
     release() {
       for (const t of targets.values()) t.dispose();
       targets.clear();
@@ -34,7 +39,9 @@ export function gestureFrame(renderer) {
     },
     // scale < 1 renders the capture below the drawing-buffer resolution (dynamic resolution);
     // the presenting quad upsamples it. samples is the MSAA count of the capture.
-    capture(camera, draw, scale = 1, samples = 4) {
+    // above: the presenter samples the capture above the viewport too (the water mirror marches
+    // screen-up), so a viewport-only draw must also cover the rows above it.
+    capture(camera, draw, scale = 1, samples = 4, above = false) {
       camera.updateMatrixWorld();
       renderer.getDrawingBufferSize(size);
       if (scale < 1) size.set(Math.max(1, Math.round(size.x*scale)), Math.max(1, Math.round(size.y*scale)));
@@ -68,14 +75,18 @@ export function gestureFrame(renderer) {
         // Snap the pan offset to whole capture pixels: the copy is then pixel-exact.
         uv.z = Math.round(uv.z*width)/width; uv.w = Math.round(uv.w*height)/height;
       }
+      // The viewport (and, for the mirror, the rows above it) must lie inside what was drawn.
+      const x0 = uv.z*width, y0 = uv.w*height, x1 = x0 + uv.x*width, y1 = above ? height : y0 + uv.y*height;
+      const pad = 16;   // ripple shear of the mirrored image (orbit-water.js), in capture pixels; at
+      // the capture's own edges the old clamping applies, as for any reused frame
       if (
         !valid ||
         saved.quaternion.angleTo(camera.quaternion) > 1e-6 ||
         Math.abs(uv.x*width/size.x - 1) > 1e-5 || Math.abs(uv.y*height/size.y - 1) > 1e-5 ||
-        uv.z < 0 ||
-        uv.w < 0 ||
-        uv.x + uv.z > 1 ||
-        uv.y + uv.w > 1
+        x0 < drawnRect[0] + (above && drawnRect[0] > 0 ? pad : 0) - 1e-3 ||
+        y0 < drawnRect[1] - 1e-3 ||
+        x1 > drawnRect[2] - (above && drawnRect[2] < width ? pad : 0) + 1e-3 ||
+        y1 > drawnRect[3] + 1e-3
       ) {
         saved.copy(camera);
         saved.left*=width/size.x;saved.right*=width/size.x;
@@ -83,16 +94,29 @@ export function gestureFrame(renderer) {
         saved.updateProjectionMatrix();
         saved.updateMatrixWorld();
         savedVP.multiplyMatrices(saved.projectionMatrix, saved.matrixWorldInverse);
+        // A fresh draw right after another one (zoom, turn, fades: the camera or the scene keeps
+        // changing) shades only the viewport, not the overscan gutter around it (~25 % of the
+        // pixels): the next frame redraws anyway. The pixels inside are the same either way (same
+        // projection, the scissor only skips fragments). A first draw after reused frames (a pan
+        // reaching the gutter, a single change at rest) fills the whole overscan for later reuse.
+        const gx = (width - size.x)/2, gy = (height - size.y)/2;
+        const partial = streak;
+        if (partial) drawnRect.splice(0, 4, Math.max(0, gx - (above ? pad : 0)), gy, Math.min(width, gx + size.x + (above ? pad : 0)), above ? height : gy + size.y);
+        else drawnRect.splice(0, 4, 0, 0, width, height);
         const previous = renderer.getRenderTarget();
+        target.scissor.set(drawnRect[0], drawnRect[1], drawnRect[2] - drawnRect[0], drawnRect[3] - drawnRect[1]);
+        target.scissorTest = partial;
         renderer.setRenderTarget(target);
         try {
           draw(saved);
         } finally {
+          target.scissorTest = false; target.scissor.set(0, 0, width, height);
           renderer.setRenderTarget(previous);
         }
         valid = true; frame.drawn = true;
         crop(camera);
       }
+      streak = frame.drawn;
       frame.texture = target.texture;
       return frame;
     },
