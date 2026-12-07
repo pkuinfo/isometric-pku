@@ -5,8 +5,8 @@ worn paint and winter turf left ragged islands: a 400 m track's football infield
 and buff court blotches (清华东大操场), and courts as red/buff jigsaws (北大二体). This pass:
 1. inside a running track's inner ring, court colours become turf (the infield of a 400 m track is
    a football pitch on both campuses' photos and aerials);
-2. on each imagery-coloured court, a 5 × 5 majority filter (two rounds) smooths the class map,
-   then classes under 12 % of the court are absorbed by their nearest neighbours;
+2. each imagery-coloured court takes its majority court class over all its cells (one colour per
+   court: two-tone courts kept ragged 2 m class borders that followed shadows and worn paint);
 3. a sports ground whose layout a photo or aerial settles (APRON_SITES) is drawn from its track ring
    instead of the imagery classes: the ring red, its infield turf, the rest of the ground the grey
    asphalt apron. Shadows of the stands, the winter dome over the pitch and blue-grey corners had
@@ -63,19 +63,17 @@ def area(geom, shape, west, north):
 
 
 def smooth(cls, inside):
-    """Majority of court classes in a 5 × 5 window, inside one court only."""
+    """One court colour per imagery court: its majority class over the court's cells.
+
+    The former 5 × 5 majority filter and 12 % absorption still left two-tone courts whose class
+    border followed shadows and worn paint, 2 m cell by cell: ragged buff and grey-green islands
+    with jagged edges (critique 38, 紫荆网球场). The 2 m imagery cannot place the real lines
+    between a court and its run-off, so the whole court takes its dominant surface colour."""
     court = inside & np.isin(cls, COURTS)
     if court.sum() < 8:
         return
-    for _ in range(2):
-        counts = np.stack([ndimage.uniform_filter(((cls == k) & court).astype('f4'), 5, mode='constant') for k in COURTS])
-        best = COURTS[np.argmax(counts, axis=0)]
-        cls[court] = best[court]
-    shares = {k: np.count_nonzero(court & (cls == k)) / court.sum() for k in COURTS}
-    keep = court & np.isin(cls, [k for k, s in shares.items() if s >= .12])
-    if keep.any():
-        ii = ndimage.distance_transform_edt(~keep, return_distances=False, return_indices=True)
-        cls[court] = cls[tuple(ii)][court]
+    counts = [np.count_nonzero(court & (cls == k)) for k in COURTS]
+    cls[court] = COURTS[int(np.argmax(counts))]
 
 
 def refine(cls, features, west, north, report=None):
@@ -95,7 +93,7 @@ def refine(cls, features, west, north, report=None):
         inside = area(geom, cls.shape, west, north)
         smooth(cls, inside)
         if report is not None and f['id'] in report:
-            rec['basis'] = IMAGERY + '；5×5 众数平滑'
+            rec['basis'] = IMAGERY + '；整片取众数'
             rec['classes'] = [int(v) for v in np.unique(cls[inside & (cls > 0)])]
     aprons(cls, features, west, north, report)
     return cls

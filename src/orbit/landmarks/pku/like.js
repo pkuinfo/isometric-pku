@@ -12,7 +12,7 @@
 import * as T from 'three';
 import {atlas} from '../lib/paint.js';
 import {box,cylinder} from '../lib/geometry.js';
-import {tiles,roofTiles,noise} from '../lib/facade.js';
+import {tiles,noise} from '../lib/facade.js';
 import {metres,elevation,pane,letters,plate} from '../lib/campus.js';
 import {deck,gear,roofMaterial} from '../lib/roof.js';
 import {massing,mansard} from '../lib/blocks.js';
@@ -93,7 +93,6 @@ export const LIKE_SPEC=BUILDINGS.map(spec=>({
     // Eave slab with rafter ends (lk_pkuef: concrete beams every 1.2 m under the roof).
     const uvEave=A.add('e',BAY*px|0,EAVE*px|0,metres(BAY,EAVE,(c,w,h)=>{c.fillStyle=CONCRETE;c.fillRect(0,0,w,h);c.fillStyle='rgba(0,0,0,.28)';c.fillRect(0,h*.55,w,h*.45);c.fillStyle='#9d9b95';for(let x=.3;x<w;x+=1.2)c.fillRect(x,h*.5,.5,h*.5);}));
     const uvParapet=A.add('p',BAY*px|0,16,metres(BAY,.8,(c,w,h)=>{tile(c,w,h,11);c.fillStyle='#b5b3ad';c.fillRect(0,0,w,.12);}));
-    const uvRoof=A.add('roof',256,128,roofTiles(ROOF,20,40));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
     let uvSign=null;
     if(spec.sign&&detail>0)uvSign=A.add('sign',40,200,metres(2,10,(c,w,h)=>{tile(c,w,h,12);[...spec.sign.text].forEach((ch,i)=>letters(c,ch,1,1.6+i*3.3,1.5,'#b98d3a',{font:'"KaiTi","STKaiti","AR PL UKai CN","Noto Serif CJK SC",serif'}));}));
@@ -118,7 +117,7 @@ export const LIKE_SPEC=BUILDINGS.map(spec=>({
         if(b.base>0){plain.push(plate([[b.x0,b.z0],[b.x1,b.z0],[b.x1,b.z1],[b.x0,b.z1]],b.base,'#9a9893',[],true));return;}   // cantilever soffit
         // The cut hip roof (over the bar and its cantilevered end) with its dormers.
         const [rx0,rz0,rx1,rz1]=b.roof,rw=rx1-rx0,rd=rz1-rz0,rcx=(rx0+rx1)/2,rcz=(rz0+rz1)/2;
-        walls.push(mansard(rw,rd,RISE,RUN,1.1,rcx,top,rcz,uvRoof));
+        walls.push(mansard(rw,rd,RISE,RUN,1.1,rcx,top,rcz,uvWhite,ROOF));   // tile colour: one tile map per face streaked (critique 38)
         if(detail>0){
           const rows=detail>1?[1.0,2.7]:[1.6];
           const dormers=(len,along,cx,cz,w,d)=>{

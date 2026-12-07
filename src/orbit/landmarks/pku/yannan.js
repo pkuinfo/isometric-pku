@@ -14,7 +14,7 @@
 import * as T from 'three';
 import {atlas} from '../lib/paint.js';
 import {box,part,pose} from '../lib/geometry.js';
-import {tiles,hipRoof,roofTiles} from '../lib/facade.js';
+import {tiles,hipRoof} from '../lib/facade.js';
 import {metres,elevation,brickWall,pane,plate} from '../lib/campus.js';
 import {deck,roofMaterial} from '../lib/roof.js';
 
@@ -67,7 +67,8 @@ export const HOUSES_SPEC=HOUSES.map(([num,way,storeys,rects,opt])=>({
     const uvBlank=A.add('bl',96,102,metres(3,FL,(c,w,h)=>wall(c,w,h,6)));
     const uvDoor=A.add('door',96,102,metres(3,FL,(c,w,h)=>{wall(c,w,h,7);c.fillStyle='#b0352a';c.fillRect(.95,.9,1.1,2.2);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(1.48,.9,.04,2.2);c.fillStyle='#d9c08a';c.fillRect(1.3,1.9,.08,.08);c.fillRect(1.62,1.9,.08,.08);}));
     const uvPlinth=A.add('pl',96,20,metres(3,PL,(c,w,h)=>{c.fillStyle='#a8a49a';c.fillRect(0,0,w,h);c.fillStyle='rgba(0,0,0,.15)';c.fillRect(0,h*.5,w,.04);}));
-    const uvRoof=A.add('roof',128,96,roofTiles(opt.tile||TILE,16,28));
+    // Roofs in the tile colour: a tile map stretched once over each slope smeared into streaks (critique 38).
+    const roofColour=opt.tile||TILE;
     // Porch front: brick with a round-arched opening on a stone band (yannan_10).
     const uvPorch=A.add('porch',120,80,metres(6,4,(c,w,h)=>{wall(c,w,h,8);c.fillStyle=SILL;c.fillRect(0,0,w,.35);c.fillStyle='#2e2826';c.beginPath();c.moveTo(1.2,h);c.lineTo(1.2,2.1);c.arc(3,2.1,1.8,Math.PI,0);c.lineTo(4.8,h);c.closePath();c.fill();c.strokeStyle=SILL;c.lineWidth=.14;c.beginPath();c.arc(3,2.1,1.87,Math.PI,0);c.stroke();}));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
@@ -83,8 +84,8 @@ export const HOUSES_SPEC=HOUSES.map(([num,way,storeys,rects,opt])=>({
       });
       plain.push(plate([[x0,z0],[x1,z0],[x1,z1],[x0,z1]],eaveY,'#8c8a86'));
       const w=x1-x0,d=z1-z0,over=.7,rise=storeys>1?Math.min(w,d)*.17+.5:Math.min(w,d)*.3;
-      if(storeys>1)plain.push(...hipRoof(w,d,rise,over,(x0+x1)/2,eaveY,(z0+z1)/2,'#ffffff',uvRoof,eaveColor));   // white: the tile map carries the colour
-      else plain.push(...gableRoof(w,d,rise,over,(x0+x1)/2,eaveY,(z0+z1)/2,'#ffffff',uvRoof,'#8e908e'));
+      if(storeys>1)plain.push(...hipRoof(w,d,rise,over,(x0+x1)/2,eaveY,(z0+z1)/2,roofColour,null,eaveColor));
+      else plain.push(...gableRoof(w,d,rise,over,(x0+x1)/2,eaveY,(z0+z1)/2,roofColour,null,'#8e908e'));
       if(storeys>1&&k===0&&detail>0){
         plain.push(box(.9,rise+1.2,.9,'#8a8c8a',x0+w*.3,eaveY,z0+d*.35));                 // chimney
         plain.push(box(2,1.1,1.6,'#9a9c9a',x0+w*.65,eaveY+rise*.45,z1-d*.3));            // dormer
