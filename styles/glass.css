@@ -1546,3 +1546,57 @@ html[data-quality=low] :is(.view-root,#_).night-ui :is(.brand,.view-switch,.head
 }
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
   .view-root :is(#env-panel,#map-layers) .sheet-body{-webkit-mask-image:none;mask-image:none}}
+
+/* ---- ui36 ---------------------------------------------------------------------------------------- */
+/* Sun panel: the simulation is named once, as a quiet tag on the date line. */
+.sky-card .sky-sim-tag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:rgb(255 255 255 / .14);
+  font:500 11px/1.6 var(--font);letter-spacing:.04em;vertical-align:1px;text-shadow:none}
+.sky-card .sky-condition:empty{display:none}
+/* Time slider: the day's real events instead of a 0–24 ruler. A faint quarter-day hairline scale,
+   the golden hours as a warm band under the track, and sunrise / solar noon / sunset as labelled ticks. */
+.view-root #env-panel .time-ticks.solar-ticks{position:relative;height:33px;margin-top:2px;
+  background:repeating-linear-gradient(to right,color-mix(in srgb,var(--glass-ink) 18%,transparent) 0 1px,transparent 1px 25%) calc(var(--thumb)/2) 0/calc(100% - var(--thumb) + 1px) 3px no-repeat}
+.view-root #env-panel .time-ticks .solar-gold{position:absolute;top:0;height:4px;border-radius:2px;
+  background:linear-gradient(90deg,rgb(255 178 92 / .15),rgb(255 170 80 / .8) 30%,rgb(255 170 80 / .8) 70%,rgb(255 178 92 / .15))}
+.view-root #env-panel .time-ticks .solar-event{position:absolute;top:0;translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:0;padding-top:6px;white-space:nowrap}
+.view-root #env-panel .time-ticks .solar-event::before{content:"";position:absolute;top:0;left:50%;width:1px;height:5px;background:color-mix(in srgb,var(--glass-ink) 55%,transparent)}
+.view-root #env-panel .time-ticks .solar-event b{display:block;margin:0;font:600 11.5px/1.25 var(--font);font-variant-numeric:tabular-nums;color:var(--glass-ink)}
+.view-root #env-panel .time-ticks .solar-event small{display:block;margin:0;padding:0;font:500 9.5px/1.2 var(--font);letter-spacing:.04em;color:var(--glass-secondary)}
+/* Place card: 定位 is a tinted-glass primary (translucent brand teal, teal ink), not a solid slab. */
+:is(.view-root,#_) #place-card .place-actions #place-locate{background:rgb(28 128 106 / .2);color:#0b5646;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .55),inset 0 0 0 .5px rgb(28 128 106 / .28);font-weight:650;text-shadow:none;transition:background-color .2s ease-out}
+:is(.view-root,#_) #place-card .place-actions #place-locate .icon{color:#0b5646}
+:is(.view-root,#_) #place-card .place-actions #place-locate:active{background:rgb(28 128 106 / .3)}
+:is(.view-root,#_).night-ui #place-card .place-actions #place-locate{background:rgb(94 210 180 / .18);color:#8fe6cd;box-shadow:inset 0 .5px 0 rgb(255 255 255 / .18),inset 0 0 0 .5px rgb(94 210 180 / .3)}
+:is(.view-root,#_).night-ui #place-card .place-actions #place-locate .icon{color:#8fe6cd}
+@media(hover:hover){:is(.view-root,#_) #place-card .place-actions #place-locate:hover{background:rgb(28 128 106 / .26)}
+  :is(.view-root,#_).night-ui #place-card .place-actions #place-locate:hover{background:rgb(94 210 180 / .24)}}
+@media(forced-colors:active){:is(.view-root,#_) #place-card .place-actions #place-locate{border:1px solid ButtonText}}
+@media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+  :is(.view-root,#_) #place-card .place-actions #place-locate{min-height:46px;font-size:16px}
+}
+/* Phone chrome over canopy or grey ground: a brighter frost. The backdrop is flattened (contrast)
+   and lifted (brightness) under a whiter fill, so dark foliage reads as light glass, not mud. */
+@media (max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
+  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom)[data-backdrop=dense]{
+    --glass-tint:rgb(251 252 253 / .8);--glass-secondary:#34434a;
+    background:linear-gradient(to bottom,rgb(255 255 255 / .4),rgb(255 255 255 / 0) 60%),var(--glass-tint);
+    -webkit-backdrop-filter:blur(30px) saturate(.6) contrast(.7) brightness(1.5);
+    backdrop-filter:blur(30px) saturate(.6) contrast(.7) brightness(1.5) var(--lens,brightness(1))}
+  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) #place-card{
+    --glass-sheet:rgb(251 252 253 / .84);
+    -webkit-backdrop-filter:blur(32px) saturate(.6) contrast(.7) brightness(1.5);backdrop-filter:blur(32px) saturate(.6) contrast(.7) brightness(1.5)}
+  /* Sheets: the same glass as the chrome, translucent enough to show the map moving beneath. */
+  html:not([data-quality=low]) :is(.view-root,#_) :is(#env-panel,#map-layers).liquid-surface{
+    --glass-sheet:rgb(247 249 251 / .66);
+    -webkit-backdrop-filter:blur(36px) saturate(1.3) contrast(.85) brightness(1.12);
+    backdrop-filter:blur(36px) saturate(1.3) contrast(.85) brightness(1.12)}
+  html:not([data-quality=low]) :is(.view-root,#_).night-ui :is(#env-panel,#map-layers).liquid-surface{
+    --glass-sheet:rgb(16 20 27 / .7);
+    -webkit-backdrop-filter:blur(36px) saturate(1.2) brightness(.8);backdrop-filter:blur(36px) saturate(1.2) brightness(.8)}
+}
+  /* Scroll cue: a short fade, so the next group's top shows above the sheet's foot at the half stop. */
+  @keyframes sheet-fade-36{from{--sheet-fade:28px}92%{--sheet-fade:28px}to{--sheet-fade:0px}}
+  :is(.view-root,#_) :is(#map-layers,#env-panel) .sheet-body{animation-name:sheet-fade-36}
+}

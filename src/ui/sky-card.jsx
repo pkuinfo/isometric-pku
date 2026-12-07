@@ -3,8 +3,9 @@
 // simulation state is read from the controls the environment controller already
 // writes (#env-date, #env-time-value, #env-live, #env-weather); this card never
 // drives the scene itself.
+import {render} from 'preact';
 import {useEffect,useMemo,useRef,useState} from 'preact/hooks';
-import {sunPosition,solarEvents,clockText,civilNow} from '../shared/solar-position.js';
+import {sunPosition,solarEvents,clockText,civilNow,goldenHours} from '../shared/solar-position.js';
 import {moonPosition,moonEvents,phaseName} from '../shared/moon-position.js';
 import {moonDisc} from '../shared/moon-disc.js';
 import {weatherTypes,observedWeather} from '../shared/weather.js';
@@ -169,6 +170,19 @@ function scrub(svg,event){
   const minute=Math.round(Math.min(1,Math.max(0,(event.clientX-r.left)/r.width))*1439);
   if(Number(slider.value)===minute)return;
   slider.value=minute;slider.dispatchEvent(new Event('input',{bubbles:true}));
+}
+// The day's real events under the time slider: sunrise, solar noon and sunset as labelled ticks,
+// and the two golden hours (sun between −4° and 10°) as a faint warm band. Positions follow the
+// thumb's centre (half a thumb in from each end), so the thumb sits on a tick at that minute.
+function SolarTicks({date}){
+  const {events:[rise,set,noon]}=dayArc(date),[am,pm]=goldenHours(date,LAT,LON);
+  const at=m=>'calc(var(--thumb)/2 + (100% - var(--thumb))*'+(Math.min(1439,Math.max(0,m))/1439).toFixed(4)+')';
+  const band=(span,key)=>span&&<i class="solar-gold" key={key} style={{left:at(span[0]),width:'calc((100% - var(--thumb))*'+((span[1]-span[0])/1439).toFixed(4)+')'}}/>;
+  return <>
+    {band(am,'am')}{band(pm,'pm')}
+    {[[rise,'日出'],[noon,'正午'],[set,'日落']].map(([m,label])=>
+      <span class="solar-event" key={label} style={{left:at(m)}}><b>{clockText(m)}</b><small>{label}</small></span>)}
+  </>;
 }
 function SunArc({date,minutes,night,moon}){
   const {samples,events,peak,moon:moonSamples}=dayArc(date);
@@ -343,6 +357,8 @@ export function SkyCard(){
     if(!track)return;
     const pct=m=>(m/1440*100).toFixed(1)+'%';
     track.style.setProperty('--rise',pct(dayEvents[0]));track.style.setProperty('--noon',pct(dayEvents[2]));track.style.setProperty('--set',pct(dayEvents[1]));
+    const ticks=track.querySelector('.time-ticks');
+    if(ticks){ticks.classList.add('solar-ticks');render(<SolarTicks date={date}/>,ticks);}
   },[date]);
   // The readout above the slider rides with its thumb.
   useEffect(()=>{
@@ -366,7 +382,7 @@ export function SkyCard(){
     <div class="sky-hero">
       <div class="sky-clock">
         <time class="sky-time" datetime={date+'T'+clockText(minutes)}>{clockText(minutes)}</time>
-        <span class="sky-date">{d.getUTCMonth()+1} 月 {d.getUTCDate()} 日 周{weekdays[d.getUTCDay()]} · {seasonOf(d.getUTCMonth()+1)}季{live?'':' · 模拟'}</span>
+        <span class="sky-date">{d.getUTCMonth()+1} 月 {d.getUTCDate()} 日 周{weekdays[d.getUTCDay()]} · {seasonOf(d.getUTCMonth()+1)}季{live?'':<span class="sky-sim-tag">模拟</span>}</span>
       </div>
       <div class="sky-now">
         <div class="sky-now-main">
@@ -376,7 +392,7 @@ export function SkyCard(){
         </div>
         <span class="sky-condition">{live
           ?(current?current.label+(today?' · '+degrees(today.temperature_2m_max[0])+' / '+degrees(today.temperature_2m_min[0]):''):status||'天气读取中')
-          :simWeather?'模拟':conditionLabel?'校园天气':'模拟'}</span>
+          :simWeather?'':conditionLabel?'校园天气':''}</span>
       </div>
     </div>
     <p class="sky-story"><b>{story.lead}</b> · {story.rest}</p>

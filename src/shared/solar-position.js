@@ -47,3 +47,19 @@ export function civilNow(now=Date.now()){
   return {date:iso.slice(0,10),minutes:Number(iso.slice(11,13))*60+Number(iso.slice(14,16))};
 }
 export function clockText(m){return [Math.floor(m/60),m%60].map(v=>String(v).padStart(2,'0')).join(':');}
+// The golden hours of one civil date: the spans where the apparent sun stands between −4° and 10°
+// (the band the scene's lighting and the sky card's story use), as [[start,end] morning, [start,end]
+// evening] in minutes. Bisected on the apparent altitude; a span the sun never enters is null.
+export function goldenHours(date,lat,lon,low=-4,high=10){
+  const alt=m=>sunPosition(date,m,lat,lon).apparent;
+  function cross(start,end,level){
+    const up=alt(end)>alt(start);
+    if((alt(start)-level)*(alt(end)-level)>0)return null;
+    for(let i=0;i<14;i++){const mid=(start+end)/2;if((alt(mid)>level)===up)end=mid;else start=mid;}
+    return Math.round((start+end)/2);
+  }
+  let noon=720;
+  for(let i=0;i<3;i++)noon-=4*sunPosition(date,noon,lat,lon).hourAngle;
+  const am=[cross(0,noon,low),cross(0,noon,high)],pm=[cross(noon,1440,high),cross(noon,1440,low)];
+  return [am.includes(null)?null:am,pm.includes(null)?null:pm];
+}

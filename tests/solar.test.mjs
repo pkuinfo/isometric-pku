@@ -25,3 +25,13 @@ for (const [date, events, positions] of reference) {
 assert.deepEqual(civilNow(Date.parse('2024-02-29T16:00:00Z')), {date:'2024-03-01', minutes:0});
 assert.equal(clockText(7 * 60 + 3), '07:03');
 console.log('35 sun positions, 15 solar events and Beijing date rollover passed.');
+
+// Golden hours bracket sunrise and sunset and update with the date.
+{
+  const {goldenHours} = await import('../src/shared/solar-position.js');
+  for (const date of ['2026-03-20', '2026-06-21', '2026-09-23', '2026-12-22']) {
+    const [rise, set] = solarEvents(date, latitude, longitude), [am, pm] = goldenHours(date, latitude, longitude);
+    assert.ok(am[0] < rise && rise < am[1] && am[1] - am[0] > 50 && am[1] - am[0] < 120, date + ' morning ' + am);
+    assert.ok(pm[0] < set && set < pm[1] && pm[1] - pm[0] > 50 && pm[1] - pm[0] < 120, date + ' evening ' + pm);
+  }
+}

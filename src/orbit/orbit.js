@@ -184,6 +184,15 @@ function unavailable(reason){
   function setSelected(id){
     if(id===selected && (card.hidden===!id))return;
     selected=id;place.value=id;fillCard(id);
+    if(id)rememberPlace(id);
+  }
+  // Recent places (newest first, five at most) for the empty search field. Storage may be blocked
+  // (private mode, previews): every access is guarded and the list is simply empty then.
+  function recentPlaces(){
+    try{const list=JSON.parse(localStorage.getItem('campus-recent-places-v1')||'[]');return Array.isArray(list)?list.filter(id=>typeof id==='string'):[];}catch{return [];}
+  }
+  function rememberPlace(id){
+    try{localStorage.setItem('campus-recent-places-v1',JSON.stringify([id,...recentPlaces().filter(x=>x!==id)].slice(0,5)));}catch{}
   }
   el('place-close').onclick=()=>{setSelected('');clearCut();refresh();clearTimeout(hashTimer);hashTimer=setTimeout(save,100);};
   el('place-locate').onclick=()=>{if(selected)focus(selected);};
@@ -609,9 +618,13 @@ function unavailable(reason){
     if(which==='avenue'){setView(new T.Vector3(575,0,-950),0,64,Math.max(3470,850*view.clientHeight/view.clientWidth));return;}
     if(handheld()){
       // A campus fills the band between the header and the search bar, turned at most ~25° off north.
-      if(which==='thu')frameHull(THU_HULL,{pitch:55,from:-25,to:25,prefer:10,side:1.06,cost:.002});
+      // A portrait screen is width-bound for either campus, so the frame lets the outermost corners
+      // (燕园's 畅春园 houses, the Tsinghua hull's east tip) run a little past the sides rather than
+      // leave the upper third of the screen to empty ground (critique 36 #6). Desktop is unchanged.
+      const portrait=view.clientWidth<view.clientHeight;
+      if(which==='thu')frameHull(THU_HULL,{pitch:55,from:-25,to:25,prefer:10,side:portrait?.92:1.06,cost:.002});
       // 燕园 is wider than deep; turned ~20° its west→east diagonal fits a portrait screen best.
-      else frameHull(PKU_HULL,{pitch:55,from:-10,to:40,prefer:20,side:1.1,cost:.002});
+      else frameHull(PKU_HULL,{pitch:portrait?60:55,from:-10,to:40,prefer:20,side:portrait?.8:1.1,cost:.002});
       return;
     }
     if(which==='thu')setView(new T.Vector3(1460,0,-1110),12,55,Math.max(2170,2800*view.clientHeight/view.clientWidth));
@@ -800,14 +813,17 @@ function unavailable(reason){
     const term=search.value.trim().toLowerCase();
     const context=searchContext();
     const hits=term?searchPlaces(term,context).map(p=>optionFor.get(p.id)):allOptions;
-    if(!matches.hidden)matches.hidden=!term;
+    // An empty, focused field lists the recent places instead.
+    const recent=term?[]:recentPlaces().map(id=>optionFor.get(id)).filter(Boolean);
+    if(!matches.hidden)matches.hidden=!term && !recent.length;
     // The result list shows on every width (desktop showed none, only the reordered select).
-    if(term && document.activeElement===search){
+    if((term || recent.length) && document.activeElement===search){
       matches.replaceChildren();
       // Rows sit under section headers (地标, 建筑, 清华建筑 …) instead of repeating the type on every
       // row; sections keep the order of their best-ranked hit, so the top hit stays first.
       const sections=new Map();
-      for(const option of hits.slice(0,8)){
+      if(!term)sections.set('最近',recent);
+      for(const option of term?hits.slice(0,8):[]){
         const campus=places.get(option.value)?.campus==='thu'?'thu':'pku',group=groupFor.get(option).label;
         const label=campus===context.campus || group.includes(CAMPUS_TAG[campus])?group:group+' · '+CAMPUS_TAG[campus];
         if(!sections.has(label))sections.set(label,[]);
@@ -828,7 +844,7 @@ function unavailable(reason){
           result.onclick=()=>selectMatch(option);matches.append(result);
         }
       }
-      if(!hits.length){
+      if(term && !hits.length){
         const empty=document.createElement('p');empty.textContent='没有匹配的地点';matches.append(empty);
       }
       if(!compactSearch.matches){
