@@ -538,7 +538,15 @@ function unavailable(reason){
       if((r.top+r.bottom)/2-vr.top<vr.height/2){if(!e.matches('.location') || (handheld() && r.width>.35*vr.width))top=Math.max(top,r.bottom-vr.top);}
       else bottom=Math.max(bottom,vr.bottom-r.top);
     }
-    return {height:vr.height,top,bottom,free:clamp((vr.height-top-bottom)/vr.height,.5,1)};
+    // The selected place's card covers the bottom of a phone (critique 30 #1: 南门 opened behind it,
+    // 东门's pylons on its edge): where it spans most of the width, the free band ends at its top
+    // (layout box, without the entry slide; a little air above it). A desktop or landscape card sits
+    // in a corner the frame may pass.
+    if(!card.hidden){
+      const r=card.getBoundingClientRect(),slide=parseFloat(getComputedStyle(card).translate.split(' ')[1])||0;
+      if(r.height && r.width>.5*vr.width)bottom=Math.max(bottom,vr.bottom-(r.top-slide)+10);
+    }
+    return {height:vr.height,top,bottom,free:clamp((vr.height-top-bottom)/vr.height,.45,1)};
   }
   // Try a range of headings and keep the tightest frame of the hull; turning away from the preferred
   // heading costs a little. side = width margin factor, cost = penalty per degree off `prefer`.
