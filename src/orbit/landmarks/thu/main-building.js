@@ -1,9 +1,10 @@
 import {box,prism,lathe,part,pose,planarUV,lampPost} from '../lib/classical.js';
 import {sovietBay} from './main-wings.js';
+import {bayTexture,glass} from '../lib/massing.js';
 
-// 中央主楼 (1959–66, Soviet-classical, 55.2 m to the mast): symmetrical cream-render block on the
+// 中央主楼 (1959–66, Soviet-classical, 55.2 m to the mast): symmetrical grey-beige stone block on the
 // OSM footprint — a 108 m south front, a 39 m wide central tower running back to an apsidal rear
-// hall, 9-storey flanks and an 11-storey centre crowned by a set-back attic and the flag mast.
+// hall, 9-storey flanks and an 11-storey centre crowned by a flush glazed top storey and a plant room.
 // Windows (1.8 × 2.2 m in a 2.6 × 3.6 m grid) are a repeating facade tile; the ground-floor
 // arcade of square piers is real geometry. Bay pitch and floor height are photo estimates.
 // Massing from the lawn photo (Main_building_of_Tsinghua_University.jpg): the tower's full 39 m
@@ -25,8 +26,13 @@ export default {
     walls.push(prism(P,linkH,CREAM,0,0,0));
     for(const E of ENDS)walls.push(prism(E,flankH-linkH,CREAM,0,linkH,0));
     walls.push(prism(TOWER,centreH-linkH,CREAM,0,linkH,0));
-    walls.push(box(28,2*floor,44,CREAM,0,centreH,0));
-    plain.push(box(29,.6,45,TRIM,0,centreH-.6,0),box(16,floor,24,0xc9bea8,0,centreH+2*floor,0),box(17,.5,25,TRIM,0,centreH+2*floor-.5,0));
+    // Glazed top storey (lawn photo): the tower's full 39 m front rises flush to the top cornice,
+    // its last ≈ 2 storeys one tall glazed panel per bay between the pilasters, not a set-back
+    // punched attic. Taken over the tower's rectangular front part (z 38.9 → −16); its depth back
+    // there is an estimate. The small plant-room box with the dome stays set back on top.
+    const attic=[box(39,2*floor,54.9,CREAM,-.2,centreH,11.45)];
+    plain.push(box(39.8,.8,55.7,TRIM,-.2,centreH+2*floor-.8,11.45),box(38.6,.3,54.5,ROOF,-.2,centreH+2*floor,11.45));
+    plain.push(box(16,floor,24,0xa19a8d,0,centreH+2*floor,0),box(17,.5,25,TRIM,0,centreH+2*floor-.5,0));
     plain.push(box(110,.5,.8,TRIM,0,linkH-.5,39.3),box(40,.5,.8,TRIM,0,centreH-.5,39.3));
     for(const s of [1,-1])plain.push(box(19.4,.6,1.0,TRIM,s*45,flankH-.6,39.4));
     plain.push(prism(P.map(([x,z])=>[x*.985,z*.985]),.4,ROOF,0,linkH,0));
@@ -34,7 +40,7 @@ export default {
     // Tower roofs: dark grey membrane (ESRI aerial), not the cream render; white radar domes on the
     // tower attic and on each end block (lawn photo and aerial; positions and Ø 3.5 m estimated).
     plain.push(prism(TOWER.map(([x,z])=>[x*.985,z*.985]),.3,ROOF,0,centreH,0));
-    plain.push(box(27.6,.3,43.6,ROOF,0,centreH+2*floor,0),box(15.6,.3,23.6,ROOF,0,centreH+3*floor,0));
+    plain.push(box(15.6,.3,23.6,ROOF,0,centreH+3*floor,0));
     if(detail>0){
       const dome=[[1.75,0],[1.75,.5],[1.68,.95],[1.45,1.45],[1.05,1.85],[.55,2.1],[0,2.2]];
       for(const [x,y,z] of [[4,centreH+3*floor+.3,2],[-45,flankH+.4,22],[45,flankH+.4,22]])plain.push(lathe(dome,0xeeeeea,x,y,z,detail>1?14:8));
@@ -67,7 +73,15 @@ export default {
     const map=sovietBay(ctx,detail);
     const mesh=ctx.merge(walls,ctx.material({map,snow:.5,flat:true}));
     planarUV(mesh.geometry,[3.6,floor],[1.8,-base]);
-    group.add(mesh,ctx.merge(plain,ctx.material({snow:.8,flat:true})));
+    const glazed=bayTexture(ctx,{bay:3.6,storey:2*floor,px:detail>1?40:detail?24:12,draw(c,bw,bh){
+      c.fillStyle='#a19a8d';c.fillRect(0,0,bw,bh);
+      c.fillStyle='#ada699';c.fillRect(0,0,.5,bh);
+      c.fillStyle='rgba(0,0,0,.13)';c.fillRect(.5,0,.08,bh);
+      glass(c,.78,.3,2.64,bh-.95,{cols:2,rows:3,frame:'#d8d3c7',bar:.08,color:'rgba(70,90,102,.62)'});
+    }});
+    const top=ctx.merge(attic,ctx.material({map:glazed,snow:.5,flat:true}));
+    planarUV(top.geometry,[3.6,2*floor],[1.8,-centreH]);
+    group.add(mesh,top,ctx.merge(plain,ctx.material({snow:.8,flat:true})));
     group.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     group.rotation.y=1.6*Math.PI/180;
     return group;
