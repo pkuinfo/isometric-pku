@@ -85,7 +85,7 @@ Add `landmarks=0` to the URL hash to compare against the raw voxels.
 
 export const REGISTRY=[
   // 28° off the bridge axis: 校友桥 behind the gate then shows its vaults and balustrade, not a plank.
-  {id:'pku-west-gate',floodlit:.55,view:{azimuth:-62},campus:'pku',replaces:['way/226703926'],load:()=>import('./pku/west-gate.js')},
+  {id:'pku-west-gate',floodlit:.55,view:{azimuth:-62,phone:{extent:50,low:.3}},campus:'pku',replaces:['way/226703926'],load:()=>import('./pku/west-gate.js')},
   {id:'pku-office',view:{azimuth:-90},campus:'pku',replaces:['way/240832216'],load:()=>import('./pku/office.js')},
   // The classic photo: from across 未名湖 (west-north-west), the tower over the ridge trees with its
   // reflection in the foreground water (from the south-west the frame was lawn and the football pitch).
@@ -174,7 +174,7 @@ export const REGISTRY=[
   {id:'pku-dorms45',view:{azimuth:0},campus:'pku',replaces:['way/272303341','way/272303337','way/272303338'],load:()=>import('./pku/dorms45.js')},
   // 28/29/30/32楼 south dorm quarter: typed tile facades, doors with canopies and bike rows (one module, four blocks).
   // Phone extent 58 (was 45): the six-storey blocks (r29) filled the portrait frame and hid the label.
-  {id:'pku-dorms28',view:{azimuth:90,tilt:16,extent:50,low:.3,phone:{tilt:22,extent:100,low:.35}},campus:'pku',replaces:['way/240832247','way/240832245','way/240832246','way/240825546'],load:()=>import('./pku/dorms28.js')},
+  {id:'pku-dorms28',view:{azimuth:90,tilt:16,extent:50,low:.3,phone:{azimuth:65,tilt:24,extent:66,low:.28,look:[19.7,542.4]}},campus:'pku',replaces:['way/240832247','way/240832245','way/240832246','way/240825546'],load:()=>import('./pku/dorms28.js')},
   // Ground slab of the 花神庙山门 voxel model cut back to the gate (it overhung 未名湖); y from the model base.
   {id:'pku-huashen-shore',campus:'pku',replaces:[],at:[20,-100],radius:26,
     clip:{model:'heritage/temple-gate',boxes:[[-3.5,-.5,-119,45,2.6,-90.2],[-3.5,-.5,-90.2,19.2,2.6,-79],[30.2,-.5,-90.2,45,2.6,-79]]},load:()=>import('./pku/huashen-shore.js')},
@@ -220,7 +220,7 @@ export const REGISTRY=[
   {id:'thu-second-gate',floodlit:.55,view:{azimuth:0,look:[1218.5,-866.3],extent:24,low:0,phone:{look:[1218.5,-866.3]}},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
   {id:'thu-auditorium',floodlit:.75,floodReach:14,view:{azimuth:0},campus:'thu',replaces:['way/33457842'],load:()=>import('./thu/auditorium.js')},
   // Front = the south-west corner pavilion with the 清華學堂 plaque, the view of every photo.
-  {id:'thu-xuetang',view:{azimuth:-35,front:[1273.2,-997]},campus:'thu',replaces:['way/83805067','way/1337329588'],load:()=>import('./thu/xuetang.js')},
+  {id:'thu-xuetang',view:{azimuth:-35,front:[1273.2,-997],phone:{extent:140,low:.32}},campus:'thu',replaces:['way/83805067','way/1337329588'],load:()=>import('./thu/xuetang.js')},
   {id:'thu-gongzi-hall',view:{azimuth:0},campus:'thu',replaces:['way/659826161'],load:()=>import('./thu/gongzi-hall.js')},
   {id:'thu-gongzi-gate',view:{azimuth:0},campus:'thu',replaces:[],place:'node/9731738269',at:[1104.8,-1002.4],radius:16,load:()=>import('./thu/gongzi-gate.js')},
   {id:'thu-sundial',view:{azimuth:0},campus:'thu',replaces:[],place:'node/941370303',at:[1231.22,-974.93],radius:3,load:()=>import('./thu/sundial.js')},
@@ -232,11 +232,11 @@ export const REGISTRY=[
   // south-west-facing diagonal of the plan, "城堡式塔楼衔接", tsinghua.edu.cn/info/1182/128310), from the
   // south-west, wide and with the entrance above centre so 大礼堂 stands in the foreground (critique 8:
   // the north-west frame over the north bar was half roof and lost 大礼堂).
-  {id:'thu-old-library',view:{azimuth:-35,tilt:14,extent:60,low:.3,front:[1280,-1274],phone:{extent:45}},campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
+  {id:'thu-old-library',view:{azimuth:-35,tilt:14,extent:60,low:.3,front:[1280,-1274],phone:{tilt:20,extent:80,low:.25}},campus:'thu',replaces:['relation/20779765'],load:()=>import('./thu/old-library.js')},
   // West plaza front: the gold-framed lobby (new-xuetang.js ex = cx-R), framed tight so the drum wall
   // fills the frame and the flat drum roof is cropped (at 30° it was half the picture); desktop from
   // plaza height (14°: at 20° the roof was 45 % of it, critique 10 #9).
-  {id:'thu-new-xuetang',view:{azimuth:-90,tilt:14,extent:64,low:.35,front:[1613.5,-926],wall:17,roof:.3,near:45,phone:{tilt:18,extent:130,low:.22,roof:0}},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
+  {id:'thu-new-xuetang',view:{azimuth:-90,tilt:14,extent:64,low:.35,front:[1613.5,-926],wall:17,roof:.3,near:45,phone:{azimuth:-65,tilt:26,extent:160,low:.12,roof:0}},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
   {id:'thu-gongzi-precinct',view:{azimuth:0},campus:'thu',replaces:['way/856849934','way/1059165152','way/1059165153','way/1059165154','way/1059165155','way/1059165156','way/1059165157','way/1059165158','way/1059165159','way/1059165160','way/1059165161','way/1059165162','way/1059165163','way/1059165164','way/1059165165','way/1059165166','way/1059165167'],load:()=>import('./thu/gongzi-precinct.js')},
   {id:'thu-main-wings',view:{azimuth:0},campus:'thu',replaces:['way/79699846','way/84653294','way/79699857','way/79699868','way/743595593','way/84653292','way/743595592','way/79699858'],load:()=>import('./thu/main-wings.js')},
   {id:'thu-zijing',view:{azimuth:20,phone:{azimuth:15,tilt:28,extent:140,low:.35,look:[1515.6,-1935.8]}},campus:'thu',replaces:['way/79696972','way/79696973','way/79696974','way/79696964','way/79696965','way/79696966','way/79696968','way/79696969','way/79696955','way/79696956','way/79696957','way/79696958','way/79696959'],load:()=>import('./thu/zijing.js')},
@@ -261,7 +261,7 @@ export const REGISTRY=[
   // From the south-west forecourt on A's knife-edge prow (thu_liujiao_ref.jpg: C's glazed drum on the
   // left, the C–A bridge behind the prow), at forecourt height (critique 10 #11). No phone roof cap:
   // it closed in on the prow face alone.
-  {id:'thu-sixth-teaching',view:{azimuth:-40,tilt:10,extent:55,low:.3,front:[1650.8,-1015.4],phone:{tilt:26,extent:120,low:.35}},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
+  {id:'thu-sixth-teaching',view:{azimuth:-40,tilt:22,extent:75,low:.3,front:[1650.8,-1015.4],phone:{tilt:26,extent:120,low:.35}},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
   {id:'thu-north-library',view:{azimuth:180},campus:'thu',replaces:['way/852646108'],load:()=>import('./thu/north-library.js')},
   // 紫荆操场 (critique 32: empty turf on the phone): from the south, the pitch in front and the
   // slate-blue 紫荆 dormitory rows beyond it, as in refs/thu-modern/zijing_aerial.jpg.
