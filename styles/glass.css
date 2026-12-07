@@ -588,7 +588,7 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 .view-root .map-header>*,.view-root .zoom,.view-root .location{border-radius:var(--r-capsule)}
 /* Floating chrome steps aside while the map is being moved, then returns. */
 .view-root :is(.map-header>*,.location,.zoom,.orientation,.compass,#mini){transition:opacity .28s ease-out,scale .32s cubic-bezier(.2,.8,.2,1),translate .32s cubic-bezier(.2,.8,.2,1)}
-.view-root[data-interacting] :is(.map-header .brand,.map-header .header-actions,.location,.orientation,.compass,#mini){opacity:.62;scale:.96}
+.view-root[data-interacting] :is(.map-header .brand,.map-header .header-actions,.location,.orientation,.compass,#mini){opacity:.62}
 .view-root[data-interacting] .map-header .view-switch{opacity:.8}
 .view-root[data-interacting] .zoom{opacity:.74;translate:0 4px}
 .header-actions .icon+span{display:inline-block;overflow:hidden;white-space:nowrap;max-width:7em;transition:max-width .3s cubic-bezier(.2,.8,.2,1),opacity .3s;}
