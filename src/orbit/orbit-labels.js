@@ -81,7 +81,7 @@ export function makeLabels(places,models,featured,terrain,onSelect,host,surface)
   const elevations=terrain.info.labels.map(([x,z,n])=>({pt:new T.Vector3(x,n-terrain.info.datum+.12,z),n,name:n+' m'}));
   const measurements=terrain.info.laser.map(([x,z,n,year,file,beam,role])=>({pt:new T.Vector3(x,terrain.height(x,z)+.3,z),name:n.toFixed(2)+' m · '+year,title:file+' · '+beam+' · '+role}));
   function render(camera,view,span,selected,opts){
-    const w=view.clientWidth,h=view.clientHeight,quiet=opts.density==='major',used=[],drawn=new Set(),shownIds=new Set();let count=0;
+    const w=view.clientWidth,h=view.clientHeight,quiet=opts.density==='major',used=[],drawn=new Set(),shownIds=new Set();let count=0;const phone=w<600;
     // Major names keep some air between them; a phone is too narrow for a desktop's spacing.
     const gapX=w<600?12:28,gapY=w<600?42:55;
     function draw(a,style,force=false){
@@ -92,7 +92,9 @@ export function makeLabels(places,models,featured,terrain,onSelect,host,surface)
       if(position.z<-1 || position.z>1 || Math.abs(position.x)>1 || position.y<-1 || (!force && position.y>1))return;
       // The focused label stays on screen even when the roof top is just above the frame.
       const minorStyle=style==='minor';if(minorStyle)style='name';
-      const x=(position.x+1)*w/2,y=force?Math.max(40,(1-position.y)*h/2):(1-position.y)*h/2,half=(a.name.length*(minorStyle?10.5:style==='name' || style==='zone'?12:6.5)+(minorStyle?12:16))/2;
+      // Names are halo text (no pill) except the selected one, so they claim little more than their glyphs.
+      const glyph=minorStyle?(phone?10:12):style==='name'?(phone?10.5:13):style==='zone'?12:6.5,pad=style==='name'?(force?18:6):16;
+      const x=(position.x+1)*w/2,y=force?Math.max(40,(1-position.y)*h/2):(1-position.y)*h/2,half=(a.name.length*glyph+pad)/2;
       if(x<half || x>w-half || y<23 || y>h-8)return;
       if(!force && quiet && style==='name' && (y<Math.min(80,h*.16) || y>h-Math.min(95,h*.12)))return;
       const gx=minorStyle?6:quiet?gapX:4,gy=minorStyle?26:quiet?gapY:25;
