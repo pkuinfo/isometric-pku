@@ -49,6 +49,7 @@ function EnvironmentPanel() {
       <div class="sky-stack">
         <SkyCard />
         <div class="time-track" role="group" aria-label="时间">
+          <output class="time-readout" for="env-slider" aria-hidden="true"></output>
           <input id="env-slider" type="range" min="0" max="1439" step="1" aria-label="北京时间，分钟" />
           <div class="time-ticks" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
         </div>
