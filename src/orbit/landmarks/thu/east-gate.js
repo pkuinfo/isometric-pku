@@ -20,7 +20,7 @@ import {deck,roofMaterial} from '../lib/roof.js';
 // railing) whose two quarter beds of daylilies are split by a brick path leading to the stele.
 // Round the planter a fan of grey granite paving with darker concentric bands and radial joints
 // (the Sep-2016 photo), and behind it a low hedge strip to the road. Pylon spacing (≈ 11.4 m
-// road), pylon size (4.2 × 3.4 × 8.6 m), stele (8.4 × 1.8 m) and the planter (16 m, centre 27 m
+// road), pylon size (4.2 × 3.4 × 8.6 m), stele (11.6 × 1.85 m, round 36) and the planter (16 m, centre 27 m
 // south of the pylons) are measured from the ESRI aerial (pylon shadows, planter ring) and the
 // photos (±15 %); the paving fan radius (24 m) is an estimate.
 const GRANITE=0x9d9a92,GRANITE_DARK=0x7f7c74;
@@ -110,32 +110,62 @@ export default {
       green.push(box(2*R-1.2,.8,1.3,0x3f6a34,sx,.3,sz-1.9));
     }
     // Stele: upright granite slab on a stepped plinth along the planter's straight side.
-    plain.push(box(8.9,.3,1.5,GRANITE_DARK,sx,.3,sz-.3),box(8.6,.3,1.1,GRANITE_DARK,sx,.6,sz-.3));
-    stone.push(box(8.4,1.85,.7,STONE,sx,.9,sz-.3));
-    plain.push(box(8.5,.08,.8,GRANITE_DARK,sx,2.75,sz-.3));                    // darker weathered top edge
+    // Round 36 (critique 35, thu_eastgate_ref.jpg): the slab is ≈ 0.74 of the planter's 16 m straight
+    // side (645 px of the ≈ 870 px fence line behind it), so 11.6 × 1.85 m — wide enough to span
+    // roughly the pylons' spacing, not the 8.4 m read earlier; five grey panels with dark joints.
+    const SW=11.6;
+    plain.push(box(SW+.5,.3,1.5,GRANITE_DARK,sx,.3,sz-.3),box(SW+.2,.3,1.1,GRANITE_DARK,sx,.6,sz-.3));
+    stone.push(box(SW,1.85,.7,STONE,sx,.9,sz-.3));
+    plain.push(box(SW+.1,.08,.8,GRANITE_DARK,sx,2.75,sz-.3));                    // darker weathered top edge
     if(detail>0){
-      // White decorative railing round the half-disc and along its straight side, split at the path.
-      const n=detail>1?40:20;
-      for(let i=0;i<=n;i++){
-        const t=i/n*Math.PI;
-        plain.push(box(.08,.7,.08,0xf3f1ec,sx+Math.cos(t)*(R+.25),.3,sz+Math.sin(t)*(R+.25)));
-      }
-      const rail=new T.TorusGeometry(R+.25,.04,4,detail>1?48:20,Math.PI);rail.rotateX(Math.PI/2);rail.translate(sx,.92,sz);plain.push(part(rail,0xf3f1ec));
-      // Low rails along the path edges.
-      for(const s2 of [-1,1])plain.push(box(.05,.7,R-.6,0xf3f1ec,sx+s2*.75,.3,sz+(R-.6)/2+.3));
+      // White decorative railing round the half-disc and along the brick path (thu_eastgate_ref.jpg):
+      // ≈ 0.7 m cast panels of hanging loops between a top and a bottom rail, posts every metre —
+      // drawn as one cut-out strip (alpha) instead of loose posts.
+      const fence=ctx.canvas(128,96,(c,w,h)=>{
+        c.clearRect(0,0,w,h);c.fillStyle=c.strokeStyle='#f3f1ec';
+        c.fillRect(0,4,w,6);c.fillRect(0,h-12,w,6);c.fillRect(0,0,7,h);   // rails and the post
+        c.fillRect(1,0,5,4);
+        c.lineWidth=4;
+        for(let k=0;k<3;k++){
+          const cx=12+(k+.5)*(w-14)/3,r=(w-14)/6-3;
+          c.beginPath();c.arc(cx,10,r,0,Math.PI);c.stroke();               // loop hanging from the top rail
+          c.beginPath();c.arc(cx,h-12,r*.55,Math.PI,0);c.stroke();         // small arch on the bottom rail
+          c.fillRect(cx-2,10+r,4,h-22-r-r*.55);                            // spindle between them
+        }
+      });
+      fence.wrapS=T.RepeatWrapping;
+      const strip=[],H0=.3,H1=1.0;
+      const ribbon=(pts)=>{
+        const g=new T.BufferGeometry(),pos=[],uv=[];let u=0;
+        for(let i=0;i+1<pts.length;i++){
+          const [ax,az]=pts[i],[bx,bz]=pts[i+1],l=Math.hypot(bx-ax,bz-az),u1=u+l;
+          pos.push(ax,H0,az,bx,H0,bz,bx,H1,bz, ax,H0,az,bx,H1,bz,ax,H1,az);
+          uv.push(u,0,u1,0,u1,1, u,0,u1,1,u,1);u=u1;
+        }
+        g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+        strip.push(part(g,0xffffff));
+      };
+      const n=detail>1?40:20,arc=[];
+      for(let i=0;i<=n;i++){const t=i/n*Math.PI;arc.push([sx+Math.cos(t)*(R+.25),sz+Math.sin(t)*(R+.25)]);}
+      ribbon(arc);
+      for(const s2 of [-1,1])ribbon([[sx+s2*.75,sz+.3],[sx+s2*.75,sz+R-.3]]);   // along the path edges
+      g.add(ctx.merge(strip,ctx.material({map:fence,alphaTest:.5,snow:.4,fill:.6,side:T.DoubleSide})));
     }
     // Stele faces: 清華大學 (front, south) and 自强不息 厚德载物 (back), black brush characters.
-    const text=(str,size)=>ctx.canvas(1024,192,(c,w,h)=>{
-      c.fillStyle='#b4afa3';c.fillRect(0,0,w,h);
-      c.fillStyle='rgba(0,0,0,.08)';for(let x=w/5;x<w;x+=w/5)c.fillRect(x,0,2,h);
-      c.fillStyle='#16140f';c.font=`bold ${size}px "KaiTi","STKaiti","AR PL UKai CN","Noto Serif CJK SC",serif`;c.textAlign='center';c.textBaseline='middle';
-      const ch=[...str];ch.forEach((k,i)=>c.fillText(k,w*(i+.5)/ch.length,h*.55));
+    // Photo: mid-grey granite in five panels with dark joints; the four characters thin running
+    // script ≈ 60 % of the slab height, spread at ≈ 0.2 / 0.4 / 0.6 / 0.8 of its width.
+    const text=(str,size,spread)=>ctx.canvas(1260,192,(c,w,h)=>{
+      c.fillStyle='#8f8b84';c.fillRect(0,0,w,h);
+      for(const [i,v] of [[0,.04],[1,-.03],[2,.02],[3,-.04],[4,.03]]){c.fillStyle=v>0?`rgba(255,255,255,${v})`:`rgba(0,0,0,${-v})`;c.fillRect(i*w/5,0,w/5,h);}
+      c.fillStyle='rgba(40,38,34,.45)';for(let x=w/5;x<w-1;x+=w/5)c.fillRect(x-1.5,0,3,h);
+      c.fillStyle='#16140f';c.font=`${size}px "KaiTi","STKaiti","AR PL UKai CN","Noto Serif CJK SC",serif`;c.textAlign='center';c.textBaseline='middle';
+      const ch=[...str];ch.forEach((k,i)=>c.fillText(k,spread?w*(.2+i*.2):w*(i+.5)/ch.length,h*.53));
     });
     const faces=[];
-    faces.push(panel(8.3,1.75,sx,.95,sz-.3+.36));
-    g.add(ctx.merge(faces,ctx.material({map:text('清華大學',150),snow:0,fill:.9})));
+    faces.push(panel(SW-.1,1.75,sx,.95,sz-.3+.36));
+    g.add(ctx.merge(faces,ctx.material({map:text('清華大學',118,true),snow:0,fill:.9})));
     if(detail>0){
-      g.add(ctx.merge([panel(8.3,1.75,sx,.95,sz-.3-.36,Math.PI)],ctx.material({map:text('自强不息 厚德载物',96),snow:0,fill:.9})));
+      g.add(ctx.merge([panel(SW-.1,1.75,sx,.95,sz-.3-.36,Math.PI)],ctx.material({map:text('自强不息 厚德载物',96,false),snow:0,fill:.9})));
     }
     const lodgeMap=bayTexture(ctx,{bay:3.0,storey:3.6,px:detail>1?40:20,draw(c,bw,bh){
       c.fillStyle='#aca79c';c.fillRect(0,0,bw,bh);c.fillStyle='rgba(0,0,0,.10)';for(let y=.6;y<bh;y+=.6)c.fillRect(0,y,bw,.03);

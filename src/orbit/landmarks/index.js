@@ -97,7 +97,7 @@ export const REGISTRY=[
   // Sports grounds (critique 32: the phone frames were empty turf). View-only entries: 五四体育场
   // opens from the south-east on its grandstand (blue seats on the north-west side, seen across the
   // pitch); the field centre stays the pin. Grandstand position read off the overview (± 10 m).
-  {id:'pku-wusi',view:{azimuth:40,tilt:30,extent:135,look:[264.4,632.3],phone:{tilt:26,extent:84,low:.1,look:[203,629]}},campus:'pku',replaces:[],place:'relation/20442151',at:[264.4,632.3],radius:60},
+  {id:'pku-wusi',view:{azimuth:40,tilt:30,extent:135,look:[264.4,632.3],phone:{azimuth:35,tilt:33,extent:200,low:0,look:[240,628]}},campus:'pku',replaces:[],place:'relation/20442151',at:[264.4,632.3],radius:60},
   {id:'pku-weiming-lake',view:{azimuth:-111,tilt:28,extent:220},campus:'pku',replaces:[],place:'relation/21716245'},
   // Gate and plaque at the centre, the road and the block across 海淀路 below it, only the lower
   // part of the avenue trees behind (critique 8: canopy over 40 % of the phone, blank road band).
@@ -132,6 +132,10 @@ export const REGISTRY=[
   // 三角地 (OSM garden way/1100981978): kerbed island of pines with its rubble wall; trees in data/photo-trees.json.
   {id:'pku-sanjiaodi',view:{azimuth:-30,extent:32,phone:{extent:36,low:.32}},campus:'pku',replaces:[],place:'way/1100981978',at:[30.2,444.6],radius:16,load:()=>import('./pku/sanjiaodi.js')},
   {id:'pku-jingyuan',campus:'pku',replaces:[],at:[-163,180],radius:78,load:()=>import('./pku/jingyuan.js')},
+  // 静园 lawn (critique 35: the phone frame was empty lawn): view-only entry. Desktop keeps the old
+  // frame (the lawn between both rows of courts); the portrait phone turns to look west across the
+  // lawn into 二院, whose two-storey hall with its red doors faces the lawn (refs/pku-courts/jingyuan_hall.jpg).
+  {id:'pku-jingyuan-lawn',view:{azimuth:40,tilt:34,extent:135,phone:{azimuth:70,tilt:30,extent:92,low:.05,look:[-214,181]}},campus:'pku',replaces:[],place:'way/226703004',at:[-163.6,176],radius:60},
   {id:'pku-jingyuan-court-0',view:{azimuth:90},campus:'pku',replaces:['way/272364819'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[0]}))},
   {id:'pku-jingyuan-court-1',view:{azimuth:90},campus:'pku',replaces:['way/272364820'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[1]}))},
   {id:'pku-jingyuan-court-2',view:{azimuth:90},campus:'pku',replaces:['way/272364821'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[2]}))},
@@ -164,7 +168,7 @@ export const REGISTRY=[
   // From the north-east over the plaza (nongyuan/01.jpg): glass prism and high canopy at the bottom,
   // the tiled gables above. Ten metres of wall cannot fill a phone without losing the building, so
   // the phone frame is tight on the prism with the gables, not the plant roof, above it.
-  {id:'pku-nongyuan',view:{azimuth:135,tilt:16,extent:30,low:.3,front:[212,457],phone:{tilt:16,extent:48,low:.25}},campus:'pku',replaces:['relation/21822650'],load:()=>import('./pku/nongyuan.js')},
+  {id:'pku-nongyuan',view:{azimuth:135,tilt:16,extent:30,low:.3,front:[212,457],phone:{tilt:19,extent:46,low:.44}},campus:'pku',replaces:['relation/21822650'],load:()=>import('./pku/nongyuan.js')},
   {id:'pku-xueyi',view:{azimuth:0},campus:'pku',replaces:['way/372945805'],load:()=>import('./pku/xueyi.js')},
   {id:'pku-yiyuan',view:{azimuth:90},campus:'pku',replaces:['way/188712163'],load:()=>import('./pku/yiyuan.js')},
   {id:'pku-dorms45',view:{azimuth:0},campus:'pku',replaces:['way/272303341','way/272303337','way/272303338'],load:()=>import('./pku/dorms45.js')},
@@ -210,7 +214,7 @@ export const REGISTRY=[
   // 光华管理学院: 1号楼 rebuilt (banded cream block, tower, canopy), 2号楼 drum and signs over its voxels (frames own `view`).
   // Search opens on 1号楼's east canopy and tower sign from the south-east, 2号楼's dark face and drum at the
   // right; 2号楼 stands 20 m in front of the canopy, so the frame looks over it (critique 10 #3).
-  {id:'pku-guanghua',view:{azimuth:50,tilt:28,extent:45,low:.3,front:[281.5,-306.3],look:[288,-311],phone:{extent:76,low:0,look:[281.5,-306.3]}},campus:'pku',replaces:['way/240825567'],at:[300,-300],radius:60,load:()=>import('./pku/guanghua.js')},
+  {id:'pku-guanghua',view:{azimuth:20,tilt:19,extent:52,low:.3,front:[281.5,-306.3],look:[288,-311],phone:{tilt:28,extent:76,low:0,look:[281.5,-306.3]}},campus:'pku',replaces:['way/240825567'],at:[300,-300],radius:60,load:()=>import('./pku/guanghua.js')},
   {id:'pku-shaoyuan-sign',view:{azimuth:90},campus:'pku',replaces:[],place:'way/240832237',at:[-320.6,322.7],radius:5,load:()=>import('./pku/shaoyuan-sign.js')},
   // The two 招生办公室 (way/937833951/52, low grey houses under cedars) are rebuilt with the gate.
   {id:'thu-second-gate',floodlit:.55,view:{azimuth:0,look:[1218.5,-866.3],extent:24,low:0,phone:{look:[1218.5,-866.3]}},campus:'thu',replaces:['way/993282841','way/937833951','way/937833952'],load:()=>import('./thu/second-gate.js')},
@@ -257,11 +261,11 @@ export const REGISTRY=[
   // From the south-west forecourt on A's knife-edge prow (thu_liujiao_ref.jpg: C's glazed drum on the
   // left, the C–A bridge behind the prow), at forecourt height (critique 10 #11). No phone roof cap:
   // it closed in on the prow face alone.
-  {id:'thu-sixth-teaching',view:{azimuth:-40,tilt:10,extent:55,low:.3,front:[1650.8,-1015.4],phone:{extent:50,low:.3}},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
+  {id:'thu-sixth-teaching',view:{azimuth:-40,tilt:10,extent:55,low:.3,front:[1650.8,-1015.4],phone:{tilt:30,extent:78,low:.3}},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
   {id:'thu-north-library',view:{azimuth:180},campus:'thu',replaces:['way/852646108'],load:()=>import('./thu/north-library.js')},
   // 紫荆操场 (critique 32: empty turf on the phone): from the south, the pitch in front and the
   // slate-blue 紫荆 dormitory rows beyond it, as in refs/thu-modern/zijing_aerial.jpg.
-  {id:'thu-zijing-field',view:{azimuth:15,tilt:28,extent:150,look:[1640,-1880],phone:{tilt:26,extent:130,low:.35,look:[1635,-1895]}},campus:'thu',replaces:[],place:'way/32954864',at:[1651.4,-1851.1],radius:60},
+  {id:'thu-zijing-field',view:{azimuth:15,tilt:28,extent:150,look:[1640,-1880],phone:{tilt:24,extent:110,low:.35,look:[1640,-1925]}},campus:'thu',replaces:[],place:'way/32954864',at:[1651.4,-1851.1],radius:60},
   {id:'thu-gymnasium',view:{azimuth:0},campus:'thu',replaces:['way/83799756'],load:()=>import('./thu/gymnasium.js')},
   {id:'thu-art-academy',view:{azimuth:0},campus:'thu',replaces:['relation/19719020'],load:()=>import('./thu/art-academy.js')},
   {id:'thu-jinchun-island',view:{azimuth:180},campus:'thu',replaces:['way/1059178271','way/1359847314'],load:()=>import('./thu/jinchun-island.js')},
