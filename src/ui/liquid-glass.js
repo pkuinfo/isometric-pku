@@ -156,7 +156,7 @@ export function mountGlass(root) {
     if (lensOn) fitStaleLenses();
   }
   applyTier(quality.tier);
-  // Tier changes come from the map's frame governor, inside a render: restyling every glass
+  // Tier changes (WebGL context-loss recovery) arrive inside a render: restyling every glass
   // surface there made that frame a 60–90 ms task on phones. Apply them in a task of their own
   // and settle the style there (the read below), so the next frame only draws.
   let tierTimer = 0;

@@ -10,7 +10,7 @@ import {warm as attachWhenCompiled,OCCLUDERS} from './orbit-warm.js';
 import {fastBounds} from './geometry-bounds.js';
 
 // Crisp window outlines on the overview mesh (see the OVERVIEW block): every tier but low,
-// whether or not the governor has shed the other surface detail.
+// with or without the pinned `detail=lean` A/B switch.
 const crispFacades=()=>quality.tier!=='low';
 import {early,critical,imageTexture,refinements,standIn,upgrades} from './orbit-loading.js';
 import {retry,fetchRetry,backoff} from './orbit-retry.js';
@@ -90,7 +90,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   // R: wall finish class, G: evening room occupancy (eveningOccupancy) for the night windows.
   const finishes=new T.DataTexture(Uint8Array.from(models.flatMap(m=>[wallFinish[m.id]||0,Math.round(255*eveningOccupancy(nameOf(m.id)))])),models.length,1,T.RGFormat);
   finishes.needsUpdate=true;
-  let masonryPending=false;
+  let masonryPending=false,materialsRequested=false;
+  const hasFinish=models.some(m=>wallFinish[m.id]);
   const common={...thematic,...materialUniforms,...facadeUniforms(models,folder),finishes:{value:finishes},masonry:{value:palette},masonryReady:{value:0},palette:{value:palette},paletteNormal:{value:palette},paletteDetail:{value:0},visibility:{value:visibility},count:{value:models.length},
     // Up to 8 world boxes in which one model's voxels are cut away (a landmark rebuilds that part).
     clipLo:{value:Array.from({length:8},()=>new T.Vector3())},clipHi:{value:Array.from({length:8},()=>new T.Vector3())},
@@ -114,6 +115,18 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       ()=>textureLevels.set(key,Date.now()+30000));
   }
   let fullAtlas=false,atlasRetry=0;
+  // Texture arrivals (façade atlas, masonry, material relief) fade in over a short timed ease-out
+  // instead of switching on in one frame: the same building never pops to another look.
+  function fadeIn(uniform){
+    if(uniform.value>0)return;
+    const start=performance.now();uniform.value=1e-3;
+    const step=now=>{
+      if(disposed)return;
+      const t=Math.min(1,(now-start)/450);uniform.value=Math.max(1e-3,1-(1-t)*(1-t)*(1-t));refresh();
+      if(t<1)requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   function applyFacades({textures:[colour,mask],layout}){
     if(common.faceReady.value){common.faceColour.value.dispose();common.faceMask.value.dispose();}
     if(common.faceRects.value===palette){
@@ -125,7 +138,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       rects.needsUpdate=true;common.faceRects.value=rects;
       common.faceAtlas.value.set(...layout.size);common.faceGutter.value=layout.gutter;
     }
-    common.faceColour.value=colour;common.faceMask.value=mask;common.faceReady.value=1;
+    common.faceColour.value=colour;common.faceMask.value=mask;fadeIn(common.faceReady);
   }
   // solid: the same shader without its two discards (clip boxes, near/far dither fade). A shader
   // that can discard loses early depth on many GPUs: every hidden wall behind the front one is then
@@ -189,10 +202,11 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         #endif
         uniform bool districtView;uniform int activeZone;uniform vec4 bounds;uniform vec3 zoneColors[12];
         void main(){
+          bool clipCut=false;
           #ifndef SOLID
           for(int i=0;i<8;i++){
             if(i>=clipCount)break;
-            if(abs(vOwner-clipOwner[i])<.5 && all(greaterThan(world,clipLo[i])) && all(lessThan(world,clipHi[i])))discard;
+            if(abs(vOwner-clipOwner[i])<.5 && all(greaterThan(world,clipLo[i])) && all(lessThan(world,clipHi[i])))clipCut=true;
           }
           #endif
           vec3 n=normalize(cross(dFdx(world),dFdy(world)));
@@ -212,13 +226,17 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           vec3 rgb=paint.rgb*(1.-.28*tiled);
           float glass=sw==12.?1.:0.;
           vec3 a=abs(n);
+          // Near/far dither fade: decided here, discarded at the end. Texture gradients and footprints
+          // below use screen-space derivatives, which are undefined beside fragments that already
+          // discarded (wrong mip levels and dark speckle in the fading half).
+          bool fadeCut=false;
           #ifndef SOLID
           if(nearWeight>0. && nearWeight<1.){
             float sampleRank=fract(dot(mod(floor(gl_FragCoord.xy),4.),vec2(.3125,.25))+.03125);
             #ifdef OVERVIEW
-            if(sampleRank<nearWeight)discard;
+            fadeCut=sampleRank<nearWeight;
             #else
-            if(sampleRank>=nearWeight)discard;
+            fadeCut=sampleRank>=nearWeight;
             #endif
           }
           #endif
@@ -228,7 +246,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // (tools/detail/near_tints.mjs); this is for the voxel paint where it does not match.
           if(sw>3.5 && sw<6.5 && n.y>.25 && n.y<.95)rgb*=.72;
           float atlasGlass=0.,atlasMatch=0.;
-          if(faceReady>.5){
+          if(faceReady>0.){
             float side,depth,reach;vec2 coord;
             if(a.y>max(a.x,a.z)){
               side=2.;coord=localBox.xz;depth=localBox.y;reach=boxSize.y;
@@ -276,6 +294,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
               face=mix(wall,paneColour,pane);
             }
             #endif
+            match*=faceReady;
             rgb=mix(rgb,face,match);
             glass=mix(glass,pane,match);atlasGlass=pane;atlasMatch=match;
             // The atlas already carries the wall's own pattern; the material grid must not fight it.
@@ -314,7 +333,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           m.rough=mix(m.rough,mix(.76,materialInfo[12].y,atlasGlass),atlasMatch);
           m.f0=mix(m.f0,mix(.02,materialInfo[12].z,atlasGlass),atlasMatch);
           #endif
-          if(masonryReady>.5 && finish>.5 && a.y<.35 && (sw==2. || sw==15.)){
+          if(masonryReady>0. && finish>.5 && a.y<.35 && (sw==2. || sw==15.)){
             bool brick=finish<1.5 ? paint.r>paint.g*1.14 :
               (max(max(paint.r,paint.g),paint.b)<.70 && abs(paint.r-paint.b)<.15);
             if(brick){
@@ -324,7 +343,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
               vec3 grain=textureGrad(masonry,atlas,dFdx(plane)*vec2(.496,.992),dFdy(plane)*vec2(.496,.992)).rgb;
               float value=dot(grain,vec3(.299,.587,.114));
               float centre=finish<1.5?.30:.36;
-              rgb=mix(rgb,baseColour+clamp(value-centre,-.20,.20)*.45,1.-smoothstep(.065,.20,footprint));
+              rgb=mix(rgb,baseColour+clamp(value-centre,-.20,.20)*.45,(1.-smoothstep(.065,.20,footprint))*masonryReady);
             }
           }
           if(districtView){
@@ -363,6 +382,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             float blur=1.-smoothstep(1.5,3.,3.2/max(footprint,1e-3));
             outColor+=paneShare*envDark*mix(occupied,occupancy,blur)*(1.+2.3*distant)*windowLight;
           }
+          if(fadeCut || clipCut)discard;
           gl_FragColor=vec4(outColor,frameAlpha(world.y));
         }`});
   }
@@ -759,28 +779,31 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       }
       const wanted=new Set(desired);
       visibleNear=wanted;
-      if(fullTextures && overviewReady && (desired.length||overviewOnly) && scale<2 && !fullAtlas && Date.now()>=atlasRetry){
-        // Full-resolution atlases are a close-range refinement: after the first frame, at low priority.
+      // Every appearance texture the tier draws is requested once the overview is up, whatever
+      // the zoom: fetched on reaching a zoom level they swapped in mid-gesture (blocky preview
+      // façades turning crisp, walls gaining brick relief). Each fades in once (fadeIn) and then
+      // stays, so later zooms only change sharpness through mip filtering, never the look.
+      if(fullTextures && overviewReady && !fullAtlas && Date.now()>=atlasRetry){
         atlasRetry=Infinity;
         refinements.then(()=>facadeTextures(folder,revision,'','low')).then(atlas=>{
           if(disposed)return;
           applyFacades(atlas);fullAtlas=true;refresh();
         }).catch(()=>{atlasRetry=Date.now()+30000;});
       }
-      // Close-up material atlases are refinements: after the rest of the launch downloads.
-      if(scale<.50 && desired.length)refinements.then(()=>{
-        const names=materialAtlasNames();
-        if(names.albedo!=='materials-preview')requestTexture(names.albedo,'art/3d/'+names.albedo+'.webp',t=>{common.palette.value=t;});
-        if(names.normal)requestTexture(names.normal,'art/3d/'+names.normal+'.webp',t=>{common.paletteNormal.value=t;common.paletteDetail.value=1;});
-      });
-      const closeSurface=scale<.20 && desired.some(i=>{
-        screen.fromArray(models[i].origin).project(camera);
-        return sizes[i]/scale>140 && (models[i].id===selected || Math.hypot(screen.x,screen.y)<1.0);
-      });
-      if(closeSurface && !common.masonryReady.value && !masonryPending && desired.some(i=>wallFinish[models[i].id])){
+      if(overviewReady && !materialsRequested){
+        materialsRequested=true;
+        refinements.then(()=>{
+          if(disposed)return;
+          const names=materialAtlasNames();
+          if(names.albedo!=='materials-preview')requestTexture(names.albedo,'art/3d/'+names.albedo+'.webp',t=>{common.palette.value=t;});
+          if(names.normal)requestTexture(names.normal,'art/3d/'+names.normal+'.webp',t=>{common.paletteNormal.value=t;fadeIn(common.paletteDetail);});
+        });
+      }
+      if(overviewReady && hasFinish && !common.masonryReady.value && !masonryPending){
         masonryPending=true;
-        detailTexture('campus-masonry').then(texture=>{
-          common.masonry.value=texture;common.masonryReady.value=1;refresh();
+        refinements.then(()=>detailTexture('campus-masonry')).then(texture=>{
+          if(disposed)return;   // shared between the campuses (detailTexture): never disposed here
+          common.masonry.value=texture;fadeIn(common.masonryReady);refresh();
         }).catch(()=>{}).finally(()=>{masonryPending=false;});
       }
       let focus=null,best=Infinity;

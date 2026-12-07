@@ -130,11 +130,12 @@ MaterialSample sampleMaterial(float sw,vec3 world,vec3 n,vec3 base){
   vec3 scaled=base*tex/mean;
   float luma=dot(base,vec3(.3,.59,.11))/dot(mean,vec3(.3,.59,.11));
   m.albedo=mix(base,mix(scaled,tex*luma,info.w),detail*.62*fine);
-  if(paletteDetail>.5 && relief>.01){
+  // paletteDetail: 0 until the normal atlas arrives, then fades to 1 (orbit-scene.js fadeIn).
+  if(paletteDetail>0. && relief>.01){
     vec3 bump=textureGrad(paletteNormal,atlasUV,dx,dy).rgb;
-    vec2 slope=(bump.xy*2.-1.)*relief;
+    vec2 slope=(bump.xy*2.-1.)*relief*paletteDetail;
     m.normal=normalize(n+tangent*slope.x-bitangent*slope.y);
-    m.rough=mix(m.rough,bump.z,detail);
+    m.rough=mix(m.rough,bump.z,detail*paletteDetail);
   }
   return m;
 }

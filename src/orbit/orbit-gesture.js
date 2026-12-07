@@ -1,15 +1,18 @@
 import * as T from 'three';
 
-// With orthographic projection, a pan or zoom moves every depth by the same
-// screen-space affine transform. A small overscan lets us reuse the actual
-// rendered roofs, markings and shadows until the viewport reaches its edge.
+// The scene is drawn into an overscanned capture and presented through a crop. With orthographic
+// projection a pan moves every depth by the same screen offset, so a pan reuses the capture
+// shifted by a whole number of capture pixels (an exact copy of the pixels, never resampled) until
+// the viewport reaches the edge of the overscan. Any zoom or turn draws a fresh frame: the former
+// reuse also stretched the capture by up to ±6.7 % and shifted it by sub-pixel amounts, and that
+// bilinear resampling read as blur and shimmer while zooming.
 export function gestureFrame(renderer) {
   const saved = new T.OrthographicCamera();
   const transform = new T.Matrix4(), savedVP = new T.Matrix4(), size = new T.Vector2();
   const uv = new T.Vector4();
   const frame = {texture:null, crop:uv, drawn:false};
-  // One capture per (scale, samples) pair. Motion and settled frames keep separate
-  // targets so dynamic resolution never reallocates renderbuffers mid-gesture.
+  // One capture per (scale, samples) pair (scale is 1 everywhere now). The overscan gutter stays:
+  // the water pass samples the frame a little beyond the viewport (ripples, shore mirror).
   const targets = new Map();
   let target = null, key = '',
     valid = false;
@@ -61,10 +64,14 @@ export function gestureFrame(renderer) {
         valid = false;
       }
       if (valid) crop(camera);
+      if (valid) {
+        // Snap the pan offset to whole capture pixels: the copy is then pixel-exact.
+        uv.z = Math.round(uv.z*width)/width; uv.w = Math.round(uv.w*height)/height;
+      }
       if (
         !valid ||
         saved.quaternion.angleTo(camera.quaternion) > 1e-6 ||
-        Math.abs(Math.log(uv.x/margin)) > .065 ||
+        Math.abs(uv.x*width/size.x - 1) > 1e-5 || Math.abs(uv.y*height/size.y - 1) > 1e-5 ||
         uv.z < 0 ||
         uv.w < 0 ||
         uv.x + uv.z > 1 ||
