@@ -133,6 +133,9 @@ void main(){
   }
   if(treeDepth>.5){gl_FragColor=packDepthToRGBA(gl_FragCoord.z);return;}
   vec3 ink=t.rgb;
+  // Golden hour (envGlow > 0 only for a clear low sun, orbit-environment.js sunGlow): 1 below
+  // ≈ 12°, 0 by ≈ 18° and at noon/night, so the softening below never touches the day look.
+  float golden=smoothstep(0.,.06,envGlow.r);
   // Close up (a pixel under ~12 cm) the hull's atlas cell stretched over metre-wide facets into a
   // camouflage pattern (critique 9 #4: 二校门's foreground crown, 清华学堂, 28楼). There the hull is
   // shaded as packed leaf clusters: ≈0.5 m clumps around jittered 3D cell points, each rounded
@@ -155,7 +158,9 @@ void main(){
       }
       float inner=smoothstep(0.,.55,sqrt(f2)-sqrt(f1));
       clumpN=normalize(-nearest+normalize(vNormal)*.5);
-      float lobe=.66+.34*max(0.,dot(clumpN,envSun));
+      // A low sun grazes every clump at a different angle: halve the per-clump lobe and gap
+      // contrast then, or sunlit crowns turn into high-frequency speckle.
+      float lobe=.66+.34*(1.-.45*golden)*max(0.,dot(clumpN,envSun))+.08*golden;
       // Leaves: two octaves of value noise; low values open gaps into the dark crown, more of
       // them toward a clump's edge, so outlines fray instead of drawing cells.
       float leaf=leafNoise(vWorld*7.)*.6+leafNoise(vWorld*17.+5.)*.4;
@@ -163,7 +168,7 @@ void main(){
       vec3 mean=textureLod(treeAtlas,vUv,5.).rgb;
       // Floor .48 (was .36): creases between clumps stay readable but the crown no longer goes
       // near-black inside — photos (未名湖 autumn, 博雅塔) show light reaching well into the mass.
-      vec3 leafy=mean*(.84+.30*id)*lobe*mix(.48,1.06,gap)*(.86+.28*leaf);
+      vec3 leafy=mean*(.84+.30*(1.-.5*golden)*id+.075*golden)*lobe*mix(.48+.20*golden,1.06-.06*golden,gap)*(.86+.28*(1.-.5*golden)*leaf+.07*golden);
       ink=mix(ink,leafy,clumpOn);
     }
   }
@@ -189,7 +194,7 @@ void main(){
   }
   vec3 n=normalize(vNormal);
   if(vKind<.5&&!gl_FrontFacing)n=-n;
-  if(clumpOn>0.)n=normalize(mix(n,clumpN,.6*clumpOn));
+  if(clumpOn>0.)n=normalize(mix(n,clumpN,.6*clumpOn*(1.-.4*golden)));
   if(foliage && envDark>0.){
     // Night: without the sun and the light through the leaves, card-to-card normal and occlusion
     // steps were all that showed, and a willow's hanging curtain read as vertical stripes
@@ -214,9 +219,21 @@ void main(){
     // each silhouette as in back-lit photos; nothing when the sun is behind the viewer.
     float facing=max(0.,dot(normalize(envEye.xz+1e-4),normalize(envSun.xz+1e-4)))*smoothstep(0.,.15,envSun.y);
     float rim=1.-abs(dot(n,envEye));
-    color+=ink*envBeam*(back*.28*vAo+facing*rim*rim*.34*lit);
+    // In the golden hour the light through and around the leaves is a warm olive-amber, not the
+    // beam's colour on green ink (that summed to neon lime), and a little weaker.
+    vec3 lum3=vec3(.3,.59,.11);
+    vec3 through=mix(envBeam,vec3(dot(envBeam,lum3))*vec3(.88,.70,.36),golden)*(1.-.35*golden);
+    color+=ink*through*(back*.28*vAo+facing*rim*rim*.34*lit);
     // Skylight bounced up from the lawn and paving lifts the undersides (and a little the sides).
     color+=ink*envSky*(max(0.,-n.y)*.16+.05*(1.-abs(n.y)));
+    if(golden>0.){
+      // Keep chroma in check: deep green in the shade, a warm olive/golden cast only where the
+      // low sun reaches (sun-facing edges), never saturated yellow-green.
+      float L=dot(color,lum3),sun=clamp(dot(n,envSun)*2.,0.,1.)*lit;
+      vec3 calm=(vec3(L)+(color-vec3(L))*.80)*vec3(.92,.97,1.);
+      vec3 olive=L*vec3(1.02,1.,.50)*.78;
+      color=mix(color,mix(calm,olive,sun*.42),golden);
+    }
   }
   gl_FragColor=vec4(color,frameAlpha(vWorld.y));
 }`;
