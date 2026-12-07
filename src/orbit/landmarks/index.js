@@ -89,7 +89,7 @@ export const REGISTRY=[
   {id:'pku-office',view:{azimuth:-90},campus:'pku',replaces:['way/240832216'],load:()=>import('./pku/office.js')},
   // The classic photo: from across 未名湖 (west-north-west), the tower over the ridge trees with its
   // reflection in the foreground water (from the south-west the frame was lawn and the football pitch).
-  {id:'pku-boya',floodlit:1,floodReach:45,view:{azimuth:-115,extent:100,low:.04},campus:'pku',replaces:['way/240825562'],load:()=>import('./pku/boya.js')},
+  {id:'pku-boya',floodlit:1,floodReach:45,view:{azimuth:-115,extent:100,low:.04,phone:{extent:124}},campus:'pku',replaces:['way/240825562'],load:()=>import('./pku/boya.js')},
   // 未名湖 opens from its west-north-west shore (the classic photo), so 博雅塔 stands at the far end
   // with its reflection in the water below it (the planar mirror runs screen-down from the
   // tower; from the south it fell on the bank). At -111° 湖心岛, 石舫 and the tower line up along the
@@ -98,7 +98,7 @@ export const REGISTRY=[
   // Gate and plaque at the centre, the road and the block across 海淀路 below it, only the lower
   // part of the avenue trees behind (critique 8: canopy over 40 % of the phone, blank road band).
   // Phone: the gate low in the frame, so the shop row across the road (its fascias face the gate) stays out.
-  {id:'pku-south-gate',floodlit:.55,view:{azimuth:0,extent:36,low:.32,phone:{extent:44,low:.3}},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
+  {id:'pku-south-gate',floodlit:.55,view:{azimuth:0,extent:36,low:.32,phone:{extent:38,low:.3}},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
   {id:'pku-haidian-road',campus:'pku',replaces:[],at:[110,790],radius:235,load:()=>import('./pku/haidian-road.js')},
   // From the avenue, a little south of east (pku_eastgate_ref.jpg: pylons and plaques in front, 理科楼
   // behind), close enough that the gate spans the phone; the extent-150 frame was roofs and road.
@@ -212,7 +212,7 @@ export const REGISTRY=[
   {id:'thu-gongzi-hall',view:{azimuth:0},campus:'thu',replaces:['way/659826161'],load:()=>import('./thu/gongzi-hall.js')},
   {id:'thu-gongzi-gate',view:{azimuth:0},campus:'thu',replaces:[],place:'node/9731738269',at:[1104.8,-1002.4],radius:16,load:()=>import('./thu/gongzi-gate.js')},
   {id:'thu-sundial',view:{azimuth:0},campus:'thu',replaces:[],place:'node/941370303',at:[1231.22,-974.93],radius:3,load:()=>import('./thu/sundial.js')},
-  {id:'thu-west-gate',floodlit:.55,view:{azimuth:-90},campus:'thu',replaces:['way/1369111543'],load:()=>import('./thu/west-gate.js')},
+  {id:'thu-west-gate',floodlit:.55,view:{azimuth:-90,phone:{extent:42}},campus:'thu',replaces:['way/1369111543'],load:()=>import('./thu/west-gate.js')},
   {id:'thu-west-fuel',campus:'thu',replaces:['way/1058893171'],load:()=>import('./thu/west-fuel.js')},
   {id:'thu-west-street',campus:'thu',replaces:[],at:[400,-745],radius:120,load:()=>import('./thu/west-street.js')},
   {id:'thu-main-building',view:{azimuth:0},campus:'thu',replaces:['way/79699845'],load:()=>import('./thu/main-building.js')},
@@ -262,7 +262,7 @@ export const REGISTRY=[
   {id:'thu-wen-pavilion',view:{azimuth:0,tilt:28,extent:40},campus:'thu',replaces:[],place:'node/7988927186',at:[1168.21,-1166.87],radius:10,load:()=>import('./thu/wen-pavilion.js')},
   // From the 中关村东路 apron, the 清華大學 stele low in the frame and the pylons and lodges above it
   // (Main_gate_of_Tsinghua_University.jpg); the box-edge frame left 40 % of the phone empty apron.
-  {id:'thu-east-gate',floodlit:.55,view:{azimuth:0,tilt:22,extent:46,front:[1930.7,-333],low:.36},campus:'thu',replaces:['way/1128051495','way/1128051496'],place:'node/1363454895',at:[1931,-350],radius:30,load:()=>import('./thu/east-gate.js')},
+  {id:'thu-east-gate',floodlit:.55,view:{azimuth:0,tilt:22,extent:46,front:[1930.7,-333],low:.36,phone:{extent:60,low:.3}},campus:'thu',replaces:['way/1128051495','way/1128051496'],place:'node/1363454895',at:[1931,-350],radius:30,load:()=>import('./thu/east-gate.js')},
   {id:'thu-first-teaching',view:{azimuth:40,tilt:24,extent:80},campus:'thu',replaces:['way/79701306'],load:()=>import('./thu/first-teaching.js')},
   {id:'thu-new-hydraulics',view:{azimuth:0,tilt:28},campus:'thu',replaces:['way/85379557'],load:()=>import('./thu/new-hydraulics.js')},
   {id:'thu-science-complex',view:{azimuth:180,tilt:30},campus:'thu',replaces:['relation/20710857'],load:()=>import('./thu/science-complex.js')},

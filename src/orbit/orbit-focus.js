@@ -156,8 +156,10 @@ export function frontFrame(box,azimuth,pitch,{entrance=null,aspect=1,free=1,shif
   // (清华学堂's corner pavilion, the old library's stair) is framed on the door, not the whole range.
   // The whole building fits above the entrance unless that would shrink the façade too far.
   const width=Math.min(x1-x0,entrance?90:1e9);
+  // A phone's place card leaves a shorter band (free ≈ .58 instead of ≈ .8): the cap on shrinking
+  // grows with it, so a tall front (大礼堂's dome) is not cut at the header (critique 30 #1).
   const byWidth=1.08*width/Math.max(aspect,.8),byHeight=top/((.47+low)*free);
-  let extent=fixed || Math.max(least,byWidth,Math.min(byHeight,1.5*Math.max(byWidth,40)));
+  let extent=fixed || Math.max(least,byWidth,Math.min(byHeight,1.5*Math.max(byWidth,40)*Math.max(1,.75/free)));
   // Roof share (critique 9 #1): above the front wall's eave (wall m, default the box height) the frame
   // shows roof, up to the box's far edge. A deep hall seen on a tall phone was 45–60 % roof; once the
   // share passes `limit` the frame closes in on the front until the roof is at most `roof` of it, and
