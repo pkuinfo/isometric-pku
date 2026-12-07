@@ -13,11 +13,11 @@ import {lion} from '../lib/timber.js';
 // a sentry booth on the south. Gold cursive "清華大学" (traditional 華, simplified 学, as carved)
 // spans the attic; a white flagpole with a red flag stands on top; a pair of pale stone lions on
 // 须弥座 plinths sits before the stubs; two white stone urns with red flowers flank the opening and
-// red lanterns hang inside it (both in every photo since 2011). The voxel footprint only holds
+// (festive red lanterns, 2011 only, are not modelled). The voxel footprint only holds
 // the 4 × 11 m centre. Ashlar: ≈ 2 × 0.9 m blocks with fine, barely darker joints — the 2011
 // close-up shows the joints as hairlines, not a brick grid. Sunlit granite ≈ #C4B8A3, shaded
 // ≈ #A9A397; block tones vary only ±2–3 % (2017 photo: a few blocks warmer, most even) (the pale paving and the sunlit wings bounce light back, hence `fill:.7`).
-const GRANITE=0xc0b7a9,DARK=0x9a9387,LION='#cfcac0';
+const GRANITE=0xb5afa3,DARK=0x9a9387,LION='#cfcac0';
 
 export default {
   id:'thu-west-gate',campus:'thu',replaces:['way/1369111543'],
@@ -66,25 +66,20 @@ export default {
     // Stone lions before the stubs, facing the street.
     for(const s of [-1,1])for(const q of lion(s*(W0/2+5.9+.9),0,2.0,0,detail,1.0,LION,s>0))trim.push(q);
     if(detail){
-      // White stone urns with red flowers flanking the opening; red lanterns under the lintel.
+      // White stone urns with red flowers flanking the opening. Round 34 (critique 32): the red
+        // lanterns are gone — they hang only for festivals (the April 2011 centenary photo, with its
+        // 热烈 banner); the May 2017 photo shows the opening clear.
       for(const s of [-1,1]){
         const ux=s*4.6,uz=D/2+1.6;
         trim.push(lathe([[.5,0],[.5,.12],[.32,.2],[.3,.55],[.62,.85],[.7,.95],[.62,1.0]],0xe6e2d8,ux,0,uz,detail>1?14:9));
         // Flowers: a green mound with a red crown, so the urns don't read as red bowls.
         trim.push(sphere(.66,0x3f6534,ux,1.02,uz,detail>1?10:7,6,1,.5,1),sphere(.5,0xc8262a,ux,1.2,uz,detail>1?10:7,5,1,.42,1));
-        // 灯笼 (2011 photo: ≈ 1.1 m red globe lanterns): gilt top and bottom caps, a red tassel, hung
-        // on a cord from the lintel, one either side of the axis.
-        const lx=s*1.5,ly=OH-2.3,seg=detail>1?12:8;
-        trim.push(lathe([[.2,0],[.42,.1],[.54,.3],[.56,.5],[.54,.7],[.42,.9],[.2,1.0]],0xc41e1a,lx,ly,0,seg));
-        trim.push(cylinder(.24,.24,.12,0xc9a33e,lx,ly+.97,0,seg),cylinder(.24,.24,.12,0xc9a33e,lx,ly-.08,0,seg));
-        trim.push(cylinder(.015,.015,OH-ly-1.09,0x3a2a20,lx,ly+1.09,0,4));
-        trim.push(cylinder(.07,.03,.55,0xb8261c,lx,ly-.63,0,5));
       }
     }
     if(detail){
       // Tones within ±2.5 % and a slightly darker hairline joint: the 2017/2011 photos read as one
       // even warm-grey mass with drawn joints, not a patchwork of light and dark blocks.
-      const map=masonryTexture(ctx,{size:detail>1?512:256,pitch:8.0,brick:[2.0,.9],joint:.03,mortar:'#a69f92',colors:['#c1b9aa','#bdb5a6','#c4bcad','#bfb7a8']});
+      const map=masonryTexture(ctx,{size:detail>1?512:256,pitch:8.0,brick:[2.0,.9],joint:.03,mortar:'#9c968b',colors:['#b6b0a4','#b2aca0','#b9b3a7','#b4aea2']});
       const mesh=ctx.merge(stone,ctx.material({map,snow:.7,fill:.7,side:T.DoubleSide}));planarUV(mesh.geometry,8.0);group.add(mesh);
     }else group.add(ctx.merge(stone,ctx.material({snow:.7,fill:.7,side:T.DoubleSide})));
     group.add(ctx.merge(trim.concat(cut),ctx.material({side:T.DoubleSide,fill:.5})));
