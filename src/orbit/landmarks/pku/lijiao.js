@@ -18,7 +18,7 @@ import {metres,elevation,brickWall,pane,letters,plate,band} from '../lib/campus.
 import {deck,gear,roofMaterial,hipSlopes} from '../lib/roof.js';
 
 const CX=264.6,CZ=193.2,SKEW=.045;
-const BRICK=[148,145,140],PIER='#d9d2bf',WHITE='#f3f2ed',SOFFIT='#e4d283',CAP='#6f6d69';   // up-facing plain faces render ≈ 1.5× brighter: this reads mid grey
+const BRICK=[148,145,140],PIER='#d9d2bf',WHITE='#f3f2ed',SOFFIT='#e4d283',CAP='#827f79',FASCIA='#e3cf8c',RIM='#c9c2aa';   // round 42: CAP lifted (aerial: pale grey hips), up-facing RIM ≈ 1.5× → cream   // up-facing plain faces render ≈ 1.5× brighter: this reads mid grey
 const W=36.25,D=35.5;                    // half extents: x along the west front (north → south), z towards the west
 const E0=-15.2,E1=-4.2,ER=2;             // entrance glass between x E0…E1, recessed ER
 const PL=1.4,FL=3.6,FR=.6,F5=3.3,SET=1.3; // plinth, storey, frieze, glazed top storey and its set-back
@@ -114,9 +114,15 @@ export default {
       for(let i=0;i<4;i++){const a=inner[i],b=inner[(i+1)%4],c=outer[(i+1)%4],d=outer[i];sof.push(...a,...c,...b,...a,...d,...c);}
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(sof,3));g.computeVertexNormals();
       plain.push({geometry:g,color:SOFFIT});
-      plain.push(band([[X0,Z0],[X1,Z0],[X1,Z1],[X0,Z1]],cy,ey,WHITE));
+      // Round 42 (critique 41: "no cream overhanging eaves" from the search views, which look down on
+      // the roof): 01/02/06 show the slab edge as a pale-yellow fascia under a white lip, and the
+      // slab's flat top runs ≈ 1.5 m in before the low hip starts — so from above each wing reads
+      // as a pale cream rim round a mid-grey roof. Fascia split yellow/white; flat cream margin.
+      const R=[[X0,Z0],[X1,Z0],[X1,Z1],[X0,Z1]],M=1.6,IN=[[X0+M,Z0+M],[X1-M,Z0+M],[X1-M,Z1-M],[X0+M,Z1-M]];
+      plain.push(band(R,cy,cy+.32,FASCIA),band(R,cy+.32,ey,WHITE));
+      plain.push(plate(R,ey,RIM,[IN]));
       const rise=Math.min(X1-X0,Z1-Z0)/2*.12;
-      plain.push(hipSlopes(X0,Z0,X1,Z1,ey,rise,CAP));
+      plain.push(hipSlopes(X0+M,Z0+M,X1-M,Z1-M,ey,rise,CAP));
     }
     // Flat middle: the strip behind the glass recess and the court between the side wings, round
     // the atrium (glass at the old court level, steel frame).

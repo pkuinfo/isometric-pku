@@ -21,7 +21,7 @@ import {roofTiles,tiles} from '../lib/facade.js';
 import {deck,gear,roofMaterial} from '../lib/roof.js';
 import {bikeRow} from '../lib/forecourt.js';
 
-const X0=183,Z0=496,SKEW=.035,H=10.3,STONE='#9a9693';   // round 28: warm light-grey tile (03, 04)
+const X0=183,Z0=496,SKEW=.035,H=10.3,STONE='#a8a095';   // round 28: warm light-grey tile (03, 04); round 42 (critique 41 "washed grey"): warmer, as the sunlit beige-grey cladding in 03
 // Footprint (local x east, z south, origin X0,Z0), edges ordered with outward normals on the left.
 const FOOT=[[-7.5,53],[28,53],[28,-52],[-27.5,-52],[-27.5,20.5],[-7.5,20.5]];
 const COURT=[[2,16],[19.5,16],[19.5,31],[2,31]];   // open court, walls facing in
@@ -42,18 +42,18 @@ export default {
     const bay=(ground,lit)=>metres(4,H,(c,w,h)=>{
       panels(c,w,h);
       pane(c,.2,1.9,w-.4,2.4,{cols:3,frame:'#3a3c3e',tint:lit?'rgba(62,76,84,.6)':'rgba(56,64,70,.92)'});
-      if(ground)pane(c,.2,h-4.4,w-.4,4.2,{cols:2,rows:2,frame:'#3a3c3e',tint:'rgba(52,62,68,.58)'});
+      if(ground)pane(c,.2,h-4.4,w-.4,4.2,{cols:2,rows:2,frame:'#3a3c3e',tint:'rgba(50,68,84,.58)'});
       c.fillStyle='#6f6d6c';c.fillRect(0,h-.4,w,.4);
     });
     // Glazed hall bay (4 × H m): dark curtain glass on both storeys, a stone pier on the left, the
     // first-floor slab with its terrace railing (03: a pale rail under the canopy), doors at ground.
     const hall=(door)=>metres(4,H,(c,w,h)=>{
       panels(c,w,h);
-      pane(c,.5,.3,w-.5,4.6,{cols:3,rows:2,frame:'#2c2f32',tint:'rgba(44,56,64,.58)',bar:.07});
+      pane(c,.5,.3,w-.5,4.6,{cols:3,rows:2,frame:'#2c2f32',tint:'rgba(44,64,82,.58)',bar:.07});
       c.fillStyle='#b9b7b2';c.fillRect(.5,4.9,w-.5,.45);                                   // floor slab
       c.fillStyle='rgba(225,228,226,.9)';c.fillRect(.5,4.0,w-.5,.06);c.fillRect(.5,4.45,w-.5,.05);   // terrace rail
       for(let x=.8;x<w;x+=.5)c.fillRect(x,4.0,.03,.5);
-      pane(c,.5,5.35,w-.5,h-5.35,{cols:3,rows:door?1:2,frame:'#2c2f32',tint:door?'rgba(70,84,92,.5)':'rgba(44,56,64,.6)',bar:.07});
+      pane(c,.5,5.35,w-.5,h-5.35,{cols:3,rows:door?1:2,frame:'#2c2f32',tint:door?'rgba(66,88,104,.5)':'rgba(44,64,82,.6)',bar:.07});
       if(door){c.fillStyle='#4a4d50';c.fillRect(1.2,h-2.6,2.6,.08);c.fillRect(2.47,h-2.6,.06,2.6);}
     });
     const uvG=[A.add('g0',64,160,bay(true,1)),A.add('g1',64,160,bay(true,0))];
@@ -61,7 +61,7 @@ export default {
     const uvHall=[A.add('h0',80,200,hall(false)),A.add('h1',80,200,hall(true))];
     // Round 28: the prism's glazing sits in dark grey aluminium mullions (04, 06), the glass a
     // grey sky reflection rather than cyan.
-    const uvGlass=A.add('glass',128,128,metres(3,3,(c,w,h)=>pane(c,0,0,w,h,{cols:2,rows:3,tint:'rgba(78,92,100,.62)',frame:'#3b3f42',bar:.09})));
+    const uvGlass=A.add('glass',128,128,metres(3,3,(c,w,h)=>pane(c,0,0,w,h,{cols:2,rows:3,tint:'rgba(72,98,118,.62)',frame:'#3b3f42',bar:.09})));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
     const uvTile=A.add('tile',64,64,roofTiles('#585c60',12,18));     // one cell = 3 × 3 m of tiles
     const uvGableEnd=A.add('gend',32,32,metres(3,3,(c,w,h)=>panels(c,w,h)));
