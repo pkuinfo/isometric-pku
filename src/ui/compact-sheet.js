@@ -25,9 +25,9 @@ export function mountCompactSheet(panel) {
     let shown=Math.max(252,Math.round(H*.52));
     if(lead && lead.offsetHeight){
       const body=panel.querySelector('.sheet-body');
-      // 34 px past the stack: the next group's top edge peeks above the sheet's foot, the cue that
+      // 52 px past the stack: the next group's top edge peeks above the sheet's foot, the cue that
       // the sheet scrolls on.
-      const bottom=lead.getBoundingClientRect().bottom-panel.getBoundingClientRect().top+(body?.scrollTop||0)+34;
+      const bottom=lead.getBoundingClientRect().bottom-panel.getBoundingClientRect().top+(body?.scrollTop||0)+52;
       shown=Math.max(shown,Math.min(Math.round(H*.8),Math.ceil(bottom)));
     }
     return Math.max(0,h-Math.min(h,shown));
