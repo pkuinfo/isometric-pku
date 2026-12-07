@@ -13,7 +13,12 @@ import {deck,roofMaterial} from '../lib/roof.js';
 // cross-members and glazing. Dome rise (to the 29 m published crown) and drum heights are estimates.
 // Podium deck: the aerial shows a mid grey standing-seam roof, darker than the dome (0xa9adb0 here;
 // the earlier 0xc4c8cb rendered as a white slab, critique 5 #1); the dome keeps the lighter silver.
-const SILVER=0xc4c8cb,DECK=0xa9adb0,WHITE=0xefeee9,GLASS=0x4d6676;
+// Round 34 (critique 32; gym_front.jpg, gym_arch.jpg): the drum is not glass all the way down —
+// a pale warm stone wall carries a white projecting ledge, and only the band above it is the glazed
+// clerestory behind the white piers, its glass a grey-teal, not saturated blue. The dome was plain
+// grey with no map, so the shared flat-roof shader painted condensers and skylights on its crown
+// (the floating rectangles): it now has its own standing-seam map, which also keeps that off.
+const SILVER=0xc4c8cb,DECK=0xa9adb0,WHITE=0xefeee9,GLASS=0x5b6a72,STONE=0xd6cbbb;
 
 export default {
   id:'thu-gymnasium',campus:'thu',replaces:['way/83799756'],
@@ -35,16 +40,21 @@ export default {
       plain.push(box(.5,PH+1,8.6,0xd9d9d5,s*24.2,0,50.8),box(.5,PH+1,8.6,0xd9d9d5,s*7.8,0,50.8));
     }
     // Drum: glazed clerestory behind a ring of white piers, white ring beam.
-    plain.push(cylinder(R-1.2,R-1.2,8,GLASS,0,PH,0,seg));
+    plain.push(cylinder(R-1.2,R-1.2,3.6,STONE,0,PH,0,seg),cylinder(R+.9,R+.9,.45,WHITE,0,PH+3.6,0,seg));
+    plain.push(cylinder(R-1.2,R-1.2,4.4,GLASS,0,PH+4.05,0,seg));
     if(detail>0){const n=40;for(let i=0;i<n;i++){const a=i/n*Math.PI*2;plain.push(box(.6,8.6,1.2,WHITE,Math.cos(a)*(R-.2),PH,Math.sin(a)*(R-.2),-a));}}
     plain.push(cylinder(R+.6,R+.6,1.6,WHITE,0,PH+8.4,0,seg));
     // Low silver dome to the 29 m crown, with standing seams at detail 2.
     const prof=[];for(let i=0;i<=12;i++){const t=i/12;prof.push([R*Math.cos(t*Math.PI/2)**.85,13*Math.sin(t*Math.PI/2)]);}
-    plain.push(lathe(prof,SILVER,0,PH+10,0,seg));
-    if(detail>1)for(let i=0;i<48;i++){
-      const a=i/48*Math.PI*2,path=prof.slice(0,11).map(([r,y])=>new T.Vector3(Math.cos(a)*(r+.05),PH+10+y+.05,Math.sin(a)*(r+.05)));
-      plain.push(loft([[-.07,0],[.07,0],[.07,.12],[-.07,.12]],path,0xd6d9db));
-    }
+    // Dome: lathe UVs run round (u) and up the profile (v); 48 standing seams round the map, a
+    // faint weathering gradient towards the eave.
+    const domeMap=ctx.canvas(detail>1?512:256,64,(c,w,h)=>{
+      const gr=c.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#b9bdc0');gr.addColorStop(.5,'#c6cacc');gr.addColorStop(1,'#cdd0d2');
+      c.fillStyle=gr;c.fillRect(0,0,w,h);
+      for(let i=0;i<48;i++){const x=i/48*w;c.fillStyle='rgba(255,255,255,.35)';c.fillRect(x,0,Math.max(1,w/400),h);c.fillStyle='rgba(0,0,0,.10)';c.fillRect(x+Math.max(1,w/400),0,Math.max(1,w/400),h);}
+    });
+    domeMap.wrapS=T.RepeatWrapping;
+    g.add(ctx.merge([lathe(prof,0xffffff,0,PH+10,0,seg)],ctx.material({map:domeMap,snow:1,flat:true,side:T.DoubleSide})));
     // The double arch: parabolic white ribs from the ground outside the podium to 48.25 m.
     const span=58,top=48.25,steps=detail>1?28:detail?16:10;
     const arch=z=>{const p=[];for(let i=0;i<=steps;i++){const x=-span+2*span*i/steps;p.push(new T.Vector3(x,top*(1-(x/span)**2),z));}return p;};

@@ -10,7 +10,9 @@ import {deck,gear,roofMaterial} from '../lib/roof.js';
 // plinth and a broad flight of steps; the name 观畴园 in raised bronze characters down the pylon.
 // The entrance front is put on the east side (paved forecourt there in the aerial) — orientation is
 // an estimate, as are the window grid of the side walls and storey height (4.3 m).
-const BRICK=['#b8664a','#ae5c42','#c0704f','#a9573f','#b46248'];
+// Round 34 (critique 32): the old brick rendered salmon (≈ #e9876a lit); the photo's face brick in
+// full sun is a deep terracotta (≈ #b85a3c lit, #9c4a32 shade), so the swatches drop ≈ 20 %.
+const BRICK=['#994b31','#8f452e','#a05236','#8a422c','#964a30'];
 const W=33.8,D=27.7,H=13.2,PY=15.6,STOREY=4.3;
 
 export default {
