@@ -21,7 +21,7 @@ import {roofTiles,tiles} from '../lib/facade.js';
 import {deck,gear,roofMaterial} from '../lib/roof.js';
 import {bikeRow} from '../lib/forecourt.js';
 
-const X0=183,Z0=496,SKEW=.035,H=10.3,STONE='#8f8c8b';
+const X0=183,Z0=496,SKEW=.035,H=10.3,STONE='#9a9693';   // round 28: warm light-grey tile (03, 04)
 // Footprint (local x east, z south, origin X0,Z0), edges ordered with outward normals on the left.
 const FOOT=[[-7.5,53],[28,53],[28,-52],[-27.5,-52],[-27.5,20.5],[-7.5,20.5]];
 const COURT=[[2,16],[19.5,16],[19.5,31],[2,31]];   // open court, walls facing in
@@ -59,7 +59,9 @@ export default {
     const uvG=[A.add('g0',64,160,bay(true,1)),A.add('g1',64,160,bay(true,0))];
     const uvS=[A.add('s0',64,160,bay(false,1)),A.add('s1',64,160,bay(false,0))];
     const uvHall=[A.add('h0',80,200,hall(false)),A.add('h1',80,200,hall(true))];
-    const uvGlass=A.add('glass',128,128,metres(3,3,(c,w,h)=>pane(c,0,0,w,h,{cols:2,rows:3,tint:'rgba(96,124,132,.5)',frame:'#cfd3d4',bar:.05})));
+    // Round 28: the prism's glazing sits in dark grey aluminium mullions (04, 06), the glass a
+    // grey sky reflection rather than cyan.
+    const uvGlass=A.add('glass',128,128,metres(3,3,(c,w,h)=>pane(c,0,0,w,h,{cols:2,rows:3,tint:'rgba(78,92,100,.62)',frame:'#3b3f42',bar:.09})));
     const uvWhite=A.add('white',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
     const uvTile=A.add('tile',64,64,roofTiles('#585c60',12,18));     // one cell = 3 × 3 m of tiles
     const uvGableEnd=A.add('gend',32,32,metres(3,3,(c,w,h)=>panels(c,w,h)));
@@ -186,7 +188,7 @@ export default {
       prism.setAttribute('position',new T.Float32BufferAttribute(p,3));prism.setAttribute('uv',new T.Float32BufferAttribute(uv,2));prism.computeVertexNormals();
       walls.push({...part(prism,'#ffffff'),uv:uvGlass});
       plain.push(box(out+.6,.5,z1-z0+.6,'#9a9792',XE+out/2,0,(z0+z1)/2));           // plinth
-      plain.push(box(.12,.12,z1-z0-5,'#d8dbdc',xr,ridge,(z0+z1)/2));                // ridge bar
+      plain.push(box(.16,.16,z1-z0-5,'#3b3f42',xr,ridge,(z0+z1)/2));                // ridge bar
     }
     // Steps up to the doors (05): 5 risers across the north half of the front, 2.5 m deep in all.
     for(let i=0;i<5;i++)plain.push(box(.5,.18*(5-i),16,'#a9a6a0',XE+.25+i*.5,0,-44));
