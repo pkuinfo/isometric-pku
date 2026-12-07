@@ -131,11 +131,12 @@ export const REGISTRY=[
   {id:'pku-jingyuan-court-3',view:{azimuth:-90},campus:'pku',replaces:['way/272364822'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[3]}))},
   {id:'pku-jingyuan-court-4',view:{azimuth:-90},campus:'pku',replaces:['way/272364823'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[4]}))},
   {id:'pku-jingyuan-court-5',view:{azimuth:-90},campus:'pku',replaces:['way/272364824'],load:()=>import('./pku/jingyuan-courts.js').then(m=>({default:m.COURT[5]}))},
-  // West front at 20° and a tight frame: the glass entrance and the grey-brown wall fill the picture,
-  // the roof only shows at the top. Framed on the glass entrance with the lettered north wing
+  // West front at 14° and a tight frame: the glass entrance and the grey-brown wall fill the picture,
+  // the roof only shows at the top. On desktop the view turns 10° north of west so the two old halls
+  // across the forecourt flank the front instead of covering its south half (gaps 16). Framed on the glass entrance with the lettered north wing
   // (lijiao.js E0…E1); on the phone the hip roofs (to ≈ 22.5 m) and at most a quarter of flat roof
   // beyond them (critique 9 #10: the plant roof and tank filled the top third).
-  {id:'pku-lijiao',view:{azimuth:-90,tilt:14,low:.05,phone:{tilt:14,low:.3},extent:46,front:[228,178],wall:22.5,roof:.25},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
+  {id:'pku-lijiao',view:{azimuth:-100,tilt:14,low:.05,phone:{azimuth:-90,tilt:14,low:.3},extent:46,front:[228,178],wall:22.5,roof:.25},campus:'pku',replaces:['way/444991872'],load:()=>import('./pku/lijiao.js')},
   {id:'pku-waiwen',view:{azimuth:0},campus:'pku',replaces:['way/240832215'],load:()=>import('./pku/waiwen.js')},
   {id:'pku-huaxue-north',view:{azimuth:180},campus:'pku',replaces:['way/226704221'],load:()=>import('./pku/huaxue-north.js')},
   {id:'pku-minzhu',view:{azimuth:-90},campus:'pku',replaces:['way/240832218'],load:()=>import('./pku/minzhu.js')},
