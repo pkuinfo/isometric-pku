@@ -101,6 +101,22 @@ export default {
     const signs=[];
     for(const face of [-1,1]){const g=new T.PlaneGeometry(5.4,1.35);if(face<0)g.rotateY(Math.PI);signs.push(part(g,0xffffff,pose(0,H1-.1,face*((D+.4)/2+.04))));}
     if(detail)group.add(ctx.merge(signs,ctx.material({map:sign,alphaTest:.45,snow:0})));
+    // Name plate (round 36, critique 35; thu_westgate_ref.jpg): a small yellow plate on the street
+    // face of the centre's left (north) pier, ≈ 1.1 × 0.85 m with its centre ≈ 2 m up, about 5.9 m
+    // north of the axis (measured against the 6 m opening, ±15 %): 清华园 over 西门 with a line of
+    // small print under them, dark characters on yellow.
+    if(detail){
+      const plateMap=ctx.canvas(128,96,(c,w,h)=>{
+        c.fillStyle='#d9ad3c';c.fillRect(0,0,w,h);c.strokeStyle='#9c7a26';c.lineWidth=4;c.strokeRect(2,2,w-4,h-4);
+        c.fillStyle='#2a2118';c.textAlign='center';c.textBaseline='middle';
+        c.font='bold 26px "Noto Serif CJK SC","Songti SC",serif';c.fillText('清华园',w/2,h*.28);
+        c.font='bold 22px "Noto Serif CJK SC","Songti SC",serif';c.fillText('西门',w/2,h*.58);
+        c.fillStyle='rgba(42,33,24,.75)';c.fillRect(w*.2,h*.78,w*.6,3);c.fillRect(w*.28,h*.86,w*.44,2);
+      });
+      const pg=new T.PlaneGeometry(1.1,.85);
+      group.add(ctx.merge([part(pg,0xffffff,pose(-5.9,2.0,(D+.2)/2+.06))],ctx.material({map:plateMap,snow:0,fill:.6})));
+      group.add(ctx.merge([box(1.16,.91,.05,0x8c6d22,-5.9,2.0-.455,(D+.2)/2+.03)],ctx.material({fill:.5})));
+    }
     group.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     group.rotation.y=-Math.PI/2;                    // facade runs north–south, front faces west
     return group;
