@@ -161,7 +161,9 @@ void main(){
       float leaf=leafNoise(vWorld*7.)*.6+leafNoise(vWorld*17.+5.)*.4;
       float gap=smoothstep(.30,.52,leaf+.22*inner-.10);
       vec3 mean=textureLod(treeAtlas,vUv,5.).rgb;
-      vec3 leafy=mean*(.84+.30*id)*lobe*mix(.36,1.06,gap)*(.86+.28*leaf);
+      // Floor .48 (was .36): creases between clumps stay readable but the crown no longer goes
+      // near-black inside — photos (未名湖 autumn, 博雅塔) show light reaching well into the mass.
+      vec3 leafy=mean*(.84+.30*id)*lobe*mix(.48,1.06,gap)*(.86+.28*leaf);
       ink=mix(ink,leafy,clumpOn);
     }
   }
@@ -181,7 +183,8 @@ void main(){
     ink=mix(ink,fall.rgb*(lum*1.5+.13),vAutumn);
     ink=mix(ink,vec3(.56,.40,.22)*(lum*1.5+.13),vAutumn*fall.a*(1.-smoothstep(.2,.9,vLeaf)));
     ink*=.86+.28*fract(vSeed*7.31);
-    ink*=mix(.52,1.,vAo);
+    // Crown occlusion floor .60 (was .52): inner foliage in the photos is mid green, not black.
+    ink*=mix(.60,1.,vAo);
     ink.g*=1.+.08*(fract(vSeed*3.17)-.5);
   }
   vec3 n=normalize(vNormal);
@@ -194,7 +197,7 @@ void main(){
     // turns toward the sky and the occlusion contrast halves (most for willows).
     float soften=envDark*(vSpecies>3.5&&vSpecies<4.5?.85:.55);
     n=normalize(mix(n,vec3(0.,1.,0.),soften*.75));
-    ink=mix(ink,ink/mix(.52,1.,vAo)*mix(.80,1.,vAo),soften);
+    ink=mix(ink,ink/mix(.60,1.,vAo)*mix(.80,1.,vAo),soften);
     // The leaf texture's own light-dark banding along each hanging rope evens out toward its
     // local mean (mip 4), so strands melt into one mass instead of striping.
     vec3 lum=vec3(.3,.59,.11);
@@ -205,8 +208,15 @@ void main(){
   vec3 color=sceneLight(ink,vWorld,n,snow,.18,.14);
   if(foliage){
     // Thin leaves pass sunlight: brighten cards whose shading normal faces away from the sun.
-    float back=max(0.,-dot(n,envSun))*lightAt(vWorld);
-    color+=ink*envBeam*back*.28*vAo;
+    float lit=lightAt(vWorld),back=max(0.,-dot(n,envSun))*lit;
+    // Sun behind the crowns (looking toward the sun across the map; envEye = camera → focus,
+    // compared on the ground plane since the camera looks down): the thin outer leaves glow along
+    // each silhouette as in back-lit photos; nothing when the sun is behind the viewer.
+    float facing=max(0.,dot(normalize(envEye.xz+1e-4),normalize(envSun.xz+1e-4)))*smoothstep(0.,.15,envSun.y);
+    float rim=1.-abs(dot(n,envEye));
+    color+=ink*envBeam*(back*.28*vAo+facing*rim*rim*.34*lit);
+    // Skylight bounced up from the lawn and paving lifts the undersides (and a little the sides).
+    color+=ink*envSky*(max(0.,-n.y)*.16+.05*(1.-abs(n.y)));
   }
   gl_FragColor=vec4(color,frameAlpha(vWorld.y));
 }`;
