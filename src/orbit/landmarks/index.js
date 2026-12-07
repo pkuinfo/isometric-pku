@@ -314,6 +314,9 @@ export function landmarkMaterial(opts={}){
     // Map alpha < 1 is painted glass by convention (lib/facade.js glass()); it glows unless the map is a cut-out.
     glow:{value:opts.glow??(opts.alphaTest?0:1)},
     hiddenTex:{value:opts.hidden||null},hiddenCount:{value:opts.hiddenCount||1},
+    // Cross-fade between a landmark's far (batch) and close-up builds: a close-up build draws the
+    // dither ranks in [x, y) (one uniform shared by the build's materials, see context()).
+    landmarkFade:opts.fade||{value:new T.Vector2(0,1)},
     flood:{value:new T.Vector3(opts.flood?.strength??0,opts.flood?.base??0,opts.flood?.reach??5.5)},
     // Ground/facade bounce on vertical faces (surfaceLightFill `fill`): 0 = the matte foliage/sign
     // response, .3 = what the voxel buildings get (the default for masonry: a shaded brick front at
@@ -329,10 +332,13 @@ export function landmarkMaterial(opts={}){
       varying vec3 world,vNormal,vColor,vLocal;varying vec2 vUv;varying float vGlow;
       #ifdef BATCH
       attribute float glowAmount,slot;uniform sampler2D hiddenTex;uniform float hiddenCount;
+      varying float vHide;
       #endif
       void main(){
         #ifdef BATCH
-        if(texture2D(hiddenTex,vec2((slot+.5)/hiddenCount,.5)).r>.5){gl_Position=vec4(3.,3.,3.,1.);return;}
+        // 1: the entry is shown up close (culled); between 0 and 1 it is cross-fading (dither).
+        vHide=texture2D(hiddenTex,vec2((slot+.5)/hiddenCount,.5)).r;
+        if(vHide>.998){gl_Position=vec4(3.,3.,3.,1.);return;}
         vGlow=glowAmount;
         #else
         vGlow=0.;
@@ -345,7 +351,21 @@ export function landmarkMaterial(opts={}){
       ${shadowGLSL}
       uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow,fillAmount,groundLevel,planSide;uniform vec3 tintColor;uniform vec3 flood;
       varying vec3 world,vNormal,vColor,vLocal;varying vec2 vUv;varying float vGlow;
+      uniform vec2 landmarkFade;
+      #ifdef BATCH
+      varying float vHide;
+      #endif
+      // Ordered 4 × 4 dither rank (the voxel buildings' near/far fade uses the same pattern).
+      float fadeRank(){return fract(dot(mod(floor(gl_FragCoord.xy),4.),vec2(.3125,.25))+.03125);}
       void main(){
+        // The fade decides here but discards at the end: flat normals come from screen-space
+        // derivatives, which are undefined beside fragments that already discarded (the shaded
+        // half of the dither then rendered black).
+        #ifdef BATCH
+        bool fadeCut=vHide>.002 && fadeRank()<vHide;
+        #else
+        bool fadeCut=(landmarkFade.x>0. || landmarkFade.y<1.) && (fadeRank()<landmarkFade.x || fadeRank()>=landmarkFade.y);
+        #endif
         vec3 ink=vColor*tintColor;float lit=0.;
         #ifndef BATCH
         // Untextured glass parts (dark blue-grey vertex colour: classical GLASS #394a52, 学堂 #30363a)
@@ -472,6 +492,7 @@ export function landmarkMaterial(opts={}){
         }
         #endif
         c+=vGlow*envDark*vec3(.80,.56,.28);
+        if(fadeCut)discard;
         gl_FragColor=vec4(c,frameAlpha(world.y));
       }`});
 }
@@ -652,9 +673,54 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   const batchMaterial=landmarkMaterial({batch:true,flat:true,side:T.DoubleSide,snow:.8,wet:.4,hidden:hiddenTex,hiddenCount:slots});
   const batches=new Map();   // campus → {mesh, dirty}
   let batchQueued=false;
-  function setHidden(entry,on){
-    const v=on?255:0;if(hiddenData[entry.slot]===v)return;
+  function setHidden(entry,on){setBatchFade(entry,on?1:0);}
+  // 0: the batch draws the entry; 1: hidden; between: it keeps the dither ranks ≥ the value.
+  function setBatchFade(entry,h){
+    const v=Math.round(h*255);if(hiddenData[entry.slot]===v)return;
     hiddenData[entry.slot]=v;hiddenTex.needsUpdate=true;
+  }
+  // Entries waiting for their bake to reach the batch (crossFade) switch once it has.
+  function retarget(){for(const e of entries)if(e.target==='far' && e.shown!=='far' && e.shown!==null && batchReady(e))crossFade(e,'far');}
+  // Far ↔ close-up and detail-level swaps cross-fade over FADE_MS with the ordered dither the
+  // voxel buildings use for theirs (no pop: both looks share every frame of the fade). A fade
+  // starts only once the incoming look can draw (close-up build compiled, far bake in the
+  // batch); until then the current look stays.
+  const FADE_MS=260,fading=new Set();let fadeFrame=0;
+  const batchReady=entry=>{const b=batches.get(entry.spec.campus);return Boolean(entry.baked && b?.mesh && !b.dirty && b.mesh.parent);};
+  function settle(entry){
+    entry.fade=null;fading.delete(entry);
+    for(const [level,built] of entry.built){built.visible=level===entry.shown;built.userData.fade?.value.set(0,1);}
+    setHidden(entry,entry.shown!=='far');
+  }
+  function fadeStep(now){
+    fadeFrame=0;
+    for(const entry of fading){
+      const job=entry.fade,t=Math.min(1,(now-job.start)/FADE_MS);
+      if(t>=1){settle(entry);continue;}
+      // Incoming close-up builds take ranks [0, t); the far batch can only keep [h, 1), so an
+      // incoming far look takes [1 - t, 1) and the outgoing build the rest.
+      const cut=job.to==='far'?1-t:t;
+      for(const [level,built] of entry.built){
+        const role=level===job.to?true:level===job.from?false:null;
+        built.visible=role!==null;
+        if(role!==null)built.userData.fade?.value.set(...(role===(job.to!=='far')?[0,cut]:[cut,1]));
+      }
+      if(job.to==='far' || job.from==='far')setBatchFade(entry,cut);else setHidden(entry,true);
+    }
+    refresh();
+    if(fading.size)fadeFrame=requestAnimationFrame(fadeStep);
+  }
+  function crossFade(entry,to){
+    const from=entry.fade?entry.fade.to:entry.shown;
+    if(entry.fade)settle(entry);
+    const ready=to==='far'?batchReady(entry):entry.built.has(to);
+    const visible=from!==null && (from==='far'?batchReady(entry):entry.built.has(from));
+    // The bake reaches the batch a moment later (rebuildBatches): keep the close-up until then.
+    if(to==='far' && !ready && visible)return;
+    entry.shown=to;
+    if(from===to || !ready || !visible){settle(entry);refresh();return;}
+    entry.fade={from,to,start:performance.now()};fading.add(entry);
+    if(!fadeFrame)fadeFrame=requestAnimationFrame(fadeStep);
   }
   function rebuildBatches(){
     batchQueued=false;
@@ -675,10 +741,10 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
       if(b.mesh){b.mesh.geometry.dispose();b.mesh.geometry=g;}
       else{
         b.mesh=new T.Mesh(g,batchMaterial);b.mesh.renderOrder=OCCLUDERS;b.mesh.layers.enable(2);b.mesh.userData.batch=campus;b.mesh.frustumCulled=true;
-        const mesh=b.mesh;warm(mesh,()=>{group.add(mesh);shadowsChanged();refresh();});   // its program links in the background
+        const mesh=b.mesh;warm(mesh,()=>{group.add(mesh);retarget();shadowsChanged();refresh();});   // its program links in the background
       }
     }
-    shadowsChanged();refresh();
+    retarget();shadowsChanged();refresh();
   }
   function addToBatch(entry,object){
     entry.baked=bake(object,entry.slot);
@@ -692,9 +758,11 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   function context(entry,detail,bake=false){
     const flags=qualityFlags();
     const size=flags.textureSize,paints=[];
+    // One fade range per build, shared by all of its materials (see crossFade below).
+    paints.fade={value:new T.Vector2(0,1)};
     return {THREE:T,detail,budget:BUDGET[detail],anchor:entry.anchor,ground,textureSize:size,paints,
       // Gates lit by ground floodlights at night (registry `floodlit`) get the uplight term.
-      material:opts=>landmarkMaterial({ground:entry.anchor.ground,planSide:Math.min(entry.anchor.size.x,entry.anchor.size.z),...(entry.spec.floodlit?{flood:{strength:entry.spec.floodlit,base:entry.anchor.ground,reach:entry.spec.floodReach}}:{}),...opts}),
+      material:opts=>landmarkMaterial({fade:paints.fade,ground:entry.anchor.ground,planSide:Math.min(entry.anchor.size.x,entry.anchor.size.z),...(entry.spec.floodlit?{flood:{strength:entry.spec.floodlit,base:entry.anchor.ground,reach:entry.spec.floodReach}}:{}),...opts}),
       merge:mergeParts,dispose:disposeObject,
       canvas(w,h,draw){
         const scale=Math.min(1,size/Math.max(w,h));
@@ -725,6 +793,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     if(painting)return null;
     try{
       const ctx=context(entry,detail,bake),object=entry.module.build(ctx);
+      object.userData.fade=ctx.paints.fade;
       const count=triangles(object);
       if(count>BUDGET[detail])console.warn('Landmark',entry.spec.id,'detail',detail,'uses',count,'triangles (budget',BUDGET[detail]+')');
       const steps=[...ctx.paints];
@@ -771,43 +840,54 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // far: the landmark is small on screen → drawn from the campus batch (detail 0, baked).
   function show(entry,detail,far){
     const key=far?'far':detail;
+    entry.target=key;
     if(entry.shown===key && fresh(entry,detail,far))return;
     if(far){
       if(!fresh(entry,0,true)){const object=build(entry,0,true);if(!object)return;addToBatch(entry,object);}
-      for(const built of entry.built.values())built.visible=false;
-      setHidden(entry,false);
+      crossFade(entry,'far');
     }else{
       if(!fresh(entry,detail,false)){
         const textureSize=qualityFlags().textureSize,object=build(entry,detail);if(!object)return;
         object.userData.textureSize=textureSize;object.name=entry.spec.id;
         object.traverse(o=>{if(o.isMesh){if(!o.userData.noShadow)o.layers.enable(2);o.userData.landmark=entry;if(!o.material.transparent)o.renderOrder=OCCLUDERS;}});   // noShadow: alpha-cut decals
-        // Attached once its shaders are compiled; a build made at another texture size keeps
-        // drawing until then.
+        // Attached once its shaders are compiled; until then the entry keeps what it shows (the
+        // far bake, another level or a build made at another texture size), then cross-fades.
         entry.pending.set(detail,object);
         warm(object,()=>{
           if(entry.pending.get(detail)!==object){disposeObject(object);return;}
           entry.pending.delete(detail);
           const old=entry.built.get(detail);
-          if(old){group.remove(old);disposeObject(old);}
-          entry.built.set(detail,object);object.visible=entry.shown===detail;
-          group.add(object);shadowsChanged();refresh();
+          if(old){
+            if(entry.fade)settle(entry);
+            group.remove(old);disposeObject(old);
+          }
+          entry.built.set(detail,object);object.visible=false;
+          group.add(object);
+          if(entry.target===detail){
+            if(old && entry.shown===detail){entry.shown=null;}
+            crossFade(entry,detail);replaceVoxels(entry);
+          }
+          shadowsChanged();refresh();
         });
-      }
-      for(const [level,built] of entry.built)built.visible=level===detail;
-      setHidden(entry,true);
+        // A first appearance with nothing to keep (no bake yet) shows the voxels until then.
+        if(entry.shown===null && !entry.baked)return;
+        if(entry.shown===null)crossFade(entry,'far');
+      }else crossFade(entry,detail);
     }
-    entry.shown=key;
-    if(!entry.hidden){
-      entry.hidden=true;
-      for(const id of entry.spec.replaces)entry.region.architecture.replace(id,true);
-      if(entry.spec.clip){
-        const g=entry.anchor.ground;
-        entry.clipBoxes??=entry.spec.clip.boxes.map(([x0,y0,z0,x1,y1,z1])=>[x0,y0+g,z0,x1,y1+g,z1]);
-        entry.region.architecture.clip(entry.spec.clip.model,entry.clipBoxes,true);
-      }
-      shadowsChanged();
-    }
+    replaceVoxels(entry);
     refresh();
+  }
+  // The landmark takes over from the catalog model's voxels once it draws something.
+  function replaceVoxels(entry){
+    if(entry.hidden || entry.shown===null)return;
+    entry.hidden=true;
+    for(const id of entry.spec.replaces)entry.region.architecture.replace(id,true);
+    if(entry.spec.clip){
+      const g=entry.anchor.ground;
+      entry.clipBoxes??=entry.spec.clip.boxes.map(([x0,y0,z0,x1,y1,z1])=>[x0,y0+g,z0,x1,y1+g,z1]);
+      entry.region.architecture.clip(entry.spec.clip.model,entry.clipBoxes,true);
+    }
+    shadowsChanged();
   }
   // Build queue. A module build (procedural geometry + canvas textures) or an overview bake takes
   // 20–250 ms of main thread; run inline from update() they froze the drag that brought the
@@ -841,7 +921,9 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   }
   function hide(entry){
     if(entry.shown===null)return;
-    for(const built of entry.built.values())built.visible=false;
+    entry.target=null;
+    if(entry.fade){entry.fade=null;fading.delete(entry);}
+    for(const built of entry.built.values()){built.visible=false;built.userData.fade?.value.set(0,1);}
     // A culled entry stays in the batch (no extra draw); only its close-up meshes are hidden.
     if(entry.baked)setHidden(entry,false);
     entry.shown=null;refresh();
@@ -855,7 +937,10 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     for(const entry of entries){
       if(!frustum.intersectsBox(entry.box)){queue.delete(entry);hide(entry);continue;}
       const pixels=entry.size*view.clientHeight/span;
-      const detail=Math.min(flags.landmarkDetail,pixels>520?2:pixels>140?1:0),far=pixels<=140;
+      // Hysteresis: a zoom that hovers around a threshold does not swap the look back and forth.
+      const now=entry.target??entry.shown,close=now!==null && now!=='far';
+      const far=pixels<=(close?110:140);
+      const detail=Math.min(flags.landmarkDetail,pixels>(now===2?440:520)?2:pixels>(close?110:140)?1:0);
       if(entry.module){request(entry,detail,far,pixels);continue;}
       if(entry.loading || Date.now()<entry.failed)continue;
       entry.loading=true;
@@ -870,7 +955,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   }
   // Builds depend only on the texture size (ctx.textureSize) and their detail level (picked per
   // update). A quality change used to dispose and rebuild every landmark in one task: a 1–2 s
-  // freeze mid-drag, right when the governor reacted to slow frames. Now levels the tier no
+  // freeze mid-drag (the former frame governor changed tiers there). Now levels the tier no
   // longer shows are freed, and builds made at another texture size are replaced through the
   // build queue while they keep drawing.
   onQualityChange(()=>{

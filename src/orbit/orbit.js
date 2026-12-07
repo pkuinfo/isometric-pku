@@ -19,7 +19,7 @@ import {createArchitecture,addTrees,loadOverview} from './orbit-scene.js';
 import {createLandmarks,landmarkView,REGISTRY} from './landmarks/index.js';
 import {heightField,clearView,occlusion,frontFrame,FOCUS_MAX_PITCH,FOCUS_MIN_PITCH,FOCUS_LOW_PITCH,FRONT_PITCH} from './orbit-focus.js';
 import {createStreetLife} from './orbit-street-life.js';
-import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange,initQuality,qualityOverride,createGovernor} from './orbit-quality.js';
+import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange,initQuality,qualityOverride} from './orbit-quality.js';
 import {retry,fetchRetry,contextGuard} from './orbit-retry.js';
 import {setWarmCompiler} from './orbit-warm.js';
 
@@ -108,10 +108,8 @@ function unavailable(reason){
     const previous=renderer.getRenderTarget();renderer.setRenderTarget(warmTarget);
     try{return renderer.compileAsync(object,camera,scene);}finally{renderer.setRenderTarget(previous);}
   });
-  // Measured frame times while the camera moves adjust the tier unless the URL pins it.
-  const governor=createGovernor({tier:quality.tier,deferClimb:true,ceiling:quality.device?.mobile?'medium':'high'}),leanGovernor=createGovernor({tier:'high',slowMs:1000/40});
-  let detailPinned=false;
-  let lastFrame=0,lastDrawn=false;
+  // The tier stays what initQuality chose for the whole session (see orbit-quality.js): frame
+  // times no longer switch it, or the lean detail, while the camera moves.
   const scene=new T.Scene();scene.background=new T.Color(0xe7e5d6);
   const camera=new T.OrthographicCamera(-100,100,100,-100,.1,10000);
   const controls=new OrbitControls(camera,canvas);
@@ -288,24 +286,8 @@ function unavailable(reason){
     const frame=frames.capture(camera,projection=>{
       terrain.set('waterMask',true);environmentUniforms.envHeightMask.value=1;
       try{drawScene(projection);}finally{terrain.set('waterMask',false);environmentUniforms.envHeightMask.value=0;}
-    },manipulating&&!pixelStyle?flags.motionScale:1,flags.msaa);
-    // The gap after a full draw approximates its real (GPU-bound) cost.
+    },1,flags.msaa);
     const now=performance.now();
-    if(manipulating && lastDrawn && quality.source!=='override'){
-      const ms=now-lastFrame;
-      // Surface detail is shed first, at a stricter 40 fps bar, while the tier stays; the
-      // tier governor then works as before (its own climb also restores the detail).
-      if(!quality.lean && qualityFlags().surfaceDetail && leanGovernor.record(ms)!=='high'){
-        setQualityLean(true);leanGovernor.reset('high');governor.reset(quality.tier);
-      }else{
-        const next=governor.record(ms);
-        if(next!==quality.tier){
-          if(TIERS.indexOf(next)>TIERS.indexOf(quality.tier) && quality.lean){setQualityLean(false);governor.reset(quality.tier);}
-          else{setQualityLean(false);leanGovernor.reset('high');setQualityTier(next,'auto');}
-        }
-      }
-    }
-    lastFrame=now;lastDrawn=frame.drawn;
     // Animated ripples repaint at 25 Hz while water is in view; the low tier keeps water still.
     const waveStrength=ready && !baking && quality.tier!=='low' && layers.envPhysical.value && layers.water.value && layers.envIce.value<.5 &&
       span()<850 && waterPass.eligible(camera)?1-T.MathUtils.smoothstep(span(),600,850):0;
@@ -385,7 +367,7 @@ function unavailable(reason){
     const ratioLimit=pixelStyle?Math.min(devicePixelRatio,1):Math.min(devicePixelRatio,flags.maxDpr,Math.sqrt(flags.pixelBudget/(w*h)));
     canvas.style.imageRendering=pixelStyle?'pixelated':'auto';
     // Writing the canvas size, even unchanged, reallocates its drawing buffer: a quality change
-    // that keeps the size (the lean switch mid-drag) must not touch it.
+    // that keeps the size (e.g. a pinned lean switch) must not touch it.
     const size=renderer.getSize(sizeProbe);
     if(renderer.getPixelRatio()!==ratioLimit || size.x!==w || size.y!==h){
       renderer.setPixelRatio(ratioLimit);renderer.setSize(w,h,false);
@@ -401,18 +383,8 @@ function unavailable(reason){
   controls.addEventListener('end',()=>{
     clearTimeout(settleTimer);
     settleTimer=setTimeout(()=>{
-      manipulating=false;root.classList.remove('manipulating');lastDrawn=false;landmarks?.motion(false);
-      // Quality first: lean surface detail only ever spares slow devices during motion; whatever
-      // the camera rests on is drawn in full (a uniform switch, no shader rebuild).
-      if(quality.lean && !detailPinned){setQualityLean(false);leanGovernor.reset('high');}
-      // A climb the governor found due during the drag is taken now, with the camera at rest.
-      if(quality.source!=='override'){
-        const up=governor.settle();
-        if(TIERS.indexOf(up)>TIERS.indexOf(quality.tier)){setQualityLean(false);leanGovernor.reset('high');setQualityTier(up,'auto');}
-      }
+      manipulating=false;root.classList.remove('manipulating');landmarks?.motion(false);
       if(!active())return;
-      // Restore full resolution once the camera settles.
-      if(qualityFlags().motionScale<1)frames.invalidate();
       scheduleDetails();requestFrame();
     },360);
   });
@@ -597,8 +569,8 @@ function unavailable(reason){
   function restore(){
     const q=new URLSearchParams(location.hash.slice(1)),id=aliases[q.get('place')] || q.get('place');
     const pinned=qualityOverride(location.hash);
-    if(pinned){setQualityTier(pinned,'override');quality.source='override';governor.reset(pinned);}
-    if(q.get('detail')==='lean' || q.get('detail')==='full'){detailPinned=true;setQualityLean(q.get('detail')==='lean');}
+    if(pinned){setQualityTier(pinned,'override');quality.source='override';}
+    if(q.get('detail')==='lean' || q.get('detail')==='full')setQualityLean(q.get('detail')==='lean');
     env.restore(q);
     const at=q.get('at')?.split(',').map(Number),orbit=q.get('orbit')?.split(',').map(Number);
     if(at?.length===3 && orbit?.length===3 && [...at,...orbit].every(Number.isFinite) && orbit[2]>0){
@@ -699,7 +671,7 @@ function unavailable(reason){
     fragmentShader:`void main(){float r=length(gl_PointCoord-.5);if(r>.48 || r<.22)discard;gl_FragColor=vec4(.54,.22,.13,1.);}`
   }));oldTrees.visible=false;oldTrees.renderOrder=3;scene.add(oldTrees);
   new ResizeObserver(()=>{measure();resize();}).observe(view);
-  onQualityChange(()=>{governor.reset(quality.tier);resize();scheduleDetails();refresh();});
+  onQualityChange(()=>{resize();scheduleDetails();refresh();});
 
   function turn(delta,tilt=0){
     setView(controls.target.clone(),deg(controls.getAzimuthalAngle())+delta,90-deg(controls.getPolarAngle())+tilt,span(),90-deg(controls.maxPolarAngle));
