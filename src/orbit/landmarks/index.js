@@ -94,11 +94,18 @@ export const REGISTRY=[
   // with its reflection in the water below it (the planar mirror runs screen-down from the
   // tower; from the south it fell on the bank). At -111° 湖心岛, 石舫 and the tower line up along the
   // view (≈ 20 m apart across the screen), so all three fit a portrait phone. View-only entry.
+  // Sports grounds (critique 32: the phone frames were empty turf). View-only entries: 五四体育场
+  // opens from the south-east on its grandstand (blue seats on the north-west side, seen across the
+  // pitch); the field centre stays the pin. Grandstand position read off the overview (± 10 m).
+  {id:'pku-wusi',view:{azimuth:40,tilt:30,extent:135,look:[264.4,632.3],phone:{tilt:26,extent:84,low:.1,look:[203,629]}},campus:'pku',replaces:[],place:'relation/20442151',at:[264.4,632.3],radius:60},
   {id:'pku-weiming-lake',view:{azimuth:-111,tilt:28,extent:220},campus:'pku',replaces:[],place:'relation/21716245'},
   // Gate and plaque at the centre, the road and the block across 海淀路 below it, only the lower
   // part of the avenue trees behind (critique 8: canopy over 40 % of the phone, blank road band).
   // Phone: the gate low in the frame, so the shop row across the road (its fascias face the gate) stays out.
-  {id:'pku-south-gate',floodlit:.55,view:{azimuth:0,extent:36,low:.32,phone:{extent:38,low:.3}},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
+  // Round 34 (critique 32: canopy ≈ 60 % of the phone): the phone puts the gate nearer the middle of
+  // the free band, with the road before it as in pku_southgate_ref.jpg, so less canopy fills the top
+  // (a low forecourt tilt was tried: the shop row across the road then fills the foreground).
+  {id:'pku-south-gate',floodlit:.55,view:{azimuth:0,extent:36,low:.32,phone:{extent:36,low:.08}},campus:'pku',replaces:[],place:'node/380722026',at:[124.39,747.26],radius:14,load:()=>import('./pku/south-gate.js')},
   {id:'pku-haidian-road',campus:'pku',replaces:[],at:[110,790],radius:235,load:()=>import('./pku/haidian-road.js')},
   // From the avenue, a little south of east (pku_eastgate_ref.jpg: pylons and plaques in front, 理科楼
   // behind), close enough that the gate spans the phone; the extent-150 frame was roofs and road.
@@ -231,7 +238,10 @@ export const REGISTRY=[
   {id:'thu-zijing',view:{azimuth:20},campus:'thu',replaces:['way/79696972','way/79696973','way/79696974','way/79696964','way/79696965','way/79696966','way/79696968','way/79696969','way/79696955','way/79696956','way/79696957','way/79696958','way/79696959'],load:()=>import('./thu/zijing.js')},
   // Canteens open on their entrance (critique 9 #1): 观畴园's glass front with the lettered south
   // pylon (guanchou.js), 清芬园's west door under the 清芬园 sign (canteens.js).
-  {id:'thu-guanchou',view:{azimuth:90,front:[1072,-1492],wall:13.2,roof:.25},campus:'thu',replaces:['way/33432033'],load:()=>import('./thu/guanchou.js')},
+  // Phone (critique 32: cropped to the left pylon): a portrait frame cannot hold the 55 m front
+  // square-on, so it looks from the south-east like 清華大學萬人食堂_观畴园.jpg — the named south
+  // pylon near, the glass front receding to the far pylon.
+  {id:'thu-guanchou',view:{azimuth:90,front:[1072,-1492],wall:13.2,roof:.25,phone:{azimuth:45,extent:58,low:.2}},campus:'thu',replaces:['way/33432033'],load:()=>import('./thu/guanchou.js')},
   {id:'thu-science-hall',view:{azimuth:90},campus:'thu',replaces:['way/79701310'],load:()=>import('./thu/science-hall.js')},
   {id:'thu-tongfang',view:{azimuth:-90},campus:'thu',replaces:['way/226633636'],load:()=>import('./thu/tongfang.js')},
   {id:'thu-second-teaching',view:{azimuth:90},campus:'thu',replaces:['way/79701309'],load:()=>import('./thu/second-teaching.js')},
@@ -249,6 +259,9 @@ export const REGISTRY=[
   // it closed in on the prow face alone.
   {id:'thu-sixth-teaching',view:{azimuth:-40,tilt:10,extent:55,low:.3,front:[1650.8,-1015.4],phone:{extent:50,low:.3}},campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],load:()=>import('./thu/sixth-teaching.js')},
   {id:'thu-north-library',view:{azimuth:180},campus:'thu',replaces:['way/852646108'],load:()=>import('./thu/north-library.js')},
+  // 紫荆操场 (critique 32: empty turf on the phone): from the south, the pitch in front and the
+  // slate-blue 紫荆 dormitory rows beyond it, as in refs/thu-modern/zijing_aerial.jpg.
+  {id:'thu-zijing-field',view:{azimuth:15,tilt:28,extent:150,look:[1640,-1880],phone:{tilt:26,extent:130,low:.35,look:[1635,-1895]}},campus:'thu',replaces:[],place:'way/32954864',at:[1651.4,-1851.1],radius:60},
   {id:'thu-gymnasium',view:{azimuth:0},campus:'thu',replaces:['way/83799756'],load:()=>import('./thu/gymnasium.js')},
   {id:'thu-art-academy',view:{azimuth:0},campus:'thu',replaces:['relation/19719020'],load:()=>import('./thu/art-academy.js')},
   {id:'thu-jinchun-island',view:{azimuth:180},campus:'thu',replaces:['way/1059178271','way/1359847314'],load:()=>import('./thu/jinchun-island.js')},
