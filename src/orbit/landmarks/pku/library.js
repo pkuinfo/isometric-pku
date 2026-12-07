@@ -11,8 +11,85 @@ import {atlas,plaque,barrelTiles,eaveTiles,GOLD} from '../lib/paint.js';
 import {box,surface,loft,v3,part,pose} from '../lib/geometry.js';
 import {dome} from '../lib/classical.js';
 import {roof,chiwei} from '../lib/timber.js';
+import {tiles as wallTiles} from '../lib/facade.js';
+import {metres,brickWall,pane} from '../lib/campus.js';
 
 const CX=15.65,CZ=152.5;   // world centre of the roof's eave rectangle (x -4…35.3, z 120.3…184.7)
+
+// East-block stone fronts. The voxel walls are near-white with sky-blue glass; the photos
+// ($S/refs/pku-lib/west_wing_front.jpg, east_wing.jpg) show grey granite cladding, dark grey
+// spandrel panels and dark-framed windows. Cladding panels stand just proud of the voxel walls
+// (local frame, see build): the two side blocks (front at world x 37.0, z 117.9…137.5 and
+// 167.6…187.9, 20.5 m high) and the centre recessed 8 m between them (world x 29.2, 20.4 m to the
+// attic loggia). Window counts from the photos: side blocks ground + 3 storeys (≈ 5 m) of
+// narrow · wide · narrow windows between broad piers; the centre has 4 storeys (≈ 3.7 m) over the
+// entrance: three wide bays of many-light windows over grey spandrels, flanked by recessed
+// balcony bays with dark railings. Side returns (not photographed head-on) repeat a wide bay.
+const STONE=[143,144,141],PLINTH=[131,132,129],SPANDREL='#5f6366',FRAME='#24282b';
+const LIT='rgba(46,56,62,.82)',DIM='rgba(36,44,50,.92)';
+const SIDE_H=20.5,MID_H=20.4,GF=5.0;            // side-block height, centre height (to the loggia), ground floor
+const ashlar=(c,x,y,w,h,s=3,base=STONE,course=.62)=>brickWall(c,x,y,w,h,{base,jitter:4,course,unit:[1.0,1.5],joint:'rgba(70,72,72,.55)',s});
+// Side-block wall elevation, x from 0 (one edge) to w, given window columns [[x0,width,lites],…].
+function sideWall(cols,lit){
+  return (c,w,h)=>{
+    const y=v=>h-v;
+    ashlar(c,0,0,w,h,3);
+    ashlar(c,0,y(GF),w,GF,5,PLINTH,.5);                     // rusticated ground floor
+    c.fillStyle='rgba(255,255,255,.10)';c.fillRect(0,y(GF)-.05,w,.22);   // plinth string course
+    c.fillStyle='rgba(255,255,255,.08)';c.fillRect(0,0,w,.5);           // cornice band
+    c.fillStyle='rgba(0,0,0,.16)';c.fillRect(0,.5,w,.1);
+    let k=0;
+    for(const [x0,cw,lites] of cols){
+      // Ground floor: tall windows set into the rustication.
+      pane(c,x0,y(4.3),cw,3.1,{cols:lites,rows:2,tint:lit[k++%lit.length]?LIT:DIM,frame:FRAME,bar:.09});
+      for(let f=0;f<3;f++){
+        const b=GF+f*5;
+        c.fillStyle='rgba(225,226,222,.35)';c.fillRect(x0-.18,y(b+4.45),cw+.36,4.05);   // pale surround
+        c.fillStyle=SPANDREL;c.fillRect(x0,y(b+1.55),cw,1.1);                           // spandrel panel
+        c.fillStyle='rgba(255,255,255,.10)';c.fillRect(x0,y(b+1.55),cw,.08);
+        pane(c,x0,y(b+4.3),cw,2.75,{cols:lites,rows:2,tint:lit[k++%lit.length]?LIT:DIM,frame:FRAME,bar:.09});
+      }
+    }
+  };
+}
+// Centre elevation: balcony bay, three wide bays, balcony bay (photo), 30.1 m.
+function centreWall(c,w,h){
+  const y=v=>h-v;
+  ashlar(c,0,0,w,h,7);
+  ashlar(c,0,y(GF+.6),w,GF+.6,9,PLINTH,.5);
+  const bal=3.0,pier=1.3,edge=(w-2*bal-4*pier-3*5.9)/2;
+  const wide=[0,1,2].map(i=>edge+bal+pier+i*(5.9+pier));
+  for(const [i,x0] of wide.entries()){
+    for(let f=0;f<4;f++){
+      const b=GF+.6+f*3.7;
+      c.fillStyle=SPANDREL;c.fillRect(x0,y(b+1.05),5.9,1.05);
+      c.fillStyle='rgba(20,22,24,.35)';for(let r=0;r<4;r++)c.fillRect(x0,y(b+1.0-r*.24),5.9,.05);   // ribbed spandrel
+      pane(c,x0,y(b+3.65),5.9,2.6,{cols:6,rows:2,tint:(i+f)%3?LIT:DIM,frame:FRAME,bar:.09});
+    }
+  }
+  for(const x0 of [edge,w-edge-bal]){
+    c.fillStyle='#3a3e41';c.fillRect(x0,y(h-.3),bal,h-GF-.9);                   // deep balcony recess
+    for(let f=0;f<4;f++){
+      const b=GF+.6+f*3.7;
+      pane(c,x0+.35,y(b+3.4),bal-.7,2.6,{cols:2,rows:1,tint:f%2?LIT:DIM,frame:FRAME,bar:.08});
+      c.fillStyle='#8d8f8c';c.fillRect(x0,y(b+.12),bal,.18);                    // balcony slab edge
+      c.fillStyle='rgba(28,30,32,.85)';c.fillRect(x0,y(b+1.15),bal,.07);         // railing top
+      for(let r=x0+.15;r<x0+bal;r+=.22)c.fillRect(r,y(b+1.15),.04,1.0);
+    }
+  }
+  // Ground floor either side of the entrance hall: two broad windows each.
+  for(const x0 of [edge+.6,w-edge-6.2])pane(c,x0,y(4.3),5.6,3.1,{cols:5,rows:2,tint:LIT,frame:FRAME,bar:.09});
+}
+// Entrance hall front under the canopy: three glazed double doors between stone piers.
+function entrance(c,w,h){
+  const y=v=>h-v;
+  ashlar(c,0,0,w,h,11,PLINTH,.5);
+  c.fillStyle='#2c2f31';c.fillRect(0,0,w,.5);
+  for(let i=0;i<3;i++){
+    const x0=w/2-8.1+i*5.6;
+    pane(c,x0,y(4.1),5.0,4.1,{cols:4,rows:3,tint:'rgba(44,46,44,.8)',frame:'#1f2224',bar:.1,sky:false});
+  }
+}
 
 // One attic bay: white posts at both edges, a 人字拱 (inverted V) strut between, beam above, rail below.
 function atticBay(c,w,h){
@@ -85,6 +162,37 @@ export default {
     plain.push(surface(nu,1,(u,v)=>{const x=(1-u*2)*half;return [x,arc(x)+.75*(1-v),cz1];},'#2f3134'));
     plain.push(surface(nu,1,(u,v)=>{const x=(1-u*2)*half;return [x,arc(x),cz0+(cz1-cz0)*v];},'#6b6158'));
     for(const sx of [-1,1])plain.push(box(.4,.75,cz1-cz0,'#2f3134',sx*half,arc(half),(cz0+cz1)/2));
+
+    // Stone fronts of the east block (see sideWall). Local x = world −z, local z = world x − CX.
+    const F=atlas(ctx,1024),walls=[];
+    const sideCols=[[1.9,2.3,2],[6.6,6.4,5],[15.4,2.3,2]];            // narrow · wide · narrow, 19.6 m front
+    const uvFrontN=F.add('frontN',400,418,metres(20.05,SIDE_H,sideWall(sideCols,[1,1,0,1,0,1,1,1,0,1,1,0])));
+    const uvFrontS=F.add('frontS',414,418,metres(20.75,SIDE_H,sideWall(sideCols.map(([x,w,l])=>[x+.35,w,l]),[1,0,1,1,1,0,1,1,1,0,1,1])));
+    const uvReturn=F.add('return',160,418,metres(7.55,SIDE_H,sideWall([[2.7,2.2,2]],[1,0])));
+    const uvFlank=F.add('flank',480,418,metres(26.8,SIDE_H,sideWall([[1.6,4.6,4],[8.3,4.6,4],[14.9,4.6,4],[21.0,4.6,4]],[1,1,0,1,1,0,1])));
+    const uvCentre=F.add('centre',540,366,metres(30.1,MID_H,centreWall));
+    const uvDoor=F.add('door',400,102,metres(19.8,5.0,entrance));
+    const FZ=22.05,MZ=14.5;                                           // front planes (world x 37.7, 30.15)
+    walls.push(wallTiles([14.85,FZ],[34.9,FZ],0,SIDE_H,1,1,uvFrontN));
+    walls.push(wallTiles([-35.7,FZ],[-14.95,FZ],0,SIDE_H,1,1,uvFrontS));
+    walls.push(wallTiles([34.9,FZ],[34.9,-4.75],0,SIDE_H,1,1,uvFlank));      // north flank (world z 117.6)
+    walls.push(wallTiles([-35.7,-4.75],[-35.7,FZ],0,SIDE_H,1,1,uvFlank));    // south flank (world z 188.2)
+    walls.push(wallTiles([14.85,MZ],[14.85,FZ],0,SIDE_H,1,1,uvReturn));
+    walls.push(wallTiles([-14.95,FZ],[-14.95,MZ],0,SIDE_H,1,1,uvReturn));
+    walls.push(wallTiles([-14.95,MZ],[14.85,MZ],0,MID_H,1,1,uvCentre));
+    // Entrance hall reaching out under the canopy: door front, stone sides, dark flat top.
+    walls.push(wallTiles([-9.9,21.3],[9.9,21.3],0,5.0,1,1,uvDoor));
+    const hall='#'+STONE.map(v=>(v-12).toString(16)).join('');
+    plain.push(box(.4,5.0,21.3-MZ,hall,-9.9,0,(MZ+21.3)/2),box(.4,5.0,21.3-MZ,hall,9.9,0,(MZ+21.3)/2));
+    plain.push(box(20.2,.35,21.3-MZ+.2,'#4a4d4f',0,5.0,(MZ+21.3)/2));
+    // Relief: cornice and plinth string course of the side blocks, proud of the painted wall.
+    const corn='#'+STONE.map(v=>(v+8).toString(16)).join('');
+    for(const [x0,x1] of [[14.85,34.9],[-35.7,-14.95]]){
+      plain.push(box(x1-x0+.5,.5,.45,corn,(x0+x1)/2,SIDE_H-.5,FZ+.2));
+      plain.push(box(x1-x0+.3,.22,.25,corn,(x0+x1)/2,GF-.05,FZ+.1));
+    }
+    plain.push(box(.45,.5,FZ+4.75+.5,corn,34.9+.2,SIDE_H-.5,(FZ-4.75)/2),box(.45,.5,FZ+4.75+.5,corn,-35.7-.2,SIDE_H-.5,(FZ-4.75)/2));
+    group.add(ctx.merge(walls,ctx.material({map:F.texture(),snow:.2,glow:.55,flat:true})));
 
     group.add(ctx.merge(r.tiles,ctx.material({map:tiles,roofTiles:1,snow:1,side:T.DoubleSide})));
     group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.3,glow:.6,flat:true})));
