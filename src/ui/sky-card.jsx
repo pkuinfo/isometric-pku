@@ -114,7 +114,7 @@ function dayArc(date){
 // Geometry: the day is drawn tall (its peak always lands near the top, so the card never opens
 // on an empty band), the night shallow beneath the horizon, and the event labels under the whole
 // track. Winter days still read lower: the stretch is capped at 1.5×.
-const W=320,TOP=13,DAY_H=66,HORIZON=TOP+DAY_H,NIGHT_H=15,H=HORIZON+NIGHT_H+29;
+const W=320,TOP=13,DAY_H=66,HORIZON=TOP+DAY_H,NIGHT_H=15,H=HORIZON+NIGHT_H+33;
 const px=m=>m/1440*W;
 const yOf=scale=>alt=>alt>=0?Math.max(4,HORIZON-Math.min(80,alt)*scale):HORIZON+Math.min(NIGHT_H,-alt*.6);
 
@@ -170,12 +170,12 @@ function SunArc({date,minutes,night,moon}){
     {[rise,set].map((m,i)=><g key={i} class="arc-event" transform={`translate(${px(m)} 0)`}>
       <circle r="2.4" cy={HORIZON}/><line class="arc-event-stem" y1={HORIZON+4} y2={labelY-10}/>
       <text y={labelY} text-anchor={m<W*.1?'start':m>1440*.9?'end':'middle'}>{clockText(m)}</text>
-      <text y={labelY+11} text-anchor={m<W*.1?'start':m>1440*.9?'end':'middle'} class="arc-caption">{i?'日落':'日出'}</text>
+      <text y={labelY+14} text-anchor={m<W*.1?'start':m>1440*.9?'end':'middle'} class="arc-caption">{i?'日落':'日出'}</text>
     </g>)}
     <g class={'arc-sun'+(up?'':' arc-sun-under')} transform={`translate(${sx.toFixed(1)} ${sy.toFixed(1)})`}>
       {up&&<circle r="15" fill="url(#sun-arc-glow)"/>}
-      <circle class="arc-disc" r={up?5.5:4}/>
-      {night&&!up&&<circle class="arc-moon-shade" r="3.2" cx="-2" cy="-1.3"/>}
+      {/* Below the horizon the sun is a small hollow ring, so it never reads as a second moon. */}
+      <circle class="arc-disc" r={up?5.5:3.2}/>
     </g>
   </svg>;
 }
@@ -343,7 +343,7 @@ export function SkyCard(){
         <span><small>体感</small><b>{Number.isFinite(outlook.current.apparent_temperature)?Math.round(outlook.current.apparent_temperature)+'°':'—'}</b></span>
         <span><small>湿度</small><b>{measure('相对湿度')??'—'}%</b></span>
         <span><small>风</small><b>{current.wind} m/s</b></span>
-      </>:<span><small>昼长</small><b>{Math.floor(daylight/60)} 时 {daylight%60} 分</b></span>}
+      </>:<span><small>昼长</small><b>{Math.floor(daylight/60)}<i class="unit">时</i>{daylight%60}<i class="unit">分</i></b></span>}
     </div>
     {items.length>0&&<div class="sky-hourly" role="list" aria-label="逐小时预报">
       {items.map(item=><div class={'sky-hour'+(item.event?' sky-hour-event':'')} role="listitem" key={item.at+item.label}>
@@ -353,9 +353,12 @@ export function SkyCard(){
         <em>{!item.event&&item.pop>=20?item.pop+'%':''}</em>
       </div>)}
     </div>}
-    {!live&&current&&<p class="sky-live-row" aria-label="此刻实况">
-      <SkyIcon kind={iconFor(outlook.current.weather_code,outlook.current.is_day!==0)} size={18}/>
-      <span>此刻实况 · 北京 {clockText(beijingNow.minutes)} · {current.label} {Math.round(current.temperature)}°</span>
+    {/* A simulated date shows today's real observation as a quiet footer, dated so it never
+        reads as the simulated day's weather. Hidden when the observation is missing. */}
+    {!live&&current&&Number.isFinite(current.temperature)&&<p class="sky-live-row" aria-label="此刻实况">
+      <span class="sky-live-tag">实况</span>
+      <SkyIcon kind={iconFor(outlook.current.weather_code,outlook.current.is_day!==0)} size={18} phase={moonPosition(beijingNow.date,beijingNow.minutes,LAT,LON).phase}/>
+      <span class="sky-live-text">今天 {Number(beijingNow.date.slice(5,7))} 月 {Number(beijingNow.date.slice(8,10))} 日 {clockText(beijingNow.minutes)} · {current.label} {Math.round(current.temperature)}°</span>
     </p>}
     <p class="sky-source">{live?status||(outlook?'校园网格 · Open-Meteo · '+(outlook.current.time||'').replace('T',' '):''):''}</p>
   </section>;

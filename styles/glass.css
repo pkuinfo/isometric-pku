@@ -966,3 +966,175 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
 .view-root #env-panel .time-ticks span:nth-child(4){left:calc(var(--thumb)/2 + (100% - var(--thumb))*.75)}
 .view-root #env-panel .time-ticks span:nth-child(5){left:calc(var(--thumb)/2 + (100% - var(--thumb)))}
 @media(max-width:730px){.sky-cond{font-size:28px}.sky-now .sky-temp{font-size:36px}.sky-facts b{font-size:18px}}
+
+/* ---- ui19: Liquid Glass polish ------------------------------------------------------------ */
+/* Sky card: white type on every tone, like Apple Weather; a soft shadow keeps it off the light blue. */
+.sky-card{isolation:isolate;--sky-a:#3b8be0;--sky-b:#7fb9ee;--sky-ink:#fff;--sky-sub:rgb(255 255 255 / .74);--sky-fill:rgb(255 255 255 / .16);
+  text-shadow:0 1px 2px rgb(0 30 70 / .22)}
+.sky-card[data-tone=cloud]{--sky-a:#647f96;--sky-b:#9bb0c2;text-shadow:0 1px 2px rgb(20 34 48 / .25)}
+.view-root #env-panel .sky-card :is(small,p){color:var(--sky-sub)}
+.view-root #env-panel .sky-card .sky-live-tag{color:#fff}
+.sky-card[data-tone=night]{text-shadow:none}
+/* Dusk: one smooth three-stop ramp in OKLab, dithered by a faint grain so it never bands. */
+.sky-card[data-tone=dusk]{background:linear-gradient(178deg in oklab,#2a3c6c 0%,#6a5e92 54%,#dd8b63 100%);text-shadow:0 1px 2px rgb(30 20 50 / .25)}
+.sky-card:is([data-tone=dusk],[data-tone=night])::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.09;mix-blend-mode:overlay;
+  background:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMjAnIGhlaWdodD0nMTIwJz48ZmlsdGVyIGlkPSduJz48ZmVUdXJidWxlbmNlIHR5cGU9J2ZyYWN0YWxOb2lzZScgYmFzZUZyZXF1ZW5jeT0nLjknIG51bU9jdGF2ZXM9JzInIHN0aXRjaFRpbGVzPSdzdGl0Y2gnLz48L2ZpbHRlcj48cmVjdCB3aWR0aD0nMTIwJyBoZWlnaHQ9JzEyMCcgZmlsdGVyPSd1cmwoI24pJy8+PC9zdmc+")}
+.sky-card::before{z-index:-1}
+.sky-card .sky-label,.sky-card .sky-date,.sky-card .sky-condition{color:var(--sky-sub)}
+.sky-card .sky-icon{color:#eef4fa}
+.sky-card .sky-hour em{color:#d6ecff}
+.sky-card .sky-hourly{border-color:rgb(255 255 255 / .2)}
+/* Stats: four equal columns, 12 px labels over 20 px tabular values; units ride smaller. */
+.sky-facts{grid-template-columns:repeat(4,minmax(0,1fr));justify-content:stretch;gap:8px 10px;margin-top:4px}
+.sky-facts-6{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sky-facts small{font:500 12px/1.25 var(--font);letter-spacing:.02em;color:var(--sky-sub);opacity:1}
+.sky-card[data-tone=dusk] .sky-facts small{opacity:1}
+.sky-facts b{font:600 20px/1.2 var(--font);letter-spacing:-.015em;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:clip}
+.sky-facts b .unit{font-style:normal;font-size:13px;font-weight:600;color:var(--sky-sub);margin:0 3px 0 1px}
+.sky-facts b .unit:last-child{margin-right:0}
+/* Arc: room under the event labels before the moon row. */
+.sun-arc{margin:0}
+.sky-moon-row{margin-top:8px}
+.sun-arc .arc-event text{font-size:13px}
+.sun-arc .arc-event .arc-caption{font-size:12px;fill-opacity:.72}
+/* Night and dusk-below-horizon: the day's path is a quiet white trace, the sun a hollow ring. */
+.sun-arc-night .arc-day{stroke:rgb(255 255 255 / .3);stroke-opacity:1;stroke-width:1.4;filter:none}
+.sun-arc .arc-sun-under .arc-disc{fill:none;stroke:rgb(255 214 160 / .75);stroke-width:1.3}
+.sun-arc .arc-moon-path{stroke-opacity:.3}
+/* Today's real observation: a quiet dated footer under the simulated day. */
+.sky-live-row{gap:7px;margin:10px -14px 0;padding:10px 14px 2px;border-top:.5px solid rgb(255 255 255 / .24);font:500 12px/1.35 var(--font);color:var(--sky-sub)}
+.sky-live-row .sky-icon{filter:none}
+.sky-live-tag{flex:none;padding:1px 7px;border-radius:999px;background:rgb(255 255 255 / .18);color:#fff;font:600 11px/1.5 var(--font);letter-spacing:.04em;text-shadow:none}
+.sky-live-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:730px){.sky-live-row{margin-inline:-13px;padding-inline:13px}.sky-facts b{font-size:19px}.sky-facts{gap:8px 8px}}
+
+/* Time slider: 28 px white-rimmed sun thumb with a tight shadow, readable ticks, readout 6 px above. */
+.view-root #env-panel .time-track{--thumb:28px}
+.view-root #env-panel #env-slider{height:32px}
+#env-slider::-webkit-slider-thumb{width:28px;height:28px;margin-top:-8px;background:radial-gradient(circle at 42% 38%,#fffbe8 0 26%,#ffd166 60%,#ffa340 100%);
+  box-shadow:0 0 0 2px #fff,0 1px 3px rgb(8 24 34 / .28),0 0 0 2.5px rgb(8 24 34 / .06)}
+#env-slider::-moz-range-thumb{width:28px;height:28px;background:radial-gradient(circle at 42% 38%,#fffbe8 0 26%,#ffd166 60%,#ffa340 100%);
+  box-shadow:0 0 0 2px #fff,0 1px 3px rgb(8 24 34 / .28)}
+.view-root #env-panel .time-readout{margin-bottom:4px;font:650 13px/17px var(--font)}
+.view-root #env-panel .time-ticks{height:24px;background-size:calc(100% - var(--thumb) + 1px) 5px;
+  background-image:repeating-linear-gradient(to right,color-mix(in srgb,var(--glass-ink) 38%,transparent) 0 1px,transparent 1px 12.5%)}
+.view-root #env-panel .time-ticks span{top:7px;font:500 11.5px/1.2 var(--font);color:var(--glass-secondary)}
+
+/* Selects: a neutral SF-style chevron that sits on the text's centre line. */
+@supports(appearance:base-select){
+  .view-root select::picker-icon{content:"";width:9px;height:9px;margin-inline-start:6px;align-self:center;background:currentColor;color:var(--glass-secondary);
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.2l4 4 4-4' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.2l4 4 4-4' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+}
+/* Search field clear button: a neutral grey circled x, never the system blue. */
+.view-root #find-place::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:18px;height:18px;margin:0 2px 0 6px;cursor:pointer;border-radius:50%;
+  background:color-mix(in srgb,var(--glass-secondary) 55%,transparent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M6 6l6 6M12 6l-6 6' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center/18px no-repeat}
+
+/* Top chrome over a busy backdrop (canopy): thicker vibrant glass, a 0.5 px top highlight and a contact shadow. */
+.view-root :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation)[data-backdrop=dense]{--glass-tint:rgb(250 252 252 / .86);--scatter:24px;
+  --glass-shadow:0 0 0 .5px rgb(0 0 0 / .05),0 1px 2px rgb(0 0 0 / .12),0 10px 28px -8px rgb(8 24 34 / .38)}
+.view-root.night-ui :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation)[data-backdrop=dense]{--glass-tint:rgb(14 18 24 / .8)}
+.view-root :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation)[data-backdrop=dense].liquid-surface{
+  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .95),inset 0 -.5px 0 var(--glass-shade),inset 0 0 0 .5px var(--glass-edge),var(--glass-shadow);
+  -webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8) var(--lens,brightness(1))}
+.view-root.night-ui :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation)[data-backdrop=dense].liquid-surface{
+  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .22),inset 0 0 0 .5px var(--glass-edge),var(--glass-shadow)}
+
+/* Search pill divider: an etched glass edge (dark hairline + light return), not a grey rule. */
+.view-root .location #place{border-left:.5px solid color-mix(in srgb,var(--glass-ink) 14%,transparent);box-shadow:inset .5px 0 0 rgb(255 255 255 / .55);border-radius:0}
+.view-root.night-ui .location #place{box-shadow:inset .5px 0 0 rgb(255 255 255 / .08)}
+
+/* Result rows: a leading glyph column, the name over its group in small grey type. */
+#place-matches button{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:10px;min-height:52px;padding:6px 4px;font:500 16px/1.3 var(--font)}
+#place-matches button>span{display:flex;flex-direction:column;gap:1px;min-width:0;overflow:visible;white-space:normal}
+#place-matches button b{font:500 16px/1.3 var(--font);color:var(--glass-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#place-matches button small{font:500 12.5px/1.3 var(--font);color:var(--glass-secondary)}
+#place-matches .match-glyph{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--field-accent) 14%,transparent);color:var(--field-accent)}
+#place-matches .match-glyph svg{width:17px;height:17px}
+#place-matches button+button{border-top:0;background-image:linear-gradient(color-mix(in srgb,var(--glass-ink) 10%,transparent),color-mix(in srgb,var(--glass-ink) 10%,transparent));background-size:calc(100% - 44px) .5px;background-position:44px 0;background-repeat:no-repeat}
+@media(min-width:731px){#place-matches button{min-height:46px;font-size:14px}#place-matches button b{font-size:14px}#place-matches button small{font-size:12px}#place-matches .match-glyph{width:26px;height:26px}#place-matches button{grid-template-columns:26px minmax(0,1fr)}}
+
+/* Place card: a leading glyph, a smaller close, and the secondary actions joined in one glass segment. */
+#place-card .place-head{gap:12px}
+#place-card .place-titles{flex:1}
+#place-card .place-glyph{display:grid;place-items:center;flex:none;width:36px;height:36px;margin-top:2px;border-radius:50%;background:color-mix(in srgb,var(--field-accent) 15%,transparent);color:var(--field-accent)}
+#place-card .place-glyph .icon{width:19px;height:19px}
+#place-card #place-close{width:28px;height:28px;margin:-2px -4px 0 0;position:relative}
+#place-card #place-close .icon{width:14px;height:14px}
+#place-card #place-close::after{content:"";position:absolute;inset:-8px}
+@media(pointer:coarse){#place-card #place-close{width:30px;height:30px;margin-top:-2px}}
+#place-card .place-actions{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:0;margin-top:12px}
+#place-card .place-actions button{justify-content:center;padding-inline:12px;min-width:0}
+#place-card .place-actions #place-locate{margin-right:8px}
+#place-card .place-actions #place-sun{border-radius:var(--r-capsule) 0 0 var(--r-capsule)}
+#place-card .place-actions #place-copy{border-radius:0 var(--r-capsule) var(--r-capsule) 0;box-shadow:inset 0 1px 0 var(--glass-edge),inset .5px 0 0 color-mix(in srgb,var(--glass-ink) 14%,transparent)}
+@media(min-width:731px){
+  .view-root #place-card{left:24px;bottom:52px;padding:16px 16px 16px 16px}
+  #place-card .place-actions button{min-height:34px}
+}
+
+/* Bottom chrome. Phone: the 镜头 pill matches the actions pill above it; 浏览校园 at regular weight. */
+@media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+  .view-root #camera-tools.zoom:has(.camera-toggle[aria-expanded=false]){width:94px;justify-content:center;padding-inline:0}
+  .view-root #camera-tools.zoom:has(.camera-toggle[aria-expanded=false]) .camera-toggle{flex:1;font:500 15px var(--font)}
+  .view-root .location #place{font-weight:500}
+}
+/* Desktop: 18 px glyphs, and the footer is a quiet floating caption instead of a bar. */
+@media(min-width:731px){
+  .view-root .zoom .icon,.view-root .header-actions .icon,.view-root .view-switch .icon{width:18px;height:18px}
+  /* Search pill: room for the select and its chevron. */
+  .view-root .location{padding:4px 6px 4px 12px;gap:6px;min-height:42px}
+  .view-root .location #find-place{width:8.6rem}
+  .view-root .location #place{min-height:32px;padding:0 10px 0 12px;max-width:10rem}
+  /* Map labels: 12 px semibold with comfortable pill padding. */
+  .view-root #pins .marker{font:600 12px/1.35 var(--font);padding:3px 8px 3px;border-radius:8px}
+  .view-root #pins .marker.minor{font:600 11px/1.3 var(--font);padding:2px 7px}
+  /* Panels: the body scrolls under the title and dissolves over the last 24 px. */
+  .view-root :is(#env-panel,#map-layers).liquid-surface:not([hidden]){display:flex;flex-direction:column;overflow:hidden}
+  .view-root :is(#env-panel,#map-layers) .panel-title{flex:none}
+  .view-root :is(#env-panel,#map-layers) .sheet-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:2px 0 20px;
+    -webkit-mask-image:linear-gradient(to bottom,transparent,#000 8px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(to bottom,transparent,#000 8px,#000 calc(100% - 24px),transparent)}
+  .view-root :is(#env-panel,#map-layers) .sheet-body::-webkit-scrollbar{display:none}
+  .view-root #map-layers .sheet-body{gap:10px}
+  .view-root #map-layers :is(fieldset,.chip-setting){padding:12px 13px}
+}
+
+/* Layers: segmented controls for single choices, Apple-contrast switches, a uniform 2-column grid. */
+.view-root #map-layers .select-chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:0;padding:2px;border-radius:var(--r-capsule);
+  background:rgb(118 118 128 / .14)}
+.view-root.night-ui #map-layers .select-chips{background:rgb(118 118 128 / .26)}
+.view-root #map-layers .select-chips button,.view-root #map-layers .select-chips button[aria-pressed]{min-height:32px;padding:0 4px;border-radius:var(--r-capsule);background:transparent;box-shadow:none;
+  color:var(--glass-ink);font:500 13px var(--font);transition:background-color .2s ease-out,box-shadow .2s ease-out}
+.view-root #map-layers .select-chips button[aria-pressed=true]{background:#fff;color:var(--glass-ink);font-weight:600;box-shadow:0 2px 6px rgb(0 0 0 / .12),0 .5px 1px rgb(0 0 0 / .08)}
+.view-root.night-ui #map-layers .select-chips button[aria-pressed=true]{background:rgb(99 99 104 / .95);color:#fff;box-shadow:0 2px 6px rgb(0 0 0 / .3)}
+@media(prefers-reduced-motion:reduce){.view-root #map-layers .select-chips button{transition:none}}
+@media(forced-colors:active){.view-root #map-layers .select-chips button[aria-pressed=true]{background:Highlight;color:HighlightText}}
+.view-root #map-layers fieldset{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+.view-root #map-layers fieldset legend,.view-root #map-layers .chip-setting>span{margin-bottom:8px}
+.view-root #map-layers .chip-setting{gap:0}
+.view-root #map-layers .layer-switch{color:var(--glass-ink)}
+.view-root #map-layers .layer-switch input{background:rgb(120 120 128 / .24);box-shadow:inset 0 0 0 .5px rgb(0 0 0 / .04)}
+.view-root.night-ui #map-layers .layer-switch input{background:rgb(120 120 128 / .4)}
+.view-root #map-layers .layer-switch input:checked{background:#2f9a80;box-shadow:none}
+.view-root.night-ui #map-layers .layer-switch input:checked{background:#3cb595}
+.view-root #map-layers .layer-switch input::after{box-shadow:0 1px 3px rgb(0 0 0 / .2),0 0 0 .5px rgb(0 0 0 / .04)}
+
+/* Phone sheets: a thicker material so the map under the grip reads as frosted, not as a coloured blob. */
+@media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+  .view-root :is(#env-panel,#map-layers).liquid-surface{--glass-sheet:rgb(248 250 251 / .86);-webkit-backdrop-filter:blur(30px) saturate(1.2);backdrop-filter:blur(30px) saturate(1.2)}
+  .view-root.night-ui :is(#env-panel,#map-layers).liquid-surface{--glass-sheet:rgb(18 22 28 / .86)}
+  .view-root :is(#map-layers,#env-panel) .sheet-body{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 12px,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(to bottom,transparent,#000 12px,#000 calc(100% - 20px),transparent)}
+}
+
+/* Footer: no bar. The place line and the attribution float as two small glass captions. */
+.view-root .map-credit{background:transparent;box-shadow:none;border:0;pointer-events:none;justify-content:space-between;padding-top:0;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+.view-root .map-credit .hint{display:none}
+.view-root .map-credit>:is(.status,a:not([hidden]),#raster-credit:not([hidden])){pointer-events:auto;padding:2px 8px;border-radius:999px;color:var(--glass-secondary);
+  background:rgb(250 252 252 / .62);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);box-shadow:inset 0 0 0 .5px rgb(255 255 255 / .6),0 1px 2px rgb(8 24 34 / .08)}
+.view-root.night-ui .map-credit>:is(.status,a:not([hidden]),#raster-credit:not([hidden])){background:rgb(14 18 24 / .55);box-shadow:inset 0 0 0 .5px rgb(255 255 255 / .1)}
+.view-root .map-credit>.status{margin-right:auto}
+@media(max-width:730px){.view-root .map-credit{font-size:10.5px;gap:6px}}
+@media(min-width:731px){.view-root .map-credit{font-size:11px;gap:8px}}
+/* Phone search results: the same thicker material as the sheets, so the canopy never tints the list. */
+@media(max-width:730px){.view-root #place-matches:not([hidden]){--glass-sheet:rgb(248 250 251 / .88);-webkit-backdrop-filter:blur(30px) saturate(1.2);backdrop-filter:blur(30px) saturate(1.2)}
+  .view-root.night-ui #place-matches:not([hidden]){--glass-sheet:rgb(18 22 28 / .88)}}

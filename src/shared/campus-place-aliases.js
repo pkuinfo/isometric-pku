@@ -209,3 +209,22 @@ export function createPlaceSearch(list, {landmark = () => false, featured = () =
     return hits.map(([, e]) => e.p);
   };
 }
+
+// The "又称" line on the place card: the other names a place goes by, without repeating
+// the name itself. "办公楼（贝公楼）" on 贝公楼 is the name in brackets, so it reads as
+// "办公楼"; a name that is only a bracketed or padded form of another listed one is dropped.
+// Chinese names first, at most `limit`.
+export function displayAliases(name, aliases = [], limit = 2) {
+  const strip = a => String(a || '').trim();
+  const out = [];
+  for (let a of aliases.map(strip)) {
+    if (!a || a === name) continue;
+    // "X（name）" / "X(name)" → X; "name（X）" → X.
+    const m = a.match(/^(.*?)\s*[（(]([^）)]*)[）)]\s*$/);
+    if (m) a = m[2].trim() === name ? m[1].trim() : m[1].trim() === name ? m[2].trim() : a;
+    if (!a || a === name || (a.startsWith(name) || a.endsWith(name)) && a.length <= name.length + 3) continue;
+    if (out.some(b => b === a || b.includes(a) || a.includes(b))) continue;
+    out.push(a);
+  }
+  return out.sort((a, b) => /^[\x00-\x7f]+$/.test(a) - /^[\x00-\x7f]+$/.test(b)).slice(0, limit);
+}

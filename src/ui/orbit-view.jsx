@@ -109,6 +109,7 @@ function PlaceCard() {
   return (
     <aside id="place-card" aria-label="所选地点" hidden>
       <div class="place-head">
+        <i class="place-glyph" aria-hidden="true"><Icon name="pin" /></i>
         <div class="place-titles">
           <small class="place-kicker" id="place-kicker"></small>
           <h3 id="place-name"></h3>
@@ -177,7 +178,6 @@ function LayersPanel() {
         </LayerCheck>
         <LayerCheck id="drive-arrows">行车方向</LayerCheck>
         <LayerCheck id="districts">园区分色</LayerCheck>
-        <LayerCheck id="history-trees">古树档案</LayerCheck>
       </fieldset>
       <fieldset>
         <legend>测绘对照</legend>
@@ -186,6 +186,7 @@ function LayersPanel() {
         <LayerCheck id="laser-points">激光测高点</LayerCheck>
         <LayerCheck id="coordinates">中心坐标</LayerCheck>
         <LayerCheck layer="compareWater">水岸差异</LayerCheck>
+        <LayerCheck id="history-trees">古树档案</LayerCheck>
       </fieldset>
       <div id="zone-legend" hidden>
         <button id="zone-all" type="button">

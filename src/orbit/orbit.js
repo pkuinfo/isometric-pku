@@ -1,7 +1,7 @@
 import {bindTouchCamera} from './touch-camera.js';
 import {createWaterPass} from './orbit-water.js';
 import {environmentUniforms} from './orbit-shadow.js';
-import {buildingAliases,applyPlaceFixes,createPlaceSearch,PLACE_REDIRECTS} from '../shared/campus-place-aliases.js';
+import {buildingAliases,applyPlaceFixes,createPlaceSearch,displayAliases,PLACE_REDIRECTS} from '../shared/campus-place-aliases.js';
 import {persistentMapPanel} from '../ui/compact-sheet.js';
 import {showGlassPanel} from '../ui/liquid-glass.js';
 import {constrainView} from './orbit-bounds.js';
@@ -172,7 +172,7 @@ function unavailable(reason){
     el('place-kicker').textContent=group.includes('清华') || group.includes('北大') || group==='校园地标'?group+' · '+campus:campus+' · '+group;
     el('place-name').textContent=p.name;
     // One line from the data itself: the surveyed height, else the names it is also known by.
-    const others=(p.aliases||[]).filter(a=>a && a!==p.name).sort((a,b)=>/^[\x00-\x7f]+$/.test(a)-/^[\x00-\x7f]+$/.test(b)).slice(0,2);
+    const others=displayAliases(p.name,p.aliases);
     const note=p.heightNote?'高度 '+p.heightNote:others.length?'又称 '+others.join(' · '):'';
     const noteNode=el('place-note');noteNode.textContent=note;noteNode.hidden=!note;
     const [lat,lon]=toLonLat(...placePoint(id));
@@ -797,11 +797,16 @@ function unavailable(reason){
       matches.replaceChildren();
       for(const option of hits.slice(0,8)){
         const result=document.createElement('button'),district=document.createElement('small');
-        result.type='button';const name=document.createElement('span');name.textContent=option.textContent;result.title=option.textContent;result.append(name);
+        // Two lines behind a leading glyph: the name, then the group in small grey type.
+        result.type='button';result.title=option.textContent;
+        const glyph=document.createElement('i'),text=document.createElement('span'),name=document.createElement('b');
+        glyph.className='match-glyph';glyph.setAttribute('aria-hidden','true');
+        glyph.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>';
+        name.textContent=option.textContent;text.append(name);result.append(glyph,text);
         // The other campus says so: 图书馆 · 清华.
         const campus=places.get(option.value)?.campus==='thu'?'thu':'pku',group=groupFor.get(option).label;
         district.textContent=campus===context.campus || group.includes(CAMPUS_TAG[campus])?group:group+' · '+CAMPUS_TAG[campus];
-        result.append(district);
+        text.append(district);
         result.onclick=()=>selectMatch(option);matches.append(result);
       }
       if(!hits.length){
