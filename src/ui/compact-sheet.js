@@ -39,17 +39,25 @@ export function mountCompactSheet(panel) {
     grip.setAttribute('aria-label',full?'收至半屏':'展开面板');
     if(which!=='closed')panel.style.setProperty('--sheet-rest',target+'px');
     cancelAnimationFrame(frame);
-    let last=performance.now();
-    function tick(now){
-      const t=Math.max(0,(now-last)/1000),omega=20;
-      const delta=pos-target, k=velocity+omega*delta, decay=Math.exp(-omega*t);
-      pos=target+(delta+k*t)*decay;velocity=(velocity-omega*k*t)*decay;last=now;
-      if(instant || motion.matches || (Math.abs(pos-target)<.45 && Math.abs(velocity)<5)){
-        pos=target;velocity=0;frame=0;draw();
-        if(which==='closed'){panel.hidden=true;panel.style.removeProperty('transform');}
-      }else{draw();frame=requestAnimationFrame(tick);}
+    // A calm timed settle (no spring): ease-out over a duration that scales with distance,
+    // 220–380 ms. The release velocity only picks the stop (end()); the settle never overshoots.
+    const from=pos,dist=Math.abs(target-from);
+    const duration=Math.min(380,Math.max(220,180+dist*.45));
+    const start=performance.now();
+    velocity=0;
+    if(instant || motion.matches || dist<.5){
+      pos=target;frame=0;draw();
+      if(which==='closed'){panel.hidden=true;panel.style.removeProperty('transform');}
+      return;
     }
-    tick(last);
+    function tick(now){
+      const t=Math.min(1,(now-start)/duration),e=1-Math.pow(1-t,3);
+      pos=from+(target-from)*e;draw();
+      if(t<1){frame=requestAnimationFrame(tick);return;}
+      pos=target;frame=0;draw();
+      if(which==='closed'){panel.hidden=true;panel.style.removeProperty('transform');}
+    }
+    frame=requestAnimationFrame(tick);
   }
   function show(open){
     drag=null;

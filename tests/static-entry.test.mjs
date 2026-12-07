@@ -22,6 +22,7 @@ for (const route of ['index.html', 'pixel.html']) {
       if (!url.pathname.endsWith('.css')) continue;
       const css = await readFile(new URL(url.pathname.slice(project.pathname.length), root), 'utf8');
       for (const [, image] of css.matchAll(/url\(["']?([^'")]+)["']?\)/g)) {
+        if (image.startsWith('data:')) continue; // inline, nothing to deploy
         await checkFile(new URL(image, url));
       }
     }
