@@ -36,7 +36,7 @@ export default {
     const r=roof({width:S,depth:S,eaveY:base+colH+.55,ridgeY:base+colH+2.7,overhang:.9,style:'wudian',ridgeLength:0,detail,upturn:.28,flare:.2,gableBoard:false});
     tileParts.push(...r.tiles);plain.push(...r.trim);
     plain.push(lathe([[.22,0],[.26,.12],[.14,.3],[.18,.5],[0,.75]],'#6e6e6a',0,base+colH+2.65,0,detail>1?10:6));
-    g.add(ctx.merge(tileParts,ctx.material({map:tiles,snow:1})));
+    g.add(ctx.merge(tileParts,ctx.material({map:tiles,roofTiles:1,snow:1})));
     g.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.4,flat:true})));
     g.add(ctx.merge(plain,ctx.material({snow:.8,flat:true})));
     g.position.set(anchor.center.x,ctx.ground(anchor.center.x,anchor.center.z),anchor.center.z);

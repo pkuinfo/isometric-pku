@@ -36,8 +36,13 @@ export function roof({width,depth,eaveY,ridgeY,overhang=1.1,style='xieshan',ridg
       },tileColor,[2*halfX(v1)/tileUV[0],rows*(v1-v0)/4]);
       if(sz<0)s.geometry.scale(-1,1,1);
       s.geometry.computeVertexNormals();
-      // Offset v so the eave row of the map lands on the eave edge.
-      const uv=s.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,uv.getY(i)+rows*v0/4);
+      // v counts tile rows up from the eave (4 rows per map unit): the eave row of the map lands
+      // on the eave edge once, and the roof-tile shader (landmarkMaterial roofTiles) draws the
+      // courses above it continuous up to the ridge.
+      // u from the plan position, not the patch parameter: courses lie parallel across the slope
+      // and run on unbroken past the 歇山 break (per-patch u stepped the barrels there).
+      const uv=s.geometry.attributes.uv,pos=s.geometry.attributes.position;
+      for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/tileUV[0],rows/4-uv.getY(i)-rows*v0/4);
       tiles.push(s);
     }
     if(style==='yingshan')continue;
@@ -50,7 +55,8 @@ export function roof({width,depth,eaveY,ridgeY,overhang=1.1,style='xieshan',ridg
     },tileColor,[2*ze/tileUV[0],rows*(1-v0)/4]);
     if(sz>0)hip.geometry.scale(1,1,-1);
     hip.geometry.computeVertexNormals();
-    const uv=hip.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,uv.getY(i)+rows*v0/4);
+    const uv=hip.geometry.attributes.uv,pos=hip.geometry.attributes.position;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getZ(i)/tileUV[0],rows/4-uv.getY(i)-rows*v0/4);
     tiles.push(hip);
     if(style==='xieshan'){
       // 山花 gable face and 博风板 bargeboard under the upper roof.

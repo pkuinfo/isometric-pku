@@ -105,7 +105,7 @@ export function hall({id,replaces=[],cx,cz,skew,ridge,front='south',porch='terra
       if(detail>1)for(const x of [-5.19,-2.6,0,2.6,5.19])plain.push(box(.3,1.25,.3,'#b3ad9e',x,F[1]+.1,pz+pd-.02));   // balustrade posts
       if(detail>0)plain.push(box(L+.6,.12,D+.6,'#9c978b',0,0,0));
     }
-    group.add(ctx.merge(roofTiles,ctx.material({map:tileMap,snow:1})));
+    group.add(ctx.merge(roofTiles,ctx.material({map:tileMap,roofTiles:1,snow:1})));
     // Two draws: tiles, and everything else through the atlas (plain parts on its white cell).
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:uvWhite}))],ctx.material({map:A.texture(),snow:.6,glow:.7,flat:true})));
     return group;

@@ -71,6 +71,8 @@ export function pavilion(ctx,{sides=6,R=2.3,COL=3.0,BASE=.45,mound=1.6,bell=fals
         const x=lerp(ax,bx,u)*sc*v,z=lerp(az,bz,u)*sc*v,k2=1+e*.12;
         return [x*k2,prof(v)+lift*e,z*k2];
       },'#ffffff',[eaveR/.22,4]);
+      // Courses count up from the eave (the roof-tile shader's convention, see timber.roof).
+      {const uv=s.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,4-uv.getY(i));}
       // Winding: make the sheet face outward/up.
       const p=s.geometry.attributes.position,nrm=new T.Vector3();
       s.geometry.computeVertexNormals();nrm.fromBufferAttribute(s.geometry.attributes.normal,Math.floor(p.count/2));
@@ -89,7 +91,7 @@ export function pavilion(ctx,{sides=6,R=2.3,COL=3.0,BASE=.45,mound=1.6,bell=fals
     // The bronze bell hanging from the centre beam.
     if(bell)plain.push(box(R*1.9,.16,.16,0x7a2a20,0,eaveY-.15,0));
     if(bell)plain.push(lathe([[.6,0],[.56,.12],[.48,.5],[.44,1.0],[.42,1.35],[.3,1.5],[0,1.55]],0x4c5249,0,eaveY-.15-1.85,0,detail>1?14:8));
-    g.add(ctx.merge(tileParts,ctx.material({map:tiles,snow:1})));
+    g.add(ctx.merge(tileParts,ctx.material({map:tiles,roofTiles:1,snow:1})));
     g.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.4,flat:true,glow:0})));
     g.add(ctx.merge(plain,ctx.material({snow:.8,flat:true,side:T.DoubleSide,lawn:true})));   // mound turf follows the seasons
     return g;

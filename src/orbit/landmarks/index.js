@@ -305,7 +305,7 @@ export function landmarkMaterial(opts={}){
     groundLevel:{value:opts.ground??-1e4},
     // Smaller plan side of the landmark: pavilions and gates (< 16 m) get no painted roof plant.
     planSide:{value:opts.planSide??0}};
-  const defines={};if(opts.flat)defines.FLAT=1;if(opts.batch)defines.BATCH=1;if(opts.vine)defines.VINE=1;if(opts.lawn)defines.LAWN=1;
+  const defines={};if(opts.flat)defines.FLAT=1;if(opts.batch)defines.BATCH=1;if(opts.vine)defines.VINE=1;if(opts.lawn)defines.LAWN=1;if(opts.roofTiles)defines.ROOF_TILES=1;
   return new T.ShaderMaterial({uniforms,vertexColors:true,side:opts.side??T.FrontSide,defines,
     vertexShader:`
       varying vec3 world,vNormal,vColor,vLocal;varying vec2 vUv;varying float vGlow;
@@ -334,7 +334,9 @@ export function landmarkMaterial(opts={}){
         // light up like painted glass; neutral grey brick and stone never match.
         float glassy=hasMap<.5?smoothstep(.015,.04,ink.b-ink.r)*(1.-smoothstep(.28,.38,dot(ink,vec3(.3,.59,.11)))):0.;
         #endif
+        #ifndef ROOF_TILES
         if(hasMap>.5){vec4 t=texture2D(map,vUv);if(alphaCut>0. && t.a<alphaCut)discard;ink*=t.rgb;lit=1.-t.a;}
+        #endif
         #ifdef LAWN
         // Turf and earth mounds (opts.lawn): green parts take the campus lawns' seasons
         // (orbit-geography.js meadow tint): lime in spring, warm in autumn, dry straw in winter.
@@ -366,6 +368,48 @@ export function landmarkMaterial(opts={}){
         vec3 n=normalize(cross(dFdx(world),dFdy(world)));if(dot(n,envEye)>0.)n=-n;
         #else
         vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
+        #endif
+        #ifdef ROOF_TILES
+        // Grey 筒瓦 roofs (opts.roofTiles; uv = tile pitches across, v = map units of 4 courses up
+        // from the eave, see timber.roof). The map gives the 瓦当/滴水 eave course and the roof's own
+        // tone; the courses above are drawn here so they run unbroken from eave to ridge (repeating
+        // the map put a dark eave band across the slope every fourth course), as rounded barrels
+        // whose normals turn with the sun, dark 板瓦 troughs between them and a faint lap shadow
+        // per tile. The relief fades out while a barrel pitch still spans ~2 px; rain streaks down
+        // the slope, sooty lower courses and per-tile tone keep a far roof from reading as one
+        // flat grey sheet (photographed 燕园 / 工字厅 roofs).
+        {
+          float rows=vUv.y*4.;
+          vec2 g1=dFdx(vUv),g2=dFdy(vUv);
+          float fu=length(vec2(g1.x,g2.x)),fv=length(vec2(g1.y,g2.y))*4.;
+          vec3 mean=textureLod(map,vec2(.5),12.).rgb,eave=texture2D(map,vec2(vUv.x,1.-vUv.y)).rgb;
+          // Screen derivatives outside the branches (undefined in non-uniform control flow).
+          vec3 dp1=dFdx(world),dp2=dFdy(world);
+          if(rows<.5){
+            ink*=eave;
+          }else{
+            float k=1.-smoothstep(.30,.55,fu),kv=1.-smoothstep(.25,.5,fv);
+            float x=fract(vUv.x),course=rows-.5,rowf=fract(course);
+            bool barrel=x<.72;
+            float s=clamp(x/.72*2.-1.,-1.,1.),t=(x-.72)/.28*2.-1.;
+            float tilt=barrel?s*.85:-t*.35;
+            float ao=barrel?1.-.30*s*s*s*s:.70+.10*(1.-t*t);
+            float lap=barrel?smoothstep(.84,.97,rowf)*.24*kv:0.;
+            float relief=mix(1.,(barrel?1.12:.76)*ao*(1.-lap),k);
+            float kTile=1.-smoothstep(.45,.9,max(fu,fv*.6));
+            float tone=(grainNoise(vec2(floor(vUv.x),floor(course))+fract(groundLevel*.37)*50.)-.5)*.10*kTile;
+            float streak=softNoise(vec2(vUv.x*.45,course*.035)+fract(groundLevel*.37)*50.)*.65+softNoise(vec2(vUv.x*.13,course*.012)+3.)*.35;
+            float patchy=softNoise(world.xz*.11+7.);
+            float grime=.12*exp(-course*.16);
+            ink*=mean*relief*(1.+tone+(streak-.5)*.30+(patchy-.5)*.08)*(1.-grime);
+            ink*=mix(vec3(1.),vec3(1.03,1.,.93),smoothstep(.58,.85,streak)*.7);
+            if(k>0.){
+              vec3 p2=cross(dp2,n),p1=cross(n,dp1);
+              vec3 gu=(p2*g1.x+p1*g2.x)*sign(dot(dp1,p2));
+              if(dot(gu,gu)>1e-12)n=normalize(n+normalize(gu)*tilt*k);
+            }
+          }
+        }
         #endif
         #ifndef BATCH
         // Plain (untextured) grey flat parts: roofs above the base take the shared membrane, plant
