@@ -283,14 +283,15 @@ function unavailable(reason){
     if(!context.canDraw(renderer.getContext()))return;
     const layers=pku.thematic;
     const flags=qualityFlags();
-    const frame=frames.capture(camera,projection=>{
-      terrain.set('waterMask',true);environmentUniforms.envHeightMask.value=1;
-      try{drawScene(projection);}finally{terrain.set('waterMask',false);environmentUniforms.envHeightMask.value=0;}
-    },1,flags.msaa);
-    const now=performance.now();
     // Animated ripples repaint at 25 Hz while water is in view; the low tier keeps water still.
     const waveStrength=ready && !baking && quality.tier!=='low' && layers.envPhysical.value && layers.water.value && layers.envIce.value<.5 &&
       span()<850 && waterPass.eligible(camera)?1-T.MathUtils.smoothstep(span(),600,850):0;
+    // With ripples on, the water's mirror reads the capture above the viewport too.
+    const frame=frames.capture(camera,projection=>{
+      terrain.set('waterMask',true);environmentUniforms.envHeightMask.value=1;
+      try{drawScene(projection);}finally{terrain.set('waterMask',false);environmentUniforms.envHeightMask.value=0;}
+    },1,flags.msaa,waveStrength>0);
+    const now=performance.now();
     waterPass.present(camera,frame,waveStrength);
     layerState.center=controls.target;pins.render(camera,view,span(),selected,layerState);
     if(!manipulating && now-lastChromeSample>280){lastChromeSample=now;sampleChrome();}

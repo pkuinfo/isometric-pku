@@ -412,16 +412,99 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     if(!solidReady)return;
     const clipped=clipOwners(),fading=new Set();
     for(const i of blends.keys())fading.add(i);
-    for(const [i,m] of near){
-      const mat=!fading.has(i) && mask[i]===255 && !clipped.has(i)?nearSolid:nearMat;
-      if(m.material!==mat){m.material=mat;for(const child of m.children)if(child.material===nearMat||child.material===nearSolid)child.material=mat;}
+    const pick=(i,m)=>{
+      const plain=!fading.has(i) && mask[i]===255;
+      const mat=plain && !clipped.has(i)?nearSolid:plain?clipSplit(i,m):nearMat;
+      // Any single material draws every triangle (the split's groups would skip the inner ones).
+      if(!Array.isArray(mat) && m.geometry.groups.length){m.geometry.clearGroups();m.geometry.userData.splitKey=null;}
+      if(m.material!==mat){
+        m.material=mat;
+        const own=Array.isArray(mat)?nearMat:mat;   // entrance props: no clip groups of their own
+        for(const child of m.children)if(child.material===nearMat||child.material===nearSolid)child.material=own;
+      }
+    };
+    for(const [i,m] of near)pick(i,m);
+    // A focused building's detailed parts (same owner, same shader) follow the same rule.
+    const focused=parts?.requested();
+    if(focused!=null && parts.showing(focused))for(const m of parts.meshes())pick(focused,m);
+    // Overview tiles (and the whole-campus mesh of wide views) hold many models: only the runs of
+    // models that fade or are clipped take the discarding shader, as draw groups (before, one
+    // fading model turned a whole tile, or at wide views the whole campus, to it for the fade).
+    const discard=i=>fading.has(i) || clipped.has(i);
+    if(farOwners)for(const [r,m] of farMeshes.entries())overviewSplit(m,farOwners[r],discard);
+    if(wholeFar)overviewSplit(wholeFar,null,discard,fading.size+clipped.size);
+  }
+  const overviewMaterials=[farSolid,farMat];
+  // owners: the models in the mesh's range in buffer order (null: every model, `pending` of them
+  // discard). Without owner runs (an overview that came without them) a mixed mesh discards whole.
+  function overviewSplit(m,owners,discard,pending){
+    const g=m.geometry;
+    let mat=farSolid,groups=null;
+    const mixed=owners ? owners.some(discard) : pending>0;
+    if(mixed && !runs.size)mat=farMat;
+    else if(mixed){
+      mat=overviewMaterials;groups=[];
+      const add=(i,k)=>{
+        const r=runs.get(i);if(!r || !r[1])return;
+        const last=groups.at(-1);
+        if(last && last[2]===k && last[0]+last[1]===r[0])last[1]+=r[1];else groups.push([r[0],r[1],k]);
+      };
+      if(owners)for(const i of owners)add(i,discard(i)?1:0);
+      else for(const i of runs.keys())add(i,discard(i)?1:0);
     }
-    if(farOwners)for(const [r,m] of farMeshes.entries()){
-      const owners=farOwners[r];let solid=true;
-      if(owners)for(const i of owners)if(fading.has(i) || clipped.has(i)){solid=false;break;}
-      m.material=owners&&solid?farSolid:farMat;
+    if(!groups && !g.groups.length){m.material=mat;return;}
+    g.clearGroups();
+    if(groups)for(const [start,count,index] of groups)g.addGroup(start,count,index);
+    m.material=mat;
+  }
+  // A clipped near model (a landmark rebuilds part of it) needs the discarding shader only where
+  // a clip box can cut a triangle. Per clip set its triangles are classed as clear of every box
+  // (drawn with the solid shader: early depth, ~6 ms less per frame for 图书馆 at street zoom),
+  // possibly crossing a face (discarding shader, as before) or deep inside a box (every fragment
+  // would be discarded: not drawn). The classes become draw groups over runs of the original
+  // order; the 1 cm margins only ever move a triangle into the discarding class, so every
+  // fragment is kept or cut as before. Only coincident faces in different groups can resolve in
+  // another order (three sorts draws by material): ~20 pixels of 图书馆 at 200 m, the same at
+  // rest and in motion.
+  function clipSplit(i,m){
+    const live=clips.slice(0,8).filter(c=>c.owner===i).map(c=>c.box);
+    const key=live.map(b=>b.join(',')).join(';'),g=m.geometry;
+    let split=m.userData.split;
+    if(split?.key!==key){
+      const p=g.getAttribute('position').array,n=g.getAttribute('position').count,e=.01;
+      const runs=[];let kind=-1,first=0;
+      const close=end=>{if(kind>=0 && kind<2 && end>first)runs.push([first,end-first,kind]);};
+      for(let t=0;t<n/3;t++){
+        const v=t*9;let clear=true,inside=false;
+        for(const b of live){
+          let apart=false,within=true;
+          for(let k=0;k<3;k++){
+            const a=p[v+k],c=p[v+3+k],d=p[v+6+k];
+            if((a<b[k]-e && c<b[k]-e && d<b[k]-e) || (a>b[k+3]+e && c>b[k+3]+e && d>b[k+3]+e))apart=true;
+            if(!(Math.min(a,c,d)>b[k]+e && Math.max(a,c,d)<b[k+3]-e))within=false;
+          }
+          if(within){inside=true;break;}
+          if(!apart)clear=false;
+        }
+        // Inner triangles draw nothing: skipped, or kept inside a discarding run they interrupt.
+        const next=inside?(kind===1?1:2):clear?0:1;
+        if(next!==kind){close(t*3);kind=next;first=t*3;}
+      }
+      close(n);
+      // Fewer draws, same pixels: short solid runs draw with the discarding shader, and discarding
+      // runs also cover short stretches of inner triangles between them.
+      const merged=[];
+      for(const run of runs){
+        const r=run[2]===0 && run[1]<3000?[run[0],run[1],1]:run,last=merged.at(-1);
+        if(last && last[2]===r[2] && r[0]-last[0]-last[1]<=(r[2]===1?3000:0))last[1]=r[0]+r[1]-last[0];else merged.push([...r]);
+      }
+      split=m.userData.split={key,groups:merged,materials:split?.materials||[nearSolid,nearMat]};
     }
-    if(wholeFar)wholeFar.material=!fading.size && !clipped.size?farSolid:farMat;
+    if(g.userData.splitKey!==key || !g.groups.length){
+      g.clearGroups();for(const [start,count,index] of split.groups)g.addGroup(start,count,index);
+      g.userData.splitKey=key;
+    }
+    return split.materials;
   }
   // A degenerate stand-in lets orbit.js compile the overview shader while the meshes decode.
   const warmGeometry=new T.BufferGeometry();
@@ -568,6 +651,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);
   }
   function syncParts(){
+    syncSolid();
     for(const i of visibleNear){
       const m=near.get(i);
       if(m)m.visible=!parts.showing(i);
@@ -869,7 +953,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const hits=ray.intersectObjects([...near.values()].filter(m=>m.visible).concat(parts.meshes(),farMeshes),false);
       for(const hit of hits){
         const i=hit.object.geometry.getAttribute('owner').getX(hit.face.a);
-        if((hit.object.material===farMat||hit.object.material===farSolid) && mask[i])continue;
+        if((hit.object===wholeFar || farMeshes.includes(hit.object)) && mask[i])continue;
         return {id:models[i].id,distance:hit.distance};
       }
     }
