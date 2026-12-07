@@ -158,10 +158,20 @@ export default {
     const half=14.4,cz0=21.4,cz1=27.4,rise=2.4,base=5.6,R=(half*half+rise*rise)/(2*rise);
     const arc=x=>base+rise-R+Math.sqrt(R*R-x*x);
     const nu=detail>1?24:detail>0?14:8;
-    plain.push(surface(nu,1,(u,v)=>{const x=(u*2-1)*half;return [x,arc(x)+.75,cz0+(cz1-cz0)*v];},'#3a3c3f'));
-    plain.push(surface(nu,1,(u,v)=>{const x=(1-u*2)*half;return [x,arc(x)+.75*(1-v),cz1];},'#2f3134'));
-    plain.push(surface(nu,1,(u,v)=>{const x=(1-u*2)*half;return [x,arc(x),cz0+(cz1-cz0)*v];},'#6b6158'));
-    for(const sx of [-1,1])plain.push(box(.4,.75,cz1-cz0,'#2f3134',sx*half,arc(half),(cz0+cz1)/2));
+    // Round 28: the canopy is white metal with a pale soffit in every photo ($S/refs/pku-teaching/
+    // lijiao_front.jpg — mislabelled, it is this east front — and critique7/pku_library_ref.jpg),
+    // not dark: pale top, white fascia, light-grey underside.
+    plain.push(surface(nu,1,(u,v)=>{const x=(u*2-1)*half;return [x,arc(x)+.75,cz0+(cz1-cz0)*v];},'#c4c6c3'));
+    plain.push(surface(nu,1,(u,v)=>{const x=(1-u*2)*half;return [x,arc(x)+.75*(1-v),cz1];},'#e4e4df'));
+    plain.push(surface(nu,1,(u,v)=>{const x=(1-u*2)*half;return [x,arc(x),cz0+(cz1-cz0)*v];},'#a9aaa6'));
+    for(const sx of [-1,1])plain.push(box(.4,.75,cz1-cz0,'#e4e4df',sx*half,arc(half),(cz0+cz1)/2));
+    // Granite entrance terrace and the broad flight down to the plaza (same photos: the terrace
+    // runs between the side blocks, five-odd risers across the whole centre; sizes estimated).
+    const TER=.75,tz1=29.0,tw=29.8;
+    plain.push(box(tw,TER+.3,tz1-14.5,'#b3b2ad',-.05,-.3,(14.5+tz1)/2));
+    plain.push(box(tw+.1,.08,.3,'#c9c8c3',-.05,TER-.05,tz1-.15));                       // nosing of the top step
+    for(let i=1;i<=5;i++)plain.push(box(tw+4,TER*(1-i/6)+.3,.42,'#aeada8',-.05,-.3,tz1+i*.42-.21));
+    for(const sx of [-1,1])plain.push(box(1.2,TER+.35,2.6,'#a3a29d',sx*(tw/2+2.6),-.3,tz1+1.25));   // cheek blocks
 
     // Stone fronts of the east block (see sideWall). Local x = world −z, local z = world x − CX.
     const F=atlas(ctx,1024),walls=[];

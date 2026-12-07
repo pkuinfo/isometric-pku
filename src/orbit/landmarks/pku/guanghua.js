@@ -1,9 +1,10 @@
 import * as T from 'three';
 import {box,cylinder,part,pose} from '../lib/geometry.js';
 import {atlas} from '../lib/paint.js';
-import {metres,letters,pane,elevation,plate,band} from '../lib/campus.js';
+import {metres,letters,pane,elevation,band} from '../lib/campus.js';
 import {offset} from '../lib/massing.js';
 import {bikeRow,hedge,planter} from '../lib/forecourt.js';
+import {deck,gear,roofMaterial} from '../lib/roof.js';
 
 // 光华管理学院: what identifies the school in every photo (critique 9 #3, 10 #3; references
 // $S/refs/critique9/guanghua_bing_results.jpeg — Baidu Baike, 红动中国 and gsm.pku.edu.cn images):
@@ -104,9 +105,12 @@ export default {
       for(let f=0;f<LEVELS;f++)bands.push([ST,(c)=>(f===0&&door.includes(c))?uvDoor:narrow?uvBlank:uvBay[(c*7+f*3+i)%3]]);
       const parts=elevation(a,b,g1,BAY,bands);walls.push(...parts);
     });
-    plain.push(plate(FOOT,g1+top,'#7f7d78'));                                    // roof membrane (grey, as the voxel roof)
+    // Round 28 (critique: "a small tower on a huge flat grey roof"): the 130 m roof was one untextured
+    // plate that read as a blank slab; it now gets the shared membrane (roll seams, stains) and the
+    // usual plant — stair heads, condenser rows, drains — kept clear of the tower and the canopy.
+    const roofDeck=[deck(FOOT,g1+top)];
+    plain.push(...gear(FOOT,g1+top,{detail,seed:28,tank:true,avoid:[[268,-314,284,-296]]}));
     plain.push(band(offset(FOOT,.12),g1+top-.05,g1+top+.7,'#e2ddd0'));          // parapet
-    if(detail>0)for(const [x,z,w,d] of [[262,-248,4,3],[270,-215,5,3],[284,-195,3,4],[256,-275,3,3],[266,-262,2.5,2.5],[278,-230,3,2.5],[288,-200,2.5,3]])plain.push(box(w,1.3,d,'#8e8f8c',x,g1+top,z));
     // Blind tower at the north-east end (plan 6 × 5 m on the entrance face), 6 m above the roof,
     // the emblem and calligraphy on its east face; bands stop at the tower (plain stone).
     {
@@ -150,6 +154,7 @@ export default {
     const bikes=[[[300,-318],[300,-300],[-1,0]],[[282,-300],[282,-284],[1,0]]];
     for(const [a,b,out] of bikes){hedge(street,ctx,[a[0]+out[0]*1.6,a[1]],[b[0]+out[0]*1.6,b[1]],.6,.6);if(detail>0)bikeRow(street,ctx,[a[0]+out[0]*3.2,a[1]],[b[0]+out[0]*3.2,b[1]],out,detail,5);}
     group.add(ctx.merge([...walls,...signs,...plain.map(p=>({...p,uv:uvWhite}))],ctx.material({map:A.texture(),snow:.6,glow:.6,flat:true,fill:.5})));
+    group.add(ctx.merge(roofDeck,roofMaterial(ctx)));
     if(street.length)group.add(ctx.merge(street,ctx.material({snow:.9,flat:true,fill:.4})));
     return group;
   },
