@@ -70,12 +70,16 @@ export function createAtmosphere(view, precipitation) {
       physical = enabled;
       sky.hidden = !enabled;
       const profile=weatherTypes[condition];
-      // Clear skies pass from the golden hour (warm glow at the sun's side) through the blue
-      // hour (cobalt zenith, an amber band where the sun went down) into night; weather
-      // tones keep their own greys at any hour above the horizon.
+      // Clear skies run continuously from day through the golden hour (a deeper zenith, warm
+      // band and glow on the sun's side), the blue hour (cobalt, last amber) into night: three
+      // weights of the sun's altitude that styles/glass.css mixes, so the slider never pops.
+      // Weather tones keep their own greys at any hour above the horizon.
       const overcast=profile.cloud>.3||profile.haze>.7||profile.snow>.15||profile.rain>.25;
-      sky.dataset.tone = dark ? 'night' : altitude < -1.5 && !overcast ? 'blue' : altitude < 8 && !overcast ? 'dusk' :
-        profile.snow>.15 ? 'snow' : profile.haze>.7 ? 'fog' : profile.rain>.25 ? 'rain' : profile.cloud>.3 ? 'cloud' : 'clear';
+      const step=(x,a,b)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
+      const golden=1-step(altitude,4,16),blue=1-step(altitude,-4,.5),night=1-step(altitude,-9,-4);
+      sky.dataset.tone = overcast && !dark ? (profile.snow>.15 ? 'snow' : profile.haze>.7 ? 'fog' : profile.rain>.25 ? 'rain' : 'cloud') : 'sky';
+      for (const [name, value] of [['--golden', golden], ['--blue', blue], ['--night', overcast ? 1 : night]])
+        sky.style.setProperty(name, value.toFixed(3));
       sync();
     },
     suspend() { paused = true; sync(); },
