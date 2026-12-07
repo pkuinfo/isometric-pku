@@ -90,7 +90,7 @@ export default {
     plain.push(box(3.2,3.4,.3,'#8a2a20',0,plinth,front+.1));
     painted.push(box(3.0,.9,.12,'#ffffff',0,plinth+storey-.95,front+.25,0,uvPlaque));
 
-    group.add(ctx.merge(tileParts,ctx.material({map:tiles,snow:1})));
+    group.add(ctx.merge(tileParts,ctx.material({map:tiles,roofTiles:1,snow:1})));
     group.add(ctx.merge(facade,ctx.material({map:walls,snow:.2,glow:.35,flat:true,side:T.DoubleSide})));
     group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.5,flat:true})));
     group.add(ctx.merge(plain,ctx.material({snow:.8,flat:true})));

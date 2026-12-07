@@ -60,7 +60,7 @@ export default {
       plain.push(box(14.2,.25,.8,'#56595a',s*(inner/2+7.4),2.3,-.3));
     }
     for(const sx of [-1,1])plain.push(...lion(sx*(inner/2+2.6),0,depth/2+1.6,0,detail,1.0,'#9a9890',sx>0));
-    group.add(ctx.merge(r.tiles,ctx.material({map:tiles,snow:1})));
+    group.add(ctx.merge(r.tiles,ctx.material({map:tiles,roofTiles:1,snow:1})));
     group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.6,flat:true})));
     group.add(ctx.merge(plain,ctx.material({snow:.8,flat:true})));
     return group;

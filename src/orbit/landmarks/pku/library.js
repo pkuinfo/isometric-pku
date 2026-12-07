@@ -86,7 +86,7 @@ export default {
     plain.push(surface(nu,1,(u,v)=>{const x=(1-u*2)*half;return [x,arc(x),cz0+(cz1-cz0)*v];},'#6b6158'));
     for(const sx of [-1,1])plain.push(box(.4,.75,cz1-cz0,'#2f3134',sx*half,arc(half),(cz0+cz1)/2));
 
-    group.add(ctx.merge(r.tiles,ctx.material({map:tiles,snow:1,side:T.DoubleSide})));
+    group.add(ctx.merge(r.tiles,ctx.material({map:tiles,roofTiles:1,snow:1,side:T.DoubleSide})));
     group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.3,glow:.6,flat:true})));
     // The west wing's skylight dome (阳光大厅): the voxel cap is a pale aqua egg (critique 9 #15);
     // this dark-glazed ribbed dome (Ø 16 m, 4.8 m high) covers it. Centre from the plan view

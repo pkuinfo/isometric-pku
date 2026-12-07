@@ -86,7 +86,7 @@ export default {
     const turn=pose(1.1,0,-.2,Math.PI/2);
     for(const p of r.tiles){p.matrix=turn.clone().multiply(p.matrix||new T.Matrix4());tileParts.push(p);}
     for(const p of r.trim){p.matrix=turn.clone().multiply(p.matrix||new T.Matrix4());plain.push(p);}
-    group.add(ctx.merge(tileParts,ctx.material({map:tiles,snow:1})));
+    group.add(ctx.merge(tileParts,ctx.material({map:tiles,roofTiles:1,snow:1})));
     group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.6,glow:.5,flat:true})));
     group.add(ctx.merge(plain,ctx.material({snow:.8,flat:true})));
     return group;

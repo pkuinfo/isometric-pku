@@ -226,14 +226,23 @@ float softNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 // smooth octaves, which only the medium and high tiers evaluate.
 // Each octave is evaluated only while its fade weight is non-zero, so wide views (where
 // the terrain covers most of the screen) skip the hashing entirely.
+// One smooth value-noise octave (−.5….5) faded by its own footprint: fully on at ≥ 5.5 px per
+// period, gone below ~3, so it never breaks into per-pixel speckle. Per-cell hashes (grain,
+// aggregate, speck) stay only while a cell spans ≥ ~2 px: at 3–15 cm pixels (street-level desktop
+// zooms) they had turned lawns and paving into pixel noise.
+float detailOctave(vec2 p,float freq,float px){
+  float w=1.-smoothstep(.18,.36,px*freq);
+  return w>0.?(softNoise(p*freq)-.5)*w:0.;
+}
 vec3 asphaltDetail(vec3 base,vec2 p,float px){
-  float fine=1.-smoothstep(.03,.16,px),broad=1.-smoothstep(.3,2.5,px);
+  float fine=1.-smoothstep(.012,.03,px),broad=1.-smoothstep(.3,2.5,px);
   if(broad<=0.)return base;
-  float aggregate=fine>0.?(grainNoise(floor(p*22.))-.5)*.07:0.;
-  if(envTier<.5)return base*(1.+aggregate*fine);
-  if(fine>0.)aggregate+=(softNoise(p*5.)-.5)*.05;
+  float aggregate=fine>0.?(grainNoise(floor(p*22.))-.5)*.07*fine:0.;
+  if(envTier<.5)return base*(1.+aggregate);
+  // Stone and binder at 20 cm, ravelled and patched wear at 0.8 m.
+  aggregate+=detailOctave(p+4.,5.,px)*.08+detailOctave(p.yx+1.3,1.3,px)*.09;
   float patches=(softNoise(p*.21)-.5)*.10+(grainNoise(floor(p*.047))-.5)*.05;
-  return base*(1.+aggregate*fine+patches*broad);
+  return base*(1.+aggregate+patches*broad);
 }
 vec3 slabDetail(vec3 base,vec2 p,vec2 size,float joint,float px,float bond){
   // Map swatches are paler than granite and brick paving in sun (#9C9A94, #747373).
@@ -250,8 +259,8 @@ vec3 slabDetail(vec3 base,vec2 p,vec2 size,float joint,float px,float bond){
   // it by the share of the pixel it really covers.
   float w=max(joint,px*.8);
   float seam=(1.-smoothstep(w*.5,w*1.6,min(edge.x,edge.y)))*min(1.,joint*1.6/w);
-  float speck=(grainNoise(floor(p*40.))-.5)*.05;
-  vec3 colour=base*(1.+tone*broad+speck*fine);
+  float speck=(grainNoise(floor(p*40.))-.5)*.05*(1.-smoothstep(.007,.018,px));
+  vec3 colour=base*(1.+tone*broad+speck);
   return colour*(1.-.26*seam*fine);
 }
 // Flat roofs (critique 8 #1: large modern roofs read as blank grey or khaki planes from the
@@ -339,18 +348,28 @@ vec3 plazaDetail(vec3 base,vec2 q,float px){
 // Lawns are continuous turf: every octave is smooth value noise (per-cell tints at 1.8 m read
 // as a two-tone chessboard, critique 6 #2), from 3.5 cm blades to 20 m swales of lusher, bluer
 // and drier, yellower grass, worn patches and, on some lawns, faint 1.6 m mowing stripes.
+// Between the blades and the swales, sunlit turf seen from a few metres is mottled: tufts of
+// 10–30 cm with dark gaps between them and 0.5–2 m patches of greener and yellower grass (the
+// lawn read as flat lime plastic at street-level zooms). Each octave fades by its own footprint
+// (detailOctave), and the dark side is weighted more than the light side, as shadowed blade
+// bases are in photos.
 vec3 grassDetail(vec3 base,vec2 p,float px){
-  float fine=1.-smoothstep(.012,.06,px),mid=1.-smoothstep(.12,.7,px),broad=1.-smoothstep(.5,3.,px);
+  float fine=1.-smoothstep(.006,.024,px),mid=1.-smoothstep(.12,.7,px),broad=1.-smoothstep(.5,3.,px);
   // Campus lawns are a deeper, cooler green than the flat map swatch: sunlit turf in
   // photos sits near #566826, so the swatch is pulled down toward it (lighter, for a map).
   base*=vec3(.64,.72,.58);
   if(broad<=0.)return base;
   float blades=fine>0.?(grainNoise(floor(p*28.))-.5)*.12:0.;
   if(envTier<.5)return base*(1.+blades*fine);
-  if(fine>0.)blades+=(softNoise(p*11.+3.)-.5)*.10;
-  float clumps=mid>0.?(softNoise(p*1.7)-.5)*.13+(softNoise(p*.42+5.)-.5)*.10:0.;
+  // Tufts (9 cm, 26 cm) and patches (0.9 m, 1.9 m, 4.8 m), rotated against each other so no grid shows.
+  vec2 r=mat2(.8,.6,-.6,.8)*p;
+  float tufts=detailOctave(p+3.,11.,px)*.55+detailOctave(r+9.,3.8,px)*.45;
+  float patches=detailOctave(r*1.3+5.,1.1,px)*.5+detailOctave(p+1.7,.52,px)*.35+detailOctave(r+8.3,.21,px)*.45;
+  float shade=tufts<0.?tufts*1.5:tufts*.8;
   float swale=softNoise(p*.05+11.),patchy=softNoise(p*.13+2.);
-  vec3 colour=base*(1.+blades*fine+clumps*mid);
+  vec3 colour=base*(1.+blades*fine+shade*.36+patches*.20);
+  // Greener (bluer, deeper) and yellower patches of different grass, independent of brightness.
+  colour*=1.+detailOctave(r*.9+2.,1.6,px)*vec3(.14,-.02,-.20);
   // Lush (deeper, bluer) to dry (paler, yellower) turf over tens of metres.
   colour*=mix(vec3(1.05,1.04,.90),vec3(.91,.97,.97),smoothstep(.2,.8,swale)*broad+.5*(1.-broad));
   float stripes=mid*smoothstep(.55,.75,swale)*(smoothstep(-.35,.35,sin(p.x*1.96))-.5)*.05;

@@ -75,7 +75,7 @@ export default {
         }
       }
     }
-    group.add(ctx.merge(roofs,ctx.material({map:tiles,snow:1})));
+    group.add(ctx.merge(roofs,ctx.material({map:tiles,roofTiles:1,snow:1})));
     group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.5,flat:true})));
     group.add(ctx.merge([...plain,...leaves],ctx.material({snow:.8,flat:true,vine:true})));
     return group;

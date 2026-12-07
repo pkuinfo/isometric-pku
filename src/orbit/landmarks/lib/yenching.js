@@ -169,7 +169,7 @@ export function hall(ctx,spec){
   const atlasParts=()=>[...walls,...[...plain,...r.trim].map(p=>p.uv?p:{...p,uv:uvWhite})];
   return {group,A,walls,plain,uvWhite,uvBeam,uvStone,roof:r,eaveY,top,cell,atlasParts,
     finish(){
-      group.add(ctx.merge(r.tiles,ctx.material({map:tileMap(ctx),snow:1})));
+      group.add(ctx.merge(r.tiles,ctx.material({map:tileMap(ctx),roofTiles:1,snow:1})));
       group.add(ctx.merge(atlasParts(),ctx.material({map:A.texture(),snow:.5,glow:.6,flat:true})));
       return group;
     }};

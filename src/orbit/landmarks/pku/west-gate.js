@@ -141,7 +141,7 @@ export default {
     // Stone lions on pedestals before the piers, facing west like the gate.
     for(const sx of [-1,1])plain.push(...lion(sx*(gridW/2+.1),.1,depth/2+3.2,0,detail,1.05,'#8d8d86',sx>0));
 
-    group.add(ctx.merge(r.tiles,ctx.material({map:tiles,snow:1})));
+    group.add(ctx.merge(r.tiles,ctx.material({map:tiles,roofTiles:1,snow:1})));
     group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.6,glow:.5,flat:true})));
     group.add(ctx.merge(plain,ctx.material({snow:.8,flat:true})));
     return group;

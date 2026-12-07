@@ -57,7 +57,7 @@ function make(id,replace,cx,cz,ry){
       c.save();c.translate(0,448);e(c,128,64);c.restore();
     });
     const group=new T.Group();
-    group.add(ctx.merge([...skirt.tiles,...top.tiles],ctx.material({map:tileMap,snow:1})));
+    group.add(ctx.merge([...skirt.tiles,...top.tiles],ctx.material({map:tileMap,roofTiles:1,snow:1})));
     group.add(ctx.merge([...walls,...[...plain,...skirt.trim,...top.trim].map(p=>p.uv?p:{...p,uv:uvWhite})],ctx.material({map:A.texture(),snow:.5,glow:.6,flat:true})));
     group.position.set(cx,anchor.ground,cz);group.rotation.y=ry;
     return group;

@@ -38,7 +38,7 @@ export default {
     // Small square basement windows along the middle hall.
     if(detail>0)for(const z of [12.45,-12.45])for(let i=0;i<5;i++)rest.push({...box(1.1,1.0,.1,'#3c4248',-.3-14.24+i*7.12,1.4,z),uv:mid.uvWhite});
     const group=new T.Group();
-    group.add(ctx.merge(tilesOut,ctx.material({map:tileMap(ctx),snow:1})));
+    group.add(ctx.merge(tilesOut,ctx.material({map:tileMap(ctx),roofTiles:1,snow:1})));
     group.add(ctx.merge(rest,ctx.material({map:A.texture(),snow:.5,glow:.6,flat:true})));
     group.position.set(C[0]+U[0]*.6,anchor.ground,C[1]+U[1]*.6);
     group.rotation.y=Math.atan2(-U[1],U[0]);   // local +x → U, local +z → east of the axis (the field)

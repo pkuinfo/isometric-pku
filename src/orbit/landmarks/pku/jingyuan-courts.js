@@ -124,7 +124,7 @@ function court([id,ex,face],k){return {
       green.push(box(.35,wallH+.9,.6,0x6b6d64,-gap-.2,0,wz),box(.35,wallH+.9,.6,0x6b6d64,gap+.2,0,wz));   // gate posts
     }
     const group=new T.Group();
-    group.add(ctx.merge(roofTiles,ctx.material({map:tileMap(ctx),snow:1})));
+    group.add(ctx.merge(roofTiles,ctx.material({map:tileMap(ctx),roofTiles:1,snow:1})));
     group.add(ctx.merge([...walls,...plain.map(p=>p.uv?p:{...p,uv:white})],ctx.material({map:A.texture(),snow:.6,glow:.6,flat:true})));
     if(green.length)group.add(ctx.merge(green,ctx.material({flat:true,lawn:true,snow:.7,fill:0})));
     group.position.set(ex,anchor.ground,(z0+z1)/2);group.rotation.y=face*Math.PI/2;
