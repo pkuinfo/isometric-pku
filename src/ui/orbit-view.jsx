@@ -50,7 +50,7 @@ function EnvironmentPanel() {
         <SkyCard />
         <div class="time-track" role="group" aria-label="时间">
           <output class="time-readout" for="env-slider" aria-hidden="true"></output>
-          <input id="env-slider" type="range" min="0" max="1439" step="1" aria-label="北京时间，分钟" />
+          <div class="time-rail"><input id="env-slider" type="range" min="0" max="1439" step="1" aria-label="北京时间，分钟" /></div>
           <div class="time-ticks" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
         </div>
       </div>
@@ -302,19 +302,19 @@ export function OrbitView() {
               旋转
             </button>
           </div>
-          <button id="minus" aria-label="缩小">
+          <button id="minus" aria-label="缩小" title="缩小">
             <Icon name="minus" />
           </button>
-          <button id="plus" aria-label="放大">
+          <button id="plus" aria-label="放大" title="放大">
             <Icon name="plus" />
           </button>
-          <button id="turn-left" aria-label="向左旋转四十五度">
+          <button id="turn-left" aria-label="向左旋转四十五度" title="向左旋转 45°">
             <Icon name="turn-left" />
           </button>
-          <button id="turn-right" aria-label="向右旋转四十五度">
+          <button id="turn-right" aria-label="向右旋转四十五度" title="向右旋转 45°">
             <Icon name="turn-right" />
           </button>
-          <button id="fit">
+          <button id="fit" title="显示整个校园">
             <Icon name="fit" />
             全图
           </button>

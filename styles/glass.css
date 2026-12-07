@@ -1261,3 +1261,105 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
 .view-root .zoom #scale{display:inline-flex;align-items:center;justify-content:center;align-self:center;height:40px;min-width:44px;
   font:600 12px/1 var(--font);font-variant-numeric:tabular-nums;color:var(--glass-ink)}
 .view-root .compass b{right:auto;left:calc(50% + 11.5px);top:calc(50% - 11.5px);font:700 9px/1 var(--font)}
+
+/* ---- ui23: closing the last critique items ---------------------------------------------------- */
+/* 1. Chrome over canopy keeps the map's colour: a neutral white veil (never grey-green) over a
+   saturated scatter, a luminous 1 px top rim, and a selected segment clearly brighter than its pill. */
+.view-root:not(.night-ui) :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation,#_)[data-backdrop=dense]{
+  --glass-tint:rgb(255 255 255 / .58);--glass-edge:rgb(255 255 255 / .6);--glass-selection:rgb(255 255 255 / .97);--scatter:22px}
+.view-root:not(.night-ui) :is(.orientation,#_)[data-backdrop=dense]{--glass-tint:rgb(255 255 255 / .66)}
+/* (#_ never matches: it lifts these to the ID weight of the base material rule, whose :is() lists #env-panel.) */
+.view-root:not(.night-ui) :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation,#_)[data-backdrop=dense].liquid-surface{
+  background:linear-gradient(to bottom,rgb(255 255 255 / .3),rgb(255 255 255 / 0) 50%),var(--glass-tint);
+  -webkit-backdrop-filter:blur(22px) saturate(1.8) brightness(1.2);backdrop-filter:blur(22px) saturate(1.8) brightness(1.2) var(--lens,brightness(1))}
+.view-root:not(.night-ui) :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation,.compass,#_).liquid-surface{
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .95),inset 0 0 0 .5px rgb(255 255 255 / .55),0 0 0 .5px rgb(0 0 0 / .06),0 1px 2px rgb(0 0 0 / .1),0 8px 24px -10px rgb(8 24 34 / .3)}
+.view-root:not(.night-ui) .view-switch[data-backdrop=dense]::before,.view-root:not(.night-ui) .zoom[data-backdrop=dense] .drag-mode::before{
+  background:#fff;box-shadow:inset 0 1px 0 #fff,0 1px 3px rgb(8 24 34 / .2),0 0 0 .5px rgb(8 24 34 / .1)}
+.view-root.night-ui :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation,#_)[data-backdrop=dense].liquid-surface{
+  -webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6) var(--lens,brightness(1))}
+
+/* pixel.html: the 3D link is a normal unselected segment, not a washed-out cream (orbit.css #orbit-link). */
+.view-root .view-switch #orbit-link{color:var(--glass-ink)}
+
+/* 2. Desktop bottom toolbar: one segmented 平移/旋转 pill, one divider, an even 12 px rhythm of
+   36 px targets with 18 px glyphs; the same rim and lift as the top pills. */
+@media(min-width:731px){
+  .view-root .zoom{height:52px;padding:6px 8px 6px 6px;gap:12px;align-items:center}
+  .view-root .zoom .drag-mode{height:40px;margin:0;padding:2px;gap:0;border-radius:999px;background:rgb(118 118 128 / .13)}
+  .view-root.night-ui .zoom .drag-mode{background:rgb(118 118 128 / .26)}
+  .view-root .zoom .drag-mode::before{inset:2px auto 2px 2px;width:calc(50% - 2px);background:#fff;
+    box-shadow:0 1px 3px rgb(0 0 0 / .12),0 0 0 .5px rgb(0 0 0 / .06)}
+  .view-root.night-ui .zoom .drag-mode::before{background:rgb(99 99 104 / .95);box-shadow:0 1px 3px rgb(0 0 0 / .3)}
+  .view-root .zoom .drag-mode button{height:36px;min-width:0;padding:0 12px;gap:6px;font:600 13px var(--font)}
+  .view-root .zoom .drag-mode :is(#pan-mode,#rotate-mode)[aria-pressed=true]{color:var(--glass-ink)}
+  .view-root .zoom :is(#minus,#plus,#turn-left,#turn-right){width:36px;min-width:36px;height:36px;padding:0;margin:0}
+  .view-root .zoom #fit{height:36px;min-width:0;padding:0 10px 0 8px;margin:0;gap:6px;font:600 13px var(--font)}
+  .view-root .zoom #minus{position:relative}
+  .view-root .zoom #minus::before{content:"";position:absolute;left:-6.5px;top:9px;bottom:9px;width:1px;background:color-mix(in srgb,var(--glass-ink) 16%,transparent)}
+  .view-root .zoom .icon{width:18px;height:18px;stroke-width:1.75}
+  .view-root .zoom :is(#minus,#plus,#turn-left,#turn-right,#fit):hover{background:color-mix(in srgb,var(--glass-ink) 7%,transparent)}
+  .view-root.fixed-projection .zoom #minus::before{display:none}
+}
+
+/* 3. Time slider: the bar spans exactly the thumb's travel (0 under the bar's start, 24 under its
+   end); the thumb is a white disc with a sun glyph, a moon once the sun is down. */
+.view-root #env-panel .time-rail{position:relative}
+.view-root #env-panel .time-rail::before{content:"";position:absolute;left:calc(var(--thumb)/2);right:calc(var(--thumb)/2);top:50%;height:12px;margin-top:-6px;border-radius:6px;pointer-events:none;
+  background:linear-gradient(to bottom,rgb(255 255 255 / .22),transparent 55%,rgb(0 0 0 / .08)),var(--day);
+  box-shadow:inset 0 1px 2.5px rgb(0 0 0 / .36),inset 0 0 0 .5px rgb(0 0 0 / .18),0 .5px 0 rgb(255 255 255 / .55)}
+.view-root #env-panel .time-rail #env-slider{position:relative;display:block}
+#env-slider::-webkit-slider-runnable-track{background:transparent;box-shadow:none}
+#env-slider::-moz-range-track{background:transparent;box-shadow:none}
+#env-slider::-webkit-slider-thumb{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cg stroke='%23f59a1b' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M14 5.6v1.6M14 20.8v1.6M5.6 14h1.6M20.8 14h1.6M8.1 8.1l1.1 1.1M18.8 18.8l1.1 1.1M8.1 19.9l1.1-1.1M18.8 9.2l1.1-1.1'/%3E%3C/g%3E%3Ccircle cx='14' cy='14' r='4' fill='%23ffa526'/%3E%3C/svg%3E") center/28px no-repeat,#fff;
+  box-shadow:inset 0 0 0 1px rgb(20 30 45 / .16),0 0 0 2px #fff,0 0 0 2.5px rgb(8 24 34 / .1),0 1px 4px rgb(8 24 34 / .32)}
+#env-slider::-moz-range-thumb{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cg stroke='%23f59a1b' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M14 5.6v1.6M14 20.8v1.6M5.6 14h1.6M20.8 14h1.6M8.1 8.1l1.1 1.1M18.8 18.8l1.1 1.1M8.1 19.9l1.1-1.1M18.8 9.2l1.1-1.1'/%3E%3C/g%3E%3Ccircle cx='14' cy='14' r='4' fill='%23ffa526'/%3E%3C/svg%3E") center/28px no-repeat,#fff;
+  box-shadow:inset 0 0 0 1px rgb(20 30 45 / .16),0 0 0 2px #fff,0 1px 4px rgb(8 24 34 / .32)}
+.time-track[data-sun=down] #env-slider::-webkit-slider-thumb{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M17.6 8.4a6.2 6.2 0 1 0 2 8.9 5 5 0 0 1-2-8.9Z' fill='%236f81a3'/%3E%3C/svg%3E") center/28px no-repeat,#e4e9f2;
+  box-shadow:inset 0 0 0 1px rgb(20 30 45 / .18),0 0 0 2px rgb(236 240 247 / .9),0 0 0 2.5px rgb(8 24 34 / .12),0 1px 4px rgb(8 24 34 / .4)}
+.time-track[data-sun=down] #env-slider::-moz-range-thumb{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M17.6 8.4a6.2 6.2 0 1 0 2 8.9 5 5 0 0 1-2-8.9Z' fill='%236f81a3'/%3E%3C/svg%3E") center/28px no-repeat,#e4e9f2}
+@media(forced-colors:active){.view-root #env-panel .time-rail::before{background:CanvasText}}
+
+/* Sun panel: today's real reading is one quiet captioned line ("北京此刻"), not a second hero. */
+.sky-live-row,.sky-card .sky-live-row{display:flex;align-items:center;gap:6px;margin:12px 0 0;padding:9px 0 0;border-radius:0;background:none;box-shadow:none;
+  border-top:.5px solid rgb(255 255 255 / .22);white-space:nowrap}
+.sky-card[data-tone=day] .sky-live-row{background:none}
+.sky-live-tag,.view-root #env-panel .sky-card .sky-live-tag{order:0;margin:0 auto 0 0;padding:0;background:none;color:var(--sky-sub);font:600 11px/1.3 var(--font);letter-spacing:.06em}
+.sky-live-tag::before{content:none}
+.sky-live-row>.sky-icon{order:1;margin:0;opacity:.9}
+.sky-live-text{order:2;flex-direction:row;align-items:baseline;gap:6px}
+.sky-live-text b{font:600 12.5px/1.3 var(--font);color:var(--sky-ink)}
+.view-root #env-panel .sky-card .sky-live-text small{font:500 11.5px/1.3 var(--font);color:var(--sky-sub);font-variant-numeric:tabular-nums}
+@media(max-width:730px){.sky-live-row,.sky-card .sky-live-row{margin-inline:0;padding-inline:0}}
+
+/* 4. Search focus: a 1 px tint border and a soft 3 px glow, not a double ring; results fade in. */
+.view-root .location.liquid-surface:has(#find-place:focus){outline:none;
+  box-shadow:inset 0 1px 0 var(--glass-rim),inset 0 0 0 1px color-mix(in srgb,var(--field-focus) 42%,transparent),0 0 0 3px color-mix(in srgb,var(--field-focus) 18%,transparent),var(--glass-shadow)}
+.view-root .location.liquid-surface:has(#find-place:focus)::after{opacity:0}
+.view-root #place-matches:not([hidden]){animation:matches-in .18s ease-out}
+@keyframes matches-in{from{opacity:0;translate:0 -3px}}
+#place-matches button small,#place-matches button>span small{color:color-mix(in srgb,var(--glass-ink) 60%,transparent)}
+@media(prefers-reduced-motion:reduce){.view-root #place-matches:not([hidden]){animation:none}}
+
+/* 5. Map labels (Apple Maps): unselected names are halo text over a small dot; only the selected
+   (or hovered) name is a filled pill. Phones read about a quarter smaller. */
+.view-root #pins .marker:not(.selected),.view-root #pins .marker.minor:not(.selected){isolation:isolate;padding:0 4px 9px;border:0;border-radius:0;background:none;box-shadow:none;
+  color:#1d3a2f;font:650 12px/1.25 var(--font);letter-spacing:.01em;
+  text-shadow:0 0 1px #fff,0 0 2px #fff,0 0 2px #fff,0 0 4px rgb(255 255 255 / .8)}
+.view-root #pins .marker.minor:not(.selected){font:600 11px/1.25 var(--font);color:#2a4639}
+.view-root #pins .marker:not(.selected)::after{top:auto;bottom:0;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;opacity:1;
+  background:#2c7a60;box-shadow:0 0 0 1.5px #fff}
+.view-root #pins .marker.minor:not(.selected)::after{width:4px;height:4px;margin-left:-2px;height:4px;background:#5c7f6f}
+.view-root #pins .marker:not(.selected)::before{content:"";position:absolute;inset:-3px -4px 6px;z-index:-1;border-radius:8px;pointer-events:none;opacity:0;
+  background:#fffdf5f2;box-shadow:inset 0 0 0 .5px rgb(0 0 0 / .1),0 1px 3px rgb(18 38 28 / .22);transition:opacity .16s ease-out}
+@media(hover:hover){.view-root #pins .marker:not(.selected):hover{text-shadow:none}.view-root #pins .marker:not(.selected):hover::before{opacity:1}}
+.view-root.night-ui #pins .marker:not(.selected),.view-root.night-ui #pins .marker.minor:not(.selected){color:#eef3f5;text-shadow:0 0 2px #0d1720,0 0 2px #0d1720,0 0 3px rgb(13 23 32 / .9)}
+.view-root.night-ui #pins .marker:not(.selected)::after{background:#e9c983;box-shadow:0 0 0 1.5px #0d1720}
+.view-root.night-ui #pins .marker:not(.selected)::before{background:#2b3e4af2;box-shadow:inset 0 0 0 .5px rgb(255 255 255 / .14),0 1px 3px rgb(0 0 0 / .35)}
+@media(min-width:731px){.view-root #pins .marker:not(.selected){font-size:13px}.view-root #pins .marker.minor:not(.selected){font-size:12px}}
+@media(max-width:600px){
+  .view-root #pins .marker:not(.selected){font-size:10.5px}
+  .view-root #pins .marker.minor:not(.selected){font-size:10px}
+  .view-root #pins .marker.selected{font-size:11px;padding:2px 7px}
+}
+@media(prefers-reduced-motion:reduce){.view-root #pins .marker::before{transition:none}}
