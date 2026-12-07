@@ -266,10 +266,6 @@ dialog::backdrop{background:#182c284a}dialog .dialoghead button{border-radius:50
 /* Adaptive tint (orbit.js samples the frame under these surfaces): over canopy or grey ground the
    pill carries a denser fill; over clear sky or at night it stays nearly clear. */
 .view-root :is(.brand,.view-switch,.orientation,.location).liquid-surface{transition:background-color .35s ease-out,scale .32s cubic-bezier(.2,.8,.2,1),opacity .28s ease-out,translate .32s cubic-bezier(.2,.8,.2,1)}
-.view-root :is(.brand,.view-switch,.orientation,.location)[data-backdrop=dense]{--glass-tint:rgb(255 255 255 / .5);--glass-edge:rgb(255 255 255 / .7)}
-.view-root.night-ui :is(.brand,.view-switch,.orientation,.location)[data-backdrop=dense]{--glass-tint:rgb(10 14 20 / .62)}
-.view-root .orientation[data-backdrop=dense]{--glass-tint:rgb(255 255 255 / .68)}
-.view-root.night-ui .orientation[data-backdrop=dense]{--glass-tint:rgb(10 14 20 / .7)}
 /* 5. The compass always carries some material: its readout is 10.5 px over whatever the map shows. */
 .view-root .orientation.liquid-surface{--glass-tint:rgb(255 255 255 / .3)}
 .view-root.night-ui .orientation.liquid-surface{--glass-tint:rgb(10 14 20 / .48)}
@@ -825,25 +821,7 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
   .view-root #place-card{left:var(--leading);right:auto;width:min(300px,46vw);bottom:calc(var(--foot) + 58px)}
 }
 
-/* ---- Legibility pass (ui17) ---------------------------------------------------------------- */
-/* Dense backdrop (canopy, grey ground, water: orbit.js samples the frame under each surface).
-   The material thickens like Apple's regular glass over busy content: a near-opaque neutral
-   tint, stronger scatter, a crisp inner highlight and a soft lift. Night keeps its dark variant. */
-.view-root :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card)[data-backdrop=dense]{
-  --glass-tint:rgb(250 252 252 / .8);--glass-sheet:rgb(250 252 252 / .86);--glass-edge:rgb(255 255 255 / .85);--glass-rim-soft:rgb(255 255 255 / .55);
-  --glass-selection:rgb(255 255 255 / .96);--scatter:22px;
-  --glass-shadow:0 .5px 0 rgb(255 255 255 / .5),0 1px 3px rgb(8 24 34 / .14),0 10px 28px -8px rgb(8 24 34 / .42);
-}
-.view-root.night-ui :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card)[data-backdrop=dense]{
-  --glass-tint:rgb(14 18 24 / .74);--glass-sheet:rgb(14 18 24 / .82);--glass-edge:rgb(220 232 244 / .26);--glass-selection:rgb(222 238 255 / .22);--glass-rim-soft:rgb(240 246 255 / .18);
-  --glass-shadow:0 .5px 0 rgb(255 255 255 / .06),0 1px 3px rgb(0 0 0 / .4),0 12px 32px -10px rgb(0 0 0 / .7);
-}
-.view-root :is(.brand,.view-switch,.header-actions,.location,.zoom)[data-backdrop=dense].liquid-surface{
-  -webkit-backdrop-filter:saturate(1.35) blur(var(--scatter));backdrop-filter:saturate(1.35) blur(var(--scatter)) var(--lens,brightness(1))}
 .view-root :is(.header-actions,.zoom).liquid-surface{transition:background-color .35s ease-out,scale .32s cubic-bezier(.2,.8,.2,1),opacity .28s ease-out,translate .32s cubic-bezier(.2,.8,.2,1)}
-/* The selected segment over a thick tint needs its own lift, or it disappears into the fill. */
-.view-root .view-switch[data-backdrop=dense]::before,.view-root .zoom[data-backdrop=dense] .drag-mode::before{box-shadow:inset 0 1px 0 #fff,0 1px 3px rgb(8 24 34 / .16),0 0 0 .5px rgb(8 24 34 / .08)}
-.view-root.night-ui .view-switch[data-backdrop=dense]::before,.view-root.night-ui .zoom[data-backdrop=dense] .drag-mode::before{box-shadow:inset 0 1px 0 rgb(255 255 255 / .22),0 1px 3px rgb(0 0 0 / .35)}
 
 @media(min-width:731px){
   /* Top chrome labels: 13 px semibold in the primary ink, dividers that survive any backdrop. */
@@ -857,8 +835,6 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
   .view-root .orientation{width:52px;padding:2px 0 7px;border-radius:26px}
   .view-root .orientation.liquid-surface{--glass-tint:rgb(255 255 255 / .5)}
   .view-root.night-ui .orientation.liquid-surface{--glass-tint:rgb(10 14 20 / .58)}
-  .view-root .orientation[data-backdrop=dense]{--glass-tint:rgb(250 252 252 / .8)}
-  .view-root.night-ui .orientation[data-backdrop=dense]{--glass-tint:rgb(14 18 24 / .78)}
   .view-root #north{width:48px;height:48px}
   .view-root #north b{top:3px;left:50%;translate:-50% 0;font:700 11px/1 var(--font);color:var(--glass-ink)}
   .view-root #north i{left:19px;top:14px;width:10px;height:24px}
@@ -1034,15 +1010,6 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
 .view-root #find-place::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:18px;height:18px;margin:0 2px 0 6px;cursor:pointer;border-radius:50%;
   background:color-mix(in srgb,var(--glass-secondary) 55%,transparent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M6 6l6 6M12 6l-6 6' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center/18px no-repeat}
 
-/* Top chrome over a busy backdrop (canopy): thicker vibrant glass, a 0.5 px top highlight and a contact shadow. */
-.view-root :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation)[data-backdrop=dense]{--glass-tint:rgb(250 252 252 / .86);--scatter:24px;
-  --glass-shadow:0 0 0 .5px rgb(0 0 0 / .05),0 1px 2px rgb(0 0 0 / .12),0 10px 28px -8px rgb(8 24 34 / .38)}
-.view-root.night-ui :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation)[data-backdrop=dense]{--glass-tint:rgb(14 18 24 / .8)}
-.view-root :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation)[data-backdrop=dense].liquid-surface{
-  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .95),inset 0 -.5px 0 var(--glass-shade),inset 0 0 0 .5px var(--glass-edge),var(--glass-shadow);
-  -webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8) var(--lens,brightness(1))}
-.view-root.night-ui :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation)[data-backdrop=dense].liquid-surface{
-  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .22),inset 0 0 0 .5px var(--glass-edge),var(--glass-shadow)}
 
 /* Search pill divider: an etched glass edge (dark hairline + light return), not a grey rule. */
 .view-root .location #place{border-left:.5px solid color-mix(in srgb,var(--glass-ink) 14%,transparent);box-shadow:inset .5px 0 0 rgb(255 255 255 / .55);border-radius:0}
@@ -1149,10 +1116,6 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
 .view-root:not(.night-ui){--glass-shade:rgb(255 255 255 / .42)}
 .view-root:not(.night-ui) :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation,.compass).liquid-surface{
   --glass-shadow:0 0 0 .5px rgb(0 0 0 / .04),0 1px 2px rgb(0 0 0 / .08),0 8px 24px -10px rgb(8 24 34 / .22)}
-/* Over canopy: lift the scattered backdrop (no muddy grey-green) and lay a faint specular sheen on top. */
-.view-root:not(.night-ui) :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation)[data-backdrop=dense].liquid-surface{
-  background:linear-gradient(to bottom,rgb(255 255 255 / .34),rgb(255 255 255 / 0) 55%),var(--glass-tint);
-  -webkit-backdrop-filter:blur(24px) saturate(1.6) brightness(1.08);backdrop-filter:blur(24px) saturate(1.6) brightness(1.08) var(--lens,brightness(1))}
 /* Map labels of non-selected places: a solid cream pill with a hairline and a real stem. */
 .view-root #pins .marker.minor{background:#fffdf3f2;border-color:#56685a55;color:#22372d;box-shadow:inset 0 0 0 .5px rgb(255 255 255 / .7),0 1px 3px rgb(18 38 28 / .24)}
 .view-root #pins .marker.minor::after{height:6px;opacity:.85}
@@ -1254,9 +1217,6 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
 @media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
   .view-root #place-card{width:auto;left:var(--leading);right:var(--trailing)}
 }
-.view-root:not(.night-ui) #place-card{--glass-sheet:rgb(251 252 253 / .84);
-  -webkit-backdrop-filter:blur(26px) saturate(1.5) brightness(1.08);backdrop-filter:blur(26px) saturate(1.5) brightness(1.08);
-  box-shadow:inset 0 .5px 0 #fff,inset 0 0 0 .5px rgb(255 255 255 / .75),0 0 0 .5px rgb(0 0 0 / .05),0 1px 3px rgb(0 0 0 / .1),0 14px 34px -12px rgb(8 24 34 / .42)}
 #place-card .place-head{gap:14px}
 #place-card .place-titles{padding-top:1px}
 #place-card .place-kicker{margin-bottom:1px}
@@ -1267,21 +1227,8 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
 .view-root .compass b{right:auto;left:calc(50% + 11.5px);top:calc(50% - 11.5px);font:700 9px/1 var(--font)}
 
 /* ---- ui23: closing the last critique items ---------------------------------------------------- */
-/* 1. Chrome over canopy keeps the map's colour: a neutral white veil (never grey-green) over a
-   saturated scatter, a luminous 1 px top rim, and a selected segment clearly brighter than its pill. */
-.view-root:not(.night-ui) :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation,#_)[data-backdrop=dense]{
-  --glass-tint:rgb(255 255 255 / .58);--glass-edge:rgb(255 255 255 / .6);--glass-selection:rgb(255 255 255 / .97);--scatter:22px}
-.view-root:not(.night-ui) :is(.orientation,#_)[data-backdrop=dense]{--glass-tint:rgb(255 255 255 / .66)}
-/* (#_ never matches: it lifts these to the ID weight of the base material rule, whose :is() lists #env-panel.) */
-.view-root:not(.night-ui) :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation,#_)[data-backdrop=dense].liquid-surface{
-  background:linear-gradient(to bottom,rgb(255 255 255 / .3),rgb(255 255 255 / 0) 50%),var(--glass-tint);
-  -webkit-backdrop-filter:blur(22px) saturate(1.8) brightness(1.2);backdrop-filter:blur(22px) saturate(1.8) brightness(1.2) var(--lens,brightness(1))}
 .view-root:not(.night-ui) :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation,.compass,#_).liquid-surface{
   box-shadow:inset 0 1px 0 rgb(255 255 255 / .95),inset 0 0 0 .5px rgb(255 255 255 / .55),0 0 0 .5px rgb(0 0 0 / .06),0 1px 2px rgb(0 0 0 / .1),0 8px 24px -10px rgb(8 24 34 / .3)}
-.view-root:not(.night-ui) .view-switch[data-backdrop=dense]::before,.view-root:not(.night-ui) .zoom[data-backdrop=dense] .drag-mode::before{
-  background:#fff;box-shadow:inset 0 1px 0 #fff,0 1px 3px rgb(8 24 34 / .2),0 0 0 .5px rgb(8 24 34 / .1)}
-.view-root.night-ui :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation,#_)[data-backdrop=dense].liquid-surface{
-  -webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6) var(--lens,brightness(1))}
 
 /* pixel.html: the 3D link is a normal unselected segment, not a washed-out cream (orbit.css #orbit-link). */
 .view-root .view-switch #orbit-link{color:var(--glass-ink)}
@@ -1387,18 +1334,6 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
   .view-root #place-card{bottom:calc(var(--foot) + 58px)}
   .view-root:has(#place-card:not([hidden])) #camera-tools.zoom{bottom:calc(var(--foot) + 66px + var(--place-card-h,0px))}
 }
-/* 2. Desktop chrome over canopy: a denser white veil behind the labels (canopy texture no longer
-   shows through the letters), a calmer backdrop lift, and a soft inner highlight under the rim.
-   #_ keeps the ID weight of the base material rule (:is() with #env-panel) and of ui23. */
-@media(min-width:731px){
-  .view-root:not(.night-ui) :is(.brand,.view-switch,.header-actions,.location,.zoom,#_)[data-backdrop=dense]{--glass-tint:rgb(255 255 255 / .72)}
-  .view-root:not(.night-ui) :is(.orientation,#_)[data-backdrop=dense]{--glass-tint:rgb(255 255 255 / .76)}
-  .view-root:not(.night-ui) :is(.brand,.view-switch,.header-actions,.location,.zoom,.orientation,#_)[data-backdrop=dense].liquid-surface{
-    background:linear-gradient(to bottom,rgb(255 255 255 / .34),rgb(255 255 255 / 0) 55%),var(--glass-tint);
-    -webkit-backdrop-filter:blur(24px) saturate(1.5) brightness(1.12);backdrop-filter:blur(24px) saturate(1.5) brightness(1.12) var(--lens,brightness(1));
-    box-shadow:inset 0 1px 0 rgb(255 255 255 / .95),inset 0 10px 14px -10px rgb(255 255 255 / .7),inset 0 0 0 .5px rgb(255 255 255 / .6),
-      0 0 0 .5px rgb(0 0 0 / .07),0 1px 2px rgb(0 0 0 / .1),0 8px 24px -10px rgb(8 24 34 / .3)}
-}
 /* 3. Time slider: midnight is the same colour at both ends and the night eases in and out of
    twilight over the same span on either side; ticks every 3 h from 0 to 24 inclusive, each
    centred under its label (the 24 h tick was clipped off the end). */
@@ -1486,3 +1421,128 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
   radial-gradient(1px 1px at 62% 27%,#fffb,transparent),radial-gradient(1.2px 1.2px at 77% 31%,#fff,transparent),
   radial-gradient(.8px .8px at 91% 34%,#fffb,transparent),radial-gradient(1px 1px at 83% 41%,#fff,transparent),
   radial-gradient(.8px .8px at 72% 44%,#fffa,transparent)}
+
+/* ---- ui33: one chrome material over busy ground ------------------------------------------------
+   The only rule set for the dense backdrop (orbit.js sets data-backdrop=dense when the frame under a
+   surface is mid-tone and textured: canopy, grey ground, water). Earlier passes stacked five
+   overrides and still came out green: every one of them ran the backdrop through saturate(1.5–1.8),
+   which amplifies the canopy's green before the white veil goes on. Apple's regular glass over busy
+   content does the opposite — it drains the colour from the scatter, lifts its luminance, and lays a
+   neutral frost on top, so the pill reads as glass, not as tinted foliage.
+   :is(.view-root,#_) gives every selector here an ID's weight (#_ never matches) so this set wins over
+   the base material rule (whose :is() lists #env-panel) and the per-tier rules, without !important. */
+:is(.view-root,#_) :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom)[data-backdrop=dense],
+:is(.view-root,#_) .orientation.liquid-surface{
+  --glass-tint:rgb(247 248 249 / .76);--glass-sheet:rgb(247 248 249 / .8);
+  --glass-edge:rgb(255 255 255 / .7);--glass-rim-soft:rgb(255 255 255 / .5);--glass-selection:#fff;
+  --glass-secondary:#38464d;
+  background:linear-gradient(to bottom,rgb(255 255 255 / .3),rgb(255 255 255 / 0) 55%),var(--glass-tint);
+  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .5px rgb(255 255 255 / .7),
+    0 0 0 .5px rgb(0 0 0 / .07),0 1px 2px rgb(0 0 0 / .1),0 8px 24px -10px rgb(8 24 34 / .3);
+  -webkit-backdrop-filter:blur(28px) saturate(.4) brightness(1.2);
+  backdrop-filter:blur(28px) saturate(.4) brightness(1.2) var(--lens,brightness(1));
+}
+:is(.view-root,#_).night-ui :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom)[data-backdrop=dense],
+:is(.view-root,#_).night-ui .orientation.liquid-surface{
+  --glass-tint:rgb(18 22 28 / .74);--glass-sheet:rgb(18 22 28 / .8);
+  --glass-edge:rgb(220 232 244 / .22);--glass-rim-soft:rgb(240 246 255 / .16);--glass-selection:rgb(222 238 255 / .2);
+  --glass-secondary:#c2ccd3;
+  background:linear-gradient(to bottom,rgb(255 255 255 / .06),rgb(255 255 255 / 0) 55%),var(--glass-tint);
+  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .22),inset 0 0 0 .5px var(--glass-edge),
+    0 1px 3px rgb(0 0 0 / .4),0 12px 32px -10px rgb(0 0 0 / .7);
+  -webkit-backdrop-filter:blur(28px) saturate(.5) brightness(.8);
+  backdrop-filter:blur(28px) saturate(.5) brightness(.8) var(--lens,brightness(1));
+}
+/* The selected segment: solid white on the frost (night: a lifted pane). */
+:is(.view-root,#_):not(.night-ui) .view-switch[data-backdrop=dense]::before,:is(.view-root,#_):not(.night-ui) .zoom[data-backdrop=dense] .drag-mode::before{
+  background:#fff;box-shadow:inset 0 1px 0 #fff,0 1px 3px rgb(8 24 34 / .18),0 0 0 .5px rgb(8 24 34 / .08)}
+:is(.view-root,#_).night-ui .view-switch[data-backdrop=dense]::before,:is(.view-root,#_).night-ui .zoom[data-backdrop=dense] .drag-mode::before{
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .22),0 1px 3px rgb(0 0 0 / .35)}
+/* The place card is a sheet: always the neutral frost, never the canopy's colour, even before the
+   first sample lands. */
+:is(.view-root,#_) #place-card{
+  --glass-sheet:rgb(247 248 249 / .82);--glass-secondary:#38464d;
+  background:linear-gradient(to bottom,rgb(255 255 255 / .32),rgb(255 255 255 / 0) 50%),var(--glass-sheet);
+  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .5px rgb(255 255 255 / .7),
+    0 0 0 .5px rgb(0 0 0 / .06),0 1px 3px rgb(0 0 0 / .1),0 14px 34px -12px rgb(8 24 34 / .4);
+  -webkit-backdrop-filter:blur(30px) saturate(.4) brightness(1.2);backdrop-filter:blur(30px) saturate(.4) brightness(1.2)}
+:is(.view-root,#_).night-ui #place-card{
+  --glass-sheet:rgb(18 22 28 / .82);--glass-secondary:#c2ccd3;
+  background:linear-gradient(to bottom,rgb(255 255 255 / .06),rgb(255 255 255 / 0) 50%),var(--glass-sheet);
+  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .22),inset 0 0 0 .5px rgb(220 232 244 / .2),0 1px 3px rgb(0 0 0 / .4),0 14px 34px -12px rgb(0 0 0 / .7);
+  -webkit-backdrop-filter:blur(30px) saturate(.5) brightness(.8);backdrop-filter:blur(30px) saturate(.5) brightness(.8)}
+/* Low tier: no backdrop pass at all, so the frost becomes a near-opaque fill. */
+html[data-quality=low] :is(.view-root,#_) :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card):is([data-backdrop=dense],.orientation,#place-card){
+  -webkit-backdrop-filter:none;backdrop-filter:none;--glass-tint:rgb(247 248 249 / .94);--glass-sheet:rgb(247 248 249 / .96)}
+html[data-quality=low] :is(.view-root,#_).night-ui :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card):is([data-backdrop=dense],.orientation,#place-card){
+  --glass-tint:rgb(20 26 34 / .94);--glass-sheet:rgb(20 26 34 / .96)}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
+  :is(.view-root,#_) :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card):is([data-backdrop=dense],.orientation,#place-card){
+    -webkit-backdrop-filter:none;backdrop-filter:none;--glass-tint:var(--menu,#f7f8f9);--glass-sheet:var(--menu,#f7f8f9)}}
+/* Compass tilt readout: quiet secondary ink at rest, full ink while the camera moves. */
+.view-root .orientation #angle{color:var(--glass-secondary);transition:color .25s ease-out}
+.view-root[data-interacting] .orientation #angle{color:var(--glass-ink)}
+
+/* ---- ui33: sun panel, place card, bottom cluster, search, layer sheet --------------------------- */
+#find-place:placeholder-shown::-webkit-search-cancel-button{display:none}
+/* Sun panel: while the hero shows a simulated sky, the real reading is a small neutral tag (实况),
+   no live dot, secondary ink — the hero owns the one weather. Tapping it still returns to live. */
+.view-root #env-panel .panel-title :is(.sky-now-chip,#_){height:24px;min-height:24px;padding:0 9px;gap:4px;font:500 11.5px/1 var(--font);background:rgb(0 0 0 / .045)}
+.view-root #env-panel .panel-title .sky-now-chip b{font-weight:500;color:var(--glass-secondary)}
+.view-root #env-panel .panel-title .sky-now-chip span{opacity:.8}
+
+@media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+  /* Bottom cluster: one row on the 8 px rhythm — search · 镜头 · sun/layers. The collapsed 镜头 is a
+     50 px glass button beside the actions pill (its label stays in aria-label); opened, its tools
+     rise above the row as before. */
+  .orbit-root .location{right:calc(var(--trailing) + 160px)}
+  /* The narrower pill keeps the whole 搜索地名 placeholder: an 88 px browse segment, 4 px gaps, and no
+     room held for the clear button while the field is empty. */
+  .orbit-root .location{gap:4px;padding-left:11px}
+  .orbit-root:not(#_) .location:not(:focus-within) #place{width:88px;flex:none;max-width:none}
+  .orbit-root:not(#_) #camera-tools.zoom:has(.camera-toggle[aria-expanded=false]){
+    right:calc(var(--trailing) + 102px);bottom:var(--foot);width:50px;height:50px;padding:0;border-radius:25px}
+  .orbit-root:not(#_) #camera-tools.zoom:has(.camera-toggle[aria-expanded=false]) .camera-toggle{width:50px;height:50px;min-width:50px;padding:0;gap:0}
+  .orbit-root #camera-tools .camera-toggle[aria-expanded=false] span{display:none}
+  .orbit-root #camera-tools .camera-toggle .icon{width:21px;height:21px}
+
+  /* Place card: 定位 is the one full-width primary; 在此看日照 and 复制坐标 are a quieter second row. */
+  .view-root #place-card{padding:14px 14px 14px 16px}
+  #place-card .place-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
+  #place-card .place-actions #place-locate{grid-column:1/-1;margin:0;min-height:48px;font:600 16px/1 var(--font);border-radius:var(--r-capsule)}
+  #place-card .place-actions :is(#place-sun,#place-copy){min-height:40px;border-radius:var(--r-capsule);background:rgb(0 0 0 / .05);box-shadow:none;
+    font:500 14px/1 var(--font);color:var(--glass-ink)}
+  #place-card .place-actions :is(#place-sun,#place-copy) .icon{color:var(--glass-secondary)}
+  .view-root.night-ui #place-card .place-actions :is(#place-sun,#place-copy){background:rgb(255 255 255 / .1)}
+  /* While a card is open the search pill drops its 浏览校园 / place-name segment (the card names the
+     place); the search field stays, and the card's × goes back. */
+  .view-root:has(#place-card:not([hidden])) .location #place{display:none}
+
+  /* Search results: 17 px names on 56 px rows under section headers; long names take a second line. */
+  .view-root #place-matches:not([hidden]){padding:4px 12px 8px}
+  #place-matches .match-section{padding:12px 4px 2px;font:600 13px/1.3 var(--font);letter-spacing:.02em;color:var(--glass-secondary)}
+  #place-matches .match-section:first-child{padding-top:8px}
+  #place-matches button{grid-template-columns:32px minmax(0,1fr);gap:12px;min-height:56px;padding:7px 4px}
+  #place-matches button b{font:500 17px/1.3 var(--font);white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  #place-matches .match-glyph{width:32px;height:32px}
+  #place-matches .match-section+button{background-image:none}
+  #place-matches button+button{background-size:calc(100% - 48px) .5px;background-position:48px 0}
+}
+/* Desktop results share the section headers, at the desktop size. */
+@media(min-width:731px){
+  #place-matches .match-section{padding:10px 8px 3px;font:600 11.5px/1.3 var(--font);letter-spacing:.02em;color:var(--glass-secondary)}
+  #place-matches .match-section:first-child{padding-top:4px}
+  #place-matches .match-section+button{background-image:none}
+}
+
+/* Sheets: the scroll edge is a real cue — a deep fade while more lies below, gone at the end. */
+@property --sheet-fade{syntax:'<length>';inherits:false;initial-value:56px}
+@keyframes sheet-fade{from{--sheet-fade:56px}90%{--sheet-fade:56px}to{--sheet-fade:0px}}
+@media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+  .view-root :is(#map-layers,#env-panel) .sheet-body{
+    -webkit-mask-image:linear-gradient(to bottom,transparent,#000 14px,#000 calc(100% - var(--sheet-fade)),transparent);
+    mask-image:linear-gradient(to bottom,transparent,#000 14px,#000 calc(100% - var(--sheet-fade)),transparent);
+    animation:sheet-fade linear both;animation-timeline:scroll(self)}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
+  .view-root :is(#env-panel,#map-layers) .sheet-body{-webkit-mask-image:none;mask-image:none}}
