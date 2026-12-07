@@ -31,6 +31,15 @@ export default {
     // read as clean vertical lines; the opening is cut through all three.
     for(const [w,h,d] of [[W0,H0,D],[W1,H1,D+.2],[W2,H2,D+.4]])
       stone.push(wall({w,h,d,color:G,openings:[{x:0,w:OW,h:OH,round:false}]}));
+    // Round 42 (critique 41: "voxel stair-step silhouette"): the steps are real (2017 photo), but
+    // their up-facing tops carried the ashlar grid and lit ≈ 1.5× brighter than the walls, so every
+    // set-back flashed as a white block edge. Each top now gets a plain, slightly projecting coping
+    // (the photo shows a thin flush cap line), toned down so lit tops match the sunlit face.
+    const COPE=0x9d978b,cope=[];
+    for(const [w,h,d] of [[W0,H0,D],[W1,H1,D+.2],[W2,H2,D+.4]])cope.push(box(w+.12,.2,d+.12,COPE,0,h,0));
+    for(const s of [-1,1]){
+      cope.push(box(3.12,.2,2.92,COPE,s*(W0/2+1.5),9.2,0),box(2.52,.2,2.52,COPE,s*(W0/2+4.2),7.8,0),box(1.12,.2,1.92,COPE,s*(W0/2+5.9),4.6,0));
+    }
     // Jambs stepping inward twice under the lintel, on both faces.
     for(const face of [-1,1])for(const sx of [-1,1]){
       stone.push(box(.4,1.1,D+.4,G,sx*(OW/2-.2),OH-1.1,0));
@@ -83,6 +92,7 @@ export default {
       const mesh=ctx.merge(stone,ctx.material({map,snow:.7,fill:.7,side:T.DoubleSide}));planarUV(mesh.geometry,8.0);group.add(mesh);
     }else group.add(ctx.merge(stone,ctx.material({snow:.7,fill:.7,side:T.DoubleSide})));
     group.add(ctx.merge(trim.concat(cut),ctx.material({side:T.DoubleSide,fill:.5})));
+    group.add(ctx.merge(cope,ctx.material({snow:.9,fill:.7})));
     // Gilt characters on the attic: cut-out letters (alpha), a calligraphic face where the device has
     // one, with a thin dark relief edge so they stay readable against the pale stone.
     const sign=ctx.canvas(512,128,(c,w,h)=>{
