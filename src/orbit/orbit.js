@@ -804,19 +804,29 @@ function unavailable(reason){
     // The result list shows on every width (desktop showed none, only the reordered select).
     if(term && document.activeElement===search){
       matches.replaceChildren();
+      // Rows sit under section headers (地标, 建筑, 清华建筑 …) instead of repeating the type on every
+      // row; sections keep the order of their best-ranked hit, so the top hit stays first.
+      const sections=new Map();
       for(const option of hits.slice(0,8)){
-        const result=document.createElement('button'),district=document.createElement('small');
-        // Two lines behind a leading glyph: the name, then the group in small grey type.
-        result.type='button';result.title=option.textContent;
-        const glyph=document.createElement('i'),text=document.createElement('span'),name=document.createElement('b');
-        glyph.className='match-glyph';glyph.setAttribute('aria-hidden','true');
-        glyph.innerHTML=placeGlyph(option.textContent,groupFor.get(option).label);
-        name.textContent=option.textContent;text.append(name);result.append(glyph,text);
-        // The other campus says so: 图书馆 · 清华.
         const campus=places.get(option.value)?.campus==='thu'?'thu':'pku',group=groupFor.get(option).label;
-        district.textContent=campus===context.campus || group.includes(CAMPUS_TAG[campus])?group:group+' · '+CAMPUS_TAG[campus];
-        text.append(district);
-        result.onclick=()=>selectMatch(option);matches.append(result);
+        const label=campus===context.campus || group.includes(CAMPUS_TAG[campus])?group:group+' · '+CAMPUS_TAG[campus];
+        if(!sections.has(label))sections.set(label,[]);
+        sections.get(label).push(option);
+      }
+      for(const [label,options] of sections){
+        const head=document.createElement('div');
+        head.className='match-section';head.setAttribute('role','presentation');head.textContent=label;
+        matches.append(head);
+        for(const option of options){
+          // A glyph, then the name (wrapping to a second line when long, never cut mid-name).
+          const result=document.createElement('button');
+          result.type='button';result.title=option.textContent;result.setAttribute('aria-label',option.textContent+'，'+label);
+          const glyph=document.createElement('i'),text=document.createElement('span'),name=document.createElement('b');
+          glyph.className='match-glyph';glyph.setAttribute('aria-hidden','true');
+          glyph.innerHTML=placeGlyph(option.textContent,groupFor.get(option).label);
+          name.textContent=option.textContent;text.append(name);result.append(glyph,text);
+          result.onclick=()=>selectMatch(option);matches.append(result);
+        }
       }
       if(!hits.length){
         const empty=document.createElement('p');empty.textContent='没有匹配的地点';matches.append(empty);
@@ -857,7 +867,8 @@ function unavailable(reason){
     if(e.key==='Escape'){search.focus();matches.hidden=true;return;}
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault();
-      (e.key==='ArrowDown'?e.target.nextElementSibling:(e.target.previousElementSibling||search))?.focus();
+      const rows=[...matches.querySelectorAll('button')],i=rows.indexOf(e.target);
+      (e.key==='ArrowDown'?rows[i+1]:(rows[i-1]||search))?.focus();
     }
   };
   compactSearch.addEventListener('change',()=>{matches.hidden=true;filter();});

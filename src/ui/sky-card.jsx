@@ -49,12 +49,14 @@ export function NowChip(){
   const [value,setValue]=useState(nowValue);
   useEffect(()=>{nowListeners.add(setValue);setValue(nowValue);return ()=>nowListeners.delete(setValue);},[]);
   if(!value)return null;
-  const body=<><i aria-hidden="true"/><span>北京此刻</span><b>{value.label} {value.temp}</b></>;
+  // While the hero shows a simulated sky this is only a quiet reference tag (实况 = observed), never
+  // a second, competing weather: no live dot, secondary ink, the hero keeps the one condition.
+  const body=<><span>实况</span><b>{value.label} {value.temp}</b></>;
   // Tapping it while the clock is simulated reuses 跟随当前时间 (#env-live).
   const snap=e=>e.currentTarget.closest('#env-panel')?.querySelector('#env-live')?.click();
   return value.snap
-    ?<button type="button" class="sky-now-chip" onClick={snap} title="回到当前时间" aria-label={`北京此刻 ${value.label} ${value.temp}，回到当前时间`}>{body}</button>
-    :<span class="sky-now-chip" aria-label={`北京此刻 ${value.label} ${value.temp}`}>{body}</span>;
+    ?<button type="button" class="sky-now-chip" onClick={snap} title="回到实时天气与时间" aria-label={`实况 ${value.label} ${value.temp}，回到实时`}>{body}</button>
+    :<span class="sky-now-chip" aria-label={`实况 ${value.label} ${value.temp}`}>{body}</span>;
 }
 
 // WMO code → icon family. Simulation presets map through their weatherTypes key.
@@ -183,9 +185,11 @@ function SunArc({date,minutes,night,moon}){
   // The moon's own arc (only while it is up) is a thin pale trace behind the sun's.
   const moonPath=useMemo(()=>moonSamples.map((alt,i)=>(i?'L':'M')+px(i*20).toFixed(1)+' '+py(alt).toFixed(1)).join(''),[date]);
   const sun=sunPosition(date,minutes,LAT,LON);
-  const up=sun.apparent>-.833,moonUp=moon.altitude>-.25;
+  const up=sun.apparent>-.833;
+  // The moon's dot joins the arc once the sun is down, and never crowds the sun's dot (dusk/dawn).
   const [rise,set,noon]=events;
   const sx=px(minutes),sy=py(sun.apparent),mx=px(minutes),my=py(moon.altitude);
+  const moonUp=moon.altitude>-.25&&!up&&Math.abs(my-sy)>14;
   const gradient='sky-arc-'+date.replace(/-/g,'');
   const labelY=HORIZON+NIGHT_H+12;
   return <svg class={'sun-arc'+(up?'':' sun-arc-night')} viewBox={`0 0 ${W} ${H}`} role="img"
@@ -372,7 +376,7 @@ export function SkyCard(){
         </div>
         <span class="sky-condition">{live
           ?(current?current.label+(today?' · '+degrees(today.temperature_2m_max[0])+' / '+degrees(today.temperature_2m_min[0]):''):status||'天气读取中')
-          :simWeather?'模拟天气':conditionLabel?'跟随校园天气':'模拟'}</span>
+          :simWeather?'模拟':conditionLabel?'校园天气':'模拟'}</span>
       </div>
     </div>
     <p class="sky-story"><b>{story.lead}</b> · {story.rest}</p>
