@@ -820,3 +820,149 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
 @media(max-height:500px) and (max-width:960px) and (orientation:landscape){
   .view-root #place-card{left:var(--leading);right:auto;width:min(300px,46vw);bottom:calc(var(--foot) + 58px)}
 }
+
+/* ---- Legibility pass (ui17) ---------------------------------------------------------------- */
+/* Dense backdrop (canopy, grey ground, water: orbit.js samples the frame under each surface).
+   The material thickens like Apple's regular glass over busy content: a near-opaque neutral
+   tint, stronger scatter, a crisp inner highlight and a soft lift. Night keeps its dark variant. */
+.view-root :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card)[data-backdrop=dense]{
+  --glass-tint:rgb(250 252 252 / .8);--glass-sheet:rgb(250 252 252 / .86);--glass-edge:rgb(255 255 255 / .85);--glass-rim-soft:rgb(255 255 255 / .55);
+  --glass-selection:rgb(255 255 255 / .96);--scatter:22px;
+  --glass-shadow:0 .5px 0 rgb(255 255 255 / .5),0 1px 3px rgb(8 24 34 / .14),0 10px 28px -8px rgb(8 24 34 / .42);
+}
+.view-root.night-ui :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card)[data-backdrop=dense]{
+  --glass-tint:rgb(14 18 24 / .74);--glass-sheet:rgb(14 18 24 / .82);--glass-edge:rgb(220 232 244 / .26);--glass-selection:rgb(222 238 255 / .22);--glass-rim-soft:rgb(240 246 255 / .18);
+  --glass-shadow:0 .5px 0 rgb(255 255 255 / .06),0 1px 3px rgb(0 0 0 / .4),0 12px 32px -10px rgb(0 0 0 / .7);
+}
+.view-root :is(.brand,.view-switch,.header-actions,.location,.zoom)[data-backdrop=dense].liquid-surface{
+  -webkit-backdrop-filter:saturate(1.35) blur(var(--scatter));backdrop-filter:saturate(1.35) blur(var(--scatter)) var(--lens,brightness(1))}
+.view-root :is(.header-actions,.zoom).liquid-surface{transition:background-color .35s ease-out,scale .32s cubic-bezier(.2,.8,.2,1),opacity .28s ease-out,translate .32s cubic-bezier(.2,.8,.2,1)}
+/* The selected segment over a thick tint needs its own lift, or it disappears into the fill. */
+.view-root .view-switch[data-backdrop=dense]::before,.view-root .zoom[data-backdrop=dense] .drag-mode::before{box-shadow:inset 0 1px 0 #fff,0 1px 3px rgb(8 24 34 / .16),0 0 0 .5px rgb(8 24 34 / .08)}
+.view-root.night-ui .view-switch[data-backdrop=dense]::before,.view-root.night-ui .zoom[data-backdrop=dense] .drag-mode::before{box-shadow:inset 0 1px 0 rgb(255 255 255 / .22),0 1px 3px rgb(0 0 0 / .35)}
+
+@media(min-width:731px){
+  /* Top chrome labels: 13 px semibold in the primary ink, dividers that survive any backdrop. */
+  .view-root .view-switch a,.view-root .map-header .header-actions>:is(a,button){font:600 13px/1.2 var(--font);color:var(--glass-ink)}
+  .view-root header .campus-picker :is(#campus-view,#pixel-campus){font-size:13px}
+  .view-root .campus-picker{border-left-color:color-mix(in srgb,var(--glass-ink) 20%,transparent)}
+  .view-root .location #place{border-left-color:color-mix(in srgb,var(--glass-ink) 20%,transparent)}
+
+  /* Compass: a 52 px capsule with a 48 px rose, a legible N and a 12 px tilt readout. It is a
+     reference instrument, so it never steps aside while the map moves. */
+  .view-root .orientation{width:52px;padding:2px 0 7px;border-radius:26px}
+  .view-root .orientation.liquid-surface{--glass-tint:rgb(255 255 255 / .5)}
+  .view-root.night-ui .orientation.liquid-surface{--glass-tint:rgb(10 14 20 / .58)}
+  .view-root .orientation[data-backdrop=dense]{--glass-tint:rgb(250 252 252 / .8)}
+  .view-root.night-ui .orientation[data-backdrop=dense]{--glass-tint:rgb(14 18 24 / .78)}
+  .view-root #north{width:48px;height:48px}
+  .view-root #north b{top:3px;left:50%;translate:-50% 0;font:700 11px/1 var(--font);color:var(--glass-ink)}
+  .view-root #north i{left:19px;top:14px;width:10px;height:24px}
+  .view-root .orientation #angle{font:650 12px/1 var(--font);color:var(--glass-ink);gap:3px;padding-top:4px;border-top-color:color-mix(in srgb,var(--glass-ink) 22%,transparent)}
+  .view-root .orientation #angle::before{width:10px;height:9px}
+  .view-root[data-interacting] .orientation{opacity:1;scale:1}
+
+  /* Bottom toolbar: 40 px targets, 13 px labels, a tinted pressed segment. */
+  .view-root .zoom{height:52px;padding:6px}
+  .view-root .zoom button,.view-root .zoom :is(#fit,#human){min-width:40px;height:40px;font:600 13px var(--font)}
+  .view-root .zoom .drag-mode::before{background:linear-gradient(170deg,rgb(255 255 255 / .5),rgb(255 255 255 / .12) 60%),color-mix(in srgb,var(--field-accent) 16%,var(--glass-selection))}
+  .view-root .zoom .drag-mode :is(#pan-mode,#rotate-mode)[aria-pressed=true]{color:var(--field-accent)}
+  .view-root .drag-mode{border-right:0;margin-right:6px}
+  .view-root .drag-mode::after{content:"";position:absolute;right:-4px;top:9px;bottom:9px;width:1px;background:color-mix(in srgb,var(--glass-ink) 18%,transparent)}
+  .view-root .map-credit{font:500 11.5px/1.3 var(--font);min-height:28px;color:var(--glass-ink)}
+  .view-root .map-credit .hint{color:var(--glass-secondary)}
+
+  /* Place card: wider, 13 px body, 32 px buttons, a thicker sheet. */
+  .view-root #place-card{width:min(380px,calc(100% - 2*var(--gutter)));padding:16px 16px 15px 20px;border-radius:24px;
+    --glass-sheet:rgb(250 252 252 / .78);-webkit-backdrop-filter:saturate(1.3) blur(26px);backdrop-filter:saturate(1.3) blur(26px)}
+  .view-root.night-ui #place-card{--glass-sheet:rgb(14 18 24 / .76)}
+  #place-card .place-kicker{font-size:12px}
+  #place-card h3{font-size:21px}
+  #place-card p{font-size:13px;line-height:1.5;color:var(--glass-ink);opacity:.78}
+  #place-card .place-actions{gap:8px;margin-top:13px}
+  #place-card .place-actions button{min-height:32px;padding:0 14px;font:600 13px var(--font)}
+  #place-card .place-actions button .icon{width:16px;height:16px}
+
+  /* Search focus: the accent halo is the only ring; the glass edge steps back. */
+  .view-root .location:has(#find-place:focus){box-shadow:inset 0 1px 0 var(--glass-rim),var(--glass-shadow)}
+  .view-root .location:has(#find-place:focus)::after{opacity:0}
+  .view-root .location #find-place:focus{background:transparent;box-shadow:none;border:0;padding:4px 6px}
+
+  /* Panels: a lighter, tighter sheet so the map stays the subject. */
+  .view-root :is(#env-panel,#map-layers).liquid-surface{--pad-sheet:12px;--glass-sheet:rgb(250 252 253 / .62);width:min(330px,calc(100% - 24px));padding:12px 12px 14px}
+  .view-root.night-ui :is(#env-panel,#map-layers).liquid-surface{--glass-sheet:rgb(12 16 22 / .66)}
+  .view-root :is(#env-panel,#map-layers) .panel-title{margin:2px 2px 8px 6px}
+  .view-root #env-panel .sheet-body{gap:10px}
+  .view-root #env-panel .env-group{padding:10px 12px}
+
+  /* Layers rows: 36 px minimum, 14 px labels, 12 px from switch to label. */
+  .view-root #map-layers .layer-switch{min-height:36px;gap:12px;font:500 14px/1.3 var(--font)}
+  .view-root #map-layers .sheet-body>.setting-row{font-size:14px}
+  .view-root #map-layers fieldset legend,.view-root #map-layers .chip-setting>span{font-size:12px}
+  .view-root #map-layers .chip-row button{font-size:13px}
+}
+/* Active chips match the top-chrome selection: a lifted clear lens with accent ink, not a solid slab. */
+.view-root :is(#map-layers .select-chips,#env-panel .weather-chips) button[aria-pressed=true],.view-root #env-panel #env-live[aria-pressed=true]{
+  background:linear-gradient(170deg,rgb(255 255 255 / .7),rgb(255 255 255 / .35) 60%),rgb(255 255 255 / .6);color:var(--field-accent);font-weight:700;
+  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1.5px color-mix(in srgb,var(--field-accent) 55%,transparent),0 1px 3px rgb(8 24 34 / .12)}
+.view-root.night-ui :is(#map-layers .select-chips,#env-panel .weather-chips) button[aria-pressed=true],.view-root.night-ui #env-panel #env-live[aria-pressed=true]{
+  background:linear-gradient(170deg,rgb(255 255 255 / .22),rgb(255 255 255 / .08) 60%),rgb(222 238 255 / .16);color:var(--field-accent);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .25),inset 0 0 0 1.5px color-mix(in srgb,var(--field-accent) 55%,transparent)}
+@media(forced-colors:active){.view-root :is(#map-layers .select-chips,#env-panel .weather-chips) button[aria-pressed=true]{background:Highlight;color:HighlightText}}
+
+/* Phone sheets: clear the home indicator and never run off the bottom; content dissolves at the clip. */
+@media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+  .view-root :is(#map-layers,#env-panel){max-height:85dvh}
+  .view-root :is(#map-layers,#env-panel) .sheet-body{padding-bottom:calc(24px + env(safe-area-inset-bottom));
+    -webkit-mask-image:linear-gradient(to bottom,transparent,#000 14px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,transparent,#000 14px,#000 calc(100% - 28px),transparent)}
+}
+
+/* ---- Sky card (ui17): Weather-style hero, tall arc, quiet stats ---- */
+.sky-card{gap:8px}
+.sky-hero{align-items:flex-start}
+.sky-now{align-items:flex-end;gap:2px}
+.sky-now-main{display:flex;align-items:center;gap:6px}
+.sky-cond{font:600 32px/1.05 var(--font);letter-spacing:-.02em;color:var(--sky-ink);white-space:nowrap}
+.sky-cond-long{font-size:22px}
+.sky-now .sky-temp{font-size:40px;line-height:1.05;margin:0}
+.sky-condition{font:500 12.5px/1.3 var(--font);margin-top:2px}
+.sun-arc{margin:0 0 -6px}
+.sky-moon-row>.sky-icon{margin:-3px -2px -3px -4px}
+.sky-card[data-tone=dusk] .sky-facts small{opacity:.74}
+.sun-arc .arc-event-stem{stroke:currentColor;stroke-opacity:.18;stroke-width:1;stroke-dasharray:1 2}
+.sun-arc .arc-event text{font-size:11px}
+.sun-arc .arc-event .arc-caption{font-size:10px}
+.sun-arc-night .arc-fill{opacity:.35}
+.sky-card[data-tone=night] .arc-fill{opacity:.18}
+/* Moon: a row of its own: the real-phase disc, the phase name, then rise and set. */
+.sky-moon-row{display:flex;align-items:center;gap:8px;margin:0;padding:0;font:500 12px/1.3 var(--font);flex-wrap:nowrap}
+.sky-moon-main{display:flex;flex-direction:column;gap:1px;min-width:0}
+.sky-moon-main b{font:600 14px/1.25 var(--font);color:var(--sky-ink)}
+.sky-moon-main small{font:500 11.5px/1.3 var(--font);color:var(--sky-sub);white-space:nowrap}
+.sky-moon-row .sky-moon-times{display:flex;gap:14px;margin-left:auto}
+.sky-moon-times>span{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.sky-moon-times small{font:500 11px/1.2 var(--font);color:var(--sky-sub)}
+.sky-moon-times b{font:600 14px/1.25 var(--font);color:var(--sky-ink);font-variant-numeric:tabular-nums}
+/* Stats: small 60 % labels over 20 px values, no rules between them. */
+.sky-facts{gap:8px 12px;margin-top:8px}
+.sky-facts span,.sky-facts span:first-child,.sky-facts-6 span:nth-child(4){border-left:0;padding-left:0;gap:2px}
+.sky-facts small{font:600 11px/1.2 var(--font);letter-spacing:.06em;color:var(--sky-ink);opacity:.6}
+.sky-facts b{font:600 20px/1.15 var(--font);letter-spacing:-.01em}
+/* Dusk (sun below ~6°): a deeper twilight ramp, cobalt to ember, carrying white type like the night card. */
+.sky-card[data-tone=dusk]{--sky-a:#34477a;--sky-b:#c9775e;--sky-ink:#fff;--sky-sub:rgb(255 255 255 / .76);--sky-fill:rgb(255 255 255 / .14);
+  background:linear-gradient(175deg,#2f416f 0%,#5a5c8c 38%,#a86e78 72%,#d98a62 100%)}
+.sky-card[data-tone=dusk]::before{background:radial-gradient(180px 80px at var(--sun-x,80%) 105%,rgb(255 190 120 / .35),transparent 70%)}
+/* Time slider: a readout riding the thumb, tick marks every three hours under the track. */
+.view-root #env-panel .time-track{position:relative;--thumb:24px}
+.view-root #env-panel .time-readout{display:block;position:relative;width:38px;height:17px;margin-bottom:1px;text-align:center;
+  left:clamp(0px,calc(var(--thumb)/2 + (100% - var(--thumb)) * var(--at,.5) - 19px),calc(100% - 38px));
+  color:var(--glass-ink);font:650 12px/17px var(--font);font-variant-numeric:tabular-nums}
+.view-root #env-panel .time-ticks{position:relative;height:22px;padding:0;margin-top:0;
+  background:repeating-linear-gradient(to right,color-mix(in srgb,var(--glass-ink) 30%,transparent) 0 1px,transparent 1px 12.5%) calc(var(--thumb)/2) 0/calc(100% - var(--thumb) + 1px) 4px no-repeat}
+.view-root #env-panel .time-ticks span{position:absolute;top:6px;translate:-50% 0;font:500 10.5px/1.2 var(--font)}
+.view-root #env-panel .time-ticks span:nth-child(1){left:calc(var(--thumb)/2)}
+.view-root #env-panel .time-ticks span:nth-child(2){left:calc(var(--thumb)/2 + (100% - var(--thumb))*.25)}
+.view-root #env-panel .time-ticks span:nth-child(3){left:calc(var(--thumb)/2 + (100% - var(--thumb))*.5)}
+.view-root #env-panel .time-ticks span:nth-child(4){left:calc(var(--thumb)/2 + (100% - var(--thumb))*.75)}
+.view-root #env-panel .time-ticks span:nth-child(5){left:calc(var(--thumb)/2 + (100% - var(--thumb)))}
+@media(max-width:730px){.sky-cond{font-size:28px}.sky-now .sky-temp{font-size:36px}.sky-facts b{font-size:18px}}
