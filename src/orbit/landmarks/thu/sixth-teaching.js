@@ -51,10 +51,26 @@ export default {
     const bandMap=bayTexture(ctx,{bay:7.2,storey:ST,px:detail>1?40:20,draw(c,bw,bh){
       c.fillStyle='#8c5a4c';c.fillRect(0,0,bw,bh);
       c.fillStyle='#4a2a22';c.fillRect(1.0,1.0,5.2,2.0);
-      glass(c,1.15,1.2,5.05,1.8,{cols:5,rows:1,frame:'#9aa0a2',bar:.05,color:'rgba(40,52,60,.7)',reflect:false});
-      c.fillStyle='#d8d6cf';c.fillRect(.9,.92,5.4,.1);
+      glass(c,1.15,1.2,5.05,1.8,{cols:5,rows:1,frame:'#9aa0a2',bar:.05,color:'rgba(52,66,74,.66)'});
     }});
     const southA=(i)=>i===0;
+    // Round 28 (critique 30, 6jiao_bridge.jpg + No.6_Teaching_Building…jpg): the bands on that
+    // front sit in deep projecting terracotta frames — a head slab sloping out and down like a
+    // sun-shade, a sill and two side cheeks, ≈ 0.9 m proud — so the face reads in relief rather
+    // than as a flat red block with window grids. One frame per bay and storey over the band.
+    if(detail>0){
+      const [a,b]=[A[0],A[1]],len=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len,nx=-uz,nz=ux;   // n = outward (south)
+      const ry=Math.atan2(-uz,ux),D=.9,FR=0x9c6150;
+      const at=(u,d,y,w,h,dd,tilt=0)=>{const m=pose(a[0]+ux*u+nx*d,y,a[1]+uz*u+nz*d,ry);if(tilt)m.multiply(new T.Matrix4().makeRotationX(tilt));
+        const bx=new T.BoxGeometry(w,h,dd);bx.translate(0,h/2,0);plain.push(part(bx,FR,m));};
+      const nb=Math.floor(len/7.2),top=21.4;
+      for(let k=0;k<nb;k++)for(let y=GROUND;y+3.9<=top+.01;y+=3.9){
+        const u=k*7.2+3.6;
+        at(u,D/2,y+.78,5.7,.22,D);                                   // sill
+        at(u,D/2,y+3.0,5.7,.24,D+.15,.16);                          // sloping head / sun-shade
+        for(const s of [-1,1])at(u+s*2.75,D/2,y+.78,.2,2.2,D);        // cheeks (stop under the head: no coplanar tops)
+      }
+    }
     for(const [pts,h,light] of [[A,21.4,false],[B,24.0,false],[C,22.1,true]]){
       // Recessed glazed ground floor with white columns, terracotta bands above.
       const inner=offset(pts,-1.2);
@@ -76,21 +92,20 @@ export default {
         for(let k=1;k<n;k++){const t=k/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,y0=Math.min(0,ctx.ground(anchor.center.x+x,anchor.center.z+z)-anchor.ground);plain.push(cylinder(.32,.32,GROUND-y0,0xeeece6,x,y0,z,detail>1?10:6));}
       }
     }
-    // Curved glass atrium roof over zone A (aerial): a half-ring vault of dark glazing in a white
-    // steel grid, rising 2.6 m over the ring's middle (critique 9 #11: the flat sage disc). Painted
+    // Curved glass atrium roof over zone A (aerial): a half-ring vault of grey-teal glazing in a
+    // grey steel grid, rising 1.1 m over the ring's middle (round 28: the aerial shows a low,
+    // uniform skylight; the 2.6 m white-gridded vault read as an odd clear-glass ring) (critique 9 #11: the flat sage disc). Painted
     // as 2 × 2 m panes, uv u round the ring (≈ 72 m), v across it (10 m); glass alpha < 1 lights at night.
     const vault=surface(detail>1?36:detail?20:12,detail>1?6:4,(u,v)=>{const a=Math.PI*u,r=18+10*v;
-      return [5.5+Math.cos(a)*r,21.6+2.6*Math.sin(Math.PI*v),1.4+Math.sin(a)*r];},'#ffffff',[36,5]);
+      return [5.5+Math.cos(a)*r,21.6+1.1*Math.sin(Math.PI*v),1.4+Math.sin(a)*r];},'#ffffff',[36,5]);
     {const n=vault.geometry.attributes.normal;let sy=0;for(let i=0;i<n.count;i++)sy+=n.getY(i);
       if(sy<0){const idx=vault.geometry.index.array;for(let i=0;i<idx.length;i+=3){const t=idx[i];idx[i]=idx[i+2];idx[i+2]=t;}vault.geometry.computeVertexNormals();}}
     glazed.push(vault);
-    // Ring beam at the eaves and the radial steel ribs every 9°, lifted onto the vault.
+    // Ring beam at the eaves (the radial ribs went: they floated above the lowered vault; the
+    // glazing texture carries the grid).
     plain.push(box(.3,.5,.3,0x9aa19c,5.5+18,21.3,1.4),box(.3,.5,.3,0x9aa19c,5.5-18,21.3,1.4));
-    if(detail>0)for(let k=1;k<20;k++){const a=k*Math.PI/20;
-      const rib=new T.BoxGeometry(.16,.12,10.4);rib.rotateX(0);rib.translate(0,0,0);
-      plain.push({...part(rib,0xe4e6e3),matrix:new T.Matrix4().makeRotationY(Math.PI/2-a).setPosition(5.5+Math.cos(a)*23,21.6+1.4,1.4+Math.sin(a)*23)});}
     // Glass sky-bridges at the second and third floors: B–A, and C–A behind the prow (photo).
-    const glassMap=bayTexture(ctx,{bay:2,storey:2,px:detail>1?32:16,draw(c,bw,bh){glass(c,0,0,bw,bh,{cols:1,rows:1,frame:'#e8eae6',bar:.09,color:'rgba(44,60,70,.62)'});}});
+    const glassMap=bayTexture(ctx,{bay:2,storey:2,px:detail>1?32:16,draw(c,bw,bh){glass(c,0,0,bw,bh,{cols:1,rows:1,frame:'#a9afad',bar:.05,color:'rgba(70,92,100,.72)'});}});
     for(const [w,len,x,z,ry] of [[4,12,9,-22,-.72],[4,15,-19.4,11.8,0]]){
       const b=box(w,7.4,len,0xffffff,x,GROUND+ST,z,ry);planarUV(b.geometry,2);glazed.push(b);
       plain.push(box(w+.3,.3,len+.2,0x8c5a4c,x,GROUND+ST+7.4,z,ry),box(w+.3,.3,len+.2,0x8c5a4c,x,GROUND+ST-.3,z,ry));

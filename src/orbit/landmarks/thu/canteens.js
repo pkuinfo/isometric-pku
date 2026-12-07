@@ -132,7 +132,14 @@ export const qingfenyuan={
       const s=signTexture(ctx,{text:'清芬园',ink:'#f4f1ea',px:96});
       const p=panel(5.4,1.8,0,0,0,-Math.PI/2);p.matrix=pose(-22.95,5.2,-14);
       g.add(ctx.merge([p],ctx.material({map:s,alphaTest:.5,snow:0})));
-      plain.push(box(3,.3,8,0x2e2f30,-24.4,4.2,-14));
+      // Entrance (round 28, critique 30; refs/thu-canteen/qingfenyuan.png): a dark steel portal
+      // — a deep canopy slab on two slim posts — over a recessed set of dark-framed glass doors,
+      // with the name on the brick above. Sizes are photo estimates.
+      plain.push(box(3.4,.5,8.6,0x2e2f30,-24.55,4.0,-14));                                   // canopy slab
+      for(const z of [-18.1,-9.9])plain.push(box(.3,4.0,.3,0x2e2f30,-26.05,0,z));            // posts
+      plain.push(box(.2,3.6,6.2,0x1d2124,-22.75,0,-14),box(.3,.25,6.6,0x3c3f41,-22.8,3.6,-14)); // doors + transom bar
+      for(let z=-16.5;z<=-11.4;z+=1.25)plain.push(box(.1,3.6,.09,0x6c7073,-22.9,0,z));        // door mullions
+      plain.push(box(3.6,.12,8.8,0x8a8a86,-24.6,0,-14));                                      // threshold apron
     }
     g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.9,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
