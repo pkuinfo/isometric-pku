@@ -102,12 +102,14 @@ uniform sampler2D envShadow,envLampMap,envCityMap,envTop;
 vec3 citySample(vec3 p){return texture2D(envCityMap,(p.xz-vec2(${cityBounds[0]}.0,${cityBounds[1]}.0))/vec2(${cityBounds[2]-cityBounds[0]}.0,${cityBounds[3]-cityBounds[1]}.0)).rgb;}
 uniform float envSpan;
 // Neutral pale grey: the city around the campuses is concrete and asphalt, not sand.
-vec3 cityInk(vec3 c,bool roads){return vec3(.90,.90,.885)-vec3(.48,.455,.396)*(roads?c.r:0.)*(.50+.50*c.g)*(1.-.25*smoothstep(550.,2200.,envSpan));}
+// Same ink at every zoom (no lighter far roads): nothing may change colour with the view span.
+vec3 cityInk(vec3 c,bool roads){return vec3(.90,.90,.885)-vec3(.48,.455,.396)*(roads?c.r:0.)*(.50+.50*c.g);}
 // Inside the campus the city map's open ground is paving, not the cream city plane: road ink
 // over a warm granite grey (lit ≈ #A29E96; photographed paving #9C9A94, dry asphalt #8E8B84).
-// The granite tone belongs to close views: from ~250 m extent out to the overview the campus
-// returns to the map's light ground (groundNear() → 0), so it never reads darker than the city.
-float groundNear(){return 1.-smoothstep(250.,700.,envSpan);}
+// The granite tone holds at every view span: the overview used to blend the campus ground back
+// to the map's light cream between 250 m and 700 m extent, so the far view read pale and the
+// ground changed colour while zooming. groundNear() stays for its callers and is now constant.
+float groundNear(){return 1.;}
 vec3 campusInk(vec3 c,bool roads){
   return mix(cityInk(c,roads),mix(vec3(.475,.47,.455),vec3(.40,.41,.39),roads?c.r*(.50+.50*c.g):0.),groundNear());
 }
@@ -363,7 +365,9 @@ vec3 shoulder(vec3 c){
 // only, envGlow > 0) warm light scattered toward the viewer on the side of the low sun.
 vec3 airLight(vec3 color,vec3 p){
   float away=clamp(.30+dot(p-envFocus,envEye)/max(170.,envSpan*1.35),0.,1.);
-  float aerial=away*away*smoothstep(150.,1450.,envSpan)*(.13+.10*envWeather.w);
+  // No span-driven aerial haze: it whitened the overview (up to 23 % toward envHaze) and made
+  // every colour shift with zoom. Weather haze below remains.
+  float aerial=0.;
   // Fog and haze thicken with depth even in a close view (the far bank of the moat whitens
   // behind 西门), not only with the map extent.
   float depth=clamp(.40+dot(p-envFocus,envEye)/max(120.,envSpan*.9),0.,1.);
