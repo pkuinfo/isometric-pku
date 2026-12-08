@@ -12,6 +12,8 @@ export const environmentUniforms={
   envSpan:{value:320},envShadowOn:{value:0},envPhysical:{value:1},
   // World size of one shadow-map texel (orbit-environment.js), for the normal offset.
   envShadowTexel:{value:1},
+  // Near map for close views (orbit-environment.js): x = size in texels, z = 1 while valid, w = zoom fade-in.
+  envShadowNear:{value:null},envNearMatrix:{value:new T.Matrix4()},envNearInfo:{value:new T.Vector4(1,0,0,0)},
   // Device tier (0 low, 1 medium, 2 high) and the cached top-down height map for ambient occlusion.
   envTier:{value:2},envAO:{value:0},envTop:{value:null},envTopMatrix:{value:new T.Matrix4()},envTopInfo:{value:new T.Vector4(640,200,0,0)},
   // 1 while the water pass captures the scene: upright surfaces then write their world
@@ -130,34 +132,52 @@ float lampPool(vec3 p){
   return texture2D(envLampMap,uv).r;
 }
 float screenHash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-float shadowDepthTest(ivec2 at,float z){
-  return step(unpackRGBAToDepth(texelFetch(envShadow,clamp(at,ivec2(0),textureSize(envShadow,0)-1),0))+.00015,z);
+float shadowDepthTest(sampler2D map,ivec2 at,float z){
+  return step(unpackRGBAToDepth(texelFetch(map,clamp(at,ivec2(0),textureSize(map,0)-1),0))+.00015,z);
 }
-float shadowTaps(vec3 p,bool soft){
-  if(envShadowOn<.5)return 1.;
-  vec4 q=envShadowMatrix*vec4(p+vec3(0.,.22,0.),1.);
-  vec3 uv=q.xyz*.5+.5;
-  if(any(lessThan(uv,vec3(0.)))||any(greaterThan(uv,vec3(1.))))return 1.;
-  // Filtered depth tests weighted by where the point falls between texel centres. Unweighted
-  // taps (four box taps, or eight Poisson taps on the high tier) gave every edge the texel
-  // staircase of the map (0.3–1.5 m on the ground) in four or eight grey steps: the stepped,
-  // dithered blotches along tree and wall shadows in every close view. Weighted taps run the
-  // edge as a smooth line through the texels instead.
-  vec2 st=uv.xy*envMapSize-.5;
-  float occlusion;
-  if(!soft || envTier<1.5){
+// Filtered depth tests weighted by where the point falls between texel centres. Unweighted
+// taps (four box taps, or eight Poisson taps on the high tier) gave every edge the texel
+// staircase of the map (0.3–1.5 m on the ground) in four or eight grey steps: the stepped,
+// dithered blotches along tree and wall shadows in every close view. Weighted taps run the
+// edge as a smooth line through the texels instead.
+float mapOcclusion(sampler2D map,float size,vec3 uv,bool smooth9){
+  vec2 st=uv.xy*size-.5;
+  if(!smooth9){
     // Bilinear: the four nearest texels (same fetch count as the old box taps), a one-texel ramp.
     ivec2 i0=ivec2(floor(st));vec2 f=st-floor(st);
-    float a=shadowDepthTest(i0,uv.z),b=shadowDepthTest(i0+ivec2(1,0),uv.z),
-          c=shadowDepthTest(i0+ivec2(0,1),uv.z),d=shadowDepthTest(i0+ivec2(1,1),uv.z);
-    occlusion=mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
-  }else{
-    // High tier: quadratic B-spline over 3 × 3 texels, a smooth (C1) two-texel penumbra.
-    vec2 c0=floor(st+.5),t=st-c0;
-    vec3 wx=vec3(.5*(.5-t.x)*(.5-t.x),.75-t.x*t.x,.5*(.5+t.x)*(.5+t.x)),
-         wy=vec3(.5*(.5-t.y)*(.5-t.y),.75-t.y*t.y,.5*(.5+t.y)*(.5+t.y));
-    occlusion=0.;
-    for(int j=0;j<3;j++)for(int i=0;i<3;i++)occlusion+=wx[i]*wy[j]*shadowDepthTest(ivec2(c0)+ivec2(i-1,j-1),uv.z);
+    float a=shadowDepthTest(map,i0,uv.z),b=shadowDepthTest(map,i0+ivec2(1,0),uv.z),
+          c=shadowDepthTest(map,i0+ivec2(0,1),uv.z),d=shadowDepthTest(map,i0+ivec2(1,1),uv.z);
+    return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+  }
+  // High tier: quadratic B-spline over 3 × 3 texels, a smooth (C1) two-texel penumbra.
+  vec2 c0=floor(st+.5),t=st-c0;
+  vec3 wx=vec3(.5*(.5-t.x)*(.5-t.x),.75-t.x*t.x,.5*(.5+t.x)*(.5+t.x)),
+       wy=vec3(.5*(.5-t.y)*(.5-t.y),.75-t.y*t.y,.5*(.5+t.y)*(.5+t.y));
+  float occlusion=0.;
+  for(int j=0;j<3;j++)for(int i=0;i<3;i++)occlusion+=wx[i]*wy[j]*shadowDepthTest(map,ivec2(c0)+ivec2(i-1,j-1),uv.z);
+  return occlusion;
+}
+// Close views (medium/high tier) add a near map fitted to what the camera sees (≈0.1 m
+// texels instead of the region map's 0.3–0.45 m, whose texel staircase showed along every
+// building and tree shadow). Its window is snapped to its own texel grid, so the edges hold
+// still while panning; it fades into the region map over its outer 4 %, never on screen.
+uniform sampler2D envShadowNear;uniform mat4 envNearMatrix;uniform vec4 envNearInfo;
+float shadowTaps(vec3 p,bool soft){
+  if(envShadowOn<.5)return 1.;
+  vec4 w=vec4(p+vec3(0.,.22,0.),1.);
+  bool smooth9=soft && envTier>1.5;
+  float near=0.,occlusion=0.;
+  if(envNearInfo.z>.5){
+    vec3 nv=(envNearMatrix*w).xyz*.5+.5;
+    vec2 e=min(nv.xy,1.-nv.xy);
+    if(nv.z>0. && nv.z<1.)near=envNearInfo.w*smoothstep(0.,.04,min(e.x,e.y));
+    // Every surface takes the B-spline here: magnified up to ~8 px per texel, the bilinear ramp
+    // drew each sunfleck under the trees as a sharp little diamond.
+    if(near>0.)occlusion=near*mapOcclusion(envShadowNear,envNearInfo.x,nv,true);
+  }
+  if(near<1.){
+    vec3 uv=(envShadowMatrix*w).xyz*.5+.5;
+    if(all(greaterThanEqual(uv,vec3(0.))) && all(lessThanEqual(uv,vec3(1.))))occlusion+=(1.-near)*mapOcclusion(envShadow,envMapSize,uv,smooth9);
   }
   return 1.-.86*occlusion;
 }
