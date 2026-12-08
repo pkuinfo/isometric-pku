@@ -8,6 +8,7 @@ import {facadeUniforms,facadeDefines,facadeVertexGLSL,facadeFragmentGLSL,entranc
 import {qualityFlags} from './orbit-quality.js';
 import {warm as attachWhenCompiled,OCCLUDERS} from './orbit-warm.js';
 import {fastBounds} from './geometry-bounds.js';
+import {REGISTRY as LANDMARKS} from './landmarks/index.js';
 
 // Crisp window outlines on the overview mesh (see the OVERVIEW block): every tier but low,
 // with or without the pinned `detail=lean` A/B switch.
@@ -27,7 +28,9 @@ function facadeLayout(folder,revision){
 const tag=revision=>(revision?revision+'&':'?')+'atlas='+ATLAS_LAYOUT;
 async function facadeTextures(folder,revision,suffix,priority){
   // The sky-visibility image is at the previews' resolution and serves both (cached the second time).
-  const [layout,...textures]=await Promise.all([facadeLayout(folder,revision),...['colour'+suffix,'mask'+suffix,'sky'].map(layer=>
+  // Tsinghua has none: its near models are the overview shell with panes (no recesses).
+  const layers=['colour'+suffix,'mask'+suffix,...folder.includes('tsinghua')?[]:['sky']];
+  const [layout,...textures]=await Promise.all([facadeLayout(folder,revision),...layers.map(layer=>
     retry(()=>imageTexture(folder+'facade-'+layer+'.webp'+tag(revision),{priority}),{tries:3}))]);
   for(const texture of textures)texture.anisotropy=4;
   return {textures,layout};
@@ -108,13 +111,16 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     clipLo:{value:Array.from({length:8},()=>new T.Vector3())},clipHi:{value:Array.from({length:8},()=>new T.Vector3())},
     clipOwner:{value:new Float32Array(8).fill(-1)},clipCount:{value:0}};
   const extents=new Float32Array(models.length*8);
+  // Models a hand-built landmark replaces up close (landmarks/index.js): box.w = 1. Their overview
+  // gives way to the landmark, not to the detailed model, so the sky term below stays off there.
+  const landmarked=new Set(LANDMARKS.flatMap(l=>l.replaces||[]));
   for(const [i,m] of models.entries()){
-    extents.set(m.bounds.slice(0,3),i*8);
+    extents.set(m.bounds.slice(0,3),i*8);extents[i*8+3]=landmarked.has(m.id)?1:0;
     extents.set(m.bounds.slice(3).map((v,k)=>Math.max(.01,v-m.bounds[k])),i*8+4);
   }
   const boxTexture=new T.DataTexture(extents,2,models.length,T.RGBAFormat,T.FloatType);
   boxTexture.needsUpdate=true;
-  Object.assign(common,{boxTexture:{value:boxTexture},facadeCrisp:{value:crispFacades()},faceColour:{value:palette},faceMask:{value:palette},faceSky:{value:palette},faceSkyWeight:{value:new T.Vector2(0,0)},
+  Object.assign(common,{boxTexture:{value:boxTexture},facadeCrisp:{value:crispFacades()},faceColour:{value:palette},faceMask:{value:palette},faceSky:{value:palette},faceColourPrev:{value:palette},faceMaskPrev:{value:palette},faceSwap:{value:1},faceSkyWeight:{value:new T.Vector2(0,0)},
     faceReady:{value:0},faceRects:{value:palette},faceGutter:{value:2},faceAtlas:{value:new T.Vector2(1,1)}});
   const textureLevels=new Map();
   onQualityChange(()=>{common.facadeCrisp.value=crispFacades();textureLevels.clear();palette.anisotropy=atlasAnisotropy();palette.needsUpdate=true;refresh();});
@@ -139,7 +145,21 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     requestAnimationFrame(step);
   }
   function applyFacades({textures:[colour,mask,sky],layout}){
-    if(common.faceReady.value){common.faceColour.value.dispose();common.faceMask.value.dispose();common.faceSky.value.dispose();}
+    // The full atlases replace the previews by a timed cross-fade (faceSwap 0 -> 1): the shader
+    // blends both while it runs, so the façades sharpen instead of switching in one frame.
+    if(common.faceReady.value){
+      if(common.faceColourPrev.value!==palette){common.faceColourPrev.value.dispose();common.faceMaskPrev.value.dispose();}
+      common.faceColourPrev.value=common.faceColour.value;common.faceMaskPrev.value=common.faceMask.value;
+      if(common.faceSky.value!==palette)common.faceSky.value.dispose();
+      const start=performance.now(),old=[common.faceColour.value,common.faceMask.value];common.faceSwap.value=0;
+      const step=now=>{
+        if(disposed)return;
+        const t=Math.min(1,(now-start)/450);common.faceSwap.value=1-(1-t)*(1-t)*(1-t);refresh();
+        if(t<1)return requestAnimationFrame(step);
+        if(common.faceColourPrev.value===old[0]){for(const t of old)t.dispose();common.faceColourPrev.value=common.faceMaskPrev.value=palette;}
+      };
+      requestAnimationFrame(step);
+    }
     if(common.faceRects.value===palette){
       // One texel per face: [x, y, width, height] in atlas texels, row = model index. The layout
       // lists models by id: the map's model list leaves out search aliases.
@@ -149,7 +169,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       rects.needsUpdate=true;common.faceRects.value=rects;
       common.faceAtlas.value.set(...layout.size);common.faceGutter.value=layout.gutter;
     }
-    common.faceColour.value=colour;common.faceMask.value=mask;common.faceSky.value=sky;fadeIn(common.faceReady);
+    common.faceColour.value=colour;common.faceMask.value=mask;common.faceSky.value=sky||palette;fadeIn(common.faceReady);
   }
   // solid: the same shader without its two discards (clip boxes, near/far dither fade). A shader
   // that can discard loses early depth on many GPUs: every hidden wall behind the front one is then
@@ -166,7 +186,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         uniform sampler2D visibility,finishes,boxTexture,tones; varying float nearWeight; uniform float count; varying float finish,aboveBase,occupancy;
         varying vec4 wallTone,roofTone;
         #ifdef OVERVIEW
-        varying vec3 localBox,boxSize;varying float roofSw;
+        varying vec3 localBox,boxSize;varying float roofSw,landmarked;
         #else
         attribute vec4 roofNormal;varying vec4 vRoof;
         #endif
@@ -191,7 +211,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           aboveBase=position.y-texture2D(boxTexture,vec2(.25,(owner+.5)/count)).y;
           #ifdef OVERVIEW
             if(nearWeight>=1.){gl_Position=vec4(3.,3.,3.,1.);return;}
-            vec3 low=texture2D(boxTexture,vec2(.25,(owner+.5)/count)).xyz;
+            vec4 lowRow=texture2D(boxTexture,vec2(.25,(owner+.5)/count));
+            vec3 low=lowRow.xyz;landmarked=lowRow.w;
             boxSize=texture2D(boxTexture,vec2(.75,(owner+.5)/count)).xyz;
             localBox=(position-low)/boxSize;
           #else
@@ -215,7 +236,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       fragmentShader:`
         ${shadowGLSL}
         #ifdef OVERVIEW
-        varying vec3 localBox,boxSize;varying float roofSw;
+        varying vec3 localBox,boxSize;varying float roofSw,landmarked;
         uniform float facadeCrisp;
         #else
         varying vec4 vRoof;
@@ -228,7 +249,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         varying float nearWeight,vOwner;varying vec4 wallTone,roofTone;
         uniform vec3 clipLo[8],clipHi[8];uniform float clipOwner[8];uniform int clipCount;
         #ifdef OVERVIEW
-        uniform sampler2D faceColour,faceMask,faceSky,faceRects;uniform float faceReady,faceGutter;uniform vec2 faceSkyWeight;uniform vec2 faceAtlas;
+        uniform sampler2D faceColour,faceMask,faceSky,faceRects,faceColourPrev,faceMaskPrev;uniform float faceReady,faceGutter,faceSwap;uniform vec2 faceSkyWeight;uniform vec2 faceAtlas;
         #endif
         uniform bool districtView;uniform int activeZone;uniform vec4 bounds;uniform vec3 zoneColors[12];
         void main(){
@@ -324,6 +345,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             }
             #endif
             vec3 mask=textureGrad(faceMask,sampleUV,dx,dy).rgb;
+            if(faceSwap<1.)mask=mix(textureGrad(faceMaskPrev,sampleUV,dx,dy).rgb,mask,faceSwap);
             float gap=(mask.r-depth)*reach,tolerance=max(gap>0.?3.5:1.6,reach*.07);
             float match=mask.b*(1.-smoothstep(tolerance,tolerance*2.,abs(gap)))*step(.5,rect.z);
             // Walls hidden behind another part of the building in this side's projection (a
@@ -333,6 +355,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             // borrow the front wall's texels instead: same storeys, same window rows.
             if(gap>0. && a.y<.3)match=max(match,mask.b*smoothstep(tolerance,tolerance*2.,gap)*step(.5,rect.z));
             vec3 face=textureGrad(faceColour,sampleUV,dx,dy).rgb;
+            if(faceSwap<1.)face=mix(textureGrad(faceColourPrev,sampleUV,dx,dy).rgb,face,faceSwap);
             float pane=mask.g;
             // Roof slope of the detailed model under this roof texel: the top side's depth is its
             // height, so a central difference 1.6 m apart gives the gradient (n.y = atlasSlope).
@@ -365,14 +388,16 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             // glass, reveals, balconies, overhangs and light wells, which its renderer shades. It dims
             // ambient light and sky sheen, and as an open cone (V = sin² of its half-angle) blocks
             // the sun past that angle from the face normal. Then a promoted building keeps its tone.
-            // faceSkyWeight (ambient, sun) is 0 for now: same camera it cut the overview-vs-detailed
-            // error 35–75 % at 393–614 m, but the zoom sweeps' worst steps grew (492 -> 393: library
-            // 5.26 -> 5.37 at .6/.3); frames taken zooming in (preview atlas) and out (full atlas)
-            // at one span then differ. Under investigation (r68).
+            // faceSkyWeight (ambient, sun) is 0: same camera it cut the overview-vs-detailed error at
+            // 393–614 m (library 2.38 -> 1.53 at 614 m with .6/.3), but every PKU zoom sweep got worse
+            // (worst step 492 -> 393, library 5.26 -> 5.29 at .3/.15, 5.37 at .6/.3; 28楼 4.59 -> 4.66
+            // / 4.82), on zoom-in steps only. Not the atlas level (full both ways), mips or landmarks.
+            #ifndef PANES
             float skyOpen=textureGrad(faceSky,sampleUV,dx,dy).r;
             float coneCos=sqrt(max(0.,1.-skyOpen)),sunCone=smoothstep(coneCos-.18,coneCos+.18,dot(n,envSun));
-            facadeSkyShade=mix(1.,skyOpen,match*faceSkyWeight.x);
-            facadeSunShade=1.-.86*(1.-sunCone)*smoothstep(0.,.12,1.-skyOpen)*match*faceSkyWeight.y;
+            facadeSkyShade=mix(1.,skyOpen,match*faceSkyWeight.x*(1.-landmarked));
+            facadeSunShade=1.-.86*(1.-sunCone)*smoothstep(0.,.12,1.-skyOpen)*match*faceSkyWeight.y*(1.-landmarked);
+            #endif
             // The atlas already carries the wall's own pattern; the material grid must not fight it.
             materialDamp=1.-.8*match;
           }
@@ -1063,7 +1088,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     },
     streaming(){
       const ids=list=>[...list].map(i=>models[i].id);
-      return {desired:ids(desired),ahead:ids(ahead),near:ids(near.keys()),pending:ids(pending),failed:ids(failed),
+      return {atlas:fullAtlas?'full':common.faceReady.value>0?'preview':'none',desired:ids(desired),ahead:ids(ahead),near:ids(near.keys()),pending:ids(pending),failed:ids(failed),
         triangles:desired.reduce((t,i)=>t+models[i].detail,0),
         inView:models.map((m,i)=>[m.id,wide.intersectsBox(boxes[i]),frustum.intersectsBox(boxes[i]),Math.round(sizes[i]*lastUpdate[1].clientHeight/lastUpdate[2]),m.detail,mask[i],replaced.has(i),m.file,m.bounds.map(v=>Math.round(v))]).filter(r=>r[2]).map(r=>r.join('|'))};
     },

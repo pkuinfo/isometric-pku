@@ -140,7 +140,9 @@ def bake(folder, project, tints):
     # the preview and full atlases: ≈ +6 % atlas bytes; as a lossless channel of the mask it was
     # +170 %, and in the colour atlas's alpha it shifted the colours (libwebp weighs chroma by alpha).
     sky=out[:,:,6].reshape(height//2,2,width//2,2).mean(axis=(1,3)).round().astype('u1')
-    Image.fromarray(sky).convert('RGB').save(folder/'facade-sky.webp',quality=SKY_QUALITY,method=6)
+    # Tsinghua's near models are the overview shell with panes: nothing recessed to shade.
+    if folder.name!='tsinghua':
+        Image.fromarray(sky).convert('RGB').save(folder/'facade-sky.webp',quality=SKY_QUALITY,method=6)
     Image.fromarray(out[:,:,3:6]).save(folder/'facade-mask.webp',lossless=True,method=5)
     # Texel rectangle [x, y, width, height] of each model's five faces, read by orbit-scene.js by
     # model id (the map drops search aliases from its model list); the previews are the same
