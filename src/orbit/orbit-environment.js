@@ -103,7 +103,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   const white=new T.Color(0xffffff),centre=new T.Vector3(760,0,-900);
   const noShadow=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);noShadow.needsUpdate=true;
   const skyWash=id('view').querySelector('.sky-wash');let glowPosition;
-  const corners=[],localCorners=[];let shadowRegion='',settledTimer;const shadowDirection=new T.Vector3();
+  const corners=[],localCorners=[];let localRadius=0,shadowRegion='',settledTimer;const shadowDirection=new T.Vector3();
   for(const x of [metadata.bounds[0],metadata.bounds[2]])for(const z of [metadata.bounds[1],metadata.bounds[3]])for(const y of [-20,150])corners.push(new T.Vector3(x,y,z));
   u.envShadow.value=target.texture;u.envMapSize.value=mapSize;
   onQualityChange(()=>{
@@ -216,7 +216,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     const active=physical&&solar.apparent>0;
     u.envShadowOn.value=active?1:0;
     // The top-down occlusion map covers the cached local region on the high tier only.
-    const wantAO=physical&&qualityFlags().ambientOcclusion&&localCorners.length>0;
+    const wantAO=physical&&qualityFlags().ambientOcclusion&&localCorners.length>0&&localRadius<=1280;
     if(!wantAO)u.envAO.value=0;
     if(!dirty||(!active&&!wantAO))return;
     dirty=false;
@@ -322,11 +322,14 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
       u.envSpan.value=screenDepth;
       const stretch=1/Math.max(.33,(camera.position.y-p.y)/camera.position.distanceTo(p));
       const required=Math.max(screenWidth,screenDepth*stretch)+Math.min(1100,150/Math.max(.07,u.envSun.value.y));
-      const radius=[320,640,1280].find(r=>r>=required);
+      // The 2560 m region keeps sun shadows through mid zoom: beyond 1280 m the map used to fall
+      // back to the whole city, where its texels (metres wide) lost every building shadow, so the
+      // shadows switched off at a span of ~900 m and the walls brightened mid-zoom.
+      const radius=[320,640,1280,2560].find(r=>r>=required);
       const x=radius?Math.round(p.x/(radius*.75))*radius*.75:0,z=radius?Math.round(p.z/(radius*.75))*radius*.75:0;
       const key=[radius,x,z].join('/');
       if(key!==shadowRegion){
-        shadowRegion=key;dirty=true;localCorners.length=0;
+        shadowRegion=key;dirty=true;localCorners.length=0;localRadius=radius||0;
         if(radius)for(const dx of [-radius,radius])for(const dz of [-radius,radius])for(const y of [-20,150])localCorners.push(new T.Vector3(x+dx,y,z+dz));
       }
       u.envFocus.value.copy(p);u.envEye.value.copy(direction.subVectors(p,camera.position).normalize());
