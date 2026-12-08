@@ -1600,3 +1600,71 @@ html[data-quality=low] :is(.view-root,#_).night-ui :is(.brand,.view-switch,.head
   @keyframes sheet-fade-36{from{--sheet-fade:28px}92%{--sheet-fade:28px}to{--sheet-fade:0px}}
   :is(.view-root,#_) :is(#map-layers,#env-panel) .sheet-body{animation-name:sheet-fade-36}
 }
+
+/* ---- ui52: glass that stays clean over the darker map ------------------------------------------ */
+/* 1. Day sheets. A white veil at ~.65 over the now-darker map averaged to grey, and contrast(<1)
+   pulled the backdrop towards mid-grey on top of that. The backdrop is lifted instead (brightness),
+   flattened only a little, and kept in colour, so the sheet adapts to what is beneath it: dark ground
+   is raised to a light frost, bright sky already clips to white. Same blur radius per tier as before;
+   the extra filter steps run inside the same backdrop pass (no new pass, nothing per frame). */
+@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
+  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) :is(#env-panel,#map-layers).liquid-surface{
+    --glass-sheet:rgb(251 252 253 / .68);
+    background:linear-gradient(to bottom,rgb(255 255 255 / .5),rgb(255 255 255 / .16) 110px,rgb(255 255 255 / 0) 220px),var(--glass-sheet);
+    -webkit-backdrop-filter:blur(var(--scatter)) saturate(1.1) contrast(.62) brightness(1.58);
+    backdrop-filter:blur(var(--scatter)) saturate(1.1) contrast(.62) brightness(1.58)}
+}
+@media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+  :is(.view-root,#_) :is(#env-panel,#map-layers).liquid-surface{--scatter:36px}
+}
+/* 2. Rims. Sheets and the compass get the pills' crisp lit edge: a 1 px specular on top, a soft
+   inner glow under it, and a hairline outside so a light surface still has an edge over bright sky. */
+:is(.view-root,#_):not(.night-ui) :is(#env-panel,#map-layers).liquid-surface{
+  box-shadow:inset 0 1px 0 #fff,inset 0 3px 8px -5px rgb(255 255 255 / .95),inset 0 0 0 .5px rgb(255 255 255 / .75),inset 0 -1px 0 rgb(6 16 24 / .06),
+    0 0 0 .5px rgb(8 24 34 / .1),0 1px 2px rgb(8 24 34 / .08),0 16px 40px -14px rgb(8 24 34 / .38)}
+:is(.view-root,#_).night-ui :is(#env-panel,#map-layers).liquid-surface{
+  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .3),inset 0 3px 8px -5px rgb(255 255 255 / .14),inset 0 0 0 .5px rgb(220 232 244 / .18),
+    0 1px 3px rgb(0 0 0 / .4),0 16px 40px -12px rgb(0 0 0 / .7)}
+/* The compass over clear sky (orbit.js leaves data-backdrop unset there) is clear glass like the pills
+   beside it, not a white slab; over ground it keeps the frost from the dense rule set. */
+:is(.view-root,#_):not(.night-ui) .orientation.liquid-surface:not([data-backdrop=dense]){
+  --glass-tint:rgb(255 255 255 / .34);
+  background:linear-gradient(to bottom,rgb(255 255 255 / .42),rgb(255 255 255 / .06) 60%),var(--glass-tint);
+  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .5px rgb(255 255 255 / .8),0 0 0 .5px rgb(8 24 34 / .08),0 1px 2px rgb(8 24 34 / .08),0 8px 22px -10px rgb(8 24 34 / .3);
+  -webkit-backdrop-filter:blur(18px) saturate(1.3) brightness(1.06);backdrop-filter:blur(18px) saturate(1.3) brightness(1.06) var(--lens,brightness(1))}
+html[data-quality=low] :is(.view-root,#_):not(.night-ui) .orientation.liquid-surface:not([data-backdrop=dense]){--glass-tint:rgb(247 248 249 / .94);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* Attribution chips: thinner fill, a lit top edge and a hairline, so they read as small glass. */
+:is(.view-root,#_):not(.night-ui) .map-credit>:is(.status,a:not([hidden]),#raster-credit:not([hidden])){
+  background:linear-gradient(to bottom,rgb(255 255 255 / .4),rgb(255 255 255 / .1)),rgb(250 252 252 / .4);
+  box-shadow:inset 0 .5px 0 #fff,inset 0 0 0 .5px rgb(255 255 255 / .55),0 0 0 .5px rgb(8 24 34 / .09),0 1px 2px rgb(8 24 34 / .07)}
+
+/* 3. Desktop sheet foot: a 44 px fade swallowed a whole row of buttons (dusk: 跟随当前时间 / 太阳正午 /
+   夜景 read as disabled). A short 22 px cue that is gone once the end is reached. */
+@keyframes sheet-fade-52{from{--sheet-fade:22px}92%{--sheet-fade:22px}to{--sheet-fade:0px}}
+@media(min-width:731px){
+  .view-root :is(#env-panel,#map-layers) .sheet-body{
+    -webkit-mask-image:linear-gradient(to bottom,transparent,#000 8px,#000 calc(100% - var(--sheet-fade)),transparent);
+    mask-image:linear-gradient(to bottom,transparent,#000 8px,#000 calc(100% - var(--sheet-fade)),transparent);
+    animation:sheet-fade-52 linear both;animation-timeline:scroll(self)}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
+  .view-root :is(#env-panel,#map-layers) .sheet-body{-webkit-mask-image:none;mask-image:none}}
+
+/* 4. Desktop search results: long names take a second line instead of an ellipsis; section headers
+   at a readable 12.5 px; a lighter scatter for a list that sits beside the map. */
+@media(min-width:731px){
+  .view-root #place-matches:not([hidden]){-webkit-backdrop-filter:saturate(1.15) blur(18px);backdrop-filter:saturate(1.15) blur(18px)}
+  #place-matches button b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.35}
+  #place-matches button{padding-block:7px}
+  #place-matches .match-section{padding:12px 6px 4px;font:600 12.5px/1.3 var(--font);letter-spacing:.01em}
+  #place-matches .match-section:first-child{padding-top:8px}
+}
+
+/* 5. Desktop place card: a slightly larger card and title, roomier 38 px actions. */
+@media(min-width:731px){
+  .view-root #place-card{width:min(400px,calc(100% - 2*var(--gutter)));padding:18px 18px 18px 18px}
+  #place-card h3{font-size:22px}
+  #place-card .place-actions{margin-top:14px}
+  #place-card .place-actions button{min-height:38px;font-size:13.5px;padding-inline:14px}
+  #place-card .place-actions #place-locate{margin-right:10px}
+}
