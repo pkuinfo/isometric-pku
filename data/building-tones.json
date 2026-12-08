@@ -194,5 +194,14 @@
    "evidence": "estimate",
    "note": "same as PKU off-campus blocks"
   }
- ]
+ ],
+ "roof": {
+  "scale": 0.9,
+  "balance": [
+   0.97,
+   1.0,
+   1.15
+  ],
+  "note": "Roof albedo = orthophoto roof median (data/appearance-review.csv) × scale × balance. balance = render/orthophoto ratio of paved ground per channel normalised to green (render (228,232,218) vs Esri (122,120,98), measured 2026-12-07 in the overview), so roofs get the same white balance as the ground the user is happy with; scale 0.9 puts them at the campus roofs' measured tone (render ≈ 1.17–1.33 × orthophoto luminance). Applies to buildings outside both campus outlines and to every wall-toned placeholder model."
+ }
 }
