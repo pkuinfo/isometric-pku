@@ -449,6 +449,8 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
 }
 // Physically motivated surface response in display space: hemisphere ambient with ground
 // bounce, sun with soft shadows, roughness-driven specular and a Fresnel sky sheen.
+// Overview buildings: sky visibility and sun share of the detailed model's recesses (orbit-scene.js).
+float facadeSkyShade=1.,facadeSunShade=1.;
 vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools,float rough,float f0,float fill,bool rich){
   if(envPhysical<.5)return ink;
   if(envTier<.5)return lowTierLight(ink,p,normal,snowCover,wet,pools);
@@ -491,7 +493,7 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   float nDotL=dot(normal,envSun),nDotV=clamp(dot(normal,view),0.,1.);
   // The shadow only scales the sun terms (diffuse and specular), both zero facing away from the
   // sun: those pixels skip the map taps (same output, a third of the walls in most views).
-  float shadow=nDotL>0.?shadowTaps(p+shadowLift(normal),rich):1.,ao=rich?skyOcclusion(p,normal):1.;
+  float shadow=nDotL>0.?shadowTaps(p+shadowLift(normal),rich)*facadeSunShade:1.,ao=(rich?skyOcclusion(p,normal):1.)*facadeSkyShade;
   // Masonry walls also see the sunlit ground and neighbouring facades; display-space photos
   // of shaded 青砖 and brick hold ~0.6 of the sunlit value, so vertical faces get extra fill.
   // Foliage passes fill 0: its shaded flanks should stay deep.

@@ -26,8 +26,9 @@ function facadeLayout(folder,revision){
 }
 const tag=revision=>(revision?revision+'&':'?')+'atlas='+ATLAS_LAYOUT;
 async function facadeTextures(folder,revision,suffix,priority){
-  const [layout,...textures]=await Promise.all([facadeLayout(folder,revision),...['colour','mask'].map(layer=>
-    retry(()=>imageTexture(folder+'facade-'+layer+suffix+'.webp'+tag(revision),{priority}),{tries:3}))]);
+  // The sky-visibility image is at the previews' resolution and serves both (cached the second time).
+  const [layout,...textures]=await Promise.all([facadeLayout(folder,revision),...['colour'+suffix,'mask'+suffix,'sky'].map(layer=>
+    retry(()=>imageTexture(folder+'facade-'+layer+'.webp'+tag(revision),{priority}),{tries:3}))]);
   for(const texture of textures)texture.anisotropy=4;
   return {textures,layout};
 }
@@ -113,7 +114,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   }
   const boxTexture=new T.DataTexture(extents,2,models.length,T.RGBAFormat,T.FloatType);
   boxTexture.needsUpdate=true;
-  Object.assign(common,{boxTexture:{value:boxTexture},facadeCrisp:{value:crispFacades()},faceColour:{value:palette},faceMask:{value:palette},
+  Object.assign(common,{boxTexture:{value:boxTexture},facadeCrisp:{value:crispFacades()},faceColour:{value:palette},faceMask:{value:palette},faceSky:{value:palette},faceSkyWeight:{value:new T.Vector2(0,0)},
     faceReady:{value:0},faceRects:{value:palette},faceGutter:{value:2},faceAtlas:{value:new T.Vector2(1,1)}});
   const textureLevels=new Map();
   onQualityChange(()=>{common.facadeCrisp.value=crispFacades();textureLevels.clear();palette.anisotropy=atlasAnisotropy();palette.needsUpdate=true;refresh();});
@@ -137,8 +138,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     };
     requestAnimationFrame(step);
   }
-  function applyFacades({textures:[colour,mask],layout}){
-    if(common.faceReady.value){common.faceColour.value.dispose();common.faceMask.value.dispose();}
+  function applyFacades({textures:[colour,mask,sky],layout}){
+    if(common.faceReady.value){common.faceColour.value.dispose();common.faceMask.value.dispose();common.faceSky.value.dispose();}
     if(common.faceRects.value===palette){
       // One texel per face: [x, y, width, height] in atlas texels, row = model index. The layout
       // lists models by id: the map's model list leaves out search aliases.
@@ -148,7 +149,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       rects.needsUpdate=true;common.faceRects.value=rects;
       common.faceAtlas.value.set(...layout.size);common.faceGutter.value=layout.gutter;
     }
-    common.faceColour.value=colour;common.faceMask.value=mask;fadeIn(common.faceReady);
+    common.faceColour.value=colour;common.faceMask.value=mask;common.faceSky.value=sky;fadeIn(common.faceReady);
   }
   // solid: the same shader without its two discards (clip boxes, near/far dither fade). A shader
   // that can discard loses early depth on many GPUs: every hidden wall behind the front one is then
@@ -227,7 +228,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         varying float nearWeight,vOwner;varying vec4 wallTone,roofTone;
         uniform vec3 clipLo[8],clipHi[8];uniform float clipOwner[8];uniform int clipCount;
         #ifdef OVERVIEW
-        uniform sampler2D faceColour,faceMask,faceRects;uniform float faceReady,faceGutter;uniform vec2 faceAtlas;
+        uniform sampler2D faceColour,faceMask,faceSky,faceRects;uniform float faceReady,faceGutter;uniform vec2 faceSkyWeight;uniform vec2 faceAtlas;
         #endif
         uniform bool districtView;uniform int activeZone;uniform vec4 bounds;uniform vec3 zoneColors[12];
         void main(){
@@ -359,6 +360,19 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             match*=faceReady;
             rgb=mix(rgb,face,match);
             glass=mix(glass,pane,match);atlasGlass=pane;atlasMatch=match;
+            // Sky visibility of the detailed surface under this texel (tools/detail/appearance_faces.py):
+            // the overview's flush shell faces the whole sky where the detailed model has recessed
+            // glass, reveals, balconies, overhangs and light wells, which its renderer shades. It dims
+            // ambient light and sky sheen, and as an open cone (V = sin² of its half-angle) blocks
+            // the sun past that angle from the face normal. Then a promoted building keeps its tone.
+            // faceSkyWeight (ambient, sun) is 0 for now: same camera it cut the overview-vs-detailed
+            // error 35–75 % at 393–614 m, but the zoom sweeps' worst steps grew (492 -> 393: library
+            // 5.26 -> 5.37 at .6/.3); frames taken zooming in (preview atlas) and out (full atlas)
+            // at one span then differ. Under investigation (r68).
+            float skyOpen=textureGrad(faceSky,sampleUV,dx,dy).r;
+            float coneCos=sqrt(max(0.,1.-skyOpen)),sunCone=smoothstep(coneCos-.18,coneCos+.18,dot(n,envSun));
+            facadeSkyShade=mix(1.,skyOpen,match*faceSkyWeight.x);
+            facadeSunShade=1.-.86*(1.-sunCone)*smoothstep(0.,.12,1.-skyOpen)*match*faceSkyWeight.y;
             // The atlas already carries the wall's own pattern; the material grid must not fight it.
             materialDamp=1.-.8*match;
           }

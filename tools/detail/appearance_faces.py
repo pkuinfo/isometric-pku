@@ -1,4 +1,4 @@
-"""Bake overview colours and window masks from each registered near building."""
+"""Bake overview colours, window masks and a sky-visibility term from each registered near building."""
 import argparse
 import ctypes
 import json
@@ -15,6 +15,58 @@ ROOT=Path(__file__).resolve().parents[2]
 ATLAS={'3d':(1920,1960),'tsinghua':(1920,3360)}
 GUTTER=2
 SUPER=2
+# Axes (across, up, outward) of each side's projection, as in appearance_faces.cpp.
+AXES=((2,1,0),(2,1,0),(0,2,1),(0,1,2),(0,1,2))
+PAD=4
+# Horizon search for the sky term: eight directions, out to 3.5 m.
+REACH=(.2,.4,.6,.9,1.3,1.8,2.5,3.5)
+SKY_QUALITY=75
+
+
+def sky_visibility(height, across, up):
+    """Cosine-weighted share of the open hemisphere each texel of one side sees, from the
+    detailed model's own outward height field (metres; -inf where the side is empty).
+
+    The overview is a decimated shell: its walls stand at the outermost surface, so recessed
+    glass, reveals, floors under balconies and overhangs, light wells and the roof behind a
+    parapet face the whole sky there. The detailed model has those recesses and the renderer
+    shades them (shadow map, height-field occlusion). A horizon search per texel (eight
+    directions, horizon-based AO with the local slope taken off, so a pitched roof does not
+    occlude itself) measures how much of the hemisphere the detailed surface sees within 3.5 m;
+    larger features (courtyards, wings) are in the overview geometry as well and stay out of it.
+    View- and sun-independent: the shader turns it into an ambient/sky-reflection factor and an
+    open cone for the sun."""
+    H,W=height.shape
+    valid=np.isfinite(height)
+    base=np.where(valid,height,0.)
+    # Local slope from a ±2 texel central difference; steps (window reveals, parapets) are no slope.
+    def shift(a,dy,dx,fill):
+        out=np.full_like(a,fill)
+        if abs(dy)>=H or abs(dx)>=W:return out
+        ys,yd=(slice(dy,None),slice(None,H-dy)) if dy>=0 else (slice(None,H+dy),slice(-dy,None))
+        xs,xd=(slice(dx,None),slice(None,W-dx)) if dx>=0 else (slice(None,W+dx),slice(-dx,None))
+        out[yd,xd]=a[ys,xs]
+        return out
+    gx=(shift(base,0,2,0.)-shift(base,0,-2,0.))/(4*across)
+    gy=(shift(base,2,0,0.)-shift(base,-2,0,0.))/(4*up)
+    steep=(np.abs(gx)>1.5)|(np.abs(gy)>1.5)
+    gx[steep]=0;gy[steep]=0
+    occluded=np.zeros_like(base)
+    for k in range(8):
+        c,s=np.cos(k*np.pi/4),np.sin(k*np.pi/4)
+        # The horizon starts at the surface's own tangent: a slope falling away occludes nothing.
+        slope=gx*c+gy*s
+        best=slope.copy()
+        for r in REACH:
+            dx,dy=int(round(r*c/across)),int(round(r*s/up))
+            if dx==0 and dy==0:continue
+            far=shift(height,dy,dx,-np.inf)
+            dist=np.hypot(dx*across,dy*up)
+            with np.errstate(invalid='ignore'):
+                rise=(far-base)/dist
+            best=np.maximum(best,np.nan_to_num(rise,nan=-1e9,neginf=-1e9))
+        occluded+=np.sin(np.arctan(best))-np.sin(np.arctan(slope))
+    return np.where(valid,np.clip(1.-occluded/8,0.,1.),1.)
 
 
 def side_extents(m):
@@ -56,25 +108,40 @@ def bake(folder, project, tints):
     models=[m for m in catalog['models'] if m['id'] not in catalog.get('buildingAliases',{})]
     width,height=ATLAS[folder.name]
     rects=layout(models,width,height)
-    out=np.zeros((height,width,6),np.uint8)
+    out=np.zeros((height,width,7),np.uint8)
     for i,m in enumerate(models):
         raw=(tints/(m['file']+'.bin')).read_bytes()
         bounds=np.array(m['bounds'],dtype='f').reshape(2,3)-np.array(m['origin'],dtype='f')
         boxes=rects[5*i:5*i+5]
         dims=np.array([[SUPER*w,SUPER*h] for x,y,w,h in boxes],dtype=np.int32)
-        pixels=np.zeros(int((dims[:,0]*dims[:,1]).sum())*6,'u1')
-        project(raw,m['detail'],bounds[0].ctypes.data,bounds[1].ctypes.data,dims.ctypes.data,pixels.ctypes.data)
+        texels=int((dims[:,0]*dims[:,1]).sum())
+        pixels=np.zeros(texels*6,'u1');heights=np.zeros(texels,'f')
+        project(raw,m['detail'],bounds[0].ctypes.data,bounds[1].ctypes.data,dims.ctypes.data,pixels.ctypes.data,heights.ctypes.data)
+        extent=np.maximum(.01,bounds[1]-bounds[0])
         at=0
-        for (x,y,w,h),(W,H) in zip(boxes,dims):
-            img=pixels[at:at+W*H*6].reshape(H,W,6);at+=W*H*6
+        for side,((x,y,w,h),(W,H)) in enumerate(zip(boxes,dims)):
+            img=np.zeros((H,W,7),'u1');img[:,:,:6]=pixels[6*at:6*(at+W*H)].reshape(H,W,6)
+            depth=heights[at:at+W*H].reshape(H,W).astype('f8');at+=W*H
             valid=img[:,:,5]>0
             if not valid.any():continue
-            # Extend colour/depth into the gutter; coverage remains on the actual silhouette.
-            yy,xx=distance_transform_edt(~valid,return_distances=False,return_indices=True)
-            img[:,:,:5]=img[yy,xx,:5]
-            out[y:y+h,x:x+w]=img.reshape(h,SUPER,w,SUPER,6).mean(axis=(1,3)).round().astype('u1')
+            u,v,d=AXES[side]
+            sky=sky_visibility(np.where(valid,depth*extent[d],-np.inf),extent[u]/(W-2*PAD),extent[v]/(H-2*PAD))
+            img[:,:,6]=np.round(sky*255)
+            # Extend colour/depth/sky into the gutter; coverage remains on the actual silhouette.
+            gap,(yy,xx)=distance_transform_edt(~valid,return_indices=True)
+            keep=[0,1,2,3,4,6]
+            img[:,:,keep]=img[yy,xx][:,:,keep]
+            # The sky term only needs the bilinear margin; open sky beyond it compresses to nothing.
+            img[:,:,6][gap>2*SUPER]=255
+            out[y:y+h,x:x+w]=img.reshape(h,SUPER,w,SUPER,7).mean(axis=(1,3)).round().astype('u1')
     Image.fromarray(out[:,:,:3]).save(folder/'facade-colour.webp',quality=89,method=5)
-    Image.fromarray(out[:,:,3:]).save(folder/'facade-mask.webp',lossless=True,method=5)
+    # The sky term is its own grey image at the previews' resolution (one value per 2 x 2 texels,
+    # ≈ 1.6 m: the overview needs the average shade of a few windows, not each reveal), shared by
+    # the preview and full atlases: ≈ +6 % atlas bytes; as a lossless channel of the mask it was
+    # +170 %, and in the colour atlas's alpha it shifted the colours (libwebp weighs chroma by alpha).
+    sky=out[:,:,6].reshape(height//2,2,width//2,2).mean(axis=(1,3)).round().astype('u1')
+    Image.fromarray(sky).convert('RGB').save(folder/'facade-sky.webp',quality=SKY_QUALITY,method=6)
+    Image.fromarray(out[:,:,3:6]).save(folder/'facade-mask.webp',lossless=True,method=5)
     # Texel rectangle [x, y, width, height] of each model's five faces, read by orbit-scene.js by
     # model id (the map drops search aliases from its model list); the previews are the same
     # layout at half size.
@@ -104,7 +171,7 @@ if __name__=='__main__':
         lib=Path(temp)/'faces.so'
         subprocess.run(['c++','-std=c++17','-O3','-shared','-fPIC',str(Path(__file__).with_suffix('.cpp')),'-o',str(lib)],check=True)
         project=ctypes.CDLL(str(lib)).project_faces
-        project.argtypes=[ctypes.c_char_p,ctypes.c_int,ctypes.c_void_p,ctypes.c_void_p,ctypes.c_void_p,ctypes.c_void_p]
+        project.argtypes=[ctypes.c_char_p,ctypes.c_int]+[ctypes.c_void_p]*5
         project.restype=None
         for folder in folders:
             bake(folder,project,Path(temp)/folder.name)
