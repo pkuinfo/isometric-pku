@@ -285,6 +285,12 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             vec3 mask=textureGrad(faceMask,sampleUV,dx,dy).rgb;
             float gap=(mask.r-depth)*reach,tolerance=max(gap>0.?3.5:1.6,reach*.07);
             float match=mask.b*(1.-smoothstep(tolerance,tolerance*2.,abs(gap)))*step(.5,rect.z);
+            // Walls hidden behind another part of the building in this side's projection (a
+            // courtyard's far wing, a set-back storey) have no texels of their own, and the
+            // decimated paint there is a patchwork of merged triangles (red and white wedges on
+            // 老生物楼) that turned into windowed walls when the detailed model took over. They
+            // borrow the front wall's texels instead: same storeys, same window rows.
+            if(gap>0. && a.y<.3)match=max(match,mask.b*smoothstep(tolerance,tolerance*2.,gap)*step(.5,rect.z));
             vec3 face=textureGrad(faceColour,sampleUV,dx,dy).rgb;
             float pane=mask.g;
             #ifdef PANES
@@ -318,10 +324,26 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // blank cream boxes beside the landmarks (critique 7 #6): grey ones take the membrane too;
           // coloured glazed tile (chroma) keeps its hue.
           float roofChroma=max(max(rgb.r,rgb.g),rgb.b)-min(min(rgb.r,rgb.g),rgb.b),surfaceSw=sw;
-          if(n.y>.9 && aboveBase>3.5 && (sw==11.||sw==7.||sw==2.||sw==13.||sw==6. && roofChroma<.13)){
+          bool lid=n.y>.9 && (sw==11.||sw==7.||sw==2.||sw==13.||sw==6. && roofChroma<.13);
+          #ifdef OVERVIEW
+          // Edge collapse leans flat lids (n.y down to ~.6) and relabels much of them: most
+          // overview lids carry class 3 (paint a greenish cream, chroma ≈ .15) or 15 where the detailed
+          // model has concrete, render or grey tile (6), and the atlas paints a cream-green top that failed the chroma test.
+          // Those lids stayed pale cream while the detailed model's are membrane, so roofs changed
+          // tone when it took over (燕东园, 28楼 blocks). Chroma is read from the voxel paint here,
+          // as on the detailed model; tile classes keep the strict test (their pitches are real).
+          float paintChroma=max(max(paint.r,paint.g),paint.b)-min(min(paint.r,paint.g),paint.b);
+          // Class 3 lids judge by the atlas top, which carries the detailed model's colours: the
+          // cream-green tops (chroma ≈ .15) are membrane up close, orange and tan ones are not.
+          // Grey 'glass' lids (12) are decimation labels too; their sky sheen read pale cyan.
+          bool plain=sw==11.||sw==7.||sw==2.||sw==13.||sw==15. && paintChroma<.13||(sw==3.||sw==12.) && roofChroma<.2 && paintChroma<.22;
+          lid=n.y>.9 && (plain || sw==6. && paintChroma<.13) || n.y>.6 && plain;
+          #endif
+          if(lid && aboveBase>3.5){
             // A membrane lid of the tile class samples the concrete swatch, not the barrel tiles:
             // up close the tile atlas turned those roofs pink-brown with ribs (critique 38, 清芬园).
-            if(sw==6.)surfaceSw=11.;
+            if(sw==6. || sw==3. || sw==15. || sw==12.)surfaceSw=11.;
+            glass=0.;
             float l=dot(rgb,vec3(.3,.59,.11));
             float fp=max(length(dFdx(world.xz)),length(dFdy(world.xz)));
             vec3 membrane=vec3(.43,.43,.42)*(.80+.30*min(l,1.));
@@ -825,7 +847,10 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     // 600): those views draw the shared buffer in one call for the shadow pass. Same triangles, so
     // the same depth map; close views keep per-tile culling, wide views their colour-only whole mesh.
     shadowPass(on){
-      if(!wholeFar || wideView)return;
+      if(!wholeFar)return;
+      // Wide views already draw the whole mesh; it still has to join the shadow layer for the
+      // pass (it was left out, so every building shadow vanished beyond a span of 900 m).
+      if(wideView){if(on)wholeFar.layers.enable(2);else wholeFar.layers.disable(2);return;}
       wholeFar.visible=on;for(const m of farMeshes)m.visible=!on;
       if(on)wholeFar.layers.enable(2);else wholeFar.layers.disable(2);
     },
@@ -857,8 +882,10 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           nearby.push([pixels/(1+.8*off)*(1+.6*Math.max(0,(screen.x*lead.x+screen.y*lead.y)/Math.max(off,1e-3))),i]);
           continue;
         }
-        const priority=pixels*(resident?1.32:1)/(1+.8*off);
-        ranked.push([chosen?Infinity:priority,i]);
+        // Ranked by size alone: on screen every model scales with the zoom alike, so the order
+        // never changes while zooming. (A centre weighting made models drift down the ranking as
+        // a zoom-in pushed them outwards: buildings flipped to the overview and back mid-zoom.)
+        ranked.push([chosen?Infinity:pixels,i,resident]);
       }
       ranked.sort((a,b)=>b[0]-a[0]);nearby.sort((a,b)=>b[0]-a[0]);
       // Near-model streaming follows the device tier (see orbit-quality.js).
@@ -867,7 +894,12 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const fullTextures=textureSize>=1024;
       desired=[];let total=0;
       if(overviewOnly)ranked.length=nearby.length=0;
-      for(const [,i] of ranked){
+      // Models already detailed keep their place while on screen (until they shrink below the
+      // drop size above); newcomers take what budget is left, largest first. A zoom-in then never
+      // swaps a detailed building back to the overview mesh (the in-view set only shrinks), and
+      // each building changes level at most once per zoom direction.
+      for(const pass of [true,false])for(const [p,i,resident] of ranked){
+        if(resident!==pass && p!==Infinity || desired.includes(i))continue;
         if(desired.length && (total+models[i].detail>triangleBudget || desired.length>=nearModels))continue;
         desired.push(i);total+=models[i].detail;
       }
