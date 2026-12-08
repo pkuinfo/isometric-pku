@@ -12,11 +12,20 @@ export async function loadGeography(folder='art/3d/'){
   // Class rasters: first-frame stand-ins (every third cell) when index.html started them.
   const rasters=['geography','sinolc'].map(name=>standIn(folder+name+'-first.webp')||folder+name+'.webp');
   const image=url=>retry(attempt=>imageTexture(url,attempt?{cache:'reload'}:undefined));
-  const [info,deltas,cover,sino,evidence,sceneClass,sportCover]=await Promise.all([
+  // Tsinghua's grid also reads where campus ground belongs (tools/detail/ground_extent.py): its
+  // cover alpha ramps out inside built-up land between the surveys (燕东园).
+  const regional=folder==='art/tsinghua/';
+  const [info,deltas,cover,sino,evidence,sceneClass,sportCover,extent]=await Promise.all([
     get('geography.json','json'),fetchRetry(firstFrameURL(folder+'terrain-delta.dat'),{read:'arrayBuffer',fetcher:early}),
-    ...rasters.map(image),...['water-evidence.webp','sentinel-scl.png','sports-cover.png'].map(file=>image(folder+file))]);
+    ...rasters.map(image),...['water-evidence.webp','sentinel-scl.png','sports-cover.png'].map(file=>image(folder+file)),
+    regional?image(folder+'ground-extent.png'):null]);
   const empty=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
   empty.needsUpdate=true;
+  if(extent){
+    // Signed distance (bilinear): a smooth edge at any zoom, not 4 m cells.
+    extent.format=T.RedFormat;extent.flipY=false;extent.generateMipmaps=false;
+    extent.minFilter=T.LinearFilter;extent.magFilter=T.LinearFilter;extent.needsUpdate=true;
+  }
   let invalidate=()=>{};
   const requested=new Set();
   function loadLayer(key,file,red=false){
@@ -78,14 +87,14 @@ export async function loadGeography(folder='art/3d/'){
   const uniforms={...environmentUniforms,lawnField:{value:empty},lawnReady:{value:0},sportCover:{value:sportCover},sportGrain:{value:empty},sportReady:{value:0},waterMask:{value:false},districtTex:{value:empty},districtView:{value:false},activeZone:{value:0},
     zoneColors:{value:Array.from({length:12},()=>new T.Vector3(1,1,1))},sceneClass:{value:sceneClass},sino:{value:sino},evidence:{value:evidence},compareWater:{value:false},satellite:{value:empty},baseline:{value:0},outlines:{value:true},cover:{value:cover},chm:{value:empty},bounds:{value:new T.Vector4(west,north,east-west,south-north)},
     base:{value:info.datum},roads:{value:true},water:{value:true},green:{value:true},canopyHeights:{value:false},
-    contours:{value:false},interval:{value:1}};
+    contours:{value:false},interval:{value:1},groundExtent:{value:extent||empty}};
   const defines=folder==='art/tsinghua/'?{REGIONAL:1}:{};
   const mat=new T.ShaderMaterial({uniforms,defines,vertexShader:`
     uniform vec4 bounds;varying vec3 ground,smoothNormal;varying vec2 mapUV;
     void main(){ground=position;smoothNormal=normal;mapUV=(position.xz-bounds.xy)/bounds.zw;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
   `,fragmentShader:`
     ${shadowGLSL}
-    uniform float sportReady,lawnReady;uniform sampler2D sportCover,sportGrain,lawnField;uniform vec4 bounds;uniform sampler2D cover,chm,satellite,sino,evidence,sceneClass;uniform bool compareWater;uniform float base,interval;uniform int baseline;uniform bool outlines;
+    uniform float sportReady,lawnReady;uniform sampler2D sportCover,sportGrain,lawnField;uniform vec4 bounds;uniform sampler2D cover,chm,satellite,sino,evidence,sceneClass,groundExtent;uniform bool compareWater;uniform float base,interval;uniform int baseline;uniform bool outlines;
     uniform float envIce;uniform bool roads,water,green,canopyHeights,contours,waterMask;
     varying vec3 ground,smoothNormal;varying vec2 mapUV;
     uniform bool districtView;uniform int activeZone;uniform vec3 zoneColors[12];uniform sampler2D districtTex;
@@ -141,6 +150,25 @@ export async function loadGeography(folder='art/3d/'){
         }else if(k0.a>=1.)layers=k0;
       }
       float r=layers.r,w=layers.g,g=layers.b;
+      #ifdef REGIONAL
+      // Past the full-alpha survey (燕东园) streets come from this 1.5 m class raster, not the
+      // street mesh, and the kind re-pick above counts them as plain ground: their edges were
+      // 1.5 m stair-steps. Close up, a street is where the quadratic B-spline share of street
+      // cells over the 3 × 3 cells passes 1/2 (smooth edges, as for the other kinds).
+      if(envTier>.5 && baseline==0 && !contours && layers.a<254. && length(fwidth(ground.xz))<.9){
+        ivec2 size=textureSize(cover,0);
+        vec2 q=mapUV*vec2(size)-.5,c0=floor(q+.5),t=q-c0;
+        vec3 wx=vec3(.5*(.5-t.x)*(.5-t.x),.75-t.x*t.x,.5*(.5+t.x)*(.5+t.x)),
+             wy=vec3(.5*(.5-t.y)*(.5-t.y),.75-t.y*t.y,.5*(.5+t.y)*(.5+t.y));
+        float share=0.,heaviest=0.,street=0.;
+        for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+          float kind=floor(texelFetch(cover,clamp(ivec2(c0)+ivec2(i-1,j-1),ivec2(0),size-1),0).r*255.+.5);
+          float weight=wx[i]*wy[j];
+          if(kind>0.){share+=weight;if(weight>heaviest){heaviest=weight;street=kind;}}
+        }
+        r=share>.5?(r>0.?r:street):0.;
+      }
+      #endif
       float lc=floor(texture2D(sino,mapUV).r*255.+.5);
       float scl=floor(texture2D(sceneClass,mapUV).r*255.+.5);
       float hydro=floor(texture2D(evidence,mapUV).r*255.+.5);
@@ -234,6 +262,9 @@ export async function loadGeography(folder='art/3d/'){
         // Green sports land with no painted surface (school grounds, 紫荆学生区 between the
         // courts) is grass and lawn in the aerial: it takes the lawns' seasons below.
         naturalPitch=sport==0 && (g==4. || g==6.);
+        // …in the mapped lawns' tone and grain: the sports-land swatch (a pale mint, lit) framed
+        // 紫荆's courts and pitches as hard-edged rectangles beside the lawns.
+        if(naturalPitch && green)tint=vec3(.62,.68,.48);
         if(envPhysical>.5){
           // Artificial turf does not go straw, but dust and the low sun dull it in winter.
           if(sport==3)tint=mix(tint,vec3(.42,.45,.36),envPhenology.w*.40);
@@ -271,7 +302,7 @@ export async function loadGeography(folder='art/3d/'){
         float m=texture2D(chm,mapUV).r*255.;
         if(m>=2.)tint=mix(tint,mix(vec3(.68,.82,.35),vec3(.04,.31,.23),smoothstep(2.,24.,m)),.82);
       }
-      if(green && (g>0. && g<4. || (lc==2. || lc==3.) && lawnScl) && w==0. && r==0.)tint=grassDetail(tint,ground.xz,pixel);
+      if(green && (g>0. && g<4. || naturalPitch || (lc==2. || lc==3.) && lawnScl) && w==0. && r==0.)tint=grassDetail(tint,ground.xz,pixel);
       tint+=pattern;
       vec3 n=normalize(smoothNormal);
       if(envPhysical>.5 && green && (g>0. && g<4. || naturalPitch || (lc==2. || lc==3.) && lawnScl) && r==0. && w==0.){
@@ -347,6 +378,14 @@ export async function loadGeography(folder='art/3d/'){
         #undef COVER_A
         float survey=smoothstep(.78,.95,coverA);
         detail=smoothstep(.05,.98,city.g)*survey;
+        #ifdef REGIONAL
+        // Where buildings and the edge streets stand, the ground is campus ground even past the
+        // survey's full alpha (燕东园 between the surveys) and the city map's soft 13.5 m campus
+        // mask (紫荆's fields read washed out): ground-extent.png, a signed distance to that
+        // built-up edge (4 units per metre around 128), ends it over the last 10 m outside.
+        float built=smoothstep(-10.,0.,(texture2D(groundExtent,mapUV).r*255.-128.)*.25);
+        survey=max(survey,built);detail=max(detail,built);
+        #endif
         vec3 ink=mix(cityInk(city,roads),campusInk(city,roads),survey);
         tint=mix(ink,tint,detail);
       }
