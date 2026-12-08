@@ -115,17 +115,20 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   let nearTarget=null,nearKey='',treeVersion=0,casters=false;const view=[];
   // Soft re-renders: a caster change at rest (a landmark level swap or build, a crown leaving
   // the card set) would move every affected shadow in one frame right after the camera stops.
-  // The new map renders into a staging target and replaces the shown one texel by texel in a
-  // 4 × 4 ordered dither over SOFT_MS (the shadow lookups filter 4–9 texels, so the term blends
-  // like the buildings' dither fade). Only maps that changed hold a staging target, only during
-  // the transition; nothing runs otherwise.
-  const SOFT_MS=250,transitions=[];let soft=false,recastPending=false,moving=false,softFrame=0,lastNearWindow='';
+  // The new map renders into a staging target and replaces the shown one texel by texel over
+  // SOFT_MS (the shadow lookups filter 4–9 texels, so the term blends like the buildings' dither
+  // fade). Each texel switches at its own threshold (interleaved gradient noise: continuous, so
+  // every frame moves an even share, not 1/16 steps of a 4 × 4 matrix) over the 1.2 s of the
+  // other at-rest fades: a distant landmark build re-shadowing at 250 ms changed 5–9k px per
+  // frame for a few frames. Only maps that changed hold a staging target, only during the
+  // transition; nothing runs otherwise.
+  const SOFT_MS=1200,transitions=[];let soft=false,recastPending=false,moving=false,softFrame=0,lastNearWindow='';
   const swapScene=new T.Scene(),swapCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const swapMaterial=new T.ShaderMaterial({uniforms:{source:{value:null},level:{value:0}},depthTest:false,depthWrite:false,
     vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`uniform sampler2D source;uniform float level;
-      const float bayer[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
-      void main(){ivec2 at=ivec2(gl_FragCoord.xy);if((bayer[(at.y&3)*4+(at.x&3)]+.5)/16.>level)discard;gl_FragColor=texelFetch(source,at,0);}`});
+      void main(){ivec2 at=ivec2(gl_FragCoord.xy);
+        if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=level)discard;gl_FragColor=texelFetch(source,at,0);}`});
   swapScene.add(new T.Mesh(new T.PlaneGeometry(2,2),swapMaterial));swapScene.children[0].frustumCulled=false;
   // Renders a map: straight into its target, or (soft) into a staging copy that dithers in.
   function stage(into,draw){
