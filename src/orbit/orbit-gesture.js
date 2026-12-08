@@ -41,6 +41,8 @@ export function gestureFrame(renderer) {
     uv.set(e[0], e[5], (1 + e[12] - e[0]) / 2, (1 + e[13] - e[5]) / 2);
   }
   return {
+    // True while capture() redraws only a damaged rectangle (see there).
+    get damageDraw() { return Boolean(frame.damageDraw); },
     invalidate() {
       valid = false; damaged.length = 0;
     },
@@ -171,9 +173,13 @@ export function gestureFrame(renderer) {
           target.scissor.set(...rect);
           target.scissorTest = true;
           renderer.setRenderTarget(target);
+          // damageDraw: the draw only refreshes this rectangle (the shadow maps must not change
+          // in it, or the new shadows show inside the rectangle alone for a frame).
+          frame.damageDraw = true;
           try {
             draw(saved);
           } finally {
+            frame.damageDraw = false;
             target.scissorTest = false; target.scissor.set(0, 0, width, height);
             renderer.setRenderTarget(previous);
           }
