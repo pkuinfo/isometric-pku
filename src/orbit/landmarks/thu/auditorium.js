@@ -23,7 +23,7 @@ export default {
   id:'thu-auditorium',campus:'thu',replaces:['way/33457842'],
   build(ctx){
     const {THREE:T,detail,anchor}=ctx;
-    const group=new T.Group(),brick=[],stone=[],WALL=detail?0xffffff:BRICK;
+    const group=new T.Group(),brick=[],stone=[],courses=[],seams=[],WALL=detail?0xffffff:BRICK;
     const floor=1.5;                                        // entrance floor above the forecourt
     const body={w:31,d:20.8,h:14.0},arm={w:21,d:12,h:14.7};
     const base=.6;                                          // granite base course
@@ -59,7 +59,10 @@ export default {
       stone.push(box(side+.1,base,.7,GRANITE,x,0,z,ry),box(side+.3,.45,.9,TRIM,x,body.h-.45,z,ry));
     }
     // Brick pediments with white raking coping on the four arms; red clay-tile gable roofs behind
-    // them run back into the drum (ridge ⟂ pediment), with tile courses at detail 2.
+    // them run back into the drum (ridge ⟂ pediment), with tile courses on every close-up level.
+    // Courses and dome seams are the same at detail 1 and 2 and melt into the roof / dome tone as a
+    // pixel outgrows them (material `fine`), so neither level swap nor the far bake (detail 0,
+    // none of them) changes the roof (critique c59 #4: tiles and ribs appeared at 103 → 82 m).
     const front=body.d/2+arm.d,pedW={ns:arm.w*.93,ew:body.d*.93},pedR={ns:5.5,ew:5.2};
     for(const [ry,x,z,w,r,y] of [[0,0,front,pedW.ns,pedR.ns,arm.h],[Math.PI,0,-front,pedW.ns,pedR.ns,arm.h],[Math.PI/2,body.w/2,0,pedW.ew,pedR.ew,body.h],[-Math.PI/2,-body.w/2,0,pedW.ew,pedR.ew,body.h]]){
       const ped=pediment({w,rise:r,d:.7,color:TRIM,tympanum:WALL,band:.32});
@@ -70,11 +73,11 @@ export default {
     function tileRoof(len,span,rise,y,cx,cz,alongZ){
       const m=new T.Matrix4().makeTranslation(cx,0,cz).multiply(new T.Matrix4().makeRotationY(alongZ?Math.PI/2:0));
       const parts=[gableRoof({w:len,d:span,rise,y,color:TILE,overhang:.15,thick:.25})];
-      if(detail>1){
+      if(detail>0){
         const slope=Math.hypot(span/2,rise),n=Math.floor(slope/.55);
         for(const sgn of [-1,1])for(let i=1;i<n;i++){
           const t=i/n,zz=sgn*span/2*(1-t),yy=y+rise*t+.02;
-          parts.push(box(len,.05,.06,TILE_DARK,0,yy,zz));
+          const c=box(len,.05,.06,TILE_DARK,0,yy,zz);c.matrix=m.clone().multiply(c.matrix||new T.Matrix4());courses.push(c);
         }
       }
       parts.push(box(len,.18,.3,TILE_DARK,0,y+rise-.05,0));               // ridge capping
@@ -104,7 +107,7 @@ export default {
       stone.push(...archivolt({w:dw+.1,h:dh,band:.36,d:.25,x,y:floor,z:front+.12,segments:detail?18:6,keystone:detail>0}));
       stone.push(box(.5,dh-dw/2-.1,.22,STONE,x-dw/2-.25,floor,front+.1),box(.5,dh-dw/2-.1,.22,STONE,x+dw/2+.25,floor,front+.1));
       stone.push(box(2.6,.22,.9,STONE,x,floor+dh+.65,front+.4));
-      stone.push(...balustrade({w:2.4,h:.9,x,y:floor+dh+.87,z:front+.55,detail,pitch:detail>1?.26:.4}));
+      stone.push(...balustrade({w:2.4,h:.9,x,y:floor+dh+.87,z:front+.55,detail,pitch:detail?.26:.4}));
       stone.push(...window_({w:1.7,h:2.3,x,y:floor+dh+1.9,z:front,cols:2,rows:3,detail,surround:STONE}));
     }
     // Two flights of granite steps with cheek walls and lamp standards.
@@ -130,7 +133,7 @@ export default {
     }
     const domeY=drumY+drumH+.55,domeR=drumR*.86;
     stone.push(lathe([[domeR+.5,0],[domeR+.5,.35],[domeR+.15,.35],[domeR+.15,.6],[domeR,.6]],0x4c524e,0,domeY,0,detail?24:8));
-    const domeParts=dome({r:domeR,h:4.4,y:domeY+.6,color:COPPER,seg:detail>1?40:detail?24:10,rings:detail?9:4,ribs:detail>1?40:detail?20:0,ribColor:SEAM});
+    const domeParts=dome({r:domeR,h:4.4,y:domeY+.6,color:COPPER,seg:detail?40:10,rings:detail?9:4,ribs:detail?40:0,ribColor:SEAM});
     {
       // Weathering per triangle: each seam panel gets its own shade, some carry pale verdigris runs
       // from the crown, and the lowest ring darkens (photos). Deterministic hash, no texture.
@@ -139,7 +142,7 @@ export default {
       const hash=i=>{const x=Math.sin(i*127.1+11.7)*43758.5453;return x-Math.floor(x);};
       for(let i=0;i<p.length;i+=9){
         const cx=(p[i]+p[i+3]+p[i+6])/3,cy=(p[i+1]+p[i+4]+p[i+7])/3,cz=(p[i+2]+p[i+5]+p[i+8])/3;
-        const panel=Math.floor((Math.atan2(cz,cx)/(2*Math.PI)+.5)*(detail>1?40:24)),t=cy/4.4,h=hash(panel);
+        const panel=Math.floor((Math.atan2(cz,cx)/(2*Math.PI)+.5)*(detail?40:24)),t=cy/4.4,h=hash(panel);
         const run=h>.72?Math.max(0,Math.min(1,(t-.15+h*.3)*1.6))*(h-.72)/.28:0;   // streak fades toward the foot
         const shade=.9+hash(panel+97)*.18,low=Math.max(0,1-t/.18);
         const c=base.map((b,k)=>((b+(streak[k]-b)*run)*shade)*(1-low)+foot[k]*low);
@@ -148,9 +151,12 @@ export default {
       // mergeParts takes per-vertex display-sRGB colours as 0-1 floats.
       domeParts[0]={...shell,geometry:g,colors:cols};
     }
-    stone.push(...domeParts);
+    stone.push(domeParts[0]);seams.push(...domeParts.slice(1));
     stone.push(lathe([[.45,0],[.4,.3],[.12,.5],[.18,.75],[0,1.0]],0x5d665f,0,domeY+.6+4.35,0,detail?10:5));
     group.add(ctx.merge(detail?stone:stone.concat(brick),ctx.material({})));
+    // Fade targets: the tile roof's own colour and the weathered shell's mean panel tone.
+    if(courses.length)group.add(ctx.merge(courses,ctx.material({fine:{to:[.604,.353,.271],width:.06}})));
+    if(seams.length)group.add(ctx.merge(seams,ctx.material({fine:{to:[.385,.408,.392],width:.08}})));
     if(detail){
       const map=masonryTexture(ctx,{size:detail>1?512:256,pitch:1.2,brick:[.24,.075],flemish:true,mortar:'#cdc3b4',colors:['#a65c48','#9c5140','#b06a52','#8f4a3c','#a85a4a']});
       const brickMesh=ctx.merge(brick,ctx.material({map}));

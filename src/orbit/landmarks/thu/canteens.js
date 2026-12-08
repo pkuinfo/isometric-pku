@@ -39,7 +39,9 @@ export const zijingyuan={
     }
     // Grey tower rising above the roof at the west end of the curve.
     plain.push(box(7,H+4.5,7,0x9ea3a6,-25,0,6,Math.PI/5),box(7.4,.4,7.4,0xe6e6e2,-25,H+4.5,6,Math.PI/5));
-    if(detail>1)for(let i=0;i<6;i++)plain.push(box(2.2,1.0,1.4,0xb9bcbc,-12+i*4,H,-14));
+    // Rooftop vents (2 m boxes) on every level: level 2 alone had them, so they popped in at
+    // 201 → 161 m (critique c59 #7).
+    for(let i=0;i<6;i++)plain.push(box(2.2,1.0,1.4,0xb9bcbc,-12+i*4,H,-14));
     g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     return g;
