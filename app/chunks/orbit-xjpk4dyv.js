@@ -772,10 +772,48 @@ MaterialSample sampleMaterial(float sw,vec3 world,vec3 n,vec3 base){
           float weight=wx[i]*wy[j];
           if(kind>0.){share+=weight;if(weight>heaviest){heaviest=weight;street=kind;}}
         }
+        // The 1.5 m raster's street edges still ran in 3–5 m bevels and steps (the plaza edge in
+        // 燕东园): where the 5 × 5 cells hold a broad street body (> 8 street cells; thin paths keep
+        // the 3 × 3 pick above) the edge is the 1/2 iso-line of a Gaussian (σ 1.4 cells) share.
+        {
+          float gs=0.,gw=0.,count=0.;
+          for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){
+            float kind=floor(texelFetch(cover,clamp(ivec2(c0)+ivec2(i,j),ivec2(0),size-1),0).r*255.+.5);
+            vec2 dv=vec2(float(i),float(j))-t;float w=exp(-dot(dv,dv)/3.92);
+            gw+=w;if(kind>0.){gs+=w;count+=1.;}
+          }
+          if(count>8.)share=gs/gw;
+        }
         r=share>.5?(r>0.?r:street):0.;
       }
       #endif
       float lc=floor(texture2D(sino,mapUV).r*255.+.5);
+      // The land-cover raster (lawn classes 2–4 against paving) is read nearest: where its lawn
+      // cells meet paving the lawn tint ended in rectangular, stair-stepped patches (燕东园's plaza).
+      // Close up, take the class by the quadratic B-spline share of lawn cells over 3 × 3 cells
+      // (> 1/2 → the nearest lawn cell's class, else the nearest other cell's), as for the cover classes.
+      if(envTier>.5 && baseline==0 && !contours && length(fwidth(ground.xz))<.9){
+        ivec2 lsize=textureSize(sino,0);
+        vec2 lq=mapUV*vec2(lsize)-.5,lc0=floor(lq+.5),lt=lq-lc0;
+        #define LCELL(o) floor(texelFetch(sino,clamp(ivec2(lc0)+(o),ivec2(0),lsize-1),0).r*255.+.5)
+        #define ISLAWN(v) ((v)>=2. && (v)<=4.)
+        ivec2 lside=ivec2(lt.x<0.?-1:1,lt.y<0.?-1:1);
+        float v0=LCELL(ivec2(0)),v1=LCELL(ivec2(lside.x,0)),v2=LCELL(ivec2(0,lside.y)),v3=LCELL(lside);
+        float n4=(ISLAWN(v0)?1.:0.)+(ISLAWN(v1)?1.:0.)+(ISLAWN(v2)?1.:0.)+(ISLAWN(v3)?1.:0.);
+        if(n4>0. && n4<4.){
+          vec3 lwx=vec3(.5*(.5-lt.x)*(.5-lt.x),.75-lt.x*lt.x,.5*(.5+lt.x)*(.5+lt.x)),
+               lwy=vec3(.5*(.5-lt.y)*(.5-lt.y),.75-lt.y*lt.y,.5*(.5+lt.y)*(.5+lt.y));
+          float lshare=0.,dLawn=9.,dOther=9.,cLawn=lc,cOther=lc;
+          for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+            ivec2 o=ivec2(i-1,j-1);float v=LCELL(o);vec2 dv=vec2(o)-lt;float d=dot(dv,dv);
+            if(ISLAWN(v)){lshare+=lwx[i]*lwy[j];if(d<dLawn){dLawn=d;cLawn=v;}}
+            else if(d<dOther){dOther=d;cOther=v;}
+          }
+          lc=lshare>.5?cLawn:cOther;
+        }
+        #undef LCELL
+        #undef ISLAWN
+      }
       float scl=floor(texture2D(sceneClass,mapUV).r*255.+.5);
       float hydro=floor(texture2D(evidence,mapUV).r*255.+.5);
       // Unclassified campus ground is hard landscaping (granite, brick, compacted paths). Sun and
