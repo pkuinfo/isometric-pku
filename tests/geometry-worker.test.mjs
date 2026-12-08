@@ -126,3 +126,26 @@ test('first-frame overview replaces the catalog rows with its own counts', async
   assert.deepEqual([...messages[0].counts], [0, 2]);
   assert.deepEqual([...messages[0].batch.owner], [1, 1, 1, 1, 1, 1]);
 });
+
+test('detail glazing: each pane takes one tone', async () => {
+  // A 4 × 3 m wall (cream, split into eight triangles: small models are left alone) and one
+  // 1 × 1 m window of two glass cells (different greys, material 12) in the same plane.
+  const tri = (corners, rgb, sw) => {
+    const b = Buffer.alloc(22);
+    corners.flat().forEach((v, i) => b.writeInt16LE(Math.round(v * 64), i * 2));
+    b.set([...rgb, sw], 18);
+    return b;
+  };
+  const glass = [tri([[1, 1, 0], [1.5, 1, 0], [1.5, 2, 0]], [60, 60, 60], 12), tri([[1.5, 1, 0], [2, 1, 0], [2, 2, 0]], [130, 130, 130], 12)];
+  const wall = [0, 1, 2, 3].flatMap(x => [tri([[x, 0, 0], [x + 1, 0, 0], [x + 1, 3, 0]], [208, 192, 176], 13), tri([[x, 0, 0], [x + 1, 3, 0], [x, 3, 0]], [208, 192, 176], 13)]);
+  const gzip = new Blob([gzipSync(Buffer.concat([...glass, ...wall]))]);
+  const messages = [];
+  const worker = { self: {}, Response, DecompressionStream, postMessage: message => messages.push(message) };
+  runInNewContext(script, worker);
+  await worker.self.onmessage({ data: { key: 'model', compressed: gzip, glazing: true,
+    groups: [[{ index: 0, origin: [0, 0, 0], offset: 0, count: 10 }]] } });
+  const tint = messages[0].batch.tint;
+  assert.deepEqual([...tint.slice(24, 28)], [208, 192, 176, 13]);
+  assert.deepEqual([...tint.slice(0, 3)], [...tint.slice(12, 15)]);
+  assert.equal(tint[0], 95);
+});
