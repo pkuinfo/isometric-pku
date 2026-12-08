@@ -3,12 +3,15 @@ import {environmentUniforms} from './orbit-shadow.js';
 
 // Only recapture the opaque scene when its camera, lighting or geometry changes.
 // Between captures one quad shades exposed liquid. Occluding objects have alpha 1.
+// Tallest object mirrored in full at any zoom (博雅塔 is 37 m).
+const REACH = 40;
+
 export function createWaterPass(renderer, tiles, refresh) {
   const scene = new T.Scene(), screenCamera = new T.Camera();
   const frustum = new T.Frustum(), projection = new T.Matrix4();
   const boxes = tiles.map(([x,z]) => new T.Box3(new T.Vector3(x,-12,z),new T.Vector3(x+64,20,z+64)));
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const uniforms = {...environmentUniforms, frame:{value:null}, crop:{value:new T.Vector4()}, waves:{value:0}, seconds:{value:0}, toWorld:{value:new T.Matrix4()}, upUV:{value:new T.Vector2()}};
+  const uniforms = {...environmentUniforms, frame:{value:null}, crop:{value:new T.Vector4()}, waves:{value:0}, seconds:{value:0}, toWorld:{value:new T.Matrix4()}, upUV:{value:new T.Vector2()}, ceiling:{value:1}, texel:{value:new T.Vector2(1,1)}};
   const up = new T.Vector4();
   const material = new T.ShaderMaterial({
     uniforms, depthTest:false, depthWrite:false,
@@ -16,7 +19,7 @@ export function createWaterPass(renderer, tiles, refresh) {
       void main(){uvMap=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`uniform sampler2D frame;
       uniform mat4 toWorld;uniform vec4 crop;uniform float waves;
-      uniform float seconds,envDark,envTier;uniform vec2 upUV;
+      uniform float seconds,envDark,envTier,ceiling;uniform vec2 upUV,texel;
       uniform vec3 envEye,envSun,envBeam,envWind,envSky;
       uniform vec4 envWeather;
       varying vec2 uvMap;
@@ -26,6 +29,17 @@ export function createWaterPass(renderer, tiles, refresh) {
         vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f),du=6.*f*(1.-f);
         float a=h21(i),b=h21(i+vec2(1.,0.)),c=h21(i+vec2(0.,1.)),d=h21(i+1.);
         return vec3(du*(vec2(b-a,c-a)+(a-b-c+d)*u.yx),a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y);
+      }
+      // Height above the water (level) of the upright surface in frame pixel uv (frameAlpha
+      // encoding); water (≤ .64), ground (.97) and unmarked pixels (1) decode far below it.
+      float stands(vec2 uv,float level){float a=texture2D(frame,uv).a;return a>.655?(.96-a)/.30*80.-12.-level:-1e3;}
+      // A surface at uv stands at least h above the water. Anti-aliased edges against the water
+      // (MSAA resolve, bilinear taps) blend the water's low alpha in and decode as phantom towers:
+      // the shore line read 40 m tall and every march step that landed on it drew a dark line
+      // across the lake, a different one at each zoom. A real surface is also there one texel
+      // further up the screen; a phantom edge has the bank (or nothing that tall) above it.
+      bool hits(vec2 uv,float h,float level,vec2 nudge){
+        return uv.y<ceiling-1.5*texel.y && stands(uv,level)>=h && stands(uv+nudge,level)>=h;
       }
       void main(){
         vec4 base=texture2D(frame,uvMap*crop.xy+crop.zw);
@@ -88,29 +102,40 @@ export function createWaterPass(renderer, tiles, refresh) {
           // least as high as the ray, then refined; the colour at that pixel is the mirror
           // image. Trees at the bank mirror at the shore, 博雅塔 right across 未名湖.
           vec2 frameUV=uvMap*crop.xy+crop.zw,stepUV=upUV*crop.xy;
-          // Height above this water of the surface in frame pixel a (frameAlpha encoding);
-          // water (≤ .64), ground (.97) and unmarked pixels (1) decode below the lake.
-          #define STANDS(a) ((a)>.655?(.96-(a))/.30*80.-12.-level:-1e3)
+          // One texel up the screen, for the phantom-edge test.
+          vec2 nudge=stepUV/max(length(stepUV),1e-9)*1.5*texel.y;
           float lo=0.,hi=0.;
           for(int i=1;i<=12;i++){
             float h=float(i)*float(i)*.36;
-            if(STANDS(texture2D(frame,frameUV+stepUV*2.*h).a)>=h){hi=h;break;}
+            vec2 at=frameUV+stepUV*2.*h;
+            // Past the rows drawn above the viewport (orbit-gesture.js draws a fixed world height
+            // there) the capture holds nothing: stop, rather than clamp the edge row into streaks.
+            if(at.y>=ceiling-1.5*texel.y)break;
+            if(hits(at,h,level,nudge)){hi=h;break;}
             lo=h;
           }
           if(hi>0.){
-            for(int i=0;i<4;i++){
+            // Refine to a capture pixel, not a fixed four halvings: those left up to half a metre
+            // of height (12 px at 60 m span), so a run of lake rows repeated one bank pixel as a
+            // vertical smear that grew with every zoom step in.
+            float pxPerMetre=2.*length(stepUV)/texel.y;
+            for(int i=0;i<10;i++){
+              if((hi-lo)*pxPerMetre<.75)break;
               float mid=(lo+hi)*.5;
-              if(STANDS(texture2D(frame,frameUV+stepUV*2.*mid).a)>=mid)hi=mid;else lo=mid;
+              if(hits(frameUV+stepUV*2.*mid,mid,level,nudge))hi=mid;else lo=mid;
             }
             // Ripples shear the image more the taller the reflection; it dims with height
             // (chop breaks a tower's image up, a bank of willows stays solid) and at night
             // gives way to the lamp-lit water.
             vec2 shear=vec2(dot(normal.xz,vec2(1.,0.))*4.+.04*rough*sin(v.y*.9-t*1.3),0.)*length(stepUV)*min(2.2,.25+hi*.12);
             vec4 mirrored=texture2D(frame,frameUV+stepUV*2.*hi+shear);
-            if(STANDS(mirrored.a)>-11.){
+            if((mirrored.a>.655?(.96-mirrored.a)/.30*80.-12.-level:-1e3)>-11.){
               // Calm water mirrors a tall tower almost as clearly as the bank (pku_lake_ref.jpg:
               // 博雅塔's image is dark and whole); the old fall-off left it faint at 未名湖's frame.
               float strength=(.76-.12*smoothstep(10.,50.,hi))*(1.-smoothstep(.45,.85,envDark));
+              // Only an object taller than the drawn rows allow (very close zoom) reaches the
+              // ceiling: its image fades out there instead of ending in a hard edge.
+              strength*=1.-smoothstep(ceiling-40.*texel.y,ceiling-2.*texel.y,frameUV.y+stepUV.y*2.*hi);
               vec3 seen=mirrored.rgb*vec3(.82,.88,.92);
               color=mix(color,seen,strength);
             }
@@ -140,11 +165,21 @@ export function createWaterPass(renderer, tiles, refresh) {
   motion.addEventListener('change',visibility);
   document.addEventListener('visibilitychange',visibility);
   return {
+    // Screen height (world metres) the mirror reads above the viewport: the image of anything up
+    // to REACH metres tall standing just above the frame's top edge (orbit-gesture.js draws it).
+    reach(camera){
+      camera.updateMatrixWorld();
+      up.set(0,1,0,0).applyMatrix4(camera.matrixWorldInverse);
+      return 2*REACH*Math.abs(up.y);
+    },
     eligible(camera){return !motion.matches&&!document.hidden&&visible(camera);},
     present(camera,frame,waves){
       stop();
       uniforms.frame.value=frame.texture;
       uniforms.crop.value.copy(frame.crop);
+      uniforms.ceiling.value=frame.ceiling??1;
+      const image=frame.texture.image;
+      if(image?.width)uniforms.texel.value.set(1/image.width,1/image.height);
       uniforms.waves.value=waves;
       uniforms.toWorld.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
       // Screen (uv) offset of one metre straight up, for the shore mirror.
