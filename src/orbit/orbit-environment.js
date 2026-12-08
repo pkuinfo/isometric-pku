@@ -327,8 +327,9 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
       // shadows switched off at a span of ~900 m and the walls brightened mid-zoom.
       const radius=[320,640,1280,2560].find(r=>r>=required);
       // Ambient occlusion only covers regions up to 1280 m: it fades out with the zoom before
-      // that edge instead of switching off there (walls and courtyards brightened in one step).
-      const fade=Math.min(1,Math.max(0,(required-640)/640));aoWeight=1-fade*fade*(3-2*fade);
+      // that edge instead of switching off there (walls and courtyards brightened in one step),
+      // evenly per zoom step (log scale) from 400 m of coverage.
+      const fade=Math.min(1,Math.max(0,Math.log(required/400)/Math.log(1280/400)));aoWeight=1-fade*fade*(3-2*fade);
       const x=radius?Math.round(p.x/(radius*.75))*radius*.75:0,z=radius?Math.round(p.z/(radius*.75))*radius*.75:0;
       const key=[radius,x,z].join('/');
       if(key!==shadowRegion){
