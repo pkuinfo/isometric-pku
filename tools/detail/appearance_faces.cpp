@@ -1,4 +1,5 @@
-// Orthographic albedo, outward depth and glazing coverage from published near meshes.
+// Orthographic albedo, outward depth and glazing coverage from published near meshes; the
+// unquantised outward depth (0-1 across the box, -2 where empty) goes to `heights` for the sky term.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -8,7 +9,8 @@
 // Side s is a dims[2s] × dims[2s+1] image (u across, v up the axis pair below); the five images
 // follow each other in `pixels`, six bytes per texel.
 extern "C" void project_faces(const uint8_t *bytes, int count, const float *lo,
-                              const float *hi, const int *dims, uint8_t *pixels) {
+                              const float *hi, const int *dims, uint8_t *pixels,
+                              float *heights) {
     const int axis[][3]={{2,1,0},{2,1,0},{0,2,1},{0,1,2},{0,1,2}};
     // Leave a two-texel gutter in the final atlas for bilinear sampling.
     const int pad=4;
@@ -52,4 +54,5 @@ extern "C" void project_faces(const uint8_t *bytes, int count, const float *lo,
             }
         }
     }
+    std::memcpy(heights,depth.data(),depth.size()*sizeof(float));
 }
