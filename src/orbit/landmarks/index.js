@@ -4,6 +4,7 @@ import {qualityFlags,onQualityChange} from '../orbit-quality.js';
 import {warm,OCCLUDERS} from '../orbit-warm.js';
 import {boxOf} from '../geometry-bounds.js';
 import {record,replay} from './recorder.js';
+import {fadeOwner,fadeFits,fadeEnded,screenArea as areaOf} from '../fade-budget.js';
 
 /*
 Landmark framework — hand-modelled replacements for boxy voxel landmarks.
@@ -707,19 +708,19 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // batch); until then the current look stays.
   // Swaps the camera did not cause by moving (settling, deferred builds landing at rest) take
   // longer: fewer pixels change per frame.
-  // FADE_AREA: a 1.2 s dither fade changes about 1/24 of its area per frame (50 ms steps), so
-  // 100k px² measured ≤ ~3k px of change per settling frame (the two looks mostly agree).
-  const FADE_MS=260,SETTLE_FADE_MS=1200,FADE_AREA=100000,fading=new Set(),deferred=new Map();let fadeFrame=0;
-  const screenArea=entry=>{const px=last?entry.size*last[1].clientHeight/last[2]:0;return .35*px*px;};
+  // At rest they share the screen-area budget with the voxel buildings' fades (fade-budget.js).
+  const FADE_MS=260,SETTLE_FADE_MS=1200,fading=new Set(),deferred=new Map();let fadeFrame=0;
+  const screenArea=entry=>areaOf(last?entry.size*last[1].clientHeight/last[2]:0);
   const fadingArea=()=>{let a=0;for(const e of fading)a+=screenArea(e);return a;};
   // Waiting cross-fades (crossFade), oldest first, each once it fits; all of them in motion.
   function drainFades(){
     for(const [entry,to] of deferred){
-      if(!moving && fading.size && fadingArea()+screenArea(entry)>FADE_AREA)continue;
+      if(!moving && !fadeFits(screenArea(entry)))continue;
       deferred.delete(entry);
       if(entry.target===to)crossFade(entry,to);
     }
   }
+  fadeOwner(fadingArea,drainFades);
   const batchReady=entry=>{const b=batches.get(entry.spec.campus);return Boolean(entry.baked && b?.mesh && !b.dirty && b.mesh.parent);};
   // True when it changed what is drawn (a fade cut short, a build shown or hidden, the batch).
   function settle(entry){
@@ -743,7 +744,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
       job.elapsed=(job.elapsed||0)+(job.last===undefined?0:Math.min(50,Math.max(0,now-job.last)));job.last=now;
       const t=Math.min(1,job.elapsed/job.duration);
       // A voxel fade ends with the replaced models collapsed (they cast until then): reshadow.
-      if(t>=1){settle(entry);queueMicrotask(drainFades);if(entry.clipAfter){entry.clipAfter=false;replaceVoxels(entry);}if(job.voxels)shadowsChanged();continue;}
+      if(t>=1){settle(entry);fadeEnded();if(entry.clipAfter){entry.clipAfter=false;replaceVoxels(entry);}if(job.voxels)shadowsChanged();continue;}
       if(job.voxels){
         // First arrival over the catalog model's voxels (voxelFade): the incoming look takes the
         // dither ranks the dissolving voxels give up ('far' voxels keep the top, 'near' the bottom).
@@ -773,7 +774,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     // wait their turn (builds deferred through a gesture land together on settling: a dozen
     // overlapping fades changed 8-21k px per frame). One alone always may. In motion everything
     // swaps as before.
-    if(!moving && !entry.fade && fading.size && fadingArea()+screenArea(entry)>FADE_AREA){deferred.set(entry,to);return;}
+    if(!moving && !entry.fade && !fadeFits(screenArea(entry))){deferred.set(entry,to);return;}
     deferred.delete(entry);
     let from=entry.fade?entry.fade.to:entry.shown;
     // Culled (hide) with a far bake: the batch drew it all along, so it fades from there.

@@ -8,6 +8,7 @@ import {facadeUniforms,facadeDefines,facadeVertexGLSL,facadeFragmentGLSL,entranc
 import {qualityFlags} from './orbit-quality.js';
 import {warm as attachWhenCompiled,OCCLUDERS} from './orbit-warm.js';
 import {fastBounds} from './geometry-bounds.js';
+import {fadeOwner,fadeFits,fadeEnded,screenArea} from './fade-budget.js';
 import {REGISTRY as LANDMARKS} from './landmarks/index.js';
 
 // Crisp window outlines on the overview mesh (see the OVERVIEW block): every tier but low,
@@ -776,6 +777,14 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   }
   let visibleNear=new Set(), fadeFrame=0, lastUpdate=null;
   const blends=new Map();
+  // At rest, settling fades share one screen-area budget with the landmarks' (fade-budget.js): a
+  // first zoom after load started a few dozen 1.2 s fades together once landmarks freed the detail
+  // budget (4.8k px per frame). The rest wait here (model → level) and start as fades end.
+  const deferred=new Map();
+  const areaOf=i=>lastUpdate?screenArea(sizes[i]*lastUpdate[1].clientHeight/lastUpdate[2]):0;
+  const blendArea=()=>{let a=0;for(const i of blends.keys())a+=areaOf(i);return a;};
+  function drainBlends(){for(const [i,to] of deferred)if(moving || fadeFits(areaOf(i))){deferred.delete(i);setLevel(i,to===255);}}
+  fadeOwner(blendArea,drainBlends);
   // A fade changes only the fading models' own pixels: those boxes are redrawn, not the frame.
   const fadeBoxes=[];
   // Fade progress: the frame time elapsed since its last step, at most 50 ms per frame. A frame
@@ -794,7 +803,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       // negative t wrapped the Uint8 mask (255 → a value near 0): one frame of the other mesh.
       const t=Math.min(1,fadeClock(b,now)/(b.duration||200));
       mask[i]=Math.round(b.from+(b.to-b.from)*t);
-      if(t===1){blends.delete(i);if(!b.to && near.has(i))near.get(i).visible=false;b.done?.();}
+      if(t===1){blends.delete(i);if(!b.to && near.has(i))near.get(i).visible=false;b.done?.();fadeEnded();}
     }
     visibility.needsUpdate=true;syncSolid();
     if(refresh.damage)refresh.damage(fadeBoxes);else refresh();
@@ -805,7 +814,10 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   // Only the capture's overscan gutter can show it: one redraw then, none beyond it.
   function setLevel(i,on,offscreen=0){
     const to=on?255:0;
-    if(blends.get(i)?.to===to || (!blends.has(i)&&mask[i]===to))return;
+    if(blends.get(i)?.to===to || (!blends.has(i)&&mask[i]===to)){deferred.delete(i);return;}
+    // Waits its turn at rest (a fade already running reverses at once; off screen changes nothing).
+    if(!moving && !offscreen && !blends.has(i) && !fadeFits(areaOf(i))){deferred.set(i,to);return;}
+    deferred.delete(i);
     if(offscreen && !to){
       blends.delete(i);mask[i]=0;visibility.needsUpdate=true;syncSolid();
       if(offscreen>1)refresh();
@@ -831,7 +843,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     const m=near.get(i);
     if(!m)return;
     m.userData.gone=true;scene.remove(m);m.geometry.dispose();for(const child of m.children)child.geometry.dispose();
-    near.delete(i);mask[i]=0;visibility.needsUpdate=true;
+    near.delete(i);deferred.delete(i);mask[i]=0;visibility.needsUpdate=true;
   }
   function pump(){
     if(!active() || !overviewReady || disposed)return;
@@ -1099,7 +1111,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       }
       pump();
     },
-    motion(on){moving=on;},
+    motion(on){moving=on;if(on)drainBlends();},
     // Diagnostics for headless checks (window.__iso when the hash has debug=1).
     inspect(id){
       const i=models.findIndex(m=>m.id===id);
@@ -1110,11 +1122,11 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     // taken both ways at one camera show what a promotion would change (pixels the two differ).
     debugLevel(v){
       for(const [i,m] of near){mask[i]=v===null?(visibleNear.has(i)?255:0):v;m.visible=mask[i]>0 && !parts.showing(i);}
-      blends.clear();visibility.needsUpdate=true;syncSolid();refresh();
+      blends.clear();deferred.clear();visibility.needsUpdate=true;syncSolid();refresh();
     },
     streaming(){
       const ids=list=>[...list].map(i=>models[i].id);
-      return {atlas:fullAtlas?'full':common.faceReady.value>0?'preview':'none',desired:ids(desired),ahead:ids(ahead),near:ids(near.keys()),pending:ids(pending),failed:ids(failed),
+      return {atlas:fullAtlas?'full':common.faceReady.value>0?'preview':'none',desired:ids(desired),ahead:ids(ahead),near:ids(near.keys()),pending:ids(pending),deferred:ids(deferred.keys()),failed:ids(failed),
         triangles:desired.reduce((t,i)=>t+models[i].detail,0),
         inView:models.map((m,i)=>[m.id,wide.intersectsBox(boxes[i]),frustum.intersectsBox(boxes[i]),Math.round(sizes[i]*lastUpdate[1].clientHeight/lastUpdate[2]),m.detail,mask[i],replaced.has(i),m.file,m.bounds.map(v=>Math.round(v))]).filter(r=>r[2]).map(r=>r.join('|'))};
     },
