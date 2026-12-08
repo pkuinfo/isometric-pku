@@ -292,7 +292,7 @@ function unavailable(reason){
     const frame=frames.capture(camera,projection=>{
       terrain.set('waterMask',true);environmentUniforms.envHeightMask.value=1;
       try{drawScene(projection);}finally{terrain.set('waterMask',false);environmentUniforms.envHeightMask.value=0;}
-    },1,flags.msaa,waveStrength>0);
+    },1,flags.msaa,waveStrength>0?waterPass.reach(camera):0);
     const now=performance.now();
     waterPass.present(camera,frame,waveStrength);
     layerState.center=controls.target;pins.render(camera,view,span(),selected,layerState);
