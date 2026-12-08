@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {pose,part,box,cylinder,lathe,surface,prism} from './geometry.js';
+import {offset,cap} from './massing.js';
 
 // Western-classical and red-brick vocabulary shared by the Tsinghua landmarks (1909–1931 Murphy /
 // Fischer campus) and reusable elsewhere. Every builder returns parts for ctx.merge(); the local
@@ -217,6 +218,43 @@ export function lampPost({x=0,y=0,z=0,h=3.4,detail=1}){
   const seg=detail>1?10:6;
   return [box(.5,.12,.5,GRANITE,x,y,z),lathe([[.16,0],[.18,.35],[.07,.6],[.06,h-.5],[.09,h-.4]],0x2a2a2a,x,y+.12,z,seg),
     {...lathe([[0,0],[.19,.08],[.24,.25],[.19,.42],[0,.5]],0xf2efe6,x,y+h-.3,z,seg)}];
+}
+
+// Moulded band swept round a plan polygon ([[x,z],…], any winding; ressauts and returns welcome):
+// profile = [[out,y,smooth?],…] bottom to top, `out` metres beyond the plan line. Mitred plan
+// corners stay sharp; profile points flagged smooth share one normal, so cymas and ovolos shade as
+// continuous curves instead of stacked slabs. `top` caps the last ring flat, `bottom` the first.
+export function moulding(pts,profile,color,{top=true,bottom=false}={}){
+  const area=pts.reduce((s,[x,z],i)=>{const [x2,z2]=pts[(i+1)%pts.length];return s+x*z2-x2*z;},0),sg=Math.sign(area)||1;
+  const rings=profile.map(([o])=>offset(pts,o)),pos=[],nor=[],m=pts.length;
+  // Profile normals in (out, up): per segment, averaged at smooth points.
+  const seg=[];for(let k=0;k+1<profile.length;k++){const [o0,y0]=profile[k],[o1,y1]=profile[k+1],l=Math.hypot(o1-o0,y1-y0)||1;seg.push([(y1-y0)/l,-(o1-o0)/l]);}
+  const pn=(k,side)=>{                                    // normal of segment k at its end `side` (0 start, 1 end)
+    const i=k+side,own=seg[k],o=side?seg[k+1]:seg[k-1];
+    if(!profile[i][2]||!o)return own;
+    const a=own[0]+o[0],b=own[1]+o[1],l=Math.hypot(a,b)||1;return [a/l,b/l];
+  };
+  for(let k=0;k<seg.length;k++){
+    const y0=profile[k][1],y1=profile[k+1][1],r0=rings[k],r1=rings[k+1],na=pn(k,0),nb=pn(k,1);
+    if(Math.abs(y1-y0)<1e-6 && Math.abs(profile[k+1][0]-profile[k][0])<1e-6)continue;
+    for(let i=0;i<m;i++){
+      const j=(i+1)%m,ex=pts[j][0]-pts[i][0],ez=pts[j][1]-pts[i][1],el=Math.hypot(ex,ez)||1,nx=ez*sg/el,nz=-ex*sg/el;
+      const A=[r0[i][0],y0,r0[i][1]],B=[r0[j][0],y0,r0[j][1]],C=[r1[j][0],y1,r1[j][1]],D=[r1[i][0],y1,r1[i][1]];
+      const NA=[nx*na[0],na[1],nz*na[0]],NB=[nx*nb[0],nb[1],nz*nb[0]];
+      // wind outward: check (B-A)×(D-A) against the face normal
+      const ux=B[0]-A[0],uz=B[2]-A[2],vx=D[0]-A[0],vy=D[1]-A[1],vz=D[2]-A[2];
+      const cx=0*vz-uz*vy,cy=uz*vx-ux*vz,cz=ux*vy-0*vx,flip=cx*(nx*na[0]+nx*nb[0])+cy*(na[1]+nb[1])+cz*(nz*na[0]+nz*nb[0])<0;
+      const tri=flip?[[A,NA],[D,NB],[C,NB],[A,NA],[C,NB],[B,NA]]:[[A,NA],[B,NA],[C,NB],[A,NA],[C,NB],[D,NB]];
+      for(const [p,n] of tri){pos.push(...p);nor.push(...n);}
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
+  const parts=[part(g,color)];
+  if(top)parts.push(cap(rings[rings.length-1],profile[profile.length-1][1],color));
+  if(bottom)parts.push(cap(rings[0],profile[0][1],color,true));
+  return parts;
 }
 
 // Planar (box) UV projection in metres/pitch, so a repeating map reads at true size.

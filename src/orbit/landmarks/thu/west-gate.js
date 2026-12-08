@@ -1,4 +1,5 @@
-import {wall,box,lathe,part,pose,masonryTexture,planarUV,gableRoof} from '../lib/classical.js';
+import {wall,box,lathe,part,pose,masonryTexture,planarUV,gableRoof,moulding} from '../lib/classical.js';
+import {rect} from '../lib/massing.js';
 import {sphere,cylinder} from '../lib/geometry.js';
 import {lion} from '../lib/timber.js';
 
@@ -35,11 +36,14 @@ export default {
     // their up-facing tops carried the ashlar grid and lit ≈ 1.5× brighter than the walls, so every
     // set-back flashed as a white block edge. Each top now gets a plain, slightly projecting coping
     // (the photo shows a thin flush cap line), toned down so lit tops match the sunlit face.
+    // Round 57: the plain .2 m coping boxes still read as stacked voxel plates from the search
+    // view (25° down, every 4 m-deep top lit flat). Each top is now a moulded coping swept round
+    // its block — a thin drip fillet, a rounded nosing and a top that falls 3 cm to the edges
+    // (weathered stone, 2011 close-up) — so every step ends in a soft highlight line, not a box edge.
     const COPE=0x9d978b,cope=[];
-    for(const [w,h,d] of [[W0,H0,D],[W1,H1,D+.2],[W2,H2,D+.4]])cope.push(box(w+.12,.2,d+.12,COPE,0,h,0));
-    for(const s of [-1,1]){
-      cope.push(box(3.12,.2,2.92,COPE,s*(W0/2+1.5),9.2,0),box(2.52,.2,2.52,COPE,s*(W0/2+4.2),7.8,0),box(1.12,.2,1.92,COPE,s*(W0/2+5.9),4.6,0));
-    }
+    const coping=(w,d,h,x=0)=>cope.push(...moulding(rect(x-w/2,-d/2,x+w/2,d/2),[[0,h-.02],[.07,h],[.07,h+.1],[.06,h+.13,1],[.03,h+.16,1],[-.04,h+.18],[-.3,h+.2]],COPE));
+    for(const [w,h,d] of [[W0,H0,D],[W1,H1,D+.2],[W2,H2,D+.4]])coping(w,d,h);
+    for(const s of [-1,1])coping(3.0,2.8,9.2,s*(W0/2+1.5)),coping(2.4,2.4,7.8,s*(W0/2+4.2)),coping(1.0,1.8,4.6,s*(W0/2+5.9));
     // Jambs stepping inward twice under the lintel, on both faces.
     for(const face of [-1,1])for(const sx of [-1,1]){
       stone.push(box(.4,1.1,D+.4,G,sx*(OW/2-.2),OH-1.1,0));

@@ -1,4 +1,4 @@
-import {STONE,column,pilaster,entablature,wall,archivolt,box,cylinder,lathe,part,pose,masonryTexture,plaqueTexture,planarUV} from '../lib/classical.js';
+import {STONE,STONE_SHADE,column,pilaster,wall,archivolt,box,cylinder,lathe,part,pose,masonryTexture,plaqueTexture,planarUV,moulding} from '../lib/classical.js';
 import {hipRoof} from '../lib/facade.js';
 import {sphere} from '../lib/geometry.js';
 
@@ -54,11 +54,39 @@ export default {
     }
     // Granite base course round the main block and wings (2019 photo), 0.95 m.
     for(const s of [-1,1])granite.push(box(W/2-1.7+.03,.95,D+.06,GRANITE_TONE,s*(W/2+1.7)/2,0,0));
-    stone.push(...entablature({w:W+.5,d:D+1.5,y:H-.65,h:.65,dentils:true,detail}));
-    // Attic parapet with the raised central block and corner blocks.
-    stone.push(box(W+.2,.5,D+.4,STONE,0,H+.06,0));
-    stone.push(box(3.3,.95,D+.5,STONE,0,H+.5,0),box(3.6,.12,D+.8,STONE,0,H+1.13,0),box(1.6,.14,D*.5,STONE,0,H+1.25,0));
-    for(const s of [-1,1])stone.push(box(1.1,.42,D+.5,STONE,s*(W/2-.4),H+.5,0));
+    // Round 57 (user: "the crest reads as stacked boxes"): the 1991 frontal photo
+    // (The_second_gate…rebuilt_in_1991.jpg) and 2019年二校門.jpg show a rectilinear but moulded
+    // top — the entablature breaks forward over each column pair (ressauts), a moulded cornice
+    // runs round the whole broken plan, and the attic is a low wall between two taller pedestals
+    // that stand over the column pairs (relief panels on their fronts), with a slight raised
+    // tablet carrying the flagpole. The old slabs had the centre highest and the pedestals lowest,
+    // and every top was a flat white plate at a different depth. Now one swept profile per tier
+    // (mouldings shade as curves, no stair-stepped plates). Heights ±10 % (photo, arch as scale).
+    const ZF=D/2+.12,ZR=D/2+.74,ZB=-D/2-.12,ZBR=-D/2-.42,XB=1.85,XO=W/2+.05;
+    const plan=[[-XO,ZBR],[-XB,ZBR],[-XB,ZB],[XB,ZB],[XB,ZBR],[XO,ZBR],[XO,ZR],[XB,ZR],[XB,ZF],[-XB,ZF],[-XB,ZR],[-XO,ZR]];
+    const E0=5.4;                                   // capital tops: the ressauts sit on the columns
+    // Architrave with one fascia step, a plain frieze, then the deep cornice: ovolo bed moulding,
+    // soffit, corona and a cyma to the top (1991 photo: ≈ 1.0 m from capitals to cornice top).
+    stone.push(...moulding(plan,[[0,E0],[0,E0+.12],[.03,E0+.12],[.03,E0+.25],[0,E0+.25],[0,E0+.6],
+      [.04,E0+.62,1],[.12,E0+.67,1],[.16,E0+.72],[.46,E0+.74],[.46,E0+.88],[.5,E0+.92,1],[.55,E0+.97,1],[.57,E0+1.0]],STONE,{bottom:true}));
+    // Grey-brick frieze panels over each column pair (1991 photo: dark band above the capitals).
+    for(const s of [-1,1])for(const f of [-1,1])brick.push(box(XO-XB-.3,.3,.02,GREY_BRICK,s*(XB+XO)/2,E0+.28,f>0?ZR+.01:ZBR-.01));
+    const A0=E0+1.0;                                // attic base (cornice top)
+    // Attic wall, set back from the cornice edge, with a plinth fillet and a small capping cornice.
+    const attic=[[-W/2+.15,-D/2+.05],[W/2-.15,-D/2+.05],[W/2-.15,D/2-.05],[-W/2+.15,D/2-.05]];
+    stone.push(...moulding(attic,[[.06,A0],[.06,A0+.1],[0,A0+.14],[0,A0+.56],[.04,A0+.6,1],[.09,A0+.63,1],[.11,A0+.66]],STONE));
+    // Pedestals over the column pairs (≈ 1.2 m wide, the tallest part of the gate), each with a
+    // lower shoulder block on its outer side; carved panel on the street and back faces.
+    for(const s of [-1,1]){
+      const r=(x0,x1,z0,z1)=>[[Math.min(s*x0,s*x1),z0],[Math.max(s*x0,s*x1),z0],[Math.max(s*x0,s*x1),z1],[Math.min(s*x0,s*x1),z1]];
+      stone.push(...moulding(r(2.0,3.2,ZB+.05,ZR-.3),[[.05,A0],[.05,A0+.12],[0,A0+.16],[0,A0+.92],[.04,A0+.96,1],[.1,A0+1.0,1],[.12,A0+1.05],[.12,A0+1.1],[.07,A0+1.14]],STONE));
+      stone.push(...moulding(r(3.2,W/2-.05,ZB+.2,ZR-.45),[[0,A0],[0,A0+.66],[.05,A0+.7,1],[.08,A0+.74]],STONE));
+      if(detail>0)for(const f of [-1,1])stone.push(box(.8,.5,.02,STONE_SHADE,s*2.6,A0+.3,f>0?ZR-.3+.01:ZB+.05-.01));
+    }
+    // Raised central tablet on the attic that carries the flagpole (two shallow steps).
+    stone.push(...moulding([[-1.5,-.7],[1.5,-.7],[1.5,.7],[-1.5,.7]],[[0,A0+.66],[0,A0+.74],[.03,A0+.77]],STONE));
+    stone.push(...moulding([[-.8,-.5],[.8,-.5],[.8,.5],[-.8,.5]],[[0,A0+.77],[0,A0+.86],[.03,A0+.89]],STONE));
+    stone.push(...moulding([[-1.1,-.55],[1.1,-.55],[1.1,.55],[-1.1,.55]],[[0,A0+.74],[0,A0+.86],[.04,A0+.9,1],[.07,A0+.94]],STONE));
     // Side wings: lower white walls with a small round arch and a dark brick spandrel panel.
     const wingW=2.3,wingH=3.7,wingD=1.6;
     for(const s of [-1,1]){
@@ -83,7 +111,7 @@ export default {
       }
     }
     // Thin flagpole on the attic, ≈ 4 m (refs/thu-gates/2019年二校門.jpg); pale grey, not a mast.
-    if(detail>0)stone.push(lathe([[.04,0],[.03,3.9],[.06,4.0]],0xd9d9d6,0,H+1.4,0,6));
+    if(detail>0)stone.push(lathe([[.04,0],[.03,3.9],[.06,4.0]],0xd9d9d6,0,7.29,0,6));
     // Pale stone keeps its tone in shade: the gate faces south, its back is shaded all day.
     // fill .55 (was .9): the shaded returns, arch soffits and cornice undersides now read darker
     // than the lit fronts, which is where the gate's relief shows in the photos (critique 8 #7).
