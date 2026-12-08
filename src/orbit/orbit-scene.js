@@ -656,6 +656,10 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   // `&lod=far` (debug A/B): overview mesh only, to compare it with the detailed models.
   const overviewOnly=/(?:^|[#&?])lod=far\b/.test(globalThis.location?.hash||'');
   let pending=new Set(), desired=[], ahead=[], failed=new Set(), disposed=false, overviewReady=false;
+  // Camera manipulation in progress (orbit.js controls start/end). The level hysteresis below holds
+  // only while it lasts: at rest the detailed set is a function of the camera alone, so a view
+  // looks the same however it was reached (zoomed in to, zoomed out to, panned to).
+  let moving=false;
   const used=new Float64Array(models.length);
   // Models replaced by a hand-built landmark: never streamed, clipped from the overview.
   const replaced=new Set();let clips=[];
@@ -983,7 +987,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         const row=models[i];
         if(replaced.has(i) || !wide.intersectsBox(boxes[i]))continue;
         const pixels=sizes[i]*view.clientHeight/span;
-        const resident=visibleNear.has(i), chosen=row.id===selected;
+        const resident=moving && visibleNear.has(i), chosen=row.id===selected;
         if(pixels<(resident?41:62) && !chosen)continue;
         screen.fromArray(row.origin).project(camera);
         const off=Math.hypot(screen.x,screen.y);
@@ -1004,10 +1008,13 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const fullTextures=textureSize>=1024;
       desired=[];let total=0;
       if(overviewOnly)ranked.length=nearby.length=0;
-      // Models already detailed keep their place while on screen (until they shrink below the
-      // drop size above); newcomers take what budget is left, largest first. A zoom-in then never
-      // swaps a detailed building back to the overview mesh (the in-view set only shrinks), and
-      // each building changes level at most once per zoom direction.
+      // While the camera moves, models already detailed keep their place while on screen (until
+      // they shrink below the drop size above); newcomers take what budget is left, largest first.
+      // A zoom-in then never swaps a detailed building back to the overview mesh (the in-view set
+      // only shrinks), and each building changes level at most once per zoom direction. Once it
+      // settles (moving false: no residents), the set is the canonical one: largest first from
+      // 62 px. Convergence is then mostly a demotion of models between 41 and 62 px (zoomed out
+      // to), small on screen and already resident on the overview, through the 200 ms dither fade.
       for(const pass of [true,false])for(const [p,i,resident] of ranked){
         if(resident!==pass && p!==Infinity || desired.includes(i))continue;
         if(desired.length && (total+models[i].detail>triangleBudget || desired.length>=nearModels))continue;
@@ -1051,7 +1058,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       if(scale<.125)for(const i of desired){
         if(!models[i].parts)continue;
         screen.fromArray(models[i].origin).project(camera);
-        const dist=models[i].id===selected?0:Math.hypot(screen.x,screen.y)*(parts.showing(i)?.8:1);
+        const dist=models[i].id===selected?0:Math.hypot(screen.x,screen.y)*(moving && parts.showing(i)?.8:1);
         if(dist<.9 && dist<best){best=dist;focus=i;}
       }
       parts.update(focus);
@@ -1074,6 +1081,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       }
       pump();
     },
+    motion(on){moving=on;},
     // Diagnostics for headless checks (window.__iso when the hash has debug=1).
     inspect(id){
       const i=models.findIndex(m=>m.id===id);

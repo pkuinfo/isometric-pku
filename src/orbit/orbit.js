@@ -381,12 +381,12 @@ function unavailable(reason){
   controls.addEventListener('start',()=>{
     clearTimeout(settleTimer);
     if(manipulating)return;
-    manipulating=true;root.classList.add('manipulating');landmarks?.motion(true);
+    manipulating=true;root.classList.add('manipulating');landmarks?.motion(true);architecture?.motion(true);thuArchitecture?.motion(true);trees.motion?.(true);
   });
   controls.addEventListener('end',()=>{
     clearTimeout(settleTimer);
     settleTimer=setTimeout(()=>{
-      manipulating=false;root.classList.remove('manipulating');landmarks?.motion(false);
+      manipulating=false;root.classList.remove('manipulating');landmarks?.motion(false);architecture?.motion(false);thuArchitecture?.motion(false);trees.motion?.(false);
       if(!active())return;
       scheduleDetails();requestFrame();
     },360);
@@ -927,7 +927,7 @@ function unavailable(reason){
       save();scheduleDetails();refresh();
     },
     suspend(){
-      touchCamera.cancel();env.suspend();frames.release();waterPass.release();clearTimeout(settleTimer);manipulating=false;root.classList.remove('manipulating');landmarks?.motion(false);
+      touchCamera.cancel();env.suspend();frames.release();waterPass.release();clearTimeout(settleTimer);manipulating=false;root.classList.remove('manipulating');landmarks?.motion(false);architecture?.motion(false);thuArchitecture?.motion(false);trees.motion?.(false);
       clearTimeout(hashTimer);clearTimeout(detailTimer);detailTimer=0;
       cancelAnimationFrame(dirty);dirty=0;panel(false);
       if(el('env-button').getAttribute('aria-expanded')==='true')el('env-button').click();
