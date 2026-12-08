@@ -93,7 +93,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   // Measured wall colour per model (catalog `tone` = target colour / luminance of the voxel wall,
   // tools/detail/building_tones.mjs from data/building-tones.json; 128 = ×1, alpha 0 = none). Near and far
   // apply it alike, so zooming does not change a building's colour.
-  const tones=new T.DataTexture(Uint8Array.from(models.flatMap(m=>m.tone?[...m.tone.map(g=>Math.min(255,Math.round(g*128))),255]:[0,0,0,0])),models.length,1,T.RGBAFormat);
+  const toneRow=key=>models.flatMap(m=>m[key]?[...m[key].map(g=>Math.min(255,Math.round(g*128))),255]:[0,0,0,0]);
+  // Row 0: walls (catalog tone); row 1: roofs (catalog roofTone = orthophoto roof colour / voxel roof luminance).
+  const tones=new T.DataTexture(Uint8Array.from([...toneRow('tone'),...toneRow('roofTone')]),models.length,2,T.RGBAFormat);
   tones.needsUpdate=true;
   let masonryPending=false,materialsRequested=false;
   const hasFinish=models.some(m=>wallFinish[m.id]);
@@ -158,7 +160,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       vertexShader:`
         attribute vec4 tint; attribute float owner;
         uniform sampler2D visibility,finishes,boxTexture,tones; varying float nearWeight; uniform float count; varying float finish,aboveBase,occupancy;
-        varying vec4 wallTone;
+        varying vec4 wallTone,roofTone;
         #ifdef OVERVIEW
         varying vec3 localBox,boxSize;
         #else
@@ -176,7 +178,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           nearWeight=texture2D(visibility,vec2((owner+.5)/count,.5)).r;
           vec2 finishRow=texture2D(finishes,vec2((owner+.5)/count,.5)).rg;
           finish=finishRow.r*255.;occupancy=finishRow.g;
-          wallTone=texture2D(tones,vec2((owner+.5)/count,.5))*vec4(vec3(255./128.),1.);
+          wallTone=texture2D(tones,vec2((owner+.5)/count,.25))*vec4(vec3(255./128.),1.);
+          roofTone=texture2D(tones,vec2((owner+.5)/count,.75))*vec4(vec3(255./128.),1.);
           aboveBase=position.y-texture2D(boxTexture,vec2(.25,(owner+.5)/count)).y;
           #ifdef OVERVIEW
             if(nearWeight>=1.){gl_Position=vec4(3.,3.,3.,1.);return;}
@@ -202,7 +205,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         ${facadeFragmentGLSL}
         #endif
         varying vec3 world; varying vec4 paint;varying float finish,aboveBase,occupancy; uniform sampler2D districtTex,masonry;uniform float masonryReady;
-        varying float nearWeight,vOwner;varying vec4 wallTone;
+        varying float nearWeight,vOwner;varying vec4 wallTone,roofTone;
         uniform vec3 clipLo[8],clipHi[8];uniform float clipOwner[8];uniform int clipCount;
         #ifdef OVERVIEW
         uniform sampler2D faceColour,faceMask,faceRects;uniform float faceReady,faceGutter;uniform vec2 faceAtlas;
@@ -323,6 +326,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // 方正大厦 and 物理学院楼) carry the orthophoto's sunlit roof mean (≈ #C3BCAD) and read as
           // blank cream boxes beside the landmarks (critique 7 #6): grey ones take the membrane too;
           // coloured glazed tile (chroma) keeps its hue.
+          // Measured roof colour (catalog roofTone, orthophoto median): up-facing faces at their own
+          // luminance, before the flat-lid membrane below, near and far alike.
+          if(n.y>.5 && roofTone.a>.5 && !districtView)rgb=roofTone.rgb*dot(rgb,vec3(.2126,.7152,.0722));
           float roofChroma=max(max(rgb.r,rgb.g),rgb.b)-min(min(rgb.r,rgb.g),rgb.b),surfaceSw=sw;
           bool lid=n.y>.9 && (sw==11.||sw==7.||sw==2.||sw==13.||sw==6. && roofChroma<.13);
           #ifdef OVERVIEW
