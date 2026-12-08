@@ -124,12 +124,14 @@ function court([id,ex,face],k){return {
       if(s>0)side.reverse();
       walls.push(tiles(...side,0,wallH,2,1,rubble),tiles(side[1],side[0],0,wallH,2,1,rubble),tiles(front[1],front[0],0,wallH,6,1,rubble));   // both faces
     }
-    if(detail>0)plain.push(box(2*(wingZ-WW/2)-.4,.05,front-wz-.6,'#9b978e',0,0,(front+wz)/2));   // paved court
+    // Court paving, creepers and gate posts are metres across: every level carries them (the far
+    // bake left them out and the court turned pale and green at 393 → 315 m, critique c59 #3).
+    plain.push(box(2*(wingZ-WW/2)-.4,.05,front-wz-.6,'#9b978e',0,0,(front+wz)/2));   // paved court
     // Creepers (jy1.jpg: Boston ivy over the rubble wall and the hall's end bays, a wisteria
     // tumbling over the gate): low green mounds along the lawn face of the wall, a thicker
     // canopy on the gate posts. Seasonal through the lawn flag; extents are estimates.
     const green=[];
-    if(detail>0){
+    {
       for(const s of [-1,1]){
         const outer=s*(wingZ+WW/2),len=Math.abs(outer)-gap-1.2,xc=s*(gap+1.2+len/2);
         green.push(box(len*.8,wallH+.5,.7,0x4a7338,xc+s*len*.08,.15,wz+.35));

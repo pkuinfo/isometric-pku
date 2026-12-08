@@ -130,6 +130,20 @@ vec4 autumnTint(float s){
   if(s>9.5)return vec4(.80,.54,.26,.75);
   return vec4(.84,.58,.22,.4);
 }
+// Card mean / hull mean per species (display values, both lit at 10:00 in late September).
+vec3 hullTint(float s){
+  if(s<.5)return vec3(.97,1.01,1.);      // 国槐
+  if(s<1.5)return vec3(1.04,.98,1.19);   // 毛白杨
+  if(s<2.5)return vec3(1.21,1.14,1.05);  // 银杏
+  if(s<3.5)return vec3(.96,.98,.91);     // 元宝枫
+  if(s<4.5)return vec3(1.36,1.34,1.30);  // 旱柳
+  if(s<5.5)return vec3(1.06,1.07,.94);   // 油松
+  if(s<6.5)return vec3(1.29,1.24,1.43);  // 白皮松
+  if(s<7.5)return vec3(1.);              // 桧柏
+  if(s<8.5)return vec3(1.47,1.30,1.70);  // 雪松
+  if(s<9.5)return vec3(.96,.93,.95);     // 玉兰 / 海棠
+  return vec3(1.);                       // 法桐 (not in the measured frames)
+}
 void main(){
   // Cross-fade: the card crown keeps the 4 × 4 ranks below its share, its hull the rest. Decided
   // here, discarded at the end (derivatives below need the whole quad).
@@ -272,9 +286,10 @@ void main(){
       color=mix(color,mix(calm,olive,sun*.42),golden);
     }
   }
-  // A fading hull leans toward its card crown's mean (measured at the fade spans: the hull renders
-  // ≈ 7 % redder and bluer, i.e. paler), in step with the card share, so the dissolve keeps the tone.
-  if(vDither.y<0. && foliage)color*=mix(vec3(1.),vec3(.93,.98,.92),vDither.x);
+  // Hulls take their card crown's mean tone at every span, per species (measured at the fade
+  // spans with both looks forced, r64: 旱柳 cards ≈ 37 % brighter than their hull, 雪松 and 白皮松
+  // paler and bluer), so neither the dissolve nor a crown joining the card set changes its colour.
+  if(vKind>1.5&&vKind<2.5)color*=hullTint(vSpecies);
   DISCARD(fadeCut)
   gl_FragColor=vec4(color,frameAlpha(vWorld.y));
 }`;
@@ -380,7 +395,7 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
   let farMeshes=[],farLow=false,farPending=null,farJob=0,buildFar=null,coarseHulls=false;
   const lowTier=()=>!qualityFlags().treeDetail;
   uniforms.treeClumps.value=lowTier()?0:1;
-  let shown=new Set(),shownSpan=0,version=0;const fadeC=new Map();
+  let shown=new Set(),shownSpan=0,version=0,wantedCount=0,hullIn=0;const fadeC=new Map();
   const sizeOf=new Float32Array(kept.length);
   const variantOf=t=>Math.abs(Math.round(t[1]*7+t[2]*13))%2;
   const seedOf=t=>Math.abs(Math.sin(t[1]*12.9898+t[2]*78.233)*43758.5453)%1;
@@ -537,6 +552,7 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
   // far hull it read as a faceted camouflage blob (critique 10 #10: 二校门 desktop).
   // Span (metres) where crown i has finished fading to cards on this tier.
   const fadeSpan=i=>Math.max(1,Math.round(limits.span*sizeOf[i]));
+  const SIZE_MAX=1.24;   // largest sizeOf (1.1 × (.97 + .15))
   // Hull vertices of crown i fade against its cards (c > 0) or draw plain (c = 0).
   function farFade(i,c){
     const {mesh,start,count}=farRefs.get(i),info=mesh.geometry.attributes.treeInfo,z=c?-c:1;
@@ -557,19 +573,33 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     // within 12 m (+ a fifth of the span) of the frame edge, and a card crown stays until it is
     // twice that far out. Zooming, a crown joins while its cards are still fully faded out
     // (span < 1.25 × its fade end) and leaves past 1.5 ×, so joining and leaving never show.
-    // The cap (three times the tier's count) takes residents first, then crowns already showing
-    // cards, nearest the frame centre first.
+    // The cap (three times the tier's count) takes residents first, then the crowns nearest the
+    // frame centre. (Crowns already past their fade span used to rank next: at 300–450 m they were
+    // the large crowns anywhere in the frame, which then held the slots while zooming in, so small
+    // crowns at the centre stayed hulls until 103 → 82 m and swapped there, critique c59 #4.)
     const margin=12+.2*span;
     const halfW=span*(view?.aspect||1)/2,halfH=span/2;
     // Screen-space distance outside the frame (0 inside).
     const across=view && !flat?(t=>{const dx=t[1]-target.x,dz=t[2]-target.z;
       return Math.max(0,Math.abs(dx*ca-dz*sa)-halfW,Math.abs((dx*sa+dz*ca)*sp-5.5*t[3]*cp)-halfH);}):(()=>0);
-    // Crowns whose cards already show at this span outrank those joining ahead of their fade.
-    const showing=i=>span<fadeSpan(i)*FADE?1:0;
-    const wanted=flat?(()=>span<=limits.span):(i=>span<fadeSpan(i)*FADE*(shown.has(i)?1.5:1.25));
-    const candidates=kept.map((t,i)=>[away(t),i,across(t)])
+    // Joining and leaving go by the tier's largest fade span, not each crown's: the set is then
+    // the crowns nearest the centre whatever their size (by their own span only the large crowns
+    // were wanted at 450–600 m; they filled the cap and kept it all the way in).
+    const reach=limits.span*SIZE_MAX*FADE;
+    const wanted=flat?(()=>span<=limits.span):(i=>span<reach*(shown.has(i)?1.5:1.25));
+    // Rank by distance from the frame centre in frame units (half heights, the width divided by the
+    // aspect; Chebyshev, so the frame's corners rank inside it): zooming about a fixed target scales
+    // every crown's rank alike, so the capped card set never changes mid-zoom. Ranked by plain
+    // screen distance, crowns above and below the frame outranked in-frame crowns at its sides and,
+    // leaving the frame as it shrank, handed their slots to those crowns, which then swapped from
+    // hull to fully faded-in cards in one step (critique c59 #4: 清华大礼堂 103 → 82 m).
+    const aspect=view?.aspect||1;
+    const rank=view && !flat?(t=>{const dx=t[1]-target.x,dz=t[2]-target.z;
+      return Math.max(Math.abs(dx*ca-dz*sa)/aspect,Math.abs((dx*sa+dz*ca)*sp-5.5*t[3]*cp));}):away;
+    const candidates=kept.map((t,i)=>[flat?away(t):rank(t),i,across(t)])
       .filter(([d,i,o])=>!cutHidden.has(i) && wanted(i) && (!flat || d<radius) && o<(shown.has(i)?2*margin:margin))
-      .sort((a,b)=>(shown.has(b[1])-shown.has(a[1]))||(flat?0:showing(b[1])-showing(a[1]))||a[0]-b[0]).slice(0,3*limits.count);
+      .sort((a,b)=>(shown.has(b[1])-shown.has(a[1]))||a[0]-b[0]);
+    const inFrame=candidates.filter(c=>c[2]===0);wantedCount=inFrame.length;candidates.length=Math.min(candidates.length,3*limits.count);
     // Instances front to back (toward the camera on the ground plane first), so nearer crowns lay
     // down depth before the ones they hide are shaded.
     const toward=t=>(t[1]-target.x)*sa+(t[2]-target.z)*ca;
@@ -598,7 +628,17 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
       if(mesh.count>=mesh.instanceMatrix.count)continue;
       let code=limits.detail;
       if(flat){if(!shown.has(i))farVisible(i,false);}
-      else{const c=fadeSpan(i);if(fadeC.get(i)!==c){farFade(i,c);fadeC.set(i,c);}code+=2+c;}
+      else{
+        // A crown that joins below its fade span (a slot freed by the cap, see rank above) would
+        // swap from hull to finished cards in one step. It joins with its fade span lowered to where
+        // its cards are still fully faded out, then dissolves in over ≈ 0.4 s (rise()), as the
+        // landmarks cross-fade. The first fill of a view (shownSpan 0) shows them at once.
+        const f=fadeSpan(i),prev=shown.has(i)?fadeC.get(i):undefined,late=Math.max(1,Math.floor(span/FADE));
+        let c=prev??f;
+        if(prev===undefined && late<f && shownSpan>0){c=late;rising.add(i);}
+        if(fadeC.get(i)!==c){farFade(i,c);fadeC.set(i,c);}code+=2+c;
+        slotOf.set(i,[mesh,mesh.count]);
+      }
       mesh.visible=true;placed.add(i);
       // One card share for every crown (the old thinning toward the frame edge redrew each crown
       // as the view panned, and reshuffled its sunflecks at every shadow re-render).
@@ -607,7 +647,28 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     }
     for(const i of shown)if(!placed.has(i) && next.has(i)){if(fadeC.has(i)){farFade(i,0);fadeC.delete(i);}farVisible(i,true);}
     for(const mesh of near.values()){mesh.userData.pre.count=mesh.count;mesh.userData.pre.visible=mesh.visible;}
+    hullIn=inFrame.filter(c=>!placed.has(c[1])).length;
     shown=placed;shownSpan=span;version++;refresh();
+    if(rising.size && !riseTimer)riseTimer=setTimeout(rise,RISE_MS);
+  }
+  // Late-joining crowns (see update): raise each one's fade span ≈ 4 % per tick until the cards
+  // are complete at the current span (7 ticks from fully hull), then hand it the tier's fade span,
+  // which looks the same from there. The shadow maps redraw once, at the end.
+  const rising=new Set(),slotOf=new Map(),RISE_MS=60;let riseTimer=0;
+  function rise(){
+    riseTimer=0;const span=last?.[1];
+    for(const i of rising){
+      const slot=slotOf.get(i);
+      if(!shown.has(i) || !slot || !span){rising.delete(i);continue;}
+      const f=fadeSpan(i),now=fadeC.get(i)??f;
+      let c=now>=span?f:Math.min(f,Math.max(now+1,Math.round(now*1.04)));
+      if(c>=f){c=f;rising.delete(i);}
+      farFade(i,c);fadeC.set(i,c);
+      const [mesh,k]=slot,info=mesh.geometry.attributes.treeInfo;
+      info.setZ(k,limits.detail+2+c);info.needsUpdate=true;
+    }
+    if(rising.size)riseTimer=setTimeout(rise,RISE_MS);else version++;
+    refresh();
   }
   onQualityChange((tier,flags)=>{
     limits=NEAR_LIMITS[flags.treeDetail]||NEAR_LIMITS[2];shownSpan=0;uniforms.treeClumps.value=flags.treeDetail>0?1:0;
@@ -616,7 +677,7 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     if(last)update(...last);
   });
   if(/(?:^|[#&?])debug\b/.test(location.hash+location.search))globalThis.__trees={uniforms,
-    stats:()=>({kept:kept.length,shown:shown.size,fading:fadeC.size,shadowSpan:uniforms.treeShadowSpan.value,
+    stats:()=>({kept:kept.length,shown:shown.size,wanted:wantedCount,hullIn,rising:rising.size,fading:fadeC.size,shadowSpan:uniforms.treeShadowSpan.value,
       c:[...fadeC.values()].sort((a,b)=>a-b)})};
   return {group,update,
     // Bumped whenever the card crowns change, so the shadow maps redraw their casters.

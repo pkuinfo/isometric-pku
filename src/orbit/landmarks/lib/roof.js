@@ -65,6 +65,8 @@ const bbox=pts=>pts.reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.ma
 
 // Rooftop plant. opts: detail (0-2), seed, solar (rows of collectors), avoid [[x0,z0,x1,z1],…]
 // (skylights, towers the module places itself), heads (override count), drains (default on).
+// Small plant (0.5 m boxes, pads, vent stubs) is on every close-up level, not only level 2: it
+// popped in at the level 1 → 2 swap (critique c59 #7). The far bake (level 0) leaves it out.
 export function gear(poly,y,{detail=1,seed=0,solar=false,avoid=[],heads=null,drains=true,tank=null,rows=null}={}){
   const out=[],A=area(poly),bb=bbox(poly);
   let s=(Math.round(A*7+seed*131)%2147483646)+1;const r=()=>(s=(s*16807)%2147483647)/2147483647;
@@ -85,7 +87,7 @@ export function gear(poly,y,{detail=1,seed=0,solar=false,avoid=[],heads=null,dra
     avoid.push([x-2.7,z-2.5,x+2.7,z+2.5]);made++;
     out.push(box(3.4,3.0,3.0,'#c6c3bc',x,y,z),box(3.7,.18,3.3,'#9c9993',x,y+3.0,z));
     out.push(box(.9,2.1,.06,'#4b4d4f',x+(r()<.5?-1:1)*.6,y,z+1.52));
-    if(detail>1)out.push(box(.5,.5,.5,'#8d8f8d',x-1.1,y+3.18,z-.9));
+    if(detail>0)out.push(box(.5,.5,.5,'#8d8f8d',x-1.1,y+3.18,z-.9));
   }
   if(detail>0){
     // Condenser rows (3–5 units each) and air handlers.
@@ -95,7 +97,7 @@ export function gear(poly,y,{detail=1,seed=0,solar=false,avoid=[],heads=null,dra
       if(!at)continue;
       for(let i=0;i<n;i++){const x=at[0]+(along?(i-(n-1)/2)*1.1:0),z=at[1]+(along?0:(i-(n-1)/2)*1.1);
         out.push(box(.9,.78,.36,'#b5b7b5',x,y+.1,z,along?0:Math.PI/2),box(.74,.04,.26,'#53565a',x,y+.88,z,along?0:Math.PI/2));
-        if(detail>1)out.push(box(1.0,.1,.5,'#8a8c8a',x,y,z,along?0:Math.PI/2));}
+        if(detail>0)out.push(box(1.0,.1,.5,'#8a8c8a',x,y,z,along?0:Math.PI/2));}
     }
     // Stainless water tank on a plinth (larger roofs).
     if(tank??A>900){const at=place(3,3);if(at)out.push(box(2.8,.3,2.8,'#9a9893',at[0],y,at[1]),cylinder(1.15,1.15,2.1,'#c5c7c6',at[0],y+.3,at[1],detail>1?14:8),cylinder(1.2,1.2,.12,'#b0b2b1',at[0],y+2.38,at[1],detail>1?14:8));}
@@ -112,7 +114,7 @@ export function gear(poly,y,{detail=1,seed=0,solar=false,avoid=[],heads=null,dra
     }
   }
   // Vent stacks and drains along the parapet.
-  if(detail>1)for(let i=0;i<Math.min(8,Math.round(A/400));i++){const at=place(.5,.5,8);if(at)out.push(cylinder(.16,.14,.9,'#8d8f8d',at[0],y,at[1],6));}
+  if(detail>0)for(let i=0;i<Math.min(8,Math.round(A/400));i++){const at=place(.5,.5,8);if(at)out.push(cylinder(.16,.14,.9,'#8d8f8d',at[0],y,at[1],6));}
   if(drains && detail>0){
     const ring=offset(poly,-.7);
     for(let i=0;i<ring.length;i++){
