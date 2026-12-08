@@ -238,6 +238,72 @@ function roofNormals({position,tint}){
   }
   return out;
 }
+// Window glass of the voxel models is a mosaic: the PKU-3D texture sampled into ~0.3 m cells of
+// unrelated greys (5–9 of 16 levels in one pane), so close up every window reads as a blotchy
+// grid of squares. Each pane (a connected patch of grey glass) takes one tone instead: its own
+// area-weighted mean, pulled halfway to the building's mean glass, so panes stay clean
+// rectangles with a little variation between them (patches over 40 m², glazed bands and
+// dark plinths, keep their own mean). Glass here = vertical, near-neutral and
+// darker than the building's dominant wall colour; frames and reveals keep their paint.
+function glazing({position:p,tint}){
+  const count=tint.length/12;if(count<8)return;
+  const lum=new Float32Array(count),area=new Float32Array(count),hist=new Float32Array(64);
+  let vertical=0;
+  for(let t=0;t<count;t++){
+    const a=t*9,ux=p[a+3]-p[a],uy=p[a+4]-p[a+1],uz=p[a+5]-p[a+2],vx=p[a+6]-p[a],vy=p[a+7]-p[a+1],vz=p[a+8]-p[a+2];
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,len=Math.sqrt(nx*nx+ny*ny+nz*nz);
+    const sw=tint[t*12+3];
+    if(!(len>1e-6) || Math.abs(ny)>.3*len || (sw>=4&&sw<=6) || sw===14)continue;
+    const r=tint[t*12],g=tint[t*12+1],b=tint[t*12+2];
+    area[t]=len*.5;lum[t]=.3*r+.59*g+.11*b;vertical+=area[t];
+    hist[Math.min(63,lum[t]>>2)]+=area[t];
+  }
+  if(!vertical)return;
+  let mode=0;for(let i=1;i<64;i++)if(hist[i]>hist[mode])mode=i;
+  const wall=mode*4+2;
+  // Wall chroma: mean over the dominant luminance bin. Glass must be greyer than the wall.
+  let wc=0,wa=0;
+  for(let t=0;t<count;t++)if(area[t]&&Math.abs(lum[t]-wall)<4){const o=t*12;wc+=area[t]*(Math.max(tint[o],tint[o+1],tint[o+2])-Math.min(tint[o],tint[o+1],tint[o+2]));wa+=area[t];}
+  wc/=wa||1;
+  const limit=Math.max(18,Math.min(.6*wc,24));
+  const glass=new Uint8Array(count);let glassArea=0;
+  for(let t=0;t<count;t++){
+    if(!area[t]||lum[t]>.8*wall||wall-lum[t]<24)continue;
+    const o=t*12,chroma=Math.max(tint[o],tint[o+1],tint[o+2])-Math.min(tint[o],tint[o+1],tint[o+2]);
+    if(chroma>limit)continue;
+    glass[t]=1;glassArea+=area[t];
+  }
+  if(!glassArea || glassArea>.45*vertical)return;
+  // Panes: union-find over shared corners (on the 1/64 m grid of the packed coordinates).
+  const parent=new Int32Array(count).map((_,i)=>i);
+  const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+  const corner=new Map();
+  for(let t=0;t<count;t++){
+    if(!glass[t])continue;
+    for(let k=0;k<3;k++){
+      const a=t*9+k*3,key=((Math.round(p[a]*64)+131072)*16384+Math.round(p[a+1]*64)+8192)*262144+Math.round(p[a+2]*64)+131072;
+      const s=corner.get(key);
+      if(s===undefined)corner.set(key,t);else{const x=find(s),y=find(t);if(x!==y)parent[x]=y;}
+    }
+  }
+  const sum=new Map();let gr=0,gg=0,gb=0;
+  for(let t=0;t<count;t++){
+    if(!glass[t])continue;
+    const o=t*12,w=area[t],r=find(t);let s=sum.get(r);if(!s)sum.set(r,s=[0,0,0,0]);
+    s[0]+=w*tint[o];s[1]+=w*tint[o+1];s[2]+=w*tint[o+2];s[3]+=w;
+    gr+=w*tint[o];gg+=w*tint[o+1];gb+=w*tint[o+2];
+  }
+  gr/=glassArea;gg/=glassArea;gb/=glassArea;
+  let changed=0;
+  for(let t=0;t<count;t++){
+    if(!glass[t])continue;
+    const s=sum.get(find(t)),o=t*12,pull=s[3]>40?0:.5;
+    const c=[s[0]/s[3]*(1-pull)+gr*pull,s[1]/s[3]*(1-pull)+gg*pull,s[2]/s[3]*(1-pull)+gb*pull].map(Math.round);
+    for(let k=0;k<3;k++){tint[o+k*4]=c[0];tint[o+k*4+1]=c[1];tint[o+k*4+2]=c[2];}
+    changed++;
+  }
+  return changed;
+}
 self.onmessage=async ({data:task})=>{
   try {
     const {data:buffer,counts,offsets}=await unpack(task);
@@ -264,6 +330,7 @@ self.onmessage=async ({data:task})=>{
       postMessage({key:task.key,batch,ranges,boxes,...counts&&{counts}},[...Object.values(batch).map(array=>array.buffer),boxes.buffer]);
     } else for(const rows of task.groups) {
       const batch=geometry(buffer,rows);
+      if(task.glazing)glazing(batch);
       if(task.roofs)batch.roof=roofNormals(batch);
       // Bounds here too, so streaming a detailed model costs the main thread no vertex scan.
       const box=batch.box=new Float32Array([Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]),q=batch.position;

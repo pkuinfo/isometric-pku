@@ -34,7 +34,7 @@ async function facadeTextures(folder,revision,suffix,priority){
 
 // Start both campus overviews as soon as their catalog revision is known (index.html usually
 // started them already). A Blob can cross the worker boundary without a second JS byte array.
-const WORKER='orbit-worker.js?v=overview10';
+const WORKER='orbit-worker.js?v=overview11';
 export async function loadOverview(folder,catalogRequest){
   // The geometry worker starts with the downloads (index.html starts one per campus): on a slow
   // link its script would otherwise be requested only once the overview had arrived. A script
@@ -191,6 +191,18 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             if(nearWeight<=0.){gl_Position=vec4(3.,3.,3.,1.);return;}
           #endif
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+          #ifndef OVERVIEW
+          // Panes and frames often share the plane of a decimated wall (about half the glass of
+          // the library's wings) or of each other. Equal depths went to whichever rounded nearer,
+          // so windows turned from glass to blind wall and back with the zoom, and between the
+          // whole model and its close-up parts. Glass (12) sits 2 cm and frames, doors and trims
+          // (8, 9, 10, 15) 4 cm toward the camera in depth only: walls < glass < mullions, as
+          // photographed, at every zoom. Voxel walls are whole 10 cm cells: nothing else moves
+          // through. Orthographic camera: projectionMatrix[2][2] is depth per metre.
+          float joinery=floor(tint.a*255.+.5);
+          float bias=joinery==12.?.02:(joinery==8.||joinery==9.||joinery==10.||joinery==15.?.04:0.);
+          gl_Position.z-=bias*abs(projectionMatrix[2][2])*gl_Position.w;
+          #endif
         }`,
       fragmentShader:`
         ${shadowGLSL}
@@ -718,7 +730,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const i=desired.find(free)??ahead.find(free);
       if(i===undefined)return;
       pending.add(i);const row=models[i];
-      worker.postMessage({key:i,url:folder+'models/'+row.file+'.bin.gz'+revision,roofs:true,groups:[[{index:i,origin:row.origin,offset:0,count:row.detail,retint:row.retint}]]});
+      worker.postMessage({key:i,url:folder+'models/'+row.file+'.bin.gz'+revision,roofs:true,glazing:true,groups:[[{index:i,origin:row.origin,offset:0,count:row.detail,retint:row.retint}]]});
     }
   }
   // The overview decode retries with a freshly downloaded copy; a worker that fails to start
