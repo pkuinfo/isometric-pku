@@ -278,7 +278,10 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             // detailed model's rectangles, and the swap to it is no longer a jump from blur to crisp.
             // Same fetch count; every tier but low (the lean switch keeps it).
             #ifndef PANES
-            if(facadeCrisp>.5 && envSpan<260.){
+            // The blend weight follows the texel's pixel size, so the windows sharpen continuously
+            // with the zoom (a gate at 260 m switched them). Beyond ~500 m a texel is under 1.5 px
+            // on any screen and the weight is 0: the gate there only skips the work.
+            if(facadeCrisp>.5 && envSpan<520.){
               vec2 texSize=vec2(textureSize(faceColour,0)),texel=sampleUV*texSize-.5;
               float crisp=1.-smoothstep(.30,.65,max(length(dx*texSize),length(dy*texSize)));
               vec2 cell=floor(texel),f=clamp((texel-cell-.5)/max((abs(dx)+abs(dy))*texSize,vec2(1e-3))+.5,0.,1.);
@@ -342,7 +345,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // Class 3 lids judge by the atlas top, which carries the detailed model's colours: the
           // cream-green tops (chroma ≈ .15) are membrane up close, orange and tan ones are not.
           // Grey 'glass' lids (12) are decimation labels too; their sky sheen read pale cyan.
-          bool plain=sw==11.||sw==7.||sw==2.||sw==13.||sw==15. && paintChroma<.13||(sw==3.||sw==12.) && roofChroma<.2 && paintChroma<.22;
+          // Bluish or pinkish pale tops (light-blue roofs) keep their hue.
+          bool plain=sw==11.||sw==7.||sw==2.||sw==13.||sw==15. && paintChroma<.13||(sw==3.||sw==12.) && roofChroma<.2 && paintChroma<.22 && rgb.b<rgb.g+.02 && rgb.r<rgb.g+.06;
           lid=n.y>.9 && (plain || sw==6. && paintChroma<.13) || n.y>.6 && plain;
           #endif
           if(lid && aboveBase>3.5){

@@ -24,7 +24,9 @@ export function buildingParts(models, revision, makeMesh, removeMesh, refresh) {
       };
       function next() {
         const [part,count]=parts[cursor];
-        worker.postMessage({key:index,url:'art/3d/parts/'+row.file+'-'+part+'.bin.gz'+revision,
+        // Smoothed roof planes as on the whole detailed model: without them the parts' stepped
+        // roofs shaded by facet and turned lighter the moment the parts took over.
+        worker.postMessage({key:index,url:'art/3d/parts/'+row.file+'-'+part+'.bin.gz'+revision,roofs:true,
           groups:[[{index,origin:row.origin,offset:0,count,retint:row.retint}]]});
       }
       worker.onerror=fail;
