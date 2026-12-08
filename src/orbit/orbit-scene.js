@@ -90,9 +90,14 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   // R: wall finish class, G: evening room occupancy (eveningOccupancy) for the night windows.
   const finishes=new T.DataTexture(Uint8Array.from(models.flatMap(m=>[wallFinish[m.id]||0,Math.round(255*eveningOccupancy(nameOf(m.id)))])),models.length,1,T.RGFormat);
   finishes.needsUpdate=true;
+  // Measured wall colour per model (catalog `tone` = target colour / luminance of the voxel wall,
+  // tools/detail/building_tones.mjs from data/building-tones.json; 128 = ×1, alpha 0 = none). Near and far
+  // apply it alike, so zooming does not change a building's colour.
+  const tones=new T.DataTexture(Uint8Array.from(models.flatMap(m=>m.tone?[...m.tone.map(g=>Math.min(255,Math.round(g*128))),255]:[0,0,0,0])),models.length,1,T.RGBAFormat);
+  tones.needsUpdate=true;
   let masonryPending=false,materialsRequested=false;
   const hasFinish=models.some(m=>wallFinish[m.id]);
-  const common={...thematic,...materialUniforms,...facadeUniforms(models,folder),finishes:{value:finishes},masonry:{value:palette},masonryReady:{value:0},palette:{value:palette},paletteNormal:{value:palette},paletteDetail:{value:0},visibility:{value:visibility},count:{value:models.length},
+  const common={...thematic,...materialUniforms,...facadeUniforms(models,folder),finishes:{value:finishes},tones:{value:tones},masonry:{value:palette},masonryReady:{value:0},palette:{value:palette},paletteNormal:{value:palette},paletteDetail:{value:0},visibility:{value:visibility},count:{value:models.length},
     // Up to 8 world boxes in which one model's voxels are cut away (a landmark rebuilds that part).
     clipLo:{value:Array.from({length:8},()=>new T.Vector3())},clipHi:{value:Array.from({length:8},()=>new T.Vector3())},
     clipOwner:{value:new Float32Array(8).fill(-1)},clipCount:{value:0}};
@@ -152,7 +157,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     return new T.ShaderMaterial({side:T.DoubleSide, uniforms:common, defines,
       vertexShader:`
         attribute vec4 tint; attribute float owner;
-        uniform sampler2D visibility,finishes,boxTexture; varying float nearWeight; uniform float count; varying float finish,aboveBase,occupancy;
+        uniform sampler2D visibility,finishes,boxTexture,tones; varying float nearWeight; uniform float count; varying float finish,aboveBase,occupancy;
+        varying vec4 wallTone;
         #ifdef OVERVIEW
         varying vec3 localBox,boxSize;
         #else
@@ -170,6 +176,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           nearWeight=texture2D(visibility,vec2((owner+.5)/count,.5)).r;
           vec2 finishRow=texture2D(finishes,vec2((owner+.5)/count,.5)).rg;
           finish=finishRow.r*255.;occupancy=finishRow.g;
+          wallTone=texture2D(tones,vec2((owner+.5)/count,.5))*vec4(vec3(255./128.),1.);
           aboveBase=position.y-texture2D(boxTexture,vec2(.25,(owner+.5)/count)).y;
           #ifdef OVERVIEW
             if(nearWeight>=1.){gl_Position=vec4(3.,3.,3.,1.);return;}
@@ -195,7 +202,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         ${facadeFragmentGLSL}
         #endif
         varying vec3 world; varying vec4 paint;varying float finish,aboveBase,occupancy; uniform sampler2D districtTex,masonry;uniform float masonryReady;
-        varying float nearWeight,vOwner;
+        varying float nearWeight,vOwner;varying vec4 wallTone;
         uniform vec3 clipLo[8],clipHi[8];uniform float clipOwner[8];uniform int clipCount;
         #ifdef OVERVIEW
         uniform sampler2D faceColour,faceMask,faceRects;uniform float faceReady,faceGutter;uniform vec2 faceAtlas;
@@ -357,6 +364,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           Facade fac=facadeShade(baseColour,rgb,world,n,sw,footprint);
           rgb=fac.rgb;glass=max(glass,fac.glass);
           #endif
+          // Measured wall colour (catalog tone) after any facade repaint: walls only, at their own
+          // luminance, so trims and grain stay; glass and panes keep theirs.
+          if(abs(n.y)<.5 && wallTone.a>.5 && !districtView)rgb=mix(rgb,wallTone.rgb*dot(rgb,vec3(.2126,.7152,.0722)),1.-glass);
           // Snow on roofs and ledges (orbit-shadow.js roofSnow): it hides the tile relief and gloss.
           float snowLid=aboveBase>.6?roofSnow(n,world.xz):0.;
           if(snowLid>0.){
