@@ -101,7 +101,11 @@ test('stepped tile roofs get the roof-plane normal, other faces none', async () 
   runInNewContext(script, worker);
   await worker.self.onmessage({ data: { key: 1, url: 'roof.gz', roofs: true,
     groups: [[{ index: 0, origin: [0, 0, 0], offset: 0, count: records.length }]] } });
-  const { roof, position } = messages[0].batch;
+  // Detailed models come indexed (indexVertices): expand back to one vertex per corner.
+  const { batch } = messages[0], soup = (a, w) => batch.index.reduce((o, i, k) => { for (let j = 0; j < w; j++) o[k * w + j] = a[i * w + j]; return o; }, new a.constructor(batch.index.length * w));
+  assert.equal(batch.index.length, records.length * 3);
+  assert.ok(batch.position.length < records.length * 9);  // shared corners merged
+  const roof = soup(batch.roof, 4), position = soup(batch.position, 3);
   const v = 60 * 3;  // a vertex in the middle of the roof (step 15)
   assert.ok(position[v * 3 + 2] > 2 && position[v * 3 + 2] < 4);
   const n = [roof[v * 4], roof[v * 4 + 1], roof[v * 4 + 2]].map(x => x / 127);

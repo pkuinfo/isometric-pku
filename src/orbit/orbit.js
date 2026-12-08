@@ -277,6 +277,8 @@ function unavailable(reason){
     }
   }
   function refresh(){frames.invalidate();requestFrame();}
+  // Redraw only what lies in these world boxes (a building fading between its two meshes).
+  refresh.damage=boxes=>{frames.damage(boxes);requestFrame();};
   function render(){
     dirty=0;if(!active())return;
     // Drawing into a lost context paints nothing; never report that as the first frame.

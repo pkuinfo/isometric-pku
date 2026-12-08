@@ -304,6 +304,36 @@ function glazing({position:p,tint}){
   }
   return changed;
 }
+// Detailed models arrive as triangle soup: every corner its own vertex, though neighbouring voxel
+// faces share ~3 in 4 of them (same position, paint, owner and roof normal). Identical vertices
+// shade identically, so they are merged and the triangles index them (same order, same corners):
+// the GPU runs the vertex shader ~4× less often and keeps the buffers ~3× smaller, same pixels.
+function indexVertices(batch){
+  const names=['position','tint','owner','roof'].filter(name=>batch[name]);
+  const n=batch.position.length/3,bytes=names.map(name=>{const a=batch[name];return [new Uint8Array(a.buffer,a.byteOffset,a.byteLength),a.byteLength/n];});
+  let size=1;while(size<n*2)size<<=1;
+  const table=new Int32Array(size).fill(-1),index=new Uint32Array(n),first=new Int32Array(n);
+  let unique=0;
+  for(let i=0;i<n;i++){
+    let h=2166136261;
+    for(const [b,w] of bytes)for(let k=i*w,end=k+w;k<end;k++)h=Math.imul(h^b[k],16777619);
+    let slot=(h>>>0)&(size-1),found=-1;
+    while(table[slot]>=0){
+      const j=first[table[slot]];let same=true;
+      for(const [b,w] of bytes){for(let k=0;k<w;k++)if(b[i*w+k]!==b[j*w+k]){same=false;break;}if(!same)break;}
+      if(same){found=table[slot];break;}
+      slot=(slot+1)&(size-1);
+    }
+    if(found<0){found=unique++;table[slot]=found;first[found]=i;}
+    index[i]=found;
+  }
+  for(const name of names){
+    const a=batch[name],w=a.length/n,out=new a.constructor(unique*w);
+    for(let u=0;u<unique;u++)for(let k=0;k<w;k++)out[u*w+k]=a[first[u]*w+k];
+    batch[name]=out;
+  }
+  batch.index=index;
+}
 self.onmessage=async ({data:task})=>{
   try {
     const {data:buffer,counts,offsets}=await unpack(task);
@@ -335,6 +365,7 @@ self.onmessage=async ({data:task})=>{
       // Bounds here too, so streaming a detailed model costs the main thread no vertex scan.
       const box=batch.box=new Float32Array([Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]),q=batch.position;
       for(let v=0;v<q.length;v+=3)for(let a=0;a<3;a++){const c=q[v+a];if(c<box[a])box[a]=c;if(c>box[a+3])box[a+3]=c;}
+      if(q.length)indexVertices(batch);
       postMessage({key:task.key,batch},Object.values(batch).map(array=>array.buffer));
     }
     postMessage({key:task.key,done:true});

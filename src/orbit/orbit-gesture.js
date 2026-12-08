@@ -19,6 +19,21 @@ export function gestureFrame(renderer) {
   // Capture pixels drawn for the current capture: the whole overscan, or (scissored) the viewport
   // and, while the water pass mirrors, everything above it. [x0, y0, x1, y1], y up.
   const drawnRect = [0, 0, 0, 0];
+  // World boxes whose pixels changed while the capture stays valid (a building fading between its
+  // detailed and overview meshes): redrawn alone, scissored to their rectangle (see capture()).
+  const damaged = [], corner = new T.Vector3();
+  function damageRect(width, height) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const b of damaged) for (let k = 0; k < 8; k++) {
+      corner.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).applyMatrix4(savedVP);
+      const x = (corner.x + 1)/2*width, y = (corner.y + 1)/2*height;
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+    // A few pixels of margin (rasterisation rounds outward), clipped to what was drawn.
+    x0 = Math.max(drawnRect[0], Math.floor(x0) - 2); y0 = Math.max(drawnRect[1], Math.floor(y0) - 2);
+    x1 = Math.min(drawnRect[2], Math.ceil(x1) + 2); y1 = Math.min(drawnRect[3], Math.ceil(y1) + 2);
+    return x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : null;
+  }
   function crop(camera) {
     transform.copy(savedVP).multiply(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
     const e = transform.elements;
@@ -26,7 +41,12 @@ export function gestureFrame(renderer) {
   }
   return {
     invalidate() {
-      valid = false;
+      valid = false; damaged.length = 0;
+    },
+    // Only what lies inside these world boxes changed (boxes: Box3 list, world space).
+    damage(boxes) {
+      if (!valid) return;
+      for (const b of boxes) damaged.push(b.clone());
     },
     // Diagnostics: whether the last fresh draw covered only the viewport (see capture()).
     get scissored() { return drawnRect[2] - drawnRect[0] < (target?.width || 0) || drawnRect[3] - drawnRect[1] < (target?.height || 0); },
@@ -79,10 +99,12 @@ export function gestureFrame(renderer) {
       const x0 = uv.z*width, y0 = uv.w*height, x1 = x0 + uv.x*width, y1 = above ? height : y0 + uv.y*height;
       const pad = 16;   // ripple shear of the mirrored image (orbit-water.js), in capture pixels; at
       // the capture's own edges the old clamping applies, as for any reused frame
-      if (
-        !valid ||
+      // changed: the content or the projection differs (not only the pan offset).
+      const changed = !valid ||
         saved.quaternion.angleTo(camera.quaternion) > 1e-6 ||
-        Math.abs(uv.x*width/size.x - 1) > 1e-5 || Math.abs(uv.y*height/size.y - 1) > 1e-5 ||
+        Math.abs(uv.x*width/size.x - 1) > 1e-5 || Math.abs(uv.y*height/size.y - 1) > 1e-5;
+      if (
+        changed ||
         x0 < drawnRect[0] + (above && drawnRect[0] > 0 ? pad : 0) - 1e-3 ||
         y0 < drawnRect[1] - 1e-3 ||
         x1 > drawnRect[2] - (above && drawnRect[2] < width ? pad : 0) + 1e-3 ||
@@ -98,9 +120,12 @@ export function gestureFrame(renderer) {
         // changing) shades only the viewport, not the overscan gutter around it (~25 % of the
         // pixels): the next frame redraws anyway. The pixels inside are the same either way (same
         // projection, the scissor only skips fragments). A first draw after reused frames (a pan
-        // reaching the gutter, a single change at rest) fills the whole overscan for later reuse.
+        // reaching the gutter, a single change at rest) fills the whole overscan for later reuse,
+        // and so does a pan leaving a viewport-only draw with nothing else changed: drawing the
+        // viewport again would leave the next pan frame outside it too (a fresh draw every frame
+        // of the drag).
         const gx = (width - size.x)/2, gy = (height - size.y)/2;
-        const partial = streak;
+        const partial = streak && changed;
         if (partial) drawnRect.splice(0, 4, Math.max(0, gx - (above ? pad : 0)), gy, Math.min(width, gx + size.x + (above ? pad : 0)), above ? height : gy + size.y);
         else drawnRect.splice(0, 4, 0, 0, width, height);
         const previous = renderer.getRenderTarget();
@@ -113,10 +138,31 @@ export function gestureFrame(renderer) {
           target.scissorTest = false; target.scissor.set(0, 0, width, height);
           renderer.setRenderTarget(previous);
         }
-        valid = true; frame.drawn = true;
+        valid = true; frame.drawn = true; damaged.length = 0;
         crop(camera);
-      }
-      streak = frame.drawn;
+        streak = true;
+      } else if (damaged.length) {
+        // Same camera as the capture (a pan reuses it shifted): redraw only the damaged rectangle
+        // with the capture's own projection. The scissor limits the clear, the draw and the MSAA
+        // resolve, so the pixels inside come out as a full redraw would make them and the rest
+        // stays; the capture keeps its whole drawn area for later pan reuse.
+        const rect = damageRect(width, height);
+        damaged.length = 0;
+        if (rect) {
+          const previous = renderer.getRenderTarget();
+          target.scissor.set(...rect);
+          target.scissorTest = true;
+          renderer.setRenderTarget(target);
+          try {
+            draw(saved);
+          } finally {
+            target.scissorTest = false; target.scissor.set(0, 0, width, height);
+            renderer.setRenderTarget(previous);
+          }
+          frame.drawn = true;
+        }
+        streak = false;
+      } else streak = false;
       frame.texture = target.texture;
       return frame;
     },

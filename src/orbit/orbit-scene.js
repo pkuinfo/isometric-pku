@@ -527,15 +527,15 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     const key=live.map(b=>b.join(',')).join(';'),g=m.geometry;
     let split=m.userData.split;
     if(split?.key!==key){
-      const p=g.getAttribute('position').array,n=g.getAttribute('position').count,e=.01;
+      const p=g.getAttribute('position').array,ix=g.index?.array,n=ix?ix.length:g.getAttribute('position').count,e=.01;
       const runs=[];let kind=-1,first=0;
       const close=end=>{if(kind>=0 && kind<2 && end>first)runs.push([first,end-first,kind]);};
       for(let t=0;t<n/3;t++){
-        const v=t*9;let clear=true,inside=false;
+        const u=ix?ix[t*3]*3:t*9,w=ix?ix[t*3+1]*3:t*9+3,x=ix?ix[t*3+2]*3:t*9+6;let clear=true,inside=false;
         for(const b of live){
           let apart=false,within=true;
           for(let k=0;k<3;k++){
-            const a=p[v+k],c=p[v+3+k],d=p[v+6+k];
+            const a=p[u+k],c=p[w+k],d=p[x+k];
             if((a<b[k]-e && c<b[k]-e && d<b[k]-e) || (a>b[k+3]+e && c>b[k+3]+e && d>b[k+3]+e))apart=true;
             if(!(Math.min(a,c,d)>b[k]+e && Math.max(a,c,d)<b[k+3]-e))within=false;
           }
@@ -570,7 +570,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   const warm=new T.Mesh(warmGeometry,farMat);warm.frustumCulled=false;scene.add(warm);
   let worker,baseTask=null,baseTries=0;
   const farMeshes=[],near=new Map(), groups=new Map();
-  const screen=new T.Vector3(), projection=new T.Matrix4(), frustum=new T.Frustum(), wide=new T.Frustum(), widen=new T.Matrix4(), lastEye=new T.Vector3(), lead=new T.Vector2();
+  const screen=new T.Vector3(), projection=new T.Matrix4(), frustum=new T.Frustum(), wide=new T.Frustum(), capture=new T.Frustum(), widen=new T.Matrix4(), lastEye=new T.Vector3(), lead=new T.Vector2();
   const boxes=models.map(m=>new T.Box3(new T.Vector3(...m.bounds.slice(0,3)),new T.Vector3(...m.bounds.slice(3))));
   const sizes=boxes.map(b=>b.getSize(new T.Vector3()).length());
   const attempts=new Map();
@@ -598,6 +598,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     // Near meshes carry smoothed roof-plane normals (orbit-worker.js roofNormals).
     // Without it (low tier, building parts) WebGL's constant (0,0,0,1) keeps the facet normals.
     if(batch.roof)g.setAttribute('roofNormal',new T.BufferAttribute(batch.roof,4,true));
+    // Detailed models come indexed (orbit-worker.js indexVertices): triangle t is index 3t..3t+2.
+    if(batch.index)g.setIndex(new T.BufferAttribute(batch.index,1));
     if(batch.box && batch.box[0]<=batch.box[3]){
       const b=batch.box;g.boundingBox=new T.Box3(new T.Vector3(b[0],b[1],b[2]),new T.Vector3(b[3],b[4],b[5]));
       g.boundingSphere=g.boundingBox.getBoundingSphere(new T.Sphere());
@@ -690,19 +692,31 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   }
   let visibleNear=new Set(), fadeFrame=0, lastUpdate=null;
   const blends=new Map();
+  // A fade changes only the fading models' own pixels: those boxes are redrawn, not the frame.
+  const fadeBoxes=[];
   function blendStep(now){
-    fadeFrame=0;
+    fadeFrame=0;fadeBoxes.length=0;scene.updateMatrixWorld();
     for(const [i,b] of blends){
+      fadeBoxes.push(boxes[i].clone().applyMatrix4(scene.matrixWorld));
       const t=Math.min(1,(now-b.start)/200);
       mask[i]=Math.round(b.from+(b.to-b.from)*t);
       if(t===1){blends.delete(i);if(!b.to && near.has(i))near.get(i).visible=false;}
     }
-    visibility.needsUpdate=true;syncSolid();refresh();
+    visibility.needsUpdate=true;syncSolid();
+    if(refresh.damage)refresh.damage(fadeBoxes);else refresh();
     if(blends.size)fadeFrame=requestAnimationFrame(blendStep);
   }
-  function setLevel(i,on){
+  // offscreen: the model lies wholly outside the viewport, so a fade would change no pixel on
+  // screen: it switches at once (a 200 ms fade there was a full redraw every frame of a pan).
+  // Only the capture's overscan gutter can show it: one redraw then, none beyond it.
+  function setLevel(i,on,offscreen=0){
     const to=on?255:0;
     if(blends.get(i)?.to===to || (!blends.has(i)&&mask[i]===to))return;
+    if(offscreen && !to){
+      blends.delete(i);mask[i]=0;visibility.needsUpdate=true;syncSolid();
+      if(offscreen>1)refresh();
+      return;
+    }
     blends.set(i,{from:mask[i],to,start:performance.now()});syncSolid();
     if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);
   }
@@ -976,8 +990,12 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         .sort((a,b)=>(soon.has(b)-soon.has(a)) || used[b]-used[a]);
       let cached=0;const limit=triangleBudget*(quality.tier==='low'?.6:1);
       for(const i of idle)if((cached+=models[i].detail)>limit)remove(i);
+      // The capture overscans the viewport by 1/.87 (orbit-gesture.js), and a pan can leave the
+      // viewport at its edge: ≤ 1.3× the view either way. 1.35× covers it.
+      widen.makeScale(1/1.35,1/1.35,1);capture.setFromProjectionMatrix(widen.multiply(projection));
       for(const [i,m] of near){
-        setLevel(i,wanted.has(i));
+        const out=wanted.has(i) || frustum.intersectsBox(boxes[i])?0:capture.intersectsBox(boxes[i])?2:1;
+        setLevel(i,wanted.has(i),out);
         m.visible=(wanted.has(i)||mask[i]>0) && !parts.showing(i);
       }
       pump();
