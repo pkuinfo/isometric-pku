@@ -1668,3 +1668,47 @@ html[data-quality=low] :is(.view-root,#_):not(.night-ui) .orientation.liquid-sur
   #place-card .place-actions button{min-height:38px;font-size:13.5px;padding-inline:14px}
   #place-card .place-actions #place-locate{margin-right:10px}
 }
+
+/* ---- ui76: sheet foot, white phone sheets, glassier bottom chrome ------------------------------- */
+/* 1. Desktop sheet foot. The body stopped 18 px above the sheet's edge and then faded its last 22 px,
+   so the row at the fold (dusk: 跟随当前时间 / 太阳正午 / 夜景) was half erased twice. The body now runs
+   to the sheet's rounded edge (clipped by it) and the fade sits in that former padding; the body's own
+   30 px end padding keeps the last row clear of the edge at the scroll end, where the fade is gone. */
+@media(min-width:731px){
+  :is(.view-root,#_) :is(#env-panel,#map-layers).liquid-surface{padding-bottom:0}
+  :is(.view-root,#_) :is(#env-panel,#map-layers) .sheet-body{padding-bottom:28px}
+}
+/* 2. Phone day sheets. contrast(.62) pulled the warm map towards mid-grey and the top white veil
+   flattened the rim into the surface, so the sheet read as matte cream. A cooler, desaturated lift
+   reads as clean white glass; the veil is flat so the 1 px top highlight has a surface to stand on,
+   and a darker outer hairline gives the lit lip an edge against the map. Same blur radius. */
+@media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
+  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) :is(#env-panel,#map-layers).liquid-surface{
+    --glass-sheet:rgb(251 252 254 / .8);
+    background:linear-gradient(to bottom,rgb(214 224 234 / 0) 1px,rgb(214 224 234 / .34) 2px,rgb(214 224 234 / 0) 16px),var(--glass-sheet);
+    -webkit-backdrop-filter:blur(var(--scatter)) saturate(.7) contrast(.5) brightness(2);
+    backdrop-filter:blur(var(--scatter)) saturate(.7) contrast(.5) brightness(2)}
+}
+  :is(.view-root,#_):not(.night-ui) :is(#env-panel,#map-layers).liquid-surface{
+    box-shadow:inset 0 1px 0 #fff,inset 0 1.5px 0 rgb(255 255 255 / .7),inset 0 0 0 .5px rgb(255 255 255 / .8),
+      0 0 0 .5px rgb(8 24 34 / .16),0 -1px 3px rgb(8 24 34 / .08),0 -10px 30px -12px rgb(8 24 34 / .3)}
+/* 3. Bottom chrome (search, tune, sun + layers) and the attribution chips sat over the bright ground
+   lifted to near-opaque white. Same material as the top pills: a thin tint, a lit rim, a soft inner
+   return at the foot so the capsule keeps its depth over white ground; canopy keeps a lighter frost. */
+@media (max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
+  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) :is(.location,.zoom,.header-actions).liquid-surface{
+    --glass-tint:rgb(236 242 248 / .26);
+    background:linear-gradient(to bottom,rgb(255 255 255 / .34),rgb(255 255 255 / 0) 55%),var(--glass-tint);
+    box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgb(255 255 255 / .62),inset 0 -10px 16px -12px rgb(20 40 60 / .2),
+      0 0 0 .5px rgb(8 24 34 / .1),0 1px 2px rgb(8 24 34 / .08),0 10px 26px -12px rgb(8 24 34 / .32)}
+  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) :is(.location,.zoom,.header-actions).liquid-surface[data-backdrop=dense]{
+    --glass-tint:rgb(251 252 253 / .58);
+    -webkit-backdrop-filter:blur(30px) saturate(.75) contrast(.75) brightness(1.32);
+    backdrop-filter:blur(30px) saturate(.75) contrast(.75) brightness(1.32) var(--lens,brightness(1))}
+  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) .map-credit>:is(.status,a:not([hidden]),#raster-credit:not([hidden])){
+    background:linear-gradient(to bottom,rgb(255 255 255 / .28),rgb(255 255 255 / 0)),rgb(236 242 248 / .2);
+    box-shadow:inset 0 .5px 0 #fff,inset 0 0 0 .5px rgb(255 255 255 / .6),0 0 0 .5px rgb(8 24 34 / .12),0 1px 3px rgb(8 24 34 / .1)}
+}
+}
