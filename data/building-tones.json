@@ -1,17 +1,198 @@
 {
-  "about": "Rules apply in order to a model whose dominant voxel wall colour is in `from`: `ids`, or footprint inside `district`, or audit name matching `match`. Wall colour targets for PKU-3D models whose voxel walls carry a placeholder colour (tools/detail/building_tones.mjs writes the per-model gain into art/3d/catalog.json `tone`; the near and far shaders apply it to every non-glass wall, so the colour does not change on zoom). Colours are albedo: sunlit walls render about 1.25x brighter at 10:00. Sources and confidence in SOURCES.md, section 周边住区与普通楼栋的墙色.",
-  "rules": [
-    {"ids": ["way/1568420018", "way/169215123"], "name": "慈济寺、恩佑寺山门", "from": ["c2b79d"], "wall": "8b4141", "evidence": "osm", "note": "OSM building:colour #8b4141 on 慈济寺山门 (data/source.osm.gz); 恩佑寺山门 is the same red-walled Qing gate type"},
-    {"district": "relation/17308243", "name": "燕东园", "match": "燕东园", "from": ["c2b79d"], "wall": "9a7b70", "evidence": "photo", "note": "燕东园 4、5 公寓 ground photos (news.pku.edu.cn/info/7921/3341831.htm, 2026-11): salmon-red brick bodies with light grey tiled walls; mix"},
-    {"district": "relation/17308247", "name": "中关新园", "match": "中关新园", "from": ["c2b79d"], "wall": "858485", "evidence": "photo", "note": "中关新园 1号楼 photos (same report) and public photos: grey stone base, grey tiled towers"},
-    {"district": "relation/17308245", "name": "中关园北区", "match": "中关园(?!南)", "from": ["c2b79d"], "wall": "a19e9a", "evidence": "photo", "note": "中关园 public listing photos: white-grey render slabs with red-brick bands, some renovated charcoal-grey slabs"},
-    {"district": "relation/17308248", "name": "中关园南区", "from": ["c2b79d"], "wall": "a19e9a", "evidence": "photo", "note": "中关园南区 503-506 photos (same report): off-white/grey render, grey plinth"},
-    {"district": "way/628052920", "name": "畅春新园", "match": "畅春", "from": ["c2b79d"], "wall": "aeb0ac", "evidence": "photo", "note": "畅春园 59/65 photos (same report): white and pale grey tiled walls"},
-    {"district": "relation/17308236", "name": "畅春园", "from": ["e4e3d8", "dfded4", "dedfd8"], "wall": "b4b6b2", "evidence": "photo", "note": "as 畅春新园; the voxel near-white panel clipped to white in sun"},
-    {"district": "relation/17308235", "name": "蔚秀园", "from": ["e4e3d8", "aba99f", "c8c5b9"], "wall": "8e8d8c", "evidence": "photo", "note": "蔚秀园 public photos (Baidu Baike 蔚秀园社区, listing photos): grey painted 1970s slabs and grey-white tiles"},
-    {"district": "relation/17308239", "name": "国家发展研究院（朗润园）", "from": ["c5c5b9"], "wall": "8c8b87", "evidence": "typology", "note": "朗润园 courtyards: grey brick like 静园 (#7A7873) and 一教; voxel panel was near-white"},
-    {"district": "relation/17308240", "name": "物理学院", "from": ["c2b79d"], "wall": "a6a39d", "evidence": "estimate", "note": "light grey stone/tile of the new physics building; no measured facade"},
-    {"district": "*campus", "name": "燕园内未核名楼栋", "from": ["c2b79d"], "wall": "a6a196", "evidence": "estimate", "note": "placeholder beige desaturated to the grey-beige of photographed campus slabs"},
-    {"district": "*outside", "name": "中关村大街沿线与其他校外楼", "from": ["c2b79d"], "wall": "9d9a94", "evidence": "estimate", "note": "grey stone/tile offices and housing on 中关村北大街; no per-building photo"}
-  ]
+ "about": "Rules apply in order to a model whose dominant voxel wall colour is in `from`: `ids`, or footprint inside `district`, or audit name matching `match`. Wall colour targets for PKU-3D models whose voxel walls carry a placeholder colour (tools/detail/building_tones.mjs writes the per-model tone into art/3d/catalog.json and art/tsinghua/catalog.json (`pack`: thu rules) as `tone`; the near and far shaders apply it to every non-glass wall, so the colour does not change on zoom). Colours are albedo: measured in the renderer (10:00, 23 Sep), a toned wall renders about 1.4x its albedo on the sunlit face (燕东园 #9A7B70 -> (212,165,137); 蔚秀园 tone sweep 0.2/0.5 -> 65/160), so photo-sampled sunlit colours are divided by 1.4. Sources and confidence in SOURCES.md, section 周边住区与普通楼栋的墙色.",
+ "rules": [
+  {
+   "ids": [
+    "way/1568420018",
+    "way/169215123"
+   ],
+   "name": "慈济寺、恩佑寺山门",
+   "from": [
+    "c2b79d"
+   ],
+   "wall": "8b4141",
+   "evidence": "osm",
+   "note": "OSM building:colour #8b4141 on 慈济寺山门 (data/source.osm.gz); 恩佑寺山门 is the same red-walled Qing gate type"
+  },
+  {
+   "district": "relation/17308243",
+   "name": "燕东园",
+   "match": "燕东园",
+   "from": [
+    "c2b79d"
+   ],
+   "wall": "896e64",
+   "evidence": "photo",
+   "note": "燕东园 4、5 公寓 ground photos (news.pku.edu.cn/info/7921/3341831.htm, 2026-11): salmon-red brick bodies with light grey tiled walls; mix"
+  },
+  {
+   "district": "relation/17308247",
+   "name": "中关新园",
+   "match": "中关新园",
+   "from": [
+    "c2b79d"
+   ],
+   "wall": "777677",
+   "evidence": "photo",
+   "note": "中关新园 1号楼 photos (same report) and public photos: grey stone base, grey tiled towers"
+  },
+  {
+   "district": "relation/17308245",
+   "name": "中关园北区",
+   "match": "中关园(?!南)",
+   "from": [
+    "c2b79d"
+   ],
+   "wall": "908d89",
+   "evidence": "photo",
+   "note": "中关园 public listing photos: white-grey render slabs with red-brick bands, some renovated charcoal-grey slabs"
+  },
+  {
+   "district": "relation/17308248",
+   "name": "中关园南区",
+   "from": [
+    "c2b79d"
+   ],
+   "wall": "908d89",
+   "evidence": "photo",
+   "note": "中关园南区 503-506 photos (same report): off-white/grey render, grey plinth"
+  },
+  {
+   "district": "way/628052920",
+   "name": "畅春新园",
+   "match": "畅春",
+   "from": [
+    "c2b79d"
+   ],
+   "wall": "9b9d9a",
+   "evidence": "photo",
+   "note": "畅春园 59/65 photos (same report): white and pale grey tiled walls"
+  },
+  {
+   "district": "relation/17308236",
+   "name": "畅春园",
+   "from": [
+    "e4e3d8",
+    "dfded4",
+    "dedfd8"
+   ],
+   "wall": "8f908d",
+   "evidence": "photo",
+   "note": "as 畅春新园 (sunlit pale tile ≈ #C8CAC6 → albedo /1.4)"
+  },
+  {
+   "district": "relation/17308235",
+   "name": "蔚秀园",
+   "from": [
+    "e4e3d8",
+    "aba99f",
+    "c8c5b9"
+   ],
+   "wall": "5e5f62",
+   "evidence": "photo",
+   "note": "蔚秀园 public photos (Baidu Baike 蔚秀园社区, listing photos): grey painted 1970s slabs and grey-white tiles, ≈ #77747B–#84898A → albedo /1.4"
+  },
+  {
+   "district": "relation/17308239",
+   "name": "国家发展研究院（朗润园）",
+   "from": [
+    "c5c5b9"
+   ],
+   "wall": "575652",
+   "evidence": "typology",
+   "note": "朗润园 courtyards: grey brick like 静园 (photo #7A7873 → albedo /1.4); voxel panel was near-white"
+  },
+  {
+   "district": "relation/17308238",
+   "name": "承泽园",
+   "from": [
+    "c5c5b9",
+    "d5d9cc",
+    "d5d7d0",
+    "dfdfd8",
+    "d0d0c8"
+   ],
+   "wall": "575652",
+   "evidence": "photo",
+   "note": "国家发展研究院承泽园 opening photos and donation rendering (nsd.pku.edu.cn, via public image search): grey-brick courtyard halls under dark grey tile, as 朗润园"
+  },
+  {
+   "district": "relation/17308240",
+   "name": "物理学院",
+   "from": [
+    "c2b79d"
+   ],
+   "wall": "94918c",
+   "evidence": "estimate",
+   "note": "light grey stone/tile of the new physics building; no measured facade"
+  },
+  {
+   "district": "*campus",
+   "name": "燕园内未核名楼栋",
+   "from": [
+    "c2b79d"
+   ],
+   "wall": "948f86",
+   "evidence": "estimate",
+   "note": "placeholder beige desaturated to the grey-beige of photographed campus slabs"
+  },
+  {
+   "district": "*outside",
+   "name": "中关村大街沿线与其他校外楼",
+   "from": [
+    "c2b79d"
+   ],
+   "wall": "8c8984",
+   "evidence": "estimate",
+   "note": "grey stone/tile offices and housing on 中关村北大街; no per-building photo"
+  },
+  {
+   "pack": "thu",
+   "districts": [
+    "way/226670876",
+    "way/226671070",
+    "way/226671071",
+    "way/226684173",
+    "way/265789821",
+    "way/358643556",
+    "way/385514039",
+    "way/409368388",
+    "way/409376794",
+    "way/628038926",
+    "way/915704784",
+    "way/993288494",
+    "way/1059596760",
+    "way/1348056237",
+    "way/1348056239",
+    "way/1348056240",
+    "way/1348056241",
+    "way/1348056242",
+    "way/1369115173",
+    "way/1378009825",
+    "way/1378015874",
+    "way/1382339979"
+   ],
+   "name": "清华周边住区（西南、西楼、东楼、南楼、西院、一区、新林院、普吉院、胜因院、西王庄、蓝旗营、双清苑等）",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "908d89",
+   "evidence": "estimate",
+   "note": "tools/tsinghua/typology.py housing (178,170,154) and nothing-known fallback (188,180,162) placeholders rendered as pale yellow cream; no per-estate facade photos found, so the photographed 中关园 palette across the street (same era, same slab type) is used"
+  },
+  {
+   "pack": "thu",
+   "district": "*outside",
+   "name": "清华校外街区（五道口、中关村北大街东侧等）",
+   "from": [
+    "b2aa9a",
+    "bcb4a2",
+    "a8a092"
+   ],
+   "wall": "8c8984",
+   "evidence": "estimate",
+   "note": "same as PKU off-campus blocks"
+  }
+ ]
 }
