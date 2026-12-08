@@ -116,6 +116,23 @@ def aprons(cls, features, west, north, report=None):
             report[site]['classes'] = [int(v) for v in np.unique(cls[ground & (cls > 0)])]
 
 
+def court_aprons(cls, min_cells=400, margin=4.0):
+    """A mapped tennis/court block is one OSM rectangle painted a single colour: from the air a 5000 m²
+    slab of blue. Real court blocks are a coloured playing surface inside a grey run-off apron, so a
+    big single-colour court block gets a `margin` m grey asphalt rim (sports-cover cells are 2 m).
+    Idempotent: a block already ringed by asphalt is left alone."""
+    for k in (4, 6, 7, 8):   # not 5: a big red block is a baseball field, not courts
+        islands, count = ndimage.label(cls == k)
+        for i, size in enumerate(np.bincount(islands.ravel())[1:], 1):
+            if size < min_cells:
+                continue
+            block = islands == i
+            if (ndimage.binary_dilation(block, iterations=2) & (cls == APRON)).any():
+                continue
+            rim = block & (ndimage.distance_transform_edt(ndimage.binary_fill_holes(block)) <= margin / 2)
+            cls[rim] = APRON
+
+
 def main():
     report_path = ROOT / 'data/sports-appearance.json'
     report = json.loads(report_path.read_bytes())
@@ -125,6 +142,8 @@ def main():
         path = ROOT / folder / 'sports-cover.png'
         cls = np.array(Image.open(path))
         refine(cls, fs, west, north, report)
+        if folder == 'art/tsinghua':
+            court_aprons(cls)
         Image.fromarray(cls).save(path, optimize=True)
     write_json(report_path, report)
 
