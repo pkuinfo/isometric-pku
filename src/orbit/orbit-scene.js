@@ -94,8 +94,11 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   // tools/detail/building_tones.mjs from data/building-tones.json; 128 = ×1, alpha 0 = none). Near and far
   // apply it alike, so zooming does not change a building's colour.
   const toneRow=key=>models.flatMap(m=>m[key]?[...m[key].map(g=>Math.min(255,Math.round(g*128))),255]:[0,0,0,0]);
-  // Row 0: walls (catalog tone); row 1: roofs (catalog roofTone = orthophoto roof colour / voxel roof luminance).
-  const tones=new T.DataTexture(Uint8Array.from([...toneRow('tone'),...toneRow('roofTone')]),models.length,2,T.RGBAFormat);
+  // Row 0: walls (catalog tone); row 1: roofs (catalog roofTone = orthophoto roof colour / voxel roof luminance);
+  // row 2: R = the detailed roof's material for the overview's glass-labelled roof faces (catalog
+  // roofSw, tools/detail/roof_glass.mjs), alpha 0 = none (a real glass roof, or no data).
+  const roofRow=models.flatMap(m=>m.roofSw!==undefined?[m.roofSw,0,0,255]:[0,0,0,0]);
+  const tones=new T.DataTexture(Uint8Array.from([...toneRow('tone'),...toneRow('roofTone'),...roofRow]),models.length,3,T.RGBAFormat);
   tones.needsUpdate=true;
   let masonryPending=false,materialsRequested=false;
   const hasFinish=models.some(m=>wallFinish[m.id]);
@@ -162,7 +165,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         uniform sampler2D visibility,finishes,boxTexture,tones; varying float nearWeight; uniform float count; varying float finish,aboveBase,occupancy;
         varying vec4 wallTone,roofTone;
         #ifdef OVERVIEW
-        varying vec3 localBox,boxSize;
+        varying vec3 localBox,boxSize;varying float roofSw;
         #else
         attribute vec4 roofNormal;varying vec4 vRoof;
         #endif
@@ -178,8 +181,12 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           nearWeight=texture2D(visibility,vec2((owner+.5)/count,.5)).r;
           vec2 finishRow=texture2D(finishes,vec2((owner+.5)/count,.5)).rg;
           finish=finishRow.r*255.;occupancy=finishRow.g;
-          wallTone=texture2D(tones,vec2((owner+.5)/count,.25))*vec4(vec3(255./128.),1.);
-          roofTone=texture2D(tones,vec2((owner+.5)/count,.75))*vec4(vec3(255./128.),1.);
+          wallTone=texture2D(tones,vec2((owner+.5)/count,1./6.))*vec4(vec3(255./128.),1.);
+          roofTone=texture2D(tones,vec2((owner+.5)/count,.5))*vec4(vec3(255./128.),1.);
+          #ifdef OVERVIEW
+          vec4 roofRow=texture2D(tones,vec2((owner+.5)/count,5./6.));
+          roofSw=roofRow.a>.5?floor(roofRow.r*255.+.5):-1.;
+          #endif
           aboveBase=position.y-texture2D(boxTexture,vec2(.25,(owner+.5)/count)).y;
           #ifdef OVERVIEW
             if(nearWeight>=1.){gl_Position=vec4(3.,3.,3.,1.);return;}
@@ -207,7 +214,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       fragmentShader:`
         ${shadowGLSL}
         #ifdef OVERVIEW
-        varying vec3 localBox,boxSize;
+        varying vec3 localBox,boxSize;varying float roofSw;
         uniform float facadeCrisp;
         #else
         varying vec4 vRoof;
@@ -243,6 +250,15 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           }
           #endif
           float sw=floor(paint.a*255.+.5);
+          #ifdef OVERVIEW
+          // Decimation relabels roofs: glass (12, mirroring the sky pale blue) or tile (4-6) where
+          // the detailed model has membrane or metal, so the roof changed when it took over (the
+          // glass building south-east of the library: pale blue-grey tiles, then grey membrane).
+          // Where the detailed roof is mostly membrane, concrete or panel (roofSw), the overview's
+          // glass- and tile-labelled roof faces take that material. Tile roofs keep their labels
+          // (relabelling glass to tile ribbed flat roofs), real glass roofs stay glass.
+          if(roofSw>=0. && (roofSw<3.5 || roofSw>6.5) && n.y>.25 && aboveBase>3.5 && (sw==12. || sw>3.5 && sw<6.5))sw=roofSw;
+          #endif
           // Tile grooves shadow part of every course (the stepped facets used to darken it); in
           // sun the smoothed voxel roofs then match the photographed 办公楼 tiles (~#5C5F5A).
           vec3 rgb=paint.rgb*(1.-.28*tiled);
