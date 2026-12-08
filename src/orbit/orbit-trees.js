@@ -338,7 +338,7 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
   let farMeshes=[],farLow=false,farPending=null,farJob=0,buildFar=null,coarseHulls=false;
   const lowTier=()=>!qualityFlags().treeDetail;
   uniforms.treeClumps.value=lowTier()?0:1;
-  let shown=new Set(),shownSpan=0;
+  let shown=new Set(),shownSpan=0,version=0;
   const variantOf=t=>Math.abs(Math.round(t[1]*7+t[2]*13))%2;
   const seedOf=t=>Math.abs(Math.sin(t[1]*12.9898+t[2]*78.233)*43758.5453)%1;
   const placeTree=t=>{const [,x,z,s]=t;pose.position.set(x,height(x,z),z);pose.rotation.set(0,Math.abs(x*19+z*37)%6.28,0);pose.scale.setScalar(s);pose.updateMatrix();return pose.matrix;};
@@ -449,8 +449,8 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     if(hedges.length)group.add(hedgeMesh(hedges,height,farMaterial));
     for(const species of SPECIES)for(const variant of [0,1]){
       const name=species+'-near-'+variant,g=geometry(name).clone();
-      g.setAttribute('treeInfo',new T.InstancedBufferAttribute(new Float32Array(Math.max(NEAR_LIMITS[2].count,limits.count)*3),3));
-      const mesh=new T.InstancedMesh(g,material,Math.max(NEAR_LIMITS[2].count,limits.count));mesh.renderOrder=OCCLUDERS;mesh.layers.enable(3);mesh.count=0;mesh.frustumCulled=false;
+      g.setAttribute('treeInfo',new T.InstancedBufferAttribute(new Float32Array(Math.max(3*NEAR_LIMITS[2].count,limits.count)*3),3));
+      const mesh=new T.InstancedMesh(g,material,Math.max(3*NEAR_LIMITS[2].count,limits.count));mesh.renderOrder=OCCLUDERS;mesh.layers.enable(3);mesh.count=0;mesh.frustumCulled=false;
       group.add(mesh);near.set(name,mesh);
     }
     ready=true;refresh();onReady?.();
@@ -492,8 +492,18 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     // Screen distance: across the view, and up/down (ground depth foreshortened, crown middle ≈ 5.5 s up).
     const away=view && !limits.flat?(t=>{const dx=t[1]-target.x,dz=t[2]-target.z;
       return Math.hypot(dx*ca-dz*sa,(dx*sa+dz*ca)*sp-5.5*t[3]*cp);}):(t=>Math.hypot(t[1]-target.x,t[2]-target.z));
-    const candidates=span<=limits.span*(shown.size?1.15:1)?kept.map((t,i)=>[away(t),i])
-      .filter(([d,i])=>d<radius && !cutHidden.has(i)).sort((a,b)=>a[0]-b[0]).slice(0,limits.count):[];
+    // Hysteresis, so a pan never swaps a crown inside the frame: a hull becomes a card crown
+    // within 12 m (+ a fifth of the span) of the frame edge, and a card crown stays until it is
+    // twice that far out. The cap (three times the tier's count) leaves room for both; when it
+    // still binds, resident crowns keep their place and the nearest hulls wait.
+    const on=span<=limits.span*(shown.size?1.15:1),margin=12+.2*span;
+    const halfW=span*(view?.aspect||1)/2,halfH=span/2;
+    // Screen-space distance outside the frame (0 inside); the circle limit still bounds the bake.
+    const across=view && !limits.flat?(t=>{const dx=t[1]-target.x,dz=t[2]-target.z;
+      return Math.max(0,Math.abs(dx*ca-dz*sa)-halfW,Math.abs((dx*sa+dz*ca)*sp-5.5*t[3]*cp)-halfH);}):(()=>0);
+    const candidates=on?kept.map((t,i)=>[away(t),i,across(t)])
+      .filter(([d,i,o])=>!cutHidden.has(i) && d<(limits.flat?radius:radius*1.3) && o<(shown.has(i)?2*margin:margin))
+      .sort((a,b)=>(shown.has(b[1])-shown.has(a[1]))||a[0]-b[0]).slice(0,3*limits.count).sort((a,b)=>a[0]-b[0]):[];
     const next=new Set(candidates.map(([,i])=>i));
     if(Math.abs(span-shownSpan)<shownSpan*.12&&next.size===shown.size&&[...next].every(i=>shown.has(i)))return;
     for(const i of shown)if(!next.has(i))farVisible(i,!cutHidden.has(i));
@@ -504,11 +514,12 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
       if(mesh.count>=mesh.instanceMatrix.count)continue;
       if(!shown.has(i))farVisible(i,false);
       mesh.visible=true;
-      const fade=limits.flat?0:T.MathUtils.smoothstep(d,radius*.35,radius);
-      info.setXYZ(mesh.count,speciesOf[i]+paintOf[i],seedOf(t),limits.detail*(1-.7*fade));info.needsUpdate=true;
+      // One card share for every crown (the old thinning toward the frame edge redrew each crown
+      // as the view panned, and reshuffled its sunflecks at every shadow re-render).
+      info.setXYZ(mesh.count,speciesOf[i]+paintOf[i],seedOf(t),limits.detail);info.needsUpdate=true;
       mesh.setMatrixAt(mesh.count++,placeTree(t));mesh.instanceMatrix.needsUpdate=true;
     }
-    shown=next;shownSpan=span;refresh();
+    shown=next;shownSpan=span;version++;refresh();
   }
   onQualityChange((tier,flags)=>{
     limits=NEAR_LIMITS[flags.treeDetail]||NEAR_LIMITS[2];shownSpan=0;uniforms.treeClumps.value=flags.treeDetail>0?1:0;
@@ -516,7 +527,10 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     if(buildFar){if(want===farLow){farJob++;farPending=null;}else if(want!==farPending)buildFar(want,true);}
     if(last)update(...last);
   });
-  return {group,update,loaded:loaded.then(()=>{},()=>{}),
+  return {group,update,
+    // Bumped whenever the card crowns change, so the shadow maps redraw their casters.
+    get version(){return version;},
+    loaded:loaded.then(()=>{},()=>{}),
     // Wide views on lower tiers draw every far hull as its overview LOD (coarseIndex).
     coarse(on){
       if(on===coarseHulls)return;

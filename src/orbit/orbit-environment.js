@@ -106,13 +106,15 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   const corners=[],localCorners=[];let localRadius=0,aoWeight=1,aoReady=false,shadowRegion='',settledTimer;const shadowDirection=new T.Vector3();
   for(const x of [metadata.bounds[0],metadata.bounds[2]])for(const z of [metadata.bounds[1],metadata.bounds[3]])for(const y of [-20,150])corners.push(new T.Vector3(x,y,z));
   u.envShadow.value=target.texture;u.envMapSize.value=mapSize;u.envShadowNear.value=noShadow;
-  // Near map (medium/high tier): a 2048 px window fitted to the view footprint in light space.
-  // Its side steps by √2 and never drops below 192 m (≈0.09 m texels: a sun penumbra of one to
+  // Near map (medium/high tier): a 2048 / 3072 px window fitted to the view footprint in light space.
+  // Its side steps by √2 and never drops below 192 m (≈0.09 m texels, 0.06 m on high: a sun penumbra of one to
   // two texels, so edges keep the same softness at every zoom); its centre snaps to eighth
   // windows, i.e. whole texels, so panning re-renders it every ~quarter screen with identical edges.
   const nearCamera=new T.OrthographicCamera();nearCamera.layers.set(2);
-  const nearSize=()=>qualityFlags().shadowSize>=2048?Math.min(2048,renderer.capabilities.maxTextureSize):0;
-  let nearTarget=null,nearKey='';const view=[];
+  const nearSize=()=>qualityFlags().shadowSize>=2048?Math.min(qualityFlags().shadowSize,renderer.capabilities.maxTextureSize):0;
+  let nearTarget=null,nearKey='',treeVersion=0,casters=false;const view=[];
+  // Headless diagnostics (debug=1): which shadow windows are current.
+  if(location.hash.includes('debug=1'))globalThis.__shadow=()=>({near:nearKey,region:shadowRegion,texel:u.envShadowTexel.value,fade:u.envNearInfo.value.w});
   const scratch=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3();
   onQualityChange(()=>{
     const near=nearSize();
@@ -228,10 +230,13 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     // The top-down occlusion map covers the cached local region on the high tier only.
     const wantAO=physical&&qualityFlags().ambientOcclusion&&localCorners.length>0&&localRadius<=1280;
     u.envAO.value=wantAO&&aoReady?aoWeight:0;
-    if(dirty && (active||wantAO)){
-      dirty=false;
+    // New card crowns (promoted just outside the frame) must cast their own shadows before they
+    // pan into view: the near map redraws, or the region map while there is no near map.
+    if(active && trees.version!==treeVersion){treeVersion=trees.version;if(u.envNearInfo.value.z>0)nearKey='';else casters=true;}
+    if((dirty||casters) && (active||wantAO)){
+      const full=dirty;dirty=false;casters=false;
       // A 1024 px height map (≈0.6 m texels over the local region) is enough for 1–3 m taps.
-      if(wantAO){occlusion.render(scene,localCorners,1024);aoReady=true;u.envAO.value=aoWeight;}
+      if(wantAO && full){occlusion.render(scene,localCorners,1024);aoReady=true;u.envAO.value=aoWeight;}
       if(active){renderRegion();nearKey='';}
     }
     if(active)renderNear();else{u.envNearInfo.value.z=0;}
@@ -286,7 +291,11 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     shadowCamera.position.copy(centre).addScaledVector(u.envSun.value,6200);
     shadowCamera.lookAt(centre);shadowCamera.updateMatrixWorld();
     const box=new T.Box3().setFromPoints((localCorners.length?localCorners:corners).map(v=>v.clone().applyMatrix4(shadowCamera.matrixWorldInverse)));
-    Object.assign(shadowCamera,{left:box.min.x-2,right:box.max.x+2,top:box.max.y+2,bottom:box.min.y-2,near:Math.max(.1,-box.max.z-5),far:-box.min.z+5});
+    // Snapped to the map's own texel grid (the box size only depends on the region radius and the
+    // sun), so a region step while panning redraws every shadow edge on the same texels.
+    const texel=Math.max(box.max.x-box.min.x,box.max.y-box.min.y,1)*1.01/target.width+4/target.width;
+    const left=Math.floor((box.min.x-2)/texel)*texel,bottom=Math.floor((box.min.y-2)/texel)*texel;
+    Object.assign(shadowCamera,{left,right:left+texel*target.width,bottom,top:bottom+texel*target.height,near:Math.max(.1,-box.max.z-5),far:-box.min.z+5});
     shadowCamera.updateProjectionMatrix();
     u.envShadowMatrix.value.multiplyMatrices(shadowCamera.projectionMatrix,shadowCamera.matrixWorldInverse);
     u.envShadowTexel.value=(shadowCamera.right-shadowCamera.left)/target.width;
