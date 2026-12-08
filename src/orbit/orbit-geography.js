@@ -334,8 +334,20 @@ export async function loadGeography(folder='art/3d/'){
       float detail=1.;vec3 city=vec3(0.);
       if(baseline==0 && !contours && !districtView && !canopyHeights && !compareWater){
         city=citySample(ground);
-        detail=smoothstep(.05,.98,city.g)*smoothstep(0.,.85,layers.a/255.);
-        vec3 ink=mix(cityInk(city,roads),campusInk(city,roads),smoothstep(.35,.95,layers.a/255.));
+        // The survey edge: Tsinghua's cover alpha ramps out over ~350 m (a ≈ .85 about 25 m and
+        // .78 about 40 m outside the full-alpha line). Blending the whole ramp left a wide grey band
+        // around both campuses in the overview; the campus ground now ends within ≈ 15–40 m of
+        // the data edge, at every zoom (PKU's cover alpha is binary and unaffected).
+        // The class raster is sampled nearest; its alpha is read bilinearly here (4 texels) so the
+        // short band follows a smooth curve instead of 1.5 m stair-steps close up.
+        ivec2 coverSize=textureSize(cover,0);
+        vec2 cq=mapUV*vec2(coverSize)-.5,cf=fract(cq);ivec2 c0=ivec2(floor(cq));
+        #define COVER_A(o) texelFetch(cover,clamp(c0+(o),ivec2(0),coverSize-1),0).a
+        float coverA=mix(mix(COVER_A(ivec2(0,0)),COVER_A(ivec2(1,0)),cf.x),mix(COVER_A(ivec2(0,1)),COVER_A(ivec2(1,1)),cf.x),cf.y);
+        #undef COVER_A
+        float survey=smoothstep(.78,.95,coverA);
+        detail=smoothstep(.05,.98,city.g)*survey;
+        vec3 ink=mix(cityInk(city,roads),campusInk(city,roads),survey);
         tint=mix(ink,tint,detail);
       }
       bool openWater=water && r!=5. && (w>0. || (hydro==4. && r==0.));
