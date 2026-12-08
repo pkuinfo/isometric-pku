@@ -105,8 +105,18 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   const skyWash=id('view').querySelector('.sky-wash');let glowPosition;
   const corners=[],localCorners=[];let localRadius=0,aoWeight=1,aoReady=false,shadowRegion='',settledTimer;const shadowDirection=new T.Vector3();
   for(const x of [metadata.bounds[0],metadata.bounds[2]])for(const z of [metadata.bounds[1],metadata.bounds[3]])for(const y of [-20,150])corners.push(new T.Vector3(x,y,z));
-  u.envShadow.value=target.texture;u.envMapSize.value=mapSize;
+  u.envShadow.value=target.texture;u.envMapSize.value=mapSize;u.envShadowNear.value=noShadow;
+  // Near map (medium/high tier): a 2048 px window fitted to the view footprint in light space.
+  // Its side steps by √2 and never drops below 192 m (≈0.09 m texels: a sun penumbra of one to
+  // two texels, so edges keep the same softness at every zoom); its centre snaps to eighth
+  // windows, i.e. whole texels, so panning re-renders it every ~quarter screen with identical edges.
+  const nearCamera=new T.OrthographicCamera();nearCamera.layers.set(2);
+  const nearSize=()=>qualityFlags().shadowSize>=2048?Math.min(2048,renderer.capabilities.maxTextureSize):0;
+  let nearTarget=null,nearKey='';const view=[];
+  const scratch=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3();
   onQualityChange(()=>{
+    const near=nearSize();
+    if(nearTarget && nearTarget.width!==near){nearTarget.dispose();nearTarget=null;nearKey='';u.envNearInfo.value.z=0;u.envShadowNear.value=noShadow;refresh();}
     const size=shadowSize();
     if(size===target.width)return;
     target.setSize(size,size);u.envMapSize.value=size;dirty=true;refresh();
@@ -218,11 +228,60 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     // The top-down occlusion map covers the cached local region on the high tier only.
     const wantAO=physical&&qualityFlags().ambientOcclusion&&localCorners.length>0&&localRadius<=1280;
     u.envAO.value=wantAO&&aoReady?aoWeight:0;
-    if(!dirty||(!active&&!wantAO))return;
-    dirty=false;
-    // A 1024 px height map (≈0.6 m texels over the local region) is enough for 1–3 m taps.
-    if(wantAO){occlusion.render(scene,localCorners,1024);aoReady=true;u.envAO.value=aoWeight;}
-    if(!active)return;
+    if(dirty && (active||wantAO)){
+      dirty=false;
+      // A 1024 px height map (≈0.6 m texels over the local region) is enough for 1–3 m taps.
+      if(wantAO){occlusion.render(scene,localCorners,1024);aoReady=true;u.envAO.value=aoWeight;}
+      if(active){renderRegion();nearKey='';}
+    }
+    if(active)renderNear();else{u.envNearInfo.value.z=0;}
+  }
+  // Depth pass shared by both maps. Trees cast through their own alpha-tested pass; the opaque
+  // override would turn every leaf card (and every hidden winter card) into a solid square.
+  function depthPass(into,camera){
+    const bg=scene.background,override=scene.overrideMaterial,previous=renderer.getRenderTarget();
+    scene.background=white;scene.overrideMaterial=depth;
+    const treeGroup=trees.group;if(treeGroup)treeGroup.visible=false;
+    renderer.setRenderTarget(into);renderer.render(scene,camera);
+    if(treeGroup)treeGroup.visible=true;
+    scene.overrideMaterial=override;
+    // Tree materials declare the shadow samplers; with a map bound while drawing into it,
+    // WebGL rejects every tree draw as a feedback loop (and trees cast no shadow).
+    const far=u.envShadow.value,near=u.envShadowNear.value;
+    u.envShadow.value=noShadow;u.envShadowNear.value=noShadow;trees.renderShadow?.(renderer,scene,camera);
+    u.envShadow.value=far;u.envShadowNear.value=near;
+    renderer.setRenderTarget(previous);scene.background=bg;
+  }
+  function renderNear(){
+    const size=nearSize();
+    // The view footprint between 4 m below and 30 m above the focus, in light space.
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+    for(const v of view){scratch.copy(v).applyMatrix4(shadowCamera.matrixWorldInverse);x0=Math.min(x0,scratch.x);x1=Math.max(x1,scratch.x);y0=Math.min(y0,scratch.y);y1=Math.max(y1,scratch.y);}
+    const side=view.length?Math.max(192,Math.SQRT2**Math.ceil(2*Math.log2(1.8*Math.max(x1-x0,y1-y0)))):Infinity;
+    // Only while it resolves finer than the region map; it fades in with the zoom (log scale)
+    // from 3/4 to 2/5 of the region texel, so leaf self-shadowing on the crowns sharpens
+    // gradually instead of switching at one zoom step.
+    const ratio=size>0?side/size/u.envShadowTexel.value:1;
+    if(ratio>=.75){u.envNearInfo.value.z=0;return;}
+    u.envNearInfo.value.w=smooth(Math.log(.75/ratio),0,Math.log(.75/.4));
+    // Snapped to eighth windows: with the 1.8× footprint padding the view never reaches the
+    // 4 % fade band, whatever the snap.
+    const grid=side/8,cx=Math.round((x0+x1)/2/grid)*grid,cy=Math.round((y0+y1)/2/grid)*grid;
+    const key=side+'/'+cx+'/'+cy;
+    if(key!==nearKey || !nearTarget){
+      if(!nearTarget){nearTarget=new T.WebGLRenderTarget(size,size,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false});}
+      nearKey=key;
+      nearCamera.position.copy(shadowCamera.position);nearCamera.quaternion.copy(shadowCamera.quaternion);nearCamera.updateMatrixWorld();
+      Object.assign(nearCamera,{left:cx-side/2,right:cx+side/2,bottom:cy-side/2,top:cy+side/2,near:shadowCamera.near,far:shadowCamera.far});
+      nearCamera.updateProjectionMatrix();
+      u.envNearMatrix.value.multiplyMatrices(nearCamera.projectionMatrix,nearCamera.matrixWorldInverse);
+      u.envShadowNear.value=noShadow;u.envNearInfo.value.z=0;
+      depthPass(nearTarget,nearCamera);
+      u.envShadowNear.value=nearTarget.texture;u.envNearInfo.value.x=size;
+    }
+    u.envNearInfo.value.z=1;
+  }
+  function renderRegion(){
     shadowDirection.copy(u.envSun.value);
     shadowCamera.position.copy(centre).addScaledVector(u.envSun.value,6200);
     shadowCamera.lookAt(centre);shadowCamera.updateMatrixWorld();
@@ -231,18 +290,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     shadowCamera.updateProjectionMatrix();
     u.envShadowMatrix.value.multiplyMatrices(shadowCamera.projectionMatrix,shadowCamera.matrixWorldInverse);
     u.envShadowTexel.value=(shadowCamera.right-shadowCamera.left)/target.width;
-    const bg=scene.background,override=scene.overrideMaterial,previous=renderer.getRenderTarget();
-    scene.background=white;scene.overrideMaterial=depth;
-    // Trees cast through their own alpha-tested pass; the opaque override would turn every
-    // leaf card (and every hidden winter card) into a solid square.
-    const treeGroup=trees.group;if(treeGroup)treeGroup.visible=false;
-    renderer.setRenderTarget(target);renderer.render(scene,shadowCamera);
-    if(treeGroup)treeGroup.visible=true;
-    scene.overrideMaterial=override;
-    // Tree materials declare the shadow sampler; with the map bound while drawing into it,
-    // WebGL rejects every tree draw as a feedback loop (and trees cast no shadow).
-    u.envShadow.value=noShadow;trees.renderShadow?.(renderer,scene,shadowCamera);u.envShadow.value=target.texture;
-    renderer.setRenderTarget(previous);scene.background=bg;
+    depthPass(target,shadowCamera);
   }
   function clearGrid(){clearTimeout(blendTimer);blend=null;requestGeneration++;pending=false;gridCloud=null;id('env-report').replaceChildren();id('weather-details').hidden=true;}
   function manual(){live=false;apply();save();}
@@ -320,6 +368,12 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
       }
       const screenWidth=(camera.right-camera.left)/camera.zoom,screenDepth=(camera.top-camera.bottom)/camera.zoom;
       u.envSpan.value=screenDepth;
+      // Corners of the view between 4 m below and 30 m above the focus, for the near shadow map.
+      view.length=0;camera.matrixWorld.extractBasis(right,up,forward);forward.negate();
+      if(forward.y<-.05)for(const sx of [camera.left,camera.right])for(const sy of [camera.top,camera.bottom])for(const h of [-4,30]){
+        const o=scratch.copy(camera.position).addScaledVector(right,sx/camera.zoom).addScaledVector(up,sy/camera.zoom);
+        view.push(o.clone().addScaledVector(forward,(p.y+h-o.y)/forward.y));
+      }
       const stretch=1/Math.max(.33,(camera.position.y-p.y)/camera.position.distanceTo(p));
       const required=Math.max(screenWidth,screenDepth*stretch)+Math.min(1100,150/Math.max(.07,u.envSun.value.y));
       // The 2560 m region keeps sun shadows through mid zoom: beyond 1280 m the map used to fall
