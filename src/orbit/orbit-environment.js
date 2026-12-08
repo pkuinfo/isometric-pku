@@ -135,14 +135,17 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
       job={into,staging:new T.WebGLRenderTarget(into.width,into.height,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})};
       transitions.push(job);
     }
-    job.start=performance.now();draw(job.staging);
+    job.elapsed=0;job.last=undefined;draw(job.staging);
   }
   function stepTransitions(){
     if(!transitions.length)return;
     const now=performance.now(),previous=renderer.getRenderTarget(),autoClear=renderer.autoClear;
     renderer.autoClear=false;
     for(let k=transitions.length-1;k>=0;k--){
-      const job=transitions[k],level=Math.min(1,(now-job.start)/SOFT_MS);
+      // At most 50 ms of progress per frame (see orbit-scene.js fadeClock).
+      const job=transitions[k];
+      job.elapsed=(job.elapsed||0)+(job.last===undefined?0:Math.min(50,Math.max(0,now-job.last)));job.last=now;
+      const level=Math.min(1,job.elapsed/SOFT_MS);
       swapMaterial.uniforms.source.value=job.staging.texture;swapMaterial.uniforms.level.value=level;
       renderer.setRenderTarget(job.into);renderer.render(swapScene,swapCamera);
       if(level>=1){job.staging.dispose();transitions.splice(k,1);}
@@ -261,8 +264,14 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     dirty=dirty||next!==shadowKey;shadowKey=next;
     refresh();
   }
-  function renderShadow(){
+  // partial: a damage redraw of part of the frame (orbit-gesture.js). The maps stay as they are
+  // then (the new shadows would show inside that rectangle alone); a full frame follows.
+  function renderShadow(partial=false){
     const active=physical&&solar.apparent>0;
+    if(partial){
+      if(dirty||casters||recastPending||transitions.length||(active && trees.version!==treeVersion))refresh();
+      return;
+    }
     u.envShadowOn.value=active?1:0;
     // The top-down occlusion map covers the cached local region on the high tier only.
     const wantAO=physical&&qualityFlags().ambientOcclusion&&localCorners.length>0&&localRadius<=1280;

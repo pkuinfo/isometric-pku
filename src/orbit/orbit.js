@@ -245,7 +245,7 @@ function unavailable(reason){
     env.focus(controls.target,camera);
     const whole=s>=350;
     if(whole){architecture?.shadowPass(true);thuArchitecture?.shadowPass(true);}
-    try{env.renderShadow();}finally{if(whole){architecture?.shadowPass(false);thuArchitecture?.shadowPass(false);}}
+    try{env.renderShadow(frames.damageDraw);}finally{if(whole){architecture?.shadowPass(false);thuArchitecture?.shadowPass(false);}}
     renderer.render(scene,projection);
   }
   function requestFrame(){if(ready && initialized && active() && !dirty)dirty=requestAnimationFrame(render);}
