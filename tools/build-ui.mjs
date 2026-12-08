@@ -57,7 +57,7 @@ const early = {
       [folder + 'catalog.json', 'no-cache'], folder + 'geography.json',
       folder + 'water-evidence.webp', folder + 'sentinel-scl.png', folder + 'sports-cover.png',
     ]),
-    ['art/tsinghua/places.json', 'no-cache'], 'art/3d/surfaces.json', 'art/environment/scene.json?v=20261203s',
+    'art/tsinghua/ground-extent.png', ['art/tsinghua/places.json', 'no-cache'], 'art/3d/surfaces.json', 'art/environment/scene.json?v=20261203s',
     'art/environment/water-tiles.json', 'data/heritage-trees.json', 'data/map-names.json', 'data/zhongguancun-avenue.json',
   ],
   wide: [
