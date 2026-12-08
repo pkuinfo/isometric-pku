@@ -17,10 +17,10 @@ const FLAGS={
   // and mosaic during zoom).
   low:{surfaceDetail:false,maxDpr:1,shadowSize:1024,ambientOcclusion:false,treeDetail:0,textureSize:512,landmarkDetail:0,triangleBudget:240000,glassBlur:false,
     pixelBudget:1400000,msaa:0,nearModels:12,farDetail:0},
-  medium:{surfaceDetail:true,maxDpr:1.5,shadowSize:2048,ambientOcclusion:false,treeDetail:1,textureSize:1024,landmarkDetail:1,triangleBudget:700000,glassBlur:true,
-    pixelBudget:1900000,msaa:2,nearModels:24,farDetail:1},
-  high:{surfaceDetail:true,maxDpr:2,shadowSize:3072,ambientOcclusion:true,treeDetail:2,textureSize:2048,landmarkDetail:2,triangleBudget:760000,glassBlur:true,
-    pixelBudget:2700000,msaa:4,nearModels:28,farDetail:2},
+  medium:{surfaceDetail:true,maxDpr:1.5,shadowSize:2048,ambientOcclusion:false,treeDetail:1,textureSize:1024,landmarkDetail:1,triangleBudget:950000,glassBlur:true,
+    pixelBudget:1900000,msaa:2,nearModels:32,farDetail:1},
+  high:{surfaceDetail:true,maxDpr:2,shadowSize:3072,ambientOcclusion:true,treeDetail:2,textureSize:2048,landmarkDetail:2,triangleBudget:950000,glassBlur:true,
+    pixelBudget:2700000,msaa:4,nearModels:32,farDetail:2},
 };
 
 export const quality={tier:'high',source:'default',lean:false};
