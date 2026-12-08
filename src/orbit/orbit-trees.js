@@ -396,8 +396,6 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
   const lowTier=()=>!qualityFlags().treeDetail;
   uniforms.treeClumps.value=lowTier()?0:1;
   let shown=new Set(),shownSpan=0,version=0,wantedCount=0,hullIn=0;const fadeC=new Map();
-  // moving: camera manipulation in progress (motion()); sinking: crowns fading out at rest (sink()).
-  const sinking=new Set();let sinkTimer=0,moving=false;
   const sizeOf=new Float32Array(kept.length);
   const variantOf=t=>Math.abs(Math.round(t[1]*7+t[2]*13))%2;
   const seedOf=t=>Math.abs(Math.sin(t[1]*12.9898+t[2]*78.233)*43758.5453)%1;
@@ -588,11 +586,7 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     // the crowns nearest the centre whatever their size (by their own span only the large crowns
     // were wanted at 450–600 m; they filled the cap and kept it all the way in).
     const reach=limits.span*SIZE_MAX*FADE;
-    // The hysteresis holds only while the camera moves (motion()): at rest the card set depends
-    // on the camera alone, so a view looks the same however it was reached. Settling there, the
-    // crowns the cap leaves out fade their cards away (sink()) before they go back to hulls.
-    const sticky=i=>moving && shown.has(i);
-    const wanted=flat?(()=>span<=limits.span):(i=>span<reach*(sticky(i)?1.5:1.25));
+    const wanted=flat?(()=>span<=limits.span):(i=>span<reach*(shown.has(i)?1.5:1.25));
     // Rank by distance from the frame centre in frame units (half heights, the width divided by the
     // aspect; Chebyshev, so the frame's corners rank inside it): zooming about a fixed target scales
     // every crown's rank alike, so the capped card set never changes mid-zoom. Ranked by plain
@@ -603,17 +597,9 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     const rank=view && !flat?(t=>{const dx=t[1]-target.x,dz=t[2]-target.z;
       return Math.max(Math.abs(dx*ca-dz*sa)/aspect,Math.abs((dx*sa+dz*ca)*sp-5.5*t[3]*cp));}):away;
     const candidates=kept.map((t,i)=>[flat?away(t):rank(t),i,across(t)])
-      .filter(([d,i,o])=>!cutHidden.has(i) && wanted(i) && (!flat || d<radius) && o<(sticky(i)?2*margin:margin))
-      .sort((a,b)=>(sticky(b[1])-sticky(a[1]))||a[0]-b[0]);
-    const inFrame=candidates.filter(c=>c[2]===0);wantedCount=inFrame.length;
-    const dropped=candidates.splice(3*limits.count);
-    // At rest, a shown crown the cap now leaves out (it held its slot through the gesture) keeps
-    // its slot while its cards fade out; then the next update drops it as a plain hull.
-    sinking.clear();
-    if(!moving && !flat)for(const c of dropped){
-      const i=c[1],fade=fadeC.get(i);
-      if(shown.has(i) && fade!==undefined && span<fade*FADE){candidates.push(c);sinking.add(i);rising.delete(i);}
-    }
+      .filter(([d,i,o])=>!cutHidden.has(i) && wanted(i) && (!flat || d<radius) && o<(shown.has(i)?2*margin:margin))
+      .sort((a,b)=>(shown.has(b[1])-shown.has(a[1]))||a[0]-b[0]);
+    const inFrame=candidates.filter(c=>c[2]===0);wantedCount=inFrame.length;candidates.length=Math.min(candidates.length,3*limits.count);
     // Instances front to back (toward the camera on the ground plane first), so nearer crowns lay
     // down depth before the ones they hide are shaded.
     const toward=t=>(t[1]-target.x)*sa+(t[2]-target.z)*ca;
@@ -664,28 +650,6 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     hullIn=inFrame.filter(c=>!placed.has(c[1])).length;
     shown=placed;shownSpan=span;version++;refresh();
     if(rising.size && !riseTimer)riseTimer=setTimeout(rise,RISE_MS);
-    if(sinking.size && !sinkTimer)sinkTimer=setTimeout(sink,RISE_MS);
-  }
-  // Crowns leaving the card set at rest (see update): lower each one's fade span ≈ 4 % per tick
-  // until its cards are fully faded out at the current span, then select again without them.
-  // A gesture that starts meanwhile keeps them (moving: residents first) and raises them back.
-  function sink(){
-    sinkTimer=0;const span=last?.[1];
-    if(moving){for(const i of sinking)if(shown.has(i)){rising.add(i);}sinking.clear();if(rising.size && !riseTimer)riseTimer=setTimeout(rise,RISE_MS);return;}
-    let done=true;
-    for(const i of sinking){
-      const slot=slotOf.get(i);
-      if(!shown.has(i) || !slot || !span)continue;
-      const now=fadeC.get(i),out=Math.max(1,Math.floor(span/FADE));
-      const c=Math.max(out,Math.min(now-1,Math.round(now/1.04)));
-      if(c>out)done=false;
-      farFade(i,c);fadeC.set(i,c);
-      const [mesh,k]=slot,info=mesh.geometry.attributes.treeInfo;
-      info.setZ(k,limits.detail+2+c);info.needsUpdate=true;
-    }
-    refresh();
-    if(!done){sinkTimer=setTimeout(sink,RISE_MS);return;}
-    sinking.clear();version++;if(last)update(...last);
   }
   // Late-joining crowns (see update): raise each one's fade span ≈ 4 % per tick until the cards
   // are complete at the current span (7 ticks from fully hull), then hand it the tier's fade span,
@@ -716,8 +680,6 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     stats:()=>({kept:kept.length,shown:shown.size,wanted:wantedCount,hullIn,rising:rising.size,fading:fadeC.size,shadowSpan:uniforms.treeShadowSpan.value,
       c:[...fadeC.values()].sort((a,b)=>a-b)})};
   return {group,update,
-    // Camera manipulation in progress (orbit.js controls start/end): the card set's hysteresis.
-    motion(on){moving=on;},
     // Bumped whenever the card crowns change, so the shadow maps redraw their casters.
     get version(){return version;},
     loaded:loaded.then(()=>{},()=>{}),

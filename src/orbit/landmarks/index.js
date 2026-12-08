@@ -340,10 +340,9 @@ export function landmarkMaterial(opts={}){
       #endif
       void main(){
         #ifdef BATCH
-        // 255: the entry is shown up close (culled); 0–127: it keeps the dither ranks ≥ v/127,
-        // 128–254 the ranks < (v−128)/126 (cross-fades, see setBatchFade / setBatchLow).
-        vHide=floor(texture2D(hiddenTex,vec2((slot+.5)/hiddenCount,.5)).r*255.+.5);
-        if(vHide>254.5){gl_Position=vec4(3.,3.,3.,1.);return;}
+        // 1: the entry is shown up close (culled); between 0 and 1 it is cross-fading (dither).
+        vHide=texture2D(hiddenTex,vec2((slot+.5)/hiddenCount,.5)).r;
+        if(vHide>.998){gl_Position=vec4(3.,3.,3.,1.);return;}
         vGlow=glowAmount;
         #else
         vGlow=0.;
@@ -367,7 +366,7 @@ export function landmarkMaterial(opts={}){
         // derivatives, which are undefined beside fragments that already discarded (the shaded
         // half of the dither then rendered black).
         #ifdef BATCH
-        bool fadeCut=vHide<127.5?vHide>.5 && fadeRank()<vHide/127.:fadeRank()>=(vHide-128.)/126.;
+        bool fadeCut=vHide>.002 && fadeRank()<vHide;
         #else
         bool fadeCut=(landmarkFade.x>0. || landmarkFade.y<1.) && (fadeRank()<landmarkFade.x || fadeRank()>=landmarkFade.y);
         #endif
@@ -650,12 +649,8 @@ export function disposeObject(object){
 // frame batch whenever landmarks are built or swap in for voxels.
 export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // Re-render the cached sun shadow map once things settle (one pass, not one per landmark build).
-  // Level swaps and culling change the casters too (a culled entry casts from the far bake): the
-  // cached map would keep whatever was drawn when it was last rendered, so a view settled into
-  // after a zoom showed other shadows than the same view reached the other way. While the camera
-  // moves the re-render waits for it to settle (one pass per gesture, never mid-pan).
-  let shadowTimer=0,shadowStale=false;
-  const shadowsChanged=()=>{clearTimeout(shadowTimer);if(moving){shadowStale=true;return;}shadowTimer=setTimeout(reshadow,700);};
+  let shadowTimer=0;
+  const shadowsChanged=()=>{clearTimeout(shadowTimer);shadowTimer=setTimeout(reshadow,700);};
   if(new URLSearchParams(location.hash.slice(1)).get('landmarks')==='0')return {update(){},motion(){},pick(){},top(){return null;},dispose(){}};
   const group=new T.Group();group.name='landmarks';scene.add(group);
   const frustum=new T.Frustum(),projection=new T.Matrix4();
@@ -692,67 +687,33 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   function setHidden(entry,on){return setBatchFade(entry,on?1:0);}
   // 0: the batch draws the entry; 1: hidden; between: it keeps the dither ranks ≥ the value.
   // True when the value changed.
-  function setBatchFade(entry,h){return setBatchValue(entry,h>=1?255:Math.round(Math.max(0,h)*127));}
-  // The bottom ranks instead: < t (a far bake fading in over overview voxels, which keep the top).
-  function setBatchLow(entry,t){return setBatchValue(entry,t<=0?255:t>=1?0:128+Math.round(t*126));}
-  function setBatchValue(entry,v){
-    if(hiddenData[entry.slot]===v)return false;
+  function setBatchFade(entry,h){
+    const v=Math.round(h*255);if(hiddenData[entry.slot]===v)return false;
     hiddenData[entry.slot]=v;hiddenTex.needsUpdate=true;return true;
   }
   // Entries waiting for their bake to reach the batch (crossFade) switch once it has.
-  function retarget(){for(const e of entries)if(e.target==='far' && e.shown!=='far' && (e.shown!==null || !e.hidden) && batchReady(e))crossFade(e,'far');}
+  function retarget(){for(const e of entries)if(e.target==='far' && e.shown!=='far' && e.shown!==null && batchReady(e))crossFade(e,'far');}
   // Far ↔ close-up and detail-level swaps cross-fade over FADE_MS with the ordered dither the
   // voxel buildings use for theirs (no pop: both looks share every frame of the fade). A fade
   // starts only once the incoming look can draw (close-up build compiled, far bake in the
   // batch); until then the current look stays.
-  // Swaps the camera did not cause by moving (settling, deferred builds landing at rest) take
-  // longer: fewer pixels change per frame.
-  // FADE_AREA: a 1.2 s dither fade changes about 1/24 of its area per frame (50 ms steps), so
-  // 100k px² measured ≤ ~3k px of change per settling frame (the two looks mostly agree).
-  const FADE_MS=260,SETTLE_FADE_MS=1200,FADE_AREA=100000,fading=new Set(),deferred=new Map();let fadeFrame=0;
-  const screenArea=entry=>{const px=last?entry.size*last[1].clientHeight/last[2]:0;return .35*px*px;};
-  const fadingArea=()=>{let a=0;for(const e of fading)a+=screenArea(e);return a;};
-  // Waiting cross-fades (crossFade), oldest first, each once it fits; all of them in motion.
-  function drainFades(){
-    for(const [entry,to] of deferred){
-      if(!moving && fading.size && fadingArea()+screenArea(entry)>FADE_AREA)continue;
-      deferred.delete(entry);
-      if(entry.target===to)crossFade(entry,to);
-    }
-  }
+  const FADE_MS=260,fading=new Set();let fadeFrame=0;
   const batchReady=entry=>{const b=batches.get(entry.spec.campus);return Boolean(entry.baked && b?.mesh && !b.dirty && b.mesh.parent);};
   // True when it changed what is drawn (a fade cut short, a build shown or hidden, the batch).
   function settle(entry){
     let changed=fading.delete(entry);entry.fade=null;
-    const prev=entry.built.get('prev');
-    if(prev && entry.shown!=='prev'){entry.built.delete('prev');group.remove(prev);disposeObject(prev);changed=true;}
     for(const [level,built] of entry.built){
       const visible=level===entry.shown,fade=built.userData.fade?.value;
       if(built.visible!==visible || (fade && (fade.x!==0 || fade.y!==1)))changed=true;
       built.visible=visible;fade?.set(0,1);
     }
-    changed=setHidden(entry,entry.shown!=='far') || changed;
-    if(changed)shadowsChanged();
-    return changed;
+    return setHidden(entry,entry.shown!=='far') || changed;
   }
   function fadeStep(now){
     fadeFrame=0;
     for(const entry of fading){
-      // Progress by frame time, at most 50 ms per frame (see orbit-scene.js fadeClock).
-      const job=entry.fade;
-      job.elapsed=(job.elapsed||0)+(job.last===undefined?0:Math.min(50,Math.max(0,now-job.last)));job.last=now;
-      const t=Math.min(1,job.elapsed/job.duration);
-      // A voxel fade ends with the replaced models collapsed (they cast until then): reshadow.
-      if(t>=1){settle(entry);queueMicrotask(drainFades);if(entry.clipAfter){entry.clipAfter=false;replaceVoxels(entry);}if(job.voxels)shadowsChanged();continue;}
-      if(job.voxels){
-        // First arrival over the catalog model's voxels (voxelFade): the incoming look takes the
-        // dither ranks the dissolving voxels give up ('far' voxels keep the top, 'near' the bottom).
-        // ('none': nothing to give way, e.g. gates and streets that replace no model.)
-        const low=job.voxels!=='near';
-        for(const [level,built] of entry.built){built.visible=level===job.to;if(level===job.to)built.userData.fade?.value.set(...(low?[0,t]:[1-t,1]));}
-        if(job.to!=='far')setHidden(entry,true);else if(low)setBatchLow(entry,t);else setBatchFade(entry,1-t);
-        continue;
-      }
+      const job=entry.fade,t=Math.min(1,(now-job.start)/FADE_MS);
+      if(t>=1){settle(entry);continue;}
       // Incoming close-up builds take ranks [0, t); the far batch can only keep [h, 1), so an
       // incoming far look takes [1 - t, 1) and the outgoing build the rest.
       const cut=job.to==='far'?1-t:t;
@@ -767,61 +728,18 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     if(fading.size)fadeFrame=requestAnimationFrame(fadeStep);
   }
   function crossFade(entry,to){
-    // Already fading to it: let the fade run (cutting it short jumped to the end in one frame).
-    if(entry.fade?.to===to)return;
-    // At rest the landmarks cross-fading at once cover at most FADE_AREA px² of screen; the others
-    // wait their turn (builds deferred through a gesture land together on settling: a dozen
-    // overlapping fades changed 8-21k px per frame). One alone always may. In motion everything
-    // swaps as before.
-    if(!moving && !entry.fade && fading.size && fadingArea()+screenArea(entry)>FADE_AREA){deferred.set(entry,to);return;}
-    deferred.delete(entry);
-    let from=entry.fade?entry.fade.to:entry.shown;
-    // Culled (hide) with a far bake: the batch drew it all along, so it fades from there.
-    if(from===null && entry.hidden && hiddenData[entry.slot]===0 && batchReady(entry))from='far';
+    const from=entry.fade?entry.fade.to:entry.shown;
     const cut=entry.fade?settle(entry):false;
     const ready=to==='far'?batchReady(entry):entry.built.has(to);
     const visible=from!==null && (from==='far'?batchReady(entry):entry.built.has(from));
     // The bake reaches the batch a moment later (rebuildBatches): keep the close-up until then.
     if(to==='far' && !ready && visible){if(cut)refresh();return;}
-    // A first far look whose bake is not in the batch yet: the voxels stay until it is (retarget);
-    // switching now dropped the voxels at once and the bake popped in a batch rebuild later.
-    if(to==='far' && !ready && from===null && !entry.hidden){if(cut)refresh();return;}
-    if(from===null && ready && voxelFade(entry,to))return;
     entry.shown=to;
     // Nothing to fade: refresh only if the drawn look changed (re-entering the view as the same
     // far bake changes nothing, and a forced redraw there cost a full frame mid-pan).
     if(from===to || !ready || !visible){if(settle(entry) || cut)refresh();return;}
-    entry.fade={from,to,start:performance.now(),duration:moving?FADE_MS:SETTLE_FADE_MS};fading.add(entry);
+    entry.fade={from,to,start:performance.now()};fading.add(entry);
     if(!fadeFrame)fadeFrame=requestAnimationFrame(fadeStep);
-  }
-  // A landmark's first look replaces the catalog model's voxels by cross-fading with them (it used
-  // to swap in one frame, 7-15k px at once on settling). Needs every replaced model at a resting
-  // level, all the same one (each keeps one half of the dither ranks), and no clip; otherwise the
-  // swap stays. A landmark that replaces nothing (a gate, a street) just fades in.
-  function voxelFade(entry,to){
-    if(entry.hidden && (entry.spec.replaces.length || entry.spec.clip))return false;
-    const arch=entry.region.architecture,levels=new Set(entry.spec.replaces.map(id=>arch.level(id)));
-    // A clipping landmark fades in over the whole model; the cut follows at the end (settle).
-    const voxels=!entry.spec.replaces.length || entry.spec.clip?'none':levels.size===1?[...levels][0]:null;
-    if(!voxels){
-      // Mixed or mid-fade: the detailed ones fade to the overview first, then this runs again
-      // (a few tries; after that the swap happens as before).
-      entry.voxelTries=(entry.voxelTries||0)+1;
-      if(entry.voxelTries>4)return false;
-      for(const id of entry.spec.replaces)if(arch.level(id)==='near')arch.yieldTo(id);
-      clearTimeout(entry.voxelTimer);
-      entry.voxelTimer=setTimeout(()=>{if(entry.shown===null && entry.target===to && !entry.fade)crossFade(entry,to);},SETTLE_FADE_MS+80);
-      return true;
-    }
-    entry.voxelTries=0;
-    const duration=moving?FADE_MS:SETTLE_FADE_MS;
-    if(entry.spec.clip)entry.clipAfter=true;
-    else{for(const id of entry.spec.replaces)arch.replace(id,true,duration);entry.hidden=true;}
-    entry.shown=to;
-    entry.fade={from:null,to,start:performance.now(),duration,voxels};fading.add(entry);
-    if(!fadeFrame)fadeFrame=requestAnimationFrame(fadeStep);
-    shadowsChanged();
-    return true;
   }
   function rebuildBatches(){
     batchQueued=false;
@@ -958,21 +876,14 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
           if(entry.pending.get(detail)!==object){disposeObject(object);return;}
           entry.pending.delete(detail);
           const old=entry.built.get(detail);
-          // A rebuild of a level the entry is leaving (shown or fading out): keep the old build
-          // (disposing it blanked the landmark, or cut its fade short, for a frame or more).
-          if(old && entry.target!==detail && (entry.shown===detail || entry.fade?.from===detail || entry.fade?.to===detail)){disposeObject(object);return;}
           if(old){
             if(entry.fade)settle(entry);
-            // Shown: it stays as 'prev' and the rebuild cross-fades over it (it swapped in one frame).
-            if(entry.shown===detail && entry.target===detail){
-              const prev=entry.built.get('prev');if(prev){group.remove(prev);disposeObject(prev);}
-              entry.built.set('prev',old);entry.shown='prev';
-            }else{group.remove(old);disposeObject(old);}
+            group.remove(old);disposeObject(old);
           }
           entry.built.set(detail,object);object.visible=false;
           group.add(object);
           if(entry.target===detail){
-            if(old && entry.shown===detail){entry.shown=null;}   // (not shown: no 'prev' kept)
+            if(old && entry.shown===detail){entry.shown=null;}
             crossFade(entry,detail);replaceVoxels(entry);
           }
           shadowsChanged();refresh();
@@ -987,7 +898,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   }
   // The landmark takes over from the catalog model's voxels once it draws something.
   function replaceVoxels(entry){
-    if(entry.hidden || entry.shown===null || entry.clipAfter)return;
+    if(entry.hidden || entry.shown===null)return;
     entry.hidden=true;
     for(const id of entry.spec.replaces)entry.region.architecture.replace(id,true);
     if(entry.spec.clip){
@@ -1024,19 +935,10 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   function request(entry,detail,far,priority){
     // Already built at this level: swapping is cheap, do it now.
     if(fresh(entry,detail,far)){queue.delete(entry);show(entry,detail,far);return;}
-    // Back in view with its voxels already replaced but the wanted build still queued (deferred
-    // while the camera moves): it drew nothing at all until then (a hole, then a pop on settling).
-    // A build it already has stands in meanwhile; the queued one cross-fades over it.
-    if(entry.shown===null && entry.hidden && !entry.fade){
-      const have=[...entry.built.keys()].filter(k=>k!=='prev').sort((a,b)=>Math.abs(a-detail)-Math.abs(b-detail));
-      const stand=far && batchReady(entry)?'far':have.length?have[0]:batchReady(entry)?'far':null;
-      if(stand!==null){entry.target=stand;crossFade(entry,stand);}
-    }
     queue.set(entry,{detail,far,priority});
     if(!queued)queued=idle(runQueue);
   }
   function hide(entry){
-    deferred.delete(entry);
     if(entry.shown===null)return;
     entry.target=null;
     let changed=fading.delete(entry);entry.fade=null;
@@ -1044,7 +946,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     // A culled entry stays in the batch (no extra draw); only its close-up meshes are hidden.
     if(entry.baked)changed=setHidden(entry,false) || changed;
     // A far entry leaving the view changes no pixel: no forced redraw (a full frame mid-pan).
-    entry.shown=null;if(changed){refresh();shadowsChanged();}
+    entry.shown=null;if(changed)refresh();
   }
   let last=null;
   function update(camera,view,span){
@@ -1055,11 +957,8 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     for(const entry of entries){
       if(!frustum.intersectsBox(entry.box)){queue.delete(entry);hide(entry);continue;}
       const pixels=entry.size*view.clientHeight/span;
-      // Hysteresis while the camera moves: a zoom that hovers around a threshold does not swap
-      // the look back and forth. At rest the level depends on the camera alone (the raising
-      // thresholds), so a view looks the same zoomed in to or out to; settling there is at most
-      // a step down to a level already built, through the dither cross-fade.
-      const now=moving?entry.target??entry.shown:null,close=now!==null && now!=='far';
+      // Hysteresis: a zoom that hovers around a threshold does not swap the look back and forth.
+      const now=entry.target??entry.shown,close=now!==null && now!=='far';
       const far=pixels<=(close?110:140);
       const detail=Math.min(flags.landmarkDetail,pixels>(now===2?440:520)?2:pixels>(close?110:140)?1:0);
       if(entry.module){request(entry,detail,far,pixels);continue;}
@@ -1073,7 +972,6 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
         console.warn('Landmark module',entry.spec.id,error);
       });
     }
-    if(deferred.size)queueMicrotask(drainFades);
   }
   // Builds depend only on the texture size (ctx.textureSize) and their detail level (picked per
   // update). A quality change used to dispose and rebuild every landmark in one task: a 1–2 s
@@ -1094,11 +992,11 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   return {
     update,
     // Camera manipulation in progress (orbit.js controls start/end): defer new builds.
-    motion(on){moving=on;if(on)drainFades();if(!on && shadowStale){shadowStale=false;shadowsChanged();}},
+    motion(on){moving=on;},
     // Diagnostics (window.__iso with debug=1): what each landmark in view shows.
     state(){
       const view=last;if(!view)return [];
-      return entries.filter(e=>frustum.intersectsBox(e.box)).map(e=>({id:e.spec.id,shown:e.shown,pixels:Math.round(e.size*view[1].clientHeight/view[2]),queued:queue.has(e),built:[...e.built.keys()],painting:painting?.entry===e,hidden:e.hidden,batch:hiddenData[e.slot],fade:e.fade&&[e.fade.from,e.fade.to,e.fade.voxels||''].join('>'),levels:e.spec.replaces.map(id=>e.region.architecture.level?.(id)).join(','),target:e.target,deferred:deferred.get(e)}));
+      return entries.filter(e=>frustum.intersectsBox(e.box)).map(e=>({id:e.spec.id,shown:e.shown,pixels:Math.round(e.size*view[1].clientHeight/view[2]),queued:queue.has(e),built:[...e.built.keys()],painting:painting?.entry===e}));
     },
     // Highest point of the landmark shown for place `id` (its close-up build), or null.
     top(id){

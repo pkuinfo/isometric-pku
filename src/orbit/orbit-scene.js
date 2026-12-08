@@ -139,7 +139,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     const start=performance.now();uniform.value=1e-3;
     const step=now=>{
       if(disposed)return;
-      const t=Math.min(1,Math.max(0,(now-start)/450));uniform.value=Math.max(1e-3,1-(1-t)*(1-t)*(1-t));refresh();
+      const t=Math.min(1,(now-start)/450);uniform.value=Math.max(1e-3,1-(1-t)*(1-t)*(1-t));refresh();
       if(t<1)requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -154,7 +154,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const start=performance.now(),old=[common.faceColour.value,common.faceMask.value];common.faceSwap.value=0;
       const step=now=>{
         if(disposed)return;
-        const t=Math.min(1,Math.max(0,(now-start)/450));common.faceSwap.value=1-(1-t)*(1-t)*(1-t);refresh();
+        const t=Math.min(1,(now-start)/450);common.faceSwap.value=1-(1-t)*(1-t)*(1-t);refresh();
         if(t<1)return requestAnimationFrame(step);
         if(common.faceColourPrev.value===old[0]){for(const t of old)t.dispose();common.faceColourPrev.value=common.faceMaskPrev.value=palette;}
       };
@@ -659,16 +659,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   // `&lod=far` (debug A/B): overview mesh only, to compare it with the detailed models.
   const overviewOnly=/(?:^|[#&?])lod=far\b/.test(globalThis.location?.hash||'');
   let pending=new Set(), desired=[], ahead=[], failed=new Set(), disposed=false, overviewReady=false;
-  // Camera manipulation in progress (orbit.js controls start/end). The level hysteresis below holds
-  // only while it lasts: at rest the detailed set is a function of the camera alone, so a view
-  // looks the same however it was reached (zoomed in to, zoomed out to, panned to).
-  let moving=false;
-  const SETTLE_FADE=1200;
   const used=new Float64Array(models.length);
   // Models replaced by a hand-built landmark: never streamed, clipped from the overview.
   const replaced=new Set();let clips=[];
-  // Models a landmark is about to replace, fading to the overview first (yieldTo).
-  const yielding=new Set();
   for(let i=0;i<models.length;i++){
     const m=models[i],key=Math.floor(m.origin[0]/180)+','+Math.floor(m.origin[2]/180);
     if(!groups.has(key))groups.set(key,[]);
@@ -778,23 +771,13 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   const blends=new Map();
   // A fade changes only the fading models' own pixels: those boxes are redrawn, not the frame.
   const fadeBoxes=[];
-  // Fade progress: the frame time elapsed since its last step, at most 50 ms per frame. A frame
-  // delayed by a long task (a landmark build on settling) then still changes the dither by one
-  // step, not by a third of the fade at once. (Also never negative: a fade started after this
-  // frame's timestamp wrapped the Uint8 mask, one frame of the other mesh.)
-  function fadeClock(job,now){
-    job.elapsed=(job.elapsed||0)+(job.last===undefined?0:Math.min(50,Math.max(0,now-job.last)));
-    job.last=now;return job.elapsed;
-  }
   function blendStep(now){
     fadeFrame=0;fadeBoxes.length=0;scene.updateMatrixWorld();
     for(const [i,b] of blends){
       fadeBoxes.push(boxes[i].clone().applyMatrix4(scene.matrixWorld));
-      // Clamped below: the frame time can precede a fade started later in the same frame, and a
-      // negative t wrapped the Uint8 mask (255 → a value near 0): one frame of the other mesh.
-      const t=Math.min(1,fadeClock(b,now)/(b.duration||200));
+      const t=Math.min(1,(now-b.start)/200);
       mask[i]=Math.round(b.from+(b.to-b.from)*t);
-      if(t===1){blends.delete(i);if(!b.to && near.has(i))near.get(i).visible=false;b.done?.();}
+      if(t===1){blends.delete(i);if(!b.to && near.has(i))near.get(i).visible=false;}
     }
     visibility.needsUpdate=true;syncSolid();
     if(refresh.damage)refresh.damage(fadeBoxes);else refresh();
@@ -811,9 +794,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       if(offscreen>1)refresh();
       return;
     }
-    // Fades the camera did not cause by moving (settling, streamed arrivals at rest) take longer:
-    // fewer pixels change per frame, so they read as a dissolve, not as a step.
-    blends.set(i,{from:mask[i],to,start:performance.now(),duration:moving?200:SETTLE_FADE});syncSolid();
+    blends.set(i,{from:mask[i],to,start:performance.now()});syncSolid();
     if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);
   }
   function syncParts(){
@@ -1003,9 +984,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const ranked=[],nearby=[];
       for(let i=0;i<models.length;i++){
         const row=models[i];
-        if(replaced.has(i) || yielding.has(i) || !wide.intersectsBox(boxes[i]))continue;
+        if(replaced.has(i) || !wide.intersectsBox(boxes[i]))continue;
         const pixels=sizes[i]*view.clientHeight/span;
-        const resident=moving && visibleNear.has(i), chosen=row.id===selected;
+        const resident=visibleNear.has(i), chosen=row.id===selected;
         if(pixels<(resident?41:62) && !chosen)continue;
         screen.fromArray(row.origin).project(camera);
         const off=Math.hypot(screen.x,screen.y);
@@ -1026,13 +1007,10 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const fullTextures=textureSize>=1024;
       desired=[];let total=0;
       if(overviewOnly)ranked.length=nearby.length=0;
-      // While the camera moves, models already detailed keep their place while on screen (until
-      // they shrink below the drop size above); newcomers take what budget is left, largest first.
-      // A zoom-in then never swaps a detailed building back to the overview mesh (the in-view set
-      // only shrinks), and each building changes level at most once per zoom direction. Once it
-      // settles (moving false: no residents), the set is the canonical one: largest first from
-      // 62 px. Convergence is then mostly a demotion of models between 41 and 62 px (zoomed out
-      // to), small on screen and already resident on the overview, through the 200 ms dither fade.
+      // Models already detailed keep their place while on screen (until they shrink below the
+      // drop size above); newcomers take what budget is left, largest first. A zoom-in then never
+      // swaps a detailed building back to the overview mesh (the in-view set only shrinks), and
+      // each building changes level at most once per zoom direction.
       for(const pass of [true,false])for(const [p,i,resident] of ranked){
         if(resident!==pass && p!==Infinity || desired.includes(i))continue;
         if(desired.length && (total+models[i].detail>triangleBudget || desired.length>=nearModels))continue;
@@ -1076,7 +1054,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       if(scale<.125)for(const i of desired){
         if(!models[i].parts)continue;
         screen.fromArray(models[i].origin).project(camera);
-        const dist=models[i].id===selected?0:Math.hypot(screen.x,screen.y)*(moving && parts.showing(i)?.8:1);
+        const dist=models[i].id===selected?0:Math.hypot(screen.x,screen.y)*(parts.showing(i)?.8:1);
         if(dist<.9 && dist<best){best=dist;focus=i;}
       }
       parts.update(focus);
@@ -1099,7 +1077,6 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       }
       pump();
     },
-    motion(on){moving=on;},
     // Diagnostics for headless checks (window.__iso when the hash has debug=1).
     inspect(id){
       const i=models.findIndex(m=>m.id===id);
@@ -1118,44 +1095,16 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         triangles:desired.reduce((t,i)=>t+models[i].detail,0),
         inView:models.map((m,i)=>[m.id,wide.intersectsBox(boxes[i]),frustum.intersectsBox(boxes[i]),Math.round(sizes[i]*lastUpdate[1].clientHeight/lastUpdate[2]),m.detail,mask[i],replaced.has(i),m.file,m.bounds.map(v=>Math.round(v))]).filter(r=>r[2]).map(r=>r.join('|'))};
     },
-    // How model `id` draws now: 'near' (detailed, no fade), 'far' (overview, no fade) or null.
-    level(id){
-      const i=models.findIndex(m=>m.id===id);
-      if(i<0 || replaced.has(i) || blends.has(i) || parts.showing(i) || parts.requested()===i)return null;
-      return mask[i]===255 && near.get(i)?.visible?'near':mask[i]===0?'far':null;
-    },
-    // dissolve (ms): the model's voxels fade out over that time in the shared ordered dither instead
-    // of vanishing (a landmark fading in over them takes the other ranks, see landmarks crossFade):
-    // a detailed model keeps ranks below the weight as it falls to 0, an overview model the ranks
-    // above it as it rises to 1. Only from a resting level (level() not null).
-    // A landmark about to replace model `id` whose other models draw on the overview: this one
-    // fades to the overview too (the settle fade), so all of them can dissolve alike (replace).
-    yieldTo(id){
-      const i=models.findIndex(m=>m.id===id);
-      if(i<0 || yielding.has(i))return;
-      yielding.add(i);reselect();
-    },
-    replace(id,on,dissolve=0){
+    replace(id,on){
       const i=models.findIndex(m=>m.id===id);
       if(i<0)return false;
-      yielding.delete(i);
-      const from=on && dissolve?api.level(id):null;
-      if(from){
-        replaced.add(i);desired=desired.filter(j=>j!==i);visibleNear.delete(i);
-        if(from==='near'){
-          collapse(i,true);
-          blends.set(i,{from:255,to:0,start:performance.now(),duration:dissolve,done:()=>{if(replaced.has(i)){remove(i);mask[i]=255;visibility.needsUpdate=true;syncSolid();}}});
-        }else blends.set(i,{from:0,to:255,start:performance.now(),duration:dissolve,done:()=>{if(replaced.has(i)){collapse(i,true);syncSolid();}}});
-        syncSolid();if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);
-        refresh();reselect();return true;
-      }
       if(on){
         replaced.add(i);blends.delete(i);desired=desired.filter(j=>j!==i);visibleNear.delete(i);
         remove(i);mask[i]=255;
         if(parts.showing(i) || parts.requested()===i)parts.update(null);
         collapse(i,true);
       }
-      else{replaced.delete(i);blends.delete(i);mask[i]=0;collapse(i,false);}
+      else{replaced.delete(i);mask[i]=0;collapse(i,false);}
       visibility.needsUpdate=true;syncSolid();refresh();reselect();return true;
     },
     // Cut world boxes [[x0,y0,z0,x1,y1,z1],…] out of model `id` (on=false restores). Max 8 boxes in all.
