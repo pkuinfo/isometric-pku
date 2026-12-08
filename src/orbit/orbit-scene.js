@@ -289,7 +289,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // tone when the detailed model takes over. The atlas has the near colours baked in
           // (tools/detail/near_tints.mjs); this is for the voxel paint where it does not match.
           if(sw>3.5 && sw<6.5 && n.y>.25 && n.y<.95 && !tileLid)rgb*=.72;
-          float atlasGlass=0.,atlasMatch=0.;
+          float atlasGlass=0.,atlasMatch=0.,atlasSlope=1.;
           if(faceReady>0.){
             float side,depth,reach;vec2 coord;
             if(a.y>max(a.x,a.z)){
@@ -333,6 +333,15 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             if(gap>0. && a.y<.3)match=max(match,mask.b*smoothstep(tolerance,tolerance*2.,gap)*step(.5,rect.z));
             vec3 face=textureGrad(faceColour,sampleUV,dx,dy).rgb;
             float pane=mask.g;
+            // Roof slope of the detailed model under this roof texel: the top side's depth is its
+            // height, so a central difference 1.6 m apart gives the gradient (n.y = atlasSlope).
+            if(side==2. && n.y>.6 && n.y<.97 && mask.b>.5){
+              vec2 ex=vec2(.8/boxSize.x,0.),ez=vec2(0.,.8/boxSize.z),o=(rect.xy+faceGutter)/faceAtlas;
+              vec4 h=vec4(textureGrad(faceMask,o+inner*clamp(coord+ex,0.,1.),dx,dy).r,textureGrad(faceMask,o+inner*clamp(coord-ex,0.,1.),dx,dy).r,
+                          textureGrad(faceMask,o+inner*clamp(coord+ez,0.,1.),dx,dy).r,textureGrad(faceMask,o+inner*clamp(coord-ez,0.,1.),dx,dy).r)*reach;
+              vec2 grad=vec2(h.x-h.y,h.z-h.w)/1.6;
+              atlasSlope=inversesqrt(1.+dot(grad,grad));
+            }
             #ifdef PANES
             // The atlas (≈ 0.85 m a texel) blurs the 2.2 × 1.9 m panes into grey-brown smudges.
             // Its glass coverage is box-filtered, so its ½ level traces the pane edges: threshold it
@@ -382,6 +391,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // Bluish or pinkish pale tops (light-blue roofs) keep their hue.
           bool plain=sw==11.||sw==7.||sw==2.||sw==13.||sw==15. && paintChroma<.13||(sw==3.||sw==12.) && roofChroma<.2 && paintChroma<.22 && rgb.b<rgb.g+.02 && rgb.r<rgb.g+.06;
           lid=n.y>.9 && (plain || sw==6. && paintChroma<.13) || n.y>.6 && plain;
+          // Real slopes stay unmembraned, as on the detailed model (its lid test needs n.y > .9):
+          // the 28楼 blocks' pale hipped ends turned mid-grey far out (201 -> 161 m).
+          if(atlasSlope<.9 && atlasMatch>.5)lid=false;
           if(tileLid)lid=roofChroma<.13;
           #endif
           if(lid && aboveBase>3.5){
