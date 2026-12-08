@@ -107,7 +107,9 @@ vec3 cityInk(vec3 c,bool roads){return vec3(.90,.90,.885)-vec3(.48,.455,.396)*(r
 // over a warm granite grey (lit ≈ #A29E96; photographed paving #9C9A94, dry asphalt #8E8B84).
 // The granite tone belongs to close views: from ~250 m extent out to the overview the campus
 // returns to the map's light ground (groundNear() → 0), so it never reads darker than the city.
-float groundNear(){return 1.-smoothstep(250.,700.,envSpan);}
+// Blended on a log scale over 200–1200 m so each zoom step changes the tone by the same small
+// amount (over 250–700 m linear one step at ~450 m shifted it by a third).
+float groundNear(){return 1.-smoothstep(5.30,7.09,log(max(envSpan,1.)));}
 vec3 campusInk(vec3 c,bool roads){
   return mix(cityInk(c,roads),mix(vec3(.475,.47,.455),vec3(.40,.41,.39),roads?c.r*(.50+.50*c.g):0.),groundNear());
 }
