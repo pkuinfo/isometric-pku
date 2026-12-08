@@ -258,6 +258,12 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // glass- and tile-labelled roof faces take that material. Tile roofs keep their labels
           // (relabelling glass to tile ribbed flat roofs), real glass roofs stay glass.
           if(roofSw>=0. && (roofSw<3.5 || roofSw>6.5) && n.y>.25 && aboveBase>3.5 && (sw==12. || sw>3.5 && sw<6.5))sw=roofSw;
+          // A detailed roof of grey flat tile (6) whose overview lids carry glass, class 3 or tile
+          // labels: their pale bluish tops kept their hue (the light-blue-roof exception below),
+          // then turned grey membrane up close (燕东园, 614 -> 492 m). Those faces take the tile
+          // class and the detailed model's own lid test (measured roof colour chroma < .13).
+          bool tileLid=roofSw==6. && (sw==12. || sw==3. || sw==6.) && n.y>.6 && aboveBase>3.5;
+          if(tileLid)sw=6.;
           #endif
           // Tile grooves shadow part of every course (the stepped facets used to darken it); in
           // sun the smoothed voxel roofs then match the photographed 办公楼 tiles (~#5C5F5A).
@@ -282,7 +288,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // Tile roofs darken by the groove shade of the smoothed near roofs, so a roof keeps its
           // tone when the detailed model takes over. The atlas has the near colours baked in
           // (tools/detail/near_tints.mjs); this is for the voxel paint where it does not match.
-          if(sw>3.5 && sw<6.5 && n.y>.25 && n.y<.95)rgb*=.72;
+          if(sw>3.5 && sw<6.5 && n.y>.25 && n.y<.95 && !tileLid)rgb*=.72;
           float atlasGlass=0.,atlasMatch=0.;
           if(faceReady>0.){
             float side,depth,reach;vec2 coord;
@@ -376,6 +382,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // Bluish or pinkish pale tops (light-blue roofs) keep their hue.
           bool plain=sw==11.||sw==7.||sw==2.||sw==13.||sw==15. && paintChroma<.13||(sw==3.||sw==12.) && roofChroma<.2 && paintChroma<.22 && rgb.b<rgb.g+.02 && rgb.r<rgb.g+.06;
           lid=n.y>.9 && (plain || sw==6. && paintChroma<.13) || n.y>.6 && plain;
+          if(tileLid)lid=roofChroma<.13;
           #endif
           if(lid && aboveBase>3.5){
             // A membrane lid of the tile class samples the concrete swatch, not the barrel tiles:

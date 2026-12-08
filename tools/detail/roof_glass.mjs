@@ -21,7 +21,8 @@ const probe = process.argv.slice(2);
 function roofMaterials(folder, m) {
   const bytes = gunzipSync(readFileSync(join(folder, 'models', m.file + '.bin.gz')));
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const {position: p, tint} = geometry(data, [{index: 0, origin: [0, 0, 0], offset: 0, count: m.detail, retint: m.retint}]);
+  const {position: p, tint} = geometry(data, [{index: 0, origin: m.origin, offset: 0, count: m.detail, retint: m.retint}]);
+  // World heights (decoded at the model's origin), so the ground-storey cut is bounds[1] + 3.5.
   const area = new Map(), floor = m.bounds[1] + 3.5;
   for (let f = 0; f < p.length / 9; f++) {
     const o = f * 9, u = [p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2]], v = [p[o + 6] - p[o], p[o + 7] - p[o + 1], p[o + 8] - p[o + 2]];
