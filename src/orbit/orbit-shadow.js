@@ -170,7 +170,7 @@ float lightAt(vec3 p){return shadowTaps(p,false);}
 // Height-field ambient occlusion from the top-down map: columns rising above the surface
 // within ~3 m close off part of the sky. Walls only look outward from their own face.
 float skyOcclusion(vec3 p,vec3 n){
-  if(envAO<.5)return 1.;
+  if(envAO<.001)return 1.;
   vec3 origin=p+n*.45;
   vec4 q=envTopMatrix*vec4(origin,1.);
   vec3 uv=q.xyz*.5+.5;
@@ -185,7 +185,8 @@ float skyOcclusion(vec3 p,vec3 n){
   // Lower columns (or empty sky, depth 1) must not count; a negative rise would flip the ratio.
   float rise0=max(0.,(uv.z-far0)*envTopInfo.y-.6),rise1=max(0.,(uv.z-far1)*envTopInfo.y-.6);
   float occlusion=rise0/(rise0+1.65)+rise1/(rise1+3.3);
-  return 1.-.7*occlusion*.5;
+  // envAO is a 0–1 weight: the occlusion fades out towards the edge of its region size.
+  return 1.-.35*occlusion*envAO;
 }
 float snowGrain(vec2 cell){
   vec3 q=fract(cell.xyx*vec3(.1031,.0973,.1099));
