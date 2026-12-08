@@ -19,9 +19,19 @@ const NEAR_LIMITS=[{count:12,span:130,radius:64,detail:.5},{count:32,span:220,ra
   // towards the frame edge, so adjacent frames meet without a seam.
   {count:8000,span:400,radius:420,detail:.78,flat:true}];
 const TILE=800;
+// Trees draw after the buildings and landmarks (still before the ground): crown fragments behind a
+// wall then fail the early depth test instead of running the full leaf shading. Same pixels.
+const TREE_ORDER=OCCLUDERS+.25;
 const idleSlice=globalThis.requestIdleCallback?fn=>requestIdleCallback(fn,{timeout:200}):fn=>setTimeout(fn,16);
 // treeClumps: close-range leaf clusters on the hulls (medium/high tree detail; not toggled by the lean switch).
-const uniforms={...environmentUniforms,treeAtlas:{value:null},treeDay:{value:180},treeDepth:{value:0},treeBark:{value:[]},treeClumps:{value:1}};
+// treeShadowSpan: the view span the shadow maps' crowns were faded at (stepped, see update());
+// treeForce >= 0 pins every fading crown's card share (debug comparisons only).
+const uniforms={...environmentUniforms,treeAtlas:{value:null},treeDay:{value:180},treeDepth:{value:0},treeBark:{value:[]},treeClumps:{value:1},
+  treeShadowSpan:{value:320},treeForce:{value:-1}};
+// Card ↔ hull cross-fade: each crown turns from cards to its hull between its own span c and 1.3 c
+// (c from the tier's span, the crown's size and a per-tree jitter), dithered on the 4 × 4 grid
+// the buildings fade on, so zooming never swaps all crowns in one frame.
+const FADE=1.3,SHADOW_STEP=Math.log(1.15);
 
 const vertexShader=`
 attribute float kind,drop,ao;attribute vec3 treeInfo;
@@ -30,7 +40,7 @@ attribute float kind,drop,ao;attribute vec3 treeInfo;
 #else
 #define TREE_MATRIX modelMatrix
 #endif
-uniform float treeDay,treeDepth;uniform vec4 treeBark[7];
+uniform float treeDay,treeDepth,envSpan,treeShadowSpan,treeForce;uniform vec4 treeBark[7];varying vec2 vDither;
 varying vec3 vWorld,vNormal;varying vec2 vUv;varying float vKind,vAo,vSeed,vSpecies,vSpring,vAutumn,vLeaf,vBase,vBud;
 // Beijing phenology by species (day of year, non-leap): a = leaf-out start, leaf full, colour
 // start; b = colour full, drop start, drop end. Calibrated to the Beijing Botanical Garden record
@@ -58,7 +68,16 @@ void season(float s,out float leaf,out float spring,out float autumn,out float f
 }
 void main(){
   // treeInfo.x = species + 16 when the trunk is lime-washed (avenue trees).
-  float species=mod(treeInfo.x,16.),detail=treeInfo.z;
+  // treeInfo.z: card share (0–1, no fade); 2 + c + share for a fading card crown; −c for the hull
+  // of a crown that is fading (c = span in metres where the fade to cards completes).
+  float species=mod(treeInfo.x,16.),code=treeInfo.z,detail=code<0.?1.:code>=2.?fract(code):code;
+  vDither=vec2(1.);
+  if(code>=2. || code<0.){
+    float c=code<0.?-code:floor(code)-2.,span=treeDepth>.5?treeShadowSpan:envSpan;
+    float cards=treeForce<0.?1.-smoothstep(c,c*${FADE},span):treeForce;
+    if(code<0.?cards>.999:cards<.001){gl_Position=vec4(0.,0.,2.,1.);return;}
+    vDither=vec2(cards,code<0.?-1.:1.);
+  }
   float leaf,spring,autumn,flower,bud;season(species,leaf,spring,autumn,flower,bud);
   // The shadow pass thins cards and twigs to half: the dappled shadow reads the same at a
   // fraction of the alpha-tested fill.
@@ -87,8 +106,13 @@ void main(){
 }`;
 const fragmentShader=`
 ${shadowGLSL}
+// Card crowns draw twice: TREE_PREPASS lays down the alpha-tested depth with a bare shader, then
+// TREE_EQUAL shades only the front fragment of each pixel (depth equal and no depth writes, so the
+// early depth test holds despite the alpha cut, which stays: a cut-away texel of a crossing card
+// at the same depth must not win). Same pixels as one pass, without shading hidden leaf cards.
+#define DISCARD(c) if(c)discard;
 uniform sampler2D treeAtlas;uniform float treeDepth,treeClumps;
-varying vec3 vWorld,vNormal;varying vec2 vUv;varying float vKind,vAo,vSeed,vSpecies,vSpring,vAutumn,vLeaf,vBase,vBud;
+varying vec3 vWorld,vNormal;varying vec2 vUv;varying float vKind,vAo,vSeed,vSpecies,vSpring,vAutumn,vLeaf,vBase,vBud;varying vec2 vDither;
 float leafHash(vec3 c){return fract(sin(dot(c,vec3(127.1,311.7,74.7)))*43758.5453);}
 float leafNoise(vec3 p){
   vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -107,6 +131,10 @@ vec4 autumnTint(float s){
   return vec4(.84,.58,.22,.4);
 }
 void main(){
+  // Cross-fade: the card crown keeps the 4 × 4 ranks below its share, its hull the rest. Decided
+  // here, discarded at the end (derivatives below need the whole quad).
+  float rank=fract(dot(mod(floor(gl_FragCoord.xy),4.),vec2(.3125,.25))+.03125);
+  bool fadeCut=vDither.y>0.?rank>=vDither.x:rank<vDither.x;
   vec4 t=texture2D(treeAtlas,vUv);
   // Twig cards are thin lines: as they shrink, their mip alpha falls below one half and an
   // ordinary cut leaves isolated dots. Lower the cut with the texel footprint so a far bare
@@ -117,7 +145,8 @@ void main(){
   // Night willows: the ropes' soft leaf margins count as leaf, so the curtain closes into a mass
   // instead of thin strands over the dark ground (critique 9 #14).
   if(vKind>.5&&vKind<1.5&&vSpecies>3.5&&vSpecies<4.5)cut-=.26*envDark;
-  if(vKind>.5&&vKind!=2.&&t.a<cut)discard;
+  DISCARD(vKind>.5&&vKind!=2.&&t.a<cut)
+#ifndef TREE_EQUAL
   if(vKind>1.5&&vKind<2.5){
     // Far hull: a crown is a cluster of leaf clumps, not a ball. World-space cells of ≈0.6 m carve
     // its rim — the silhouette frays into clumps with sky between them — and in the depth pass two
@@ -131,7 +160,12 @@ void main(){
       if(cell<rim*rim*rim*.85*(1.-smoothstep(.5,1.5,metre)))discard;
     }
   }
-  if(treeDepth>.5){gl_FragColor=packDepthToRGBA(gl_FragCoord.z);return;}
+#endif
+#ifdef TREE_PREPASS
+  DISCARD(fadeCut)
+  gl_FragColor=vec4(0.);return;
+#endif
+  if(treeDepth>.5){DISCARD(fadeCut)gl_FragColor=packDepthToRGBA(gl_FragCoord.z);return;}
   vec3 ink=t.rgb;
   // Golden hour (envGlow > 0 only for a clear low sun, orbit-environment.js sunGlow): 1 below
   // ≈ 12°, 0 by ≈ 18° and at noon/night, so the softening below never touches the day look.
@@ -213,11 +247,14 @@ void main(){
   vec3 color=sceneLight(ink,vWorld,n,snow,.18,.14);
   if(foliage){
     // Thin leaves pass sunlight: brighten cards whose shading normal faces away from the sun.
-    float lit=lightAt(vWorld),back=max(0.,-dot(n,envSun))*lit;
     // Sun behind the crowns (looking toward the sun across the map; envEye = camera → focus,
     // compared on the ground plane since the camera looks down): the thin outer leaves glow along
     // each silhouette as in back-lit photos; nothing when the sun is behind the viewer.
     float facing=max(0.,dot(normalize(envEye.xz+1e-4),normalize(envSun.xz+1e-4)))*smoothstep(0.,.15,envSun.y);
+    // The shadow at the leaf itself is only read by these terms: back-lit cards, the rim glow and
+    // the golden-hour sun side. A card facing the sun with the sun behind the viewer skips its taps.
+    float nl=dot(n,envSun);
+    float lit=nl<0. || facing>0. || golden>0. && nl>0.?lightAt(vWorld):0.,back=max(0.,-nl)*lit;
     float rim=1.-abs(dot(n,envEye));
     // In the golden hour the light through and around the leaves is a warm olive-amber, not the
     // beam's colour on green ink (that summed to neon lime), and a little weaker.
@@ -235,6 +272,10 @@ void main(){
       color=mix(color,mix(calm,olive,sun*.42),golden);
     }
   }
+  // A fading hull leans toward its card crown's mean (measured at the fade spans: the hull renders
+  // ≈ 7 % redder and bluer, i.e. paler), in step with the card share, so the dissolve keeps the tone.
+  if(vDither.y<0. && foliage)color*=mix(vec3(1.),vec3(.93,.98,.92),vDither.x);
+  DISCARD(fadeCut)
   gl_FragColor=vec4(color,frameAlpha(vWorld.y));
 }`;
 
@@ -321,7 +362,7 @@ function hedgeMesh(runs,height,material){
   g.setAttribute('ao',new T.BufferAttribute(new Uint8Array(ao),1));
   g.setAttribute('treeInfo',new T.BufferAttribute(new Float32Array(info),3));
   g.setIndex(new T.BufferAttribute(new Uint32Array(index),1));g.computeBoundingSphere();
-  const mesh=new T.Mesh(g,material);mesh.renderOrder=OCCLUDERS;mesh.layers.enable(3);return mesh;
+  const mesh=new T.Mesh(g,material);mesh.renderOrder=TREE_ORDER;mesh.layers.enable(3);return mesh;
 }
 
 export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set(),hedges=[]){
@@ -331,14 +372,16 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
   const kept=[],formOf=[];
   trees.forEach((t,i)=>{if(!excluded.has(t[1]+','+t[2]) && !held(t) && !omit.has(t)){kept.push(t);formOf.push(Number(forms[i])||0);}});
   const speciesOf=new Uint8Array(kept.length),paintOf=new Uint8Array(kept.length);
-  const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide,defines:{INSTANCED:1}});
+  const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide,defines:{INSTANCED:1,TREE_EQUAL:1},depthFunc:T.EqualDepth,depthWrite:false});
+  const prepass=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide,defines:{INSTANCED:1,TREE_PREPASS:1},colorWrite:false});
   const farMaterial=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide});
   const pose=new T.Object3D();
   const farRefs=new Map(),near=new Map();let ready=false,last,limits=NEAR_LIMITS[qualityFlags().treeDetail]||NEAR_LIMITS[2];
   let farMeshes=[],farLow=false,farPending=null,farJob=0,buildFar=null,coarseHulls=false;
   const lowTier=()=>!qualityFlags().treeDetail;
   uniforms.treeClumps.value=lowTier()?0:1;
-  let shown=new Set(),shownSpan=0,version=0;
+  let shown=new Set(),shownSpan=0,version=0;const fadeC=new Map();
+  const sizeOf=new Float32Array(kept.length);
   const variantOf=t=>Math.abs(Math.round(t[1]*7+t[2]*13))%2;
   const seedOf=t=>Math.abs(Math.sin(t[1]*12.9898+t[2]*78.233)*43758.5453)%1;
   const placeTree=t=>{const [,x,z,s]=t;pose.position.set(x,height(x,z),z);pose.rotation.set(0,Math.abs(x*19+z*37)%6.28,0);pose.scale.setScalar(s);pose.updateMatrix();return pose.matrix;};
@@ -363,6 +406,12 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
       const scale=assignment?.scale?.[originalIndex.get(t)];
       if(scale)kept[i]=[t[0],t[1],t[2],scale];
     });
+    // Fade span factor: larger crowns keep their cards to wider views (their screen size), with a
+    // per-tree jitter so a zoom turns them over one by one. Every crown is fully cards up to 0.9 x the
+    // tier span (the approved close views keep their look); the fades spread over 0.9-1.6 x.
+    const scales=kept.map(t=>t[3]).sort((a,b)=>a-b),median=scales[scales.length>>1]||1;
+    kept.forEach((t,i)=>{const h=Math.abs(Math.sin(t[1]*39.3468+t[2]*11.135)*24634.6345)%1;
+      sizeOf[i]=Math.min(1.1,Math.max(.93,Math.sqrt(t[3]/median)))*(.97+.15*h);});
     const geometries=new Map();
     const geometry=name=>{if(!geometries.has(name))geometries.set(name,templateGeometry(buffer,meta,name));return geometries.get(name);};
     // Far hulls: all species of an 800 m tile baked into one static mesh (one draw call per
@@ -405,7 +454,7 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
       g.setAttribute('ao',new T.BufferAttribute(ao,1));
       g.setAttribute('treeInfo',new T.BufferAttribute(info,3));
       g.setIndex(new T.BufferAttribute(index,1));
-      const mesh=new T.Mesh(g,farMaterial);mesh.renderOrder=OCCLUDERS;mesh.layers.enable(3);
+      const mesh=new T.Mesh(g,farMaterial);mesh.renderOrder=TREE_ORDER;mesh.layers.enable(3);
       mesh.userData.full=g.index;mesh.userData.coarse=new T.BufferAttribute(coarse,1);
       g.computeBoundingSphere();
       for(const ref of refs.values())ref.mesh=mesh;
@@ -429,7 +478,8 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
         group.add(mesh);farMeshes.push(mesh);
         for(const [i,ref] of refs)farRefs.set(i,ref);
       }
-      for(const i of new Set([...shown,...cutHidden]))farVisible(i,false);
+      for(const i of cutHidden)farVisible(i,false);
+      for(const i of shown)if(fadeC.has(i))farFade(i,fadeC.get(i));else farVisible(i,false);
     };
     // Tier changes rebake one tile per idle slice (a few ms each) instead of all at once.
 
@@ -450,8 +500,10 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     for(const species of SPECIES)for(const variant of [0,1]){
       const name=species+'-near-'+variant,g=geometry(name).clone();
       g.setAttribute('treeInfo',new T.InstancedBufferAttribute(new Float32Array(Math.max(3*NEAR_LIMITS[2].count,limits.count)*3),3));
-      const mesh=new T.InstancedMesh(g,material,Math.max(3*NEAR_LIMITS[2].count,limits.count));mesh.renderOrder=OCCLUDERS;mesh.layers.enable(3);mesh.count=0;mesh.frustumCulled=false;
-      group.add(mesh);near.set(name,mesh);
+      const mesh=new T.InstancedMesh(g,material,Math.max(3*NEAR_LIMITS[2].count,limits.count));mesh.renderOrder=TREE_ORDER;mesh.layers.enable(3);mesh.count=0;mesh.frustumCulled=false;
+      const pre=new T.InstancedMesh(g,prepass,mesh.instanceMatrix.count);pre.instanceMatrix=mesh.instanceMatrix;
+      pre.renderOrder=TREE_ORDER-.01;pre.layers.enable(3);pre.count=0;pre.visible=false;pre.frustumCulled=false;mesh.userData.pre=pre;
+      group.add(pre,mesh);near.set(name,mesh);
     }
     ready=true;refresh();onReady?.();
     if(cut)setCut(cut);
@@ -483,43 +535,79 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
   // frame centre they appear, not by ground distance: at a low pitch a big crown 50 m toward the
   // camera stands in the frame's lower corner while ones 30 m to the side are off screen, and as a
   // far hull it read as a faceted camouflage blob (critique 10 #10: 二校门 desktop).
+  // Span (metres) where crown i has finished fading to cards on this tier.
+  const fadeSpan=i=>Math.max(1,Math.round(limits.span*sizeOf[i]));
+  // Hull vertices of crown i fade against its cards (c > 0) or draw plain (c = 0).
+  function farFade(i,c){
+    const {mesh,start,count}=farRefs.get(i),info=mesh.geometry.attributes.treeInfo,z=c?-c:1;
+    for(let j=start;j<start+count;j++)info.array[3*j+2]=z;
+    info.addUpdateRange(3*start,3*count);info.needsUpdate=true;
+  }
   function update(target,span,view=last?.[2]){
     last=[target.clone(),span,view];
     if(!ready)return;
+    const flat=limits.flat;
     // The bake reaches past the frame: at 30° pitch a frame spans twice its height in ground depth.
-    const radius=limits.flat?limits.radius:Math.min(limits.radius,span*1.1+26);
+    const radius=limits.radius;
     const sa=view?Math.sin(view.azimuth):0,ca=view?Math.cos(view.azimuth):0,sp=view?Math.sin(view.pitch):1,cp=view?Math.cos(view.pitch):0;
     // Screen distance: across the view, and up/down (ground depth foreshortened, crown middle ≈ 5.5 s up).
-    const away=view && !limits.flat?(t=>{const dx=t[1]-target.x,dz=t[2]-target.z;
+    const away=view && !flat?(t=>{const dx=t[1]-target.x,dz=t[2]-target.z;
       return Math.hypot(dx*ca-dz*sa,(dx*sa+dz*ca)*sp-5.5*t[3]*cp);}):(t=>Math.hypot(t[1]-target.x,t[2]-target.z));
     // Hysteresis, so a pan never swaps a crown inside the frame: a hull becomes a card crown
     // within 12 m (+ a fifth of the span) of the frame edge, and a card crown stays until it is
-    // twice that far out. The cap (three times the tier's count) leaves room for both; when it
-    // still binds, resident crowns keep their place and the nearest hulls wait.
-    const on=span<=limits.span*(shown.size?1.15:1),margin=12+.2*span;
+    // twice that far out. Zooming, a crown joins while its cards are still fully faded out
+    // (span < 1.25 × its fade end) and leaves past 1.5 ×, so joining and leaving never show.
+    // The cap (three times the tier's count) takes residents first, then crowns already showing
+    // cards, nearest the frame centre first.
+    const margin=12+.2*span;
     const halfW=span*(view?.aspect||1)/2,halfH=span/2;
-    // Screen-space distance outside the frame (0 inside); the circle limit still bounds the bake.
-    const across=view && !limits.flat?(t=>{const dx=t[1]-target.x,dz=t[2]-target.z;
+    // Screen-space distance outside the frame (0 inside).
+    const across=view && !flat?(t=>{const dx=t[1]-target.x,dz=t[2]-target.z;
       return Math.max(0,Math.abs(dx*ca-dz*sa)-halfW,Math.abs((dx*sa+dz*ca)*sp-5.5*t[3]*cp)-halfH);}):(()=>0);
-    const candidates=on?kept.map((t,i)=>[away(t),i,across(t)])
-      .filter(([d,i,o])=>!cutHidden.has(i) && d<(limits.flat?radius:radius*1.3) && o<(shown.has(i)?2*margin:margin))
-      .sort((a,b)=>(shown.has(b[1])-shown.has(a[1]))||a[0]-b[0]).slice(0,3*limits.count).sort((a,b)=>a[0]-b[0]):[];
+    // Crowns whose cards already show at this span outrank those joining ahead of their fade.
+    const showing=i=>span<fadeSpan(i)*FADE?1:0;
+    const wanted=flat?(()=>span<=limits.span):(i=>span<fadeSpan(i)*FADE*(shown.has(i)?1.5:1.25));
+    const candidates=kept.map((t,i)=>[away(t),i,across(t)])
+      .filter(([d,i,o])=>!cutHidden.has(i) && wanted(i) && (!flat || d<radius) && o<(shown.has(i)?2*margin:margin))
+      .sort((a,b)=>(shown.has(b[1])-shown.has(a[1]))||(flat?0:showing(b[1])-showing(a[1]))||a[0]-b[0]).slice(0,3*limits.count);
+    // Instances front to back (toward the camera on the ground plane first), so nearer crowns lay
+    // down depth before the ones they hide are shaded.
+    const toward=t=>(t[1]-target.x)*sa+(t[2]-target.z)*ca;
+    candidates.sort(view && !flat?(a,b)=>toward(kept[b[1]])-toward(kept[a[1]]):(a,b)=>a[0]-b[0]);
     const next=new Set(candidates.map(([,i])=>i));
+    // The shadow maps fade the crowns at a span stepped by 15 %: a step redraws them only while a
+    // shown crown is mid-fade at the old or the new step.
+    if(!flat){
+      const step=Math.exp(Math.round(Math.log(span)/SHADOW_STEP)*SHADOW_STEP),old=uniforms.treeShadowSpan.value;
+      if(step!==old){
+        const mid=s=>[...fadeC.values()].some(c=>s>c && s<c*FADE);
+        uniforms.treeShadowSpan.value=step;
+        if(mid(old)||mid(step)){version++;refresh();}
+      }
+    }
     if(Math.abs(span-shownSpan)<shownSpan*.12&&next.size===shown.size&&[...next].every(i=>shown.has(i)))return;
-    for(const i of shown)if(!next.has(i))farVisible(i,!cutHidden.has(i));
+    for(const i of shown)if(!next.has(i)){
+      if(fadeC.has(i)){farFade(i,0);fadeC.delete(i);}
+      farVisible(i,!cutHidden.has(i));
+    }
     for(const mesh of near.values()){mesh.count=0;mesh.visible=false;}
+    const placed=new Set();
     for(const [d,i] of candidates){
       const t=kept[i],mesh=near.get(SPECIES[speciesOf[i]]+'-near-'+variantOf(t)),info=mesh.geometry.attributes.treeInfo;
       // A full species buffer leaves the crown on its far model rather than dropping it.
       if(mesh.count>=mesh.instanceMatrix.count)continue;
-      if(!shown.has(i))farVisible(i,false);
-      mesh.visible=true;
+      let code=limits.detail;
+      if(flat){if(!shown.has(i))farVisible(i,false);}
+      else{const c=fadeSpan(i);if(fadeC.get(i)!==c){farFade(i,c);fadeC.set(i,c);}code+=2+c;}
+      mesh.visible=true;placed.add(i);
       // One card share for every crown (the old thinning toward the frame edge redrew each crown
       // as the view panned, and reshuffled its sunflecks at every shadow re-render).
-      info.setXYZ(mesh.count,speciesOf[i]+paintOf[i],seedOf(t),limits.detail);info.needsUpdate=true;
+      info.setXYZ(mesh.count,speciesOf[i]+paintOf[i],seedOf(t),code);info.needsUpdate=true;
       mesh.setMatrixAt(mesh.count++,placeTree(t));mesh.instanceMatrix.needsUpdate=true;
     }
-    shown=next;shownSpan=span;version++;refresh();
+    for(const i of shown)if(!placed.has(i) && next.has(i)){if(fadeC.has(i)){farFade(i,0);fadeC.delete(i);}farVisible(i,true);}
+    for(const mesh of near.values()){mesh.userData.pre.count=mesh.count;mesh.userData.pre.visible=mesh.visible;}
+    shown=placed;shownSpan=span;version++;refresh();
   }
   onQualityChange((tier,flags)=>{
     limits=NEAR_LIMITS[flags.treeDetail]||NEAR_LIMITS[2];shownSpan=0;uniforms.treeClumps.value=flags.treeDetail>0?1:0;
@@ -527,6 +615,9 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
     if(buildFar){if(want===farLow){farJob++;farPending=null;}else if(want!==farPending)buildFar(want,true);}
     if(last)update(...last);
   });
+  if(/(?:^|[#&?])debug\b/.test(location.hash+location.search))globalThis.__trees={uniforms,
+    stats:()=>({kept:kept.length,shown:shown.size,fading:fadeC.size,shadowSpan:uniforms.treeShadowSpan.value,
+      c:[...fadeC.values()].sort((a,b)=>a-b)})};
   return {group,update,
     // Bumped whenever the card crowns change, so the shadow maps redraw their casters.
     get version(){return version;},
