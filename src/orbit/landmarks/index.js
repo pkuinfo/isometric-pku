@@ -649,8 +649,12 @@ export function disposeObject(object){
 // frame batch whenever landmarks are built or swap in for voxels.
 export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // Re-render the cached sun shadow map once things settle (one pass, not one per landmark build).
-  let shadowTimer=0;
-  const shadowsChanged=()=>{clearTimeout(shadowTimer);shadowTimer=setTimeout(reshadow,700);};
+  // Level swaps and culling change the casters too (a culled entry casts from the far bake): the
+  // cached map would keep whatever was drawn when it was last rendered, so a view settled into
+  // after a zoom showed other shadows than the same view reached the other way. While the camera
+  // moves the re-render waits for it to settle (one pass per gesture, never mid-pan).
+  let shadowTimer=0,shadowStale=false;
+  const shadowsChanged=()=>{clearTimeout(shadowTimer);if(moving){shadowStale=true;return;}shadowTimer=setTimeout(reshadow,700);};
   if(new URLSearchParams(location.hash.slice(1)).get('landmarks')==='0')return {update(){},motion(){},pick(){},top(){return null;},dispose(){}};
   const group=new T.Group();group.name='landmarks';scene.add(group);
   const frustum=new T.Frustum(),projection=new T.Matrix4();
@@ -707,7 +711,9 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
       if(built.visible!==visible || (fade && (fade.x!==0 || fade.y!==1)))changed=true;
       built.visible=visible;fade?.set(0,1);
     }
-    return setHidden(entry,entry.shown!=='far') || changed;
+    changed=setHidden(entry,entry.shown!=='far') || changed;
+    if(changed)shadowsChanged();
+    return changed;
   }
   function fadeStep(now){
     fadeFrame=0;
@@ -946,7 +952,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     // A culled entry stays in the batch (no extra draw); only its close-up meshes are hidden.
     if(entry.baked)changed=setHidden(entry,false) || changed;
     // A far entry leaving the view changes no pixel: no forced redraw (a full frame mid-pan).
-    entry.shown=null;if(changed)refresh();
+    entry.shown=null;if(changed){refresh();shadowsChanged();}
   }
   let last=null;
   function update(camera,view,span){
@@ -957,8 +963,11 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     for(const entry of entries){
       if(!frustum.intersectsBox(entry.box)){queue.delete(entry);hide(entry);continue;}
       const pixels=entry.size*view.clientHeight/span;
-      // Hysteresis: a zoom that hovers around a threshold does not swap the look back and forth.
-      const now=entry.target??entry.shown,close=now!==null && now!=='far';
+      // Hysteresis while the camera moves: a zoom that hovers around a threshold does not swap
+      // the look back and forth. At rest the level depends on the camera alone (the raising
+      // thresholds), so a view looks the same zoomed in to or out to; settling there is at most
+      // a step down to a level already built, through the dither cross-fade.
+      const now=moving?entry.target??entry.shown:null,close=now!==null && now!=='far';
       const far=pixels<=(close?110:140);
       const detail=Math.min(flags.landmarkDetail,pixels>(now===2?440:520)?2:pixels>(close?110:140)?1:0);
       if(entry.module){request(entry,detail,far,pixels);continue;}
@@ -992,7 +1001,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   return {
     update,
     // Camera manipulation in progress (orbit.js controls start/end): defer new builds.
-    motion(on){moving=on;},
+    motion(on){moving=on;if(!on && shadowStale){shadowStale=false;shadowsChanged();}},
     // Diagnostics (window.__iso with debug=1): what each landmark in view shows.
     state(){
       const view=last;if(!view)return [];
