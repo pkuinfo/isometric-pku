@@ -1,0 +1,93 @@
+// Wall colour gains for PKU-3D models whose voxel walls carry a placeholder colour
+// (data/building-tones.json). For each model: the dominant non-glass wall colour (area weighted,
+// as the geometry worker decodes it, catalog `retint` applied); if it is one of a rule's `from`
+// colours and the model's footprint lies in that rule's district, the catalog row gets
+// `tone: [r,g,b]` = target / luminance(dominant). orbit-scene.js paints every non-glass wall of
+// the model as tone × its own luminance, in the near models and on the overview's baked atlas alike.
+// Usage: bun tools/detail/building_tones.mjs   (rewrites art/3d/catalog.json in place)
+import {readFileSync, writeFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {join} from 'node:path';
+
+const root = new URL('../../', import.meta.url).pathname;
+const folder = join(root, 'art/3d');
+const source = readFileSync(join(root, 'orbit-worker.js'), 'utf8');
+const {geometry} = new Function('self', 'postMessage', source + ';return {geometry};')({}, () => {});
+const catalogText = readFileSync(join(folder, 'catalog.json'), 'utf8');
+const catalog = JSON.parse(catalogText);
+const {rules} = JSON.parse(readFileSync(join(root, 'data/building-tones.json'), 'utf8'));
+const features = JSON.parse(readFileSync(join(root, 'data/campus.geojson'), 'utf8')).features;
+
+const rings = g => g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+function inside([x, y], geom) {
+  let hit = false;
+  for (const poly of rings(geom)) for (const ring of poly)
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit;
+    }
+  return hit;
+}
+// Metres from a point to the nearest outline edge (local equirectangular scale at 40° N).
+function edgeDistance([x, y], geom) {
+  let best = Infinity;
+  for (const poly of rings(geom)) for (const ring of poly) for (let i = 1; i < ring.length; i++) {
+    const ax = (ring[i - 1][0] - x) * 85300, ay = (ring[i - 1][1] - y) * 111000;
+    const bx = (ring[i][0] - x) * 85300, by = (ring[i][1] - y) * 111000;
+    const dx = bx - ax, dy = by - ay, k = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + k * dx, ay + k * dy));
+  }
+  return best;
+}
+const centre = g => {
+  const ring = rings(g)[0]?.[0] || [];
+  return ring.reduce((s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length], [0, 0]);
+};
+const district = new Map(features.filter(f => f.properties.kind === 'district').map(f => [f.id, f.geometry]));
+const campus = district.get('way/1330709889');
+const footprint = new Map(features.filter(f => f.properties.kind === 'building').map(f => [f.id, f.geometry]));
+// Audit names (地图编号,名称,…) for the rules' `match` patterns.
+const names = new Map(readFileSync(join(root, 'data/building-audit.csv'), 'utf8').replace(/^\uFEFF/, '').split('\n').slice(1).map(l => l.split(',', 2)));
+const hex = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+
+function dominantWall(m) {
+  const bytes = gunzipSync(readFileSync(join(folder, 'models', m.file + '.bin.gz')));
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const {position: p, tint} = geometry(data, [{index: 0, origin: [0, 0, 0], offset: 0, count: m.detail, retint: m.retint}]);
+  const area = new Map();
+  for (let f = 0; f < p.length / 9; f++) {
+    const o = f * 9, u = [p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2]], v = [p[o + 6] - p[o], p[o + 7] - p[o + 1], p[o + 8] - p[o + 2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], a = Math.hypot(...n);
+    if (!a || Math.abs(n[1]) / a > .5 || tint[f * 12 + 3] === 12) continue;
+    const key = [0, 1, 2].map(c => tint[f * 12 + c].toString(16).padStart(2, '0')).join('');
+    area.set(key, (area.get(key) || 0) + a);
+  }
+  return [...area].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
+const counts = {};
+for (const m of catalog.models) {
+  delete m.tone;
+  const geom = footprint.get(m.id);
+  if (!geom) continue;
+  const wall = dominantWall(m);
+  const c = centre(geom);
+  let rule = rules.find(r => r.from.includes(wall) && (r.ids ? r.ids.includes(m.id) :
+    r.district === '*campus' ? inside(c, campus) :
+    r.district === '*outside' ? !inside(c, campus) :
+    (district.has(r.district) && inside(c, district.get(r.district))) || (r.match && new RegExp(r.match).test(names.get(m.id) || ''))));
+  // An unnamed block just outside a mapped estate's outline (≤ 35 m) belongs to that estate.
+  if (rule?.district === '*outside' && /^未具名/.test(names.get(m.id) || '')) {
+    const near = rules.find(r => r.from.includes(wall) && district.has(r.district) && edgeDistance(c, district.get(r.district)) < 35);
+    if (near) rule = near;
+  }
+  if (!rule) continue;
+  const from = hex(wall), to = hex(rule.wall);
+  // Gain on luminance: every wall colour of the model (body, trim, plinth) takes the target hue
+  // at its own relative brightness, so pale trims stay pale instead of tinting toward pink.
+  const lum = .2126 * from[0] + .7152 * from[1] + .0722 * from[2];
+  m.tone = to.map(t => Math.round(1000 * Math.min(1.99, t / Math.max(lum, 1))) / 1000);
+  counts[rule.name] = (counts[rule.name] || 0) + 1;
+}
+writeFileSync(join(folder, 'catalog.json'), JSON.stringify(catalog));
+console.log(counts);
