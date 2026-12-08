@@ -393,10 +393,13 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             // (worst step 492 -> 393, library 5.26 -> 5.29 at .3/.15, 5.37 at .6/.3; 28楼 4.59 -> 4.66
             // / 4.82), on zoom-in steps only. Not the atlas level (full both ways), mips or landmarks.
             #ifndef PANES
-            float skyOpen=textureGrad(faceSky,sampleUV,dx,dy).r;
-            float coneCos=sqrt(max(0.,1.-skyOpen)),sunCone=smoothstep(coneCos-.18,coneCos+.18,dot(n,envSun));
-            facadeSkyShade=mix(1.,skyOpen,match*faceSkyWeight.x*(1.-landmarked));
-            facadeSunShade=1.-.86*(1.-sunCone)*smoothstep(0.,.12,1.-skyOpen)*match*faceSkyWeight.y*(1.-landmarked);
+            // Both weights 0 (every campus today): the shades stay exactly 1, so skip the fetch.
+            if(faceSkyWeight.x>0. || faceSkyWeight.y>0.){
+              float skyOpen=textureGrad(faceSky,sampleUV,dx,dy).r;
+              float coneCos=sqrt(max(0.,1.-skyOpen)),sunCone=smoothstep(coneCos-.18,coneCos+.18,dot(n,envSun));
+              facadeSkyShade=mix(1.,skyOpen,match*faceSkyWeight.x*(1.-landmarked));
+              facadeSunShade=1.-.86*(1.-sunCone)*smoothstep(0.,.12,1.-skyOpen)*match*faceSkyWeight.y*(1.-landmarked);
+            }
             #endif
             // The atlas already carries the wall's own pattern; the material grid must not fight it.
             materialDamp=1.-.8*match;
