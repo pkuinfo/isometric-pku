@@ -365,8 +365,10 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           rgb=fac.rgb;glass=max(glass,fac.glass);
           #endif
           // Measured wall colour (catalog tone) after any facade repaint: walls only, at their own
-          // luminance, so trims and grain stay; glass and panes keep theirs.
-          if(abs(n.y)<.5 && wallTone.a>.5 && !districtView)rgb=mix(rgb,wallTone.rgb*dot(rgb,vec3(.2126,.7152,.0722)),1.-glass);
+          // luminance, so trims and grain stay; clear glass keeps its colour. The far atlas texel is a
+          // filtered wall/pane blend (glass = pane coverage, often .3–.6 on a residential wall), so
+          // only mostly-glass texels are spared.
+          if(abs(n.y)<.5 && wallTone.a>.5 && !districtView)rgb=mix(rgb,wallTone.rgb*dot(rgb,vec3(.2126,.7152,.0722)),1.-smoothstep(.55,.9,glass));
           // Snow on roofs and ledges (orbit-shadow.js roofSnow): it hides the tile relief and gloss.
           float snowLid=aboveBase>.6?roofSnow(n,world.xz):0.;
           if(snowLid>0.){
