@@ -418,7 +418,8 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
   }
   float soak=smoothstep(0.,.62,envWeather.y)*wet*(.18+.36*slope);
   ink*=1.-soak;
-  vec3 illumination=envSky*(.80+.20*slope)+warmSky(normal)+envBeam*max(0.,dot(normal,envSun))*lightAt(p+shadowLift(normal));
+  float sun=max(0.,dot(normal,envSun));
+  vec3 illumination=envSky*(.80+.20*slope)+warmSky(normal)+envBeam*sun*(sun>0.?lightAt(p+shadowLift(normal)):1.);
   illumination+=envSky*envWeather.y*wet*smoothstep(.55,1.,slope)*.16;
   float skyFace=.5+.5*dot(normal,vec3(-.56,.65,.51));
   illumination+=envSky*(skyFace-.45)*(.10*envWeather.x+.28*envDark);
@@ -471,9 +472,11 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
     if(px<1.6)puddle=smoothstep(.74,.86,softNoise(p.xz*.23)+.25*softNoise(p.xz*1.1))*smoothstep(.5,1.,envWeather.y)*(1.-smoothstep(.4,1.6,px));
   }
   rough=mix(rough,.22,wetness*.8);f0=mix(f0,.04,wetness*.7);
-  float shadow=shadowTaps(p+shadowLift(normal),rich),ao=rich?skyOcclusion(p,normal):1.;
   vec3 view=-envEye;
   float nDotL=dot(normal,envSun),nDotV=clamp(dot(normal,view),0.,1.);
+  // The shadow only scales the sun terms (diffuse and specular), both zero facing away from the
+  // sun: those pixels skip the map taps (same output, a third of the walls in most views).
+  float shadow=nDotL>0.?shadowTaps(p+shadowLift(normal),rich):1.,ao=rich?skyOcclusion(p,normal):1.;
   // Masonry walls also see the sunlit ground and neighbouring facades; display-space photos
   // of shaded 青砖 and brick hold ~0.6 of the sunlit value, so vertical faces get extra fill.
   // Foliage passes fill 0: its shaded flanks should stay deep.
