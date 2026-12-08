@@ -317,10 +317,26 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // blank cream boxes beside the landmarks (critique 7 #6): grey ones take the membrane too;
           // coloured glazed tile (chroma) keeps its hue.
           float roofChroma=max(max(rgb.r,rgb.g),rgb.b)-min(min(rgb.r,rgb.g),rgb.b),surfaceSw=sw;
-          if(n.y>.9 && aboveBase>3.5 && (sw==11.||sw==7.||sw==2.||sw==13.||sw==6. && roofChroma<.13)){
+          bool lid=n.y>.9 && (sw==11.||sw==7.||sw==2.||sw==13.||sw==6. && roofChroma<.13);
+          #ifdef OVERVIEW
+          // Edge collapse leans flat lids (n.y down to ~.6) and relabels much of them: most
+          // overview lids carry class 3 (paint a greenish cream, chroma ≈ .15) or 15 where the detailed
+          // model has concrete, render or grey tile (6), and the atlas paints a cream-green top that failed the chroma test.
+          // Those lids stayed pale cream while the detailed model's are membrane, so roofs changed
+          // tone when it took over (燕东园, 28楼 blocks). Chroma is read from the voxel paint here,
+          // as on the detailed model; tile classes keep the strict test (their pitches are real).
+          float paintChroma=max(max(paint.r,paint.g),paint.b)-min(min(paint.r,paint.g),paint.b);
+          // Class 3 lids judge by the atlas top, which carries the detailed model's colours: the
+          // cream-green tops (chroma ≈ .15) are membrane up close, orange and tan ones are not.
+          // Grey 'glass' lids (12) are decimation labels too; their sky sheen read pale cyan.
+          bool plain=sw==11.||sw==7.||sw==2.||sw==13.||sw==15. && paintChroma<.13||(sw==3.||sw==12.) && roofChroma<.2 && paintChroma<.22;
+          lid=n.y>.9 && (plain || sw==6. && paintChroma<.13) || n.y>.6 && plain;
+          #endif
+          if(lid && aboveBase>3.5){
             // A membrane lid of the tile class samples the concrete swatch, not the barrel tiles:
             // up close the tile atlas turned those roofs pink-brown with ribs (critique 38, 清芬园).
-            if(sw==6.)surfaceSw=11.;
+            if(sw==6. || sw==3. || sw==15. || sw==12.)surfaceSw=11.;
+            glass=0.;
             float l=dot(rgb,vec3(.3,.59,.11));
             float fp=max(length(dFdx(world.xz)),length(dFdy(world.xz)));
             vec3 membrane=vec3(.43,.43,.42)*(.80+.30*min(l,1.));
