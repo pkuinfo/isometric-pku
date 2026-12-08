@@ -10,7 +10,8 @@ export function gestureFrame(renderer) {
   const saved = new T.OrthographicCamera();
   const transform = new T.Matrix4(), savedVP = new T.Matrix4(), size = new T.Vector2();
   const uv = new T.Vector4();
-  const frame = {texture:null, crop:uv, drawn:false};
+  // ceiling: top of the drawn rows in capture uv (the water mirror reads nothing above it).
+  const frame = {texture:null, crop:uv, drawn:false, ceiling:1};
   // One capture per (scale, samples) pair (scale is 1 everywhere now). The overscan gutter stays:
   // the water pass samples the frame a little beyond the viewport (ripples, shore mirror).
   const targets = new Map();
@@ -59,9 +60,11 @@ export function gestureFrame(renderer) {
     },
     // scale < 1 renders the capture below the drawing-buffer resolution (dynamic resolution);
     // the presenting quad upsamples it. samples is the MSAA count of the capture.
-    // above: the presenter samples the capture above the viewport too (the water mirror marches
-    // screen-up), so a viewport-only draw must also cover the rows above it.
-    capture(camera, draw, scale = 1, samples = 4, above = false) {
+    // above: screen height (world metres) the presenter samples above the viewport (the water
+    // mirror marches screen-up, a fixed world height whatever the zoom), 0 for none. The capture
+    // then carries a taller gutter on top and draws as many of its rows as that height needs, so
+    // a tree on the far bank mirrors the same at 60 m as at 150 m span.
+    capture(camera, draw, scale = 1, samples = 4, above = 0) {
       camera.updateMatrixWorld();
       renderer.getDrawingBufferSize(size);
       if (scale < 1) size.set(Math.max(1, Math.round(size.x*scale)), Math.max(1, Math.round(size.y*scale)));
@@ -75,8 +78,15 @@ export function gestureFrame(renderer) {
       const margin = .87;
       // An integer gutter on each side keeps the capture pixel centres aligned
       // with the viewport at both DPR 1 and fractional display scales.
+      const gy = Math.ceil(size.y*(1/margin-1)/2);
+      // Rows the mirror needs above the viewport (capped at the extra gutter; the water pass fades
+      // what reaches past it). The extra gutter's size is fixed per viewport, so a zoom never
+      // reallocates the target, only redraws more or fewer of its rows.
+      const extra = above ? Math.ceil(size.y*.75) : 0;
+      const metresPerPixel = (camera.top - camera.bottom)/camera.zoom/size.y;
+      const need = above ? Math.min(gy + extra, Math.max(gy, Math.ceil(above/metresPerPixel))) : 0;
       const width = size.x + 2*Math.ceil(size.x*(1/margin-1)/2),
-        height = size.y + 2*Math.ceil(size.y*(1/margin-1)/2);
+        height = size.y + 2*gy + extra;
       if (!target) {
         target = new T.WebGLRenderTarget(width, height, {
           minFilter: T.LinearFilter,
@@ -96,7 +106,7 @@ export function gestureFrame(renderer) {
         uv.z = Math.round(uv.z*width)/width; uv.w = Math.round(uv.w*height)/height;
       }
       // The viewport (and, for the mirror, the rows above it) must lie inside what was drawn.
-      const x0 = uv.z*width, y0 = uv.w*height, x1 = x0 + uv.x*width, y1 = above ? height : y0 + uv.y*height;
+      const x0 = uv.z*width, y0 = uv.w*height, x1 = x0 + uv.x*width, y1 = Math.min(height, y0 + uv.y*height + need);
       const pad = 16;   // ripple shear of the mirrored image (orbit-water.js), in capture pixels; at
       // the capture's own edges the old clamping applies, as for any reused frame
       // changed: the content or the projection differs (not only the pan offset).
@@ -108,11 +118,16 @@ export function gestureFrame(renderer) {
         x0 < drawnRect[0] + (above && drawnRect[0] > 0 ? pad : 0) - 1e-3 ||
         y0 < drawnRect[1] - 1e-3 ||
         x1 > drawnRect[2] - (above && drawnRect[2] < width ? pad : 0) + 1e-3 ||
-        y1 > drawnRect[3] + 1e-3
+        y1 > drawnRect[3] + 1e-3 ||
+        y0 + uv.y*height > drawnRect[3] + 1e-3
       ) {
         saved.copy(camera);
         saved.left*=width/size.x;saved.right*=width/size.x;
-        saved.top*=height/size.y;saved.bottom*=height/size.y;
+        // Symmetric gutter below and beside, plus the extra rows on top (the projection's centre
+        // is not divided by zoom, its half height is).
+        const sum = camera.top + camera.bottom + extra*(camera.top - camera.bottom)/size.y/camera.zoom,
+          half = (camera.top - camera.bottom)*(size.y + 2*gy + extra)/size.y/2;
+        saved.top = sum/2 + half; saved.bottom = sum/2 - half;
         saved.updateProjectionMatrix();
         saved.updateMatrixWorld();
         savedVP.multiplyMatrices(saved.projectionMatrix, saved.matrixWorldInverse);
@@ -124,10 +139,13 @@ export function gestureFrame(renderer) {
         // and so does a pan leaving a viewport-only draw with nothing else changed: drawing the
         // viewport again would leave the next pan frame outside it too (a fresh draw every frame
         // of the drag).
-        const gx = (width - size.x)/2, gy = (height - size.y)/2;
+        const gx = (width - size.x)/2;
         const partial = streak && changed;
-        if (partial) drawnRect.splice(0, 4, Math.max(0, gx - (above ? pad : 0)), gy, Math.min(width, gx + size.x + (above ? pad : 0)), above ? height : gy + size.y);
-        else drawnRect.splice(0, 4, 0, 0, width, height);
+        // Never more rows on top than the mirror needs (the extra gutter is for the closest zoom).
+        // Another gutter's worth on top lets a pan toward the far bank reuse the capture too.
+        const top = above ? Math.min(height, 2*gy + size.y + need) : height;
+        if (partial) drawnRect.splice(0, 4, Math.max(0, gx - (above ? pad : 0)), gy, Math.min(width, gx + size.x + (above ? pad : 0)), above ? top : gy + size.y);
+        else drawnRect.splice(0, 4, 0, 0, width, top);
         const previous = renderer.getRenderTarget();
         target.scissor.set(drawnRect[0], drawnRect[1], drawnRect[2] - drawnRect[0], drawnRect[3] - drawnRect[1]);
         target.scissorTest = partial;
@@ -164,6 +182,7 @@ export function gestureFrame(renderer) {
         streak = false;
       } else streak = false;
       frame.texture = target.texture;
+      frame.ceiling = drawnRect[3]/height;
       return frame;
     },
   };
