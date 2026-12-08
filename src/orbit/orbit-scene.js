@@ -1005,6 +1005,13 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const i=models.findIndex(m=>m.id===id);
       return {index:i,replaced:replaced.has(i),mask:mask[i],near:near.has(i),nearVisible:near.get(i)?.visible,parts:parts.showing(i),partMeshes:parts.meshes().length,desired:desired.includes(i),ahead:ahead.includes(i),pending:[...pending]};
     },
+    // Headless overview/detail matching: v=0 shows every resident model on the overview mesh,
+    // v=255 on its detailed one (resident only), null restores the streaming's choice. Frames
+    // taken both ways at one camera show what a promotion would change (pixels the two differ).
+    debugLevel(v){
+      for(const [i,m] of near){mask[i]=v===null?(visibleNear.has(i)?255:0):v;m.visible=mask[i]>0 && !parts.showing(i);}
+      blends.clear();visibility.needsUpdate=true;syncSolid();refresh();
+    },
     streaming(){
       const ids=list=>[...list].map(i=>models[i].id);
       return {desired:ids(desired),ahead:ids(ahead),near:ids(near.keys()),pending:ids(pending),failed:ids(failed),
