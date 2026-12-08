@@ -78,7 +78,8 @@ export function createHeightOcclusion(renderer,uniforms,depthMaterial){
   const camera=new T.OrthographicCamera();camera.layers.set(2);
   const white=new T.Color(0xffffff);
   return {
-    render(scene,corners,mapSize){
+    // stage(target,draw): optional (orbit-environment.js soft re-renders) — draws through a staging copy.
+    render(scene,corners,mapSize,stage){
       if(size!==mapSize){target?.dispose();target=new T.WebGLRenderTarget(mapSize,mapSize,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false});size=mapSize;}
       const box=new T.Box3().setFromPoints(corners);
       const centre=box.getCenter(new T.Vector3());
@@ -90,7 +91,8 @@ export function createHeightOcclusion(renderer,uniforms,depthMaterial){
       uniforms.envTopInfo.value.set(span,camera.far-camera.near,0,0);
       const bg=scene.background,override=scene.overrideMaterial,previous=renderer.getRenderTarget();
       scene.background=white;scene.overrideMaterial=depthMaterial;
-      renderer.setRenderTarget(target);renderer.render(scene,camera);
+      const draw=into=>{renderer.setRenderTarget(into);renderer.render(scene,camera);};
+      if(stage)stage(target,draw);else draw(target);
       renderer.setRenderTarget(previous);scene.overrideMaterial=override;scene.background=bg;
       uniforms.envTop.value=target.texture;
     },

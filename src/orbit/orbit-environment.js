@@ -113,8 +113,45 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   const nearCamera=new T.OrthographicCamera();nearCamera.layers.set(2);
   const nearSize=()=>qualityFlags().shadowSize>=2048?Math.min(qualityFlags().shadowSize,renderer.capabilities.maxTextureSize):0;
   let nearTarget=null,nearKey='',treeVersion=0,casters=false;const view=[];
+  // Soft re-renders: a caster change at rest (a landmark level swap or build, a crown leaving
+  // the card set) would move every affected shadow in one frame right after the camera stops.
+  // The new map renders into a staging target and replaces the shown one texel by texel in a
+  // 4 × 4 ordered dither over SOFT_MS (the shadow lookups filter 4–9 texels, so the term blends
+  // like the buildings' dither fade). Only maps that changed hold a staging target, only during
+  // the transition; nothing runs otherwise.
+  const SOFT_MS=250,transitions=[];let soft=false,recastPending=false,moving=false,softFrame=0,lastNearWindow='';
+  const swapScene=new T.Scene(),swapCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
+  const swapMaterial=new T.ShaderMaterial({uniforms:{source:{value:null},level:{value:0}},depthTest:false,depthWrite:false,
+    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:`uniform sampler2D source;uniform float level;
+      const float bayer[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+      void main(){ivec2 at=ivec2(gl_FragCoord.xy);if((bayer[(at.y&3)*4+(at.x&3)]+.5)/16.>level)discard;gl_FragColor=texelFetch(source,at,0);}`});
+  swapScene.add(new T.Mesh(new T.PlaneGeometry(2,2),swapMaterial));swapScene.children[0].frustumCulled=false;
+  // Renders a map: straight into its target, or (soft) into a staging copy that dithers in.
+  function stage(into,draw){
+    if(!soft){for(let k=transitions.length-1;k>=0;k--)if(transitions[k].into===into){transitions[k].staging.dispose();transitions.splice(k,1);}draw(into);return;}
+    let job=transitions.find(j=>j.into===into);
+    if(!job){
+      job={into,staging:new T.WebGLRenderTarget(into.width,into.height,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})};
+      transitions.push(job);
+    }
+    job.start=performance.now();draw(job.staging);
+  }
+  function stepTransitions(){
+    if(!transitions.length)return;
+    const now=performance.now(),previous=renderer.getRenderTarget(),autoClear=renderer.autoClear;
+    renderer.autoClear=false;
+    for(let k=transitions.length-1;k>=0;k--){
+      const job=transitions[k],level=Math.min(1,(now-job.start)/SOFT_MS);
+      swapMaterial.uniforms.source.value=job.staging.texture;swapMaterial.uniforms.level.value=level;
+      renderer.setRenderTarget(job.into);renderer.render(swapScene,swapCamera);
+      if(level>=1){job.staging.dispose();transitions.splice(k,1);}
+    }
+    renderer.setRenderTarget(previous);renderer.autoClear=autoClear;
+    if(transitions.length && !softFrame)softFrame=requestAnimationFrame(()=>{softFrame=0;refresh();});
+  }
   // Headless diagnostics (debug=1): which shadow windows are current.
-  if(location.hash.includes('debug=1'))globalThis.__shadow=()=>({near:nearKey,region:shadowRegion,texel:u.envShadowTexel.value,fade:u.envNearInfo.value.w});
+  if(location.hash.includes('debug=1'))globalThis.__shadow=()=>({soft:transitions.length,near:nearKey,region:shadowRegion,texel:u.envShadowTexel.value,fade:u.envNearInfo.value.w});
   const scratch=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3();
   onQualityChange(()=>{
     const near=nearSize();
@@ -232,14 +269,21 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     u.envAO.value=wantAO&&aoReady?aoWeight:0;
     // New card crowns (promoted just outside the frame) must cast their own shadows before they
     // pan into view: the near map redraws, or the region map while there is no near map.
-    if(active && trees.version!==treeVersion){treeVersion=trees.version;if(u.envNearInfo.value.z>0)nearKey='';else casters=true;}
+    // At rest (no gesture), caster changes dither in (stage); a moving camera re-renders outright.
+    soft=false;
+    if(active && trees.version!==treeVersion){treeVersion=trees.version;soft=!moving;if(u.envNearInfo.value.z>0)nearKey='';else casters=true;}
+    if(recastPending && !dirty){recastPending=false;soft=!moving;dirty=casters=true;}
+    else if(dirty)recastPending=false;
     if((dirty||casters) && (active||wantAO)){
       const full=dirty;dirty=false;casters=false;
       // A 1024 px height map (≈0.6 m texels over the local region) is enough for 1–3 m taps.
-      if(wantAO && full){occlusion.render(scene,localCorners,1024);aoReady=true;u.envAO.value=aoWeight;}
+      // (A soft pass keeps aoReady: the map it replaces is the same region's.)
+      if(wantAO && full){const ready=soft && aoReady;occlusion.render(scene,localCorners,1024,ready?stage:undefined);aoReady=true;u.envAO.value=aoWeight;}
       if(active){renderRegion();nearKey='';}
     }
     if(active)renderNear();else{u.envNearInfo.value.z=0;}
+    soft=false;
+    stepTransitions();
   }
   // Depth pass shared by both maps. Trees cast through their own alpha-tested pass; the opaque
   // override would turn every leaf card (and every hidden winter card) into a solid square.
@@ -274,14 +318,17 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     const grid=side/8,cx=Math.round((x0+x1)/2/grid)*grid,cy=Math.round((y0+y1)/2/grid)*grid;
     const key=side+'/'+cx+'/'+cy;
     if(key!==nearKey || !nearTarget){
+      // Only a re-render of the same window can dither in (a moved window is new content).
+      const same=key===lastNearWindow && nearTarget;
       if(!nearTarget){nearTarget=new T.WebGLRenderTarget(size,size,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false});}
-      nearKey=key;
+      nearKey=lastNearWindow=key;
       nearCamera.position.copy(shadowCamera.position);nearCamera.quaternion.copy(shadowCamera.quaternion);nearCamera.updateMatrixWorld();
       Object.assign(nearCamera,{left:cx-side/2,right:cx+side/2,bottom:cy-side/2,top:cy+side/2,near:shadowCamera.near,far:shadowCamera.far});
       nearCamera.updateProjectionMatrix();
       u.envNearMatrix.value.multiplyMatrices(nearCamera.projectionMatrix,nearCamera.matrixWorldInverse);
       u.envShadowNear.value=noShadow;u.envNearInfo.value.z=0;
-      depthPass(nearTarget,nearCamera);
+      const wasSoft=soft;soft=soft && Boolean(same);
+      stage(nearTarget,into=>depthPass(into,nearCamera));soft=wasSoft;
       u.envShadowNear.value=nearTarget.texture;u.envNearInfo.value.x=size;
     }
     u.envNearInfo.value.z=1;
@@ -299,7 +346,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     shadowCamera.updateProjectionMatrix();
     u.envShadowMatrix.value.multiplyMatrices(shadowCamera.projectionMatrix,shadowCamera.matrixWorldInverse);
     u.envShadowTexel.value=(shadowCamera.right-shadowCamera.left)/target.width;
-    depthPass(target,shadowCamera);
+    stage(target,into=>depthPass(into,shadowCamera));
   }
   function clearGrid(){clearTimeout(blendTimer);blend=null;requestGeneration++;pending=false;gridCloud=null;id('env-report').replaceChildren();id('weather-details').hidden=true;}
   function manual(){live=false;apply();save();}
@@ -367,6 +414,10 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   setInterval(tick,10000);document.addEventListener('visibilitychange',tick);
   apply();
   return {renderShadow, suspend(){atmosphere.suspend();clearTimeout(blendTimer);blend=null;},resume(){atmosphere.resume();}, invalidate(){dirty=true;lastBright=-1;apply();},
+    // Casters changed with the camera at rest (landmarks): re-render, dithering the change in.
+    recast(){recastPending=true;lastBright=-1;apply();},
+    // Camera manipulation in progress (orbit.js): caster changes then re-render outright.
+    motion(on){moving=on;},
     focus(p,camera){
       // Cache a padded light frustum while the user pans. Near views resolve sub-metre roof edges.
       if(skyWash.dataset.tone==='sky'&&solar.apparent<16&&solar.apparent>-9){

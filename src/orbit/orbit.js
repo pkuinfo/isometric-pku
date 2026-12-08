@@ -381,12 +381,12 @@ function unavailable(reason){
   controls.addEventListener('start',()=>{
     clearTimeout(settleTimer);
     if(manipulating)return;
-    manipulating=true;root.classList.add('manipulating');landmarks?.motion(true);architecture?.motion(true);thuArchitecture?.motion(true);trees.motion?.(true);
+    manipulating=true;root.classList.add('manipulating');landmarks?.motion(true);architecture?.motion(true);thuArchitecture?.motion(true);trees.motion?.(true);env.motion(true);
   });
   controls.addEventListener('end',()=>{
     clearTimeout(settleTimer);
     settleTimer=setTimeout(()=>{
-      manipulating=false;root.classList.remove('manipulating');landmarks?.motion(false);architecture?.motion(false);thuArchitecture?.motion(false);trees.motion?.(false);
+      manipulating=false;root.classList.remove('manipulating');landmarks?.motion(false);architecture?.motion(false);thuArchitecture?.motion(false);trees.motion?.(false);env.motion(false);
       if(!active())return;
       scheduleDetails();requestFrame();
     },360);
@@ -619,7 +619,7 @@ function unavailable(reason){
   }
   architecture=createArchitecture(architectureGroup,pkuOverview,refresh,overviewReady,unavailable,pku.thematic,'art/3d/',active,id=>places.get(id)?.name);
   thuArchitecture=createArchitecture(architectureGroup,thuOverview,refresh,overviewReady,unavailable,thu.thematic,'art/tsinghua/',active,id=>places.get(id)?.name);
-  landmarks=createLandmarks(architectureGroup,[{campus:'pku',models:catalog.models,architecture},{campus:'thu',models:thuCatalog.models,architecture:thuArchitecture}],terrain.height,refresh,()=>env.invalidate());
+  landmarks=createLandmarks(architectureGroup,[{campus:'pku',models:catalog.models,architecture},{campus:'thu',models:thuCatalog.models,architecture:thuArchitecture}],terrain.height,refresh,()=>env.recast());
   streetLife=createStreetLife(scene,[{campus:'pku',architecture},{campus:'thu',architecture:thuArchitecture}],terrain.height,refresh);
   if(new URLSearchParams(location.hash.slice(1)).get('debug')==='1')window.__iso={architecture,thuArchitecture,landmarks,streetLife,scene,camera};
   surface=createSurfaces(scene,pku,refresh,terrain.height,surfaceData);
@@ -927,7 +927,7 @@ function unavailable(reason){
       save();scheduleDetails();refresh();
     },
     suspend(){
-      touchCamera.cancel();env.suspend();frames.release();waterPass.release();clearTimeout(settleTimer);manipulating=false;root.classList.remove('manipulating');landmarks?.motion(false);architecture?.motion(false);thuArchitecture?.motion(false);trees.motion?.(false);
+      touchCamera.cancel();env.suspend();frames.release();waterPass.release();clearTimeout(settleTimer);manipulating=false;root.classList.remove('manipulating');landmarks?.motion(false);architecture?.motion(false);thuArchitecture?.motion(false);trees.motion?.(false);env.motion(false);
       clearTimeout(hashTimer);clearTimeout(detailTimer);detailTimer=0;
       cancelAnimationFrame(dirty);dirty=0;panel(false);
       if(el('env-button').getAttribute('aria-expanded')==='true')el('env-button').click();
