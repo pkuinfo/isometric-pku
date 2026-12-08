@@ -39,9 +39,14 @@ const centre = g => {
   const ring = rings(g)[0]?.[0] || [];
   return ring.reduce((s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length], [0, 0]);
 };
+// Orthophoto roof medians per building (data/appearance-review.csv, Esri World Imagery 2026-01-11).
+const roofSamples = new Map(readFileSync(join(root, 'data/appearance-review.csv'), 'utf8').replace(/^\uFEFF/, '').split('\n').slice(1)
+  .map(l => l.split(',')).filter(c => /^\d+ \d+ \d+$/.test(c[11] || '')).map(c => [c[0], c[11].split(' ').map(Number)]));
+const {roof: roofRule} = JSON.parse(readFileSync(join(root, 'data/building-tones.json'), 'utf8'));
 const hex = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
 
-function dominantWall(folder, m) {
+// Dominant non-glass colour of the walls (|n.y| < .5) or of the roof faces (n.y > .5).
+function dominantWall(folder, m, roof = false) {
   const bytes = gunzipSync(readFileSync(join(folder, 'models', m.file + '.bin.gz')));
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const {position: p, tint} = geometry(data, [{index: 0, origin: [0, 0, 0], offset: 0, count: m.detail, retint: m.retint}]);
@@ -49,7 +54,7 @@ function dominantWall(folder, m) {
   for (let f = 0; f < p.length / 9; f++) {
     const o = f * 9, u = [p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2]], v = [p[o + 6] - p[o], p[o + 7] - p[o + 1], p[o + 8] - p[o + 2]];
     const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], a = Math.hypot(...n);
-    if (!a || Math.abs(n[1]) / a > .5 || tint[f * 12 + 3] === 12) continue;
+    if (!a || (Math.abs(n[1]) / a > .5) !== roof || (roof && n[1] < 0) || tint[f * 12 + 3] === 12) continue;
     const key = [0, 1, 2].map(c => tint[f * 12 + c].toString(16).padStart(2, '0')).join('');
     area.set(key, (area.get(key) || 0) + a);
   }
@@ -76,7 +81,7 @@ for (const [pack, spec] of Object.entries(PACKS)) {
   const packRules = rules.filter(r => (r.pack || 'pku') === pack);
   const inArea = (r, c) => [r.district, ...(r.districts || [])].some(id => district.has(id) && inside(c, district.get(id)));
   for (const m of catalog.models) {
-    delete m.tone;
+    delete m.tone; delete m.roofTone;
     const geom = footprint.get(m.id);
     if (!geom) continue;
     const wall = dominantWall(folder, m);
@@ -89,6 +94,15 @@ for (const [pack, spec] of Object.entries(PACKS)) {
     if (rule?.district === '*outside' && /^未具名/.test(names.get(m.id) || '')) {
       const near = packRules.find(r => r.from.includes(wall) && district.has(r.district) && edgeDistance(c, district.get(r.district)) < 35);
       if (near) rule = near;
+    }
+    // Roofs of the off-campus blocks and of every toned (placeholder) model: the orthophoto median,
+    // white-balanced like the ground and scaled to the campus roofs' tone (roof rule in the JSON).
+    const sample = roofSamples.get(m.id);
+    if (sample && (!inside(c, campus) || rule)) {
+      const src = hex(dominantWall(folder, m, true) || '808080');
+      const lum = .2126 * src[0] + .7152 * src[1] + .0722 * src[2];
+      m.roofTone = sample.map((s, i) => Math.round(1000 * Math.min(1.99, s * roofRule.scale * roofRule.balance[i] / Math.max(lum, 1))) / 1000);
+      counts['roof: ' + pack] = (counts['roof: ' + pack] || 0) + 1;
     }
     if (!rule) continue;
     const from = hex(wall), to = hex(rule.wall);
