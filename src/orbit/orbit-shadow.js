@@ -101,7 +101,19 @@ export function createHeightOcclusion(renderer,uniforms,depthMaterial){
 export const shadowGLSL=`
 #include <packing>
 uniform sampler2D envShadow,envLampMap,envCityMap,envTop;
-vec3 citySample(vec3 p){return texture2D(envCityMap,(p.xz-vec2(${cityBounds[0]}.0,${cityBounds[1]}.0))/vec2(${cityBounds[2]-cityBounds[0]}.0,${cityBounds[3]-cityBounds[1]}.0)).rgb;}
+// City map (4 m texels close up): cubic B-spline in four bilinear taps. Read bilinearly, its road,
+// campus and land masks drew 45° chamfered stair steps one texel wide wherever a mask edge runs
+// across the grid (燕东园 at 60 m and 315 m, r60); the B-spline gives smooth, round contours.
+// Mip selection keeps the plain derivatives of uv, so far views read the same.
+vec3 citySample(vec3 p){
+  vec2 uv=(p.xz-vec2(${cityBounds[0]}.0,${cityBounds[1]}.0))/vec2(${cityBounds[2]-cityBounds[0]}.0,${cityBounds[3]-cityBounds[1]}.0);
+  vec2 size=vec2(textureSize(envCityMap,0)),st=uv*size-.5,i=floor(st),f=st-i,f2=f*f,f3=f2*f;
+  vec2 w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w2=(1.+3.*f+3.*f2-3.*f3)/6.,w3=f3/6.;
+  vec2 g0=w0+w1,g1=w2+w3,h0=(i-.5+w1/g0)/size,h1=(i+1.5+w3/g1)/size;
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  return g0.y*(g0.x*textureGrad(envCityMap,vec2(h0.x,h0.y),dx,dy).rgb+g1.x*textureGrad(envCityMap,vec2(h1.x,h0.y),dx,dy).rgb)
+        +g1.y*(g0.x*textureGrad(envCityMap,vec2(h0.x,h1.y),dx,dy).rgb+g1.x*textureGrad(envCityMap,vec2(h1.x,h1.y),dx,dy).rgb);
+}
 uniform float envSpan;
 // Neutral pale grey: the city around the campuses is concrete and asphalt, not sand.
 // Same ink at every zoom (no lighter far roads): nothing may change colour with the view span.
@@ -336,10 +348,13 @@ vec3 plazaDetail(vec3 base,vec2 q,float px){
   vec2 band=step(mod(cell,6.),vec2(.5));
   slab*=1.-.07*max(band.x,band.y)*broad;
   if(fine<=0.)return slab;
-  float w=max(.008,px*.8),e=min(min(f.x,.6-f.x),min(f.y,.6-f.y));
-  float joint=(1.-smoothstep(w*.5,w*1.6,e))*min(1.,.012*1.6/w);
-  slab*=1.+(grainNoise(floor(q*45.))-.5)*.05*fine;
-  return slab*(1.-.24*joint*fine);
+  // Joints per axis, each antialiased by its own footprint and faded out while the 0.6 m pitch
+  // still spans ≈ 12 px (≥ 24 px in full): 1-px joints every 8 px read as a fine grid laid over the
+  // plaza at 60 m (critique c59 #9). The speck (2.2 cm cells) fades by its own footprint.
+  vec2 fw=max(fwidth(q),vec2(1e-4)),e=min(f,.6-f),w=max(vec2(.008),fw*.8);
+  vec2 joints=(1.-smoothstep(w*.5,w*1.6,e))*min(vec2(1.),.012*1.6/w)*(1.-smoothstep(vec2(.025),vec2(.05),fw));
+  slab*=1.+(grainNoise(floor(q*45.))-.5)*.05*(1.-smoothstep(.006,.02,px));
+  return slab*(1.-.24*max(joints.x,joints.y));
 }
 // Lawns are continuous turf: every octave is smooth value noise (per-cell tints at 1.8 m read
 // as a two-tone chessboard, critique 6 #2), from 3.5 cm blades to 20 m swales of lusher, bluer

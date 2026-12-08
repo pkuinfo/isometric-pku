@@ -325,8 +325,12 @@ export function landmarkMaterial(opts={}){
     // Base level of the landmark (anchor.ground): plain flat parts above it are roofs, at it plazas.
     groundLevel:{value:opts.ground??-1e4},
     // Smaller plan side of the landmark: pavilions and gates (< 16 m) get no painted roof plant.
-    planSide:{value:opts.planSide??0}};
-  const defines={};if(opts.flat)defines.FLAT=1;if(opts.batch)defines.BATCH=1;if(opts.vine)defines.VINE=1;if(opts.lawn)defines.LAWN=1;if(opts.roofTiles)defines.ROOF_TILES=1;
+    planSide:{value:opts.planSide??0},
+    // fine:{to:[r,g,b] (display 0–1), width:m}: sub-metre relief (tile courses, dome seams) that
+    // melts into the surface it sits on as a pixel grows past its width, so a close-up build shows
+    // the same tone as the level below it, which leaves the relief out (FINE).
+    fineTo:{value:new T.Vector4(...(opts.fine?.to||[1,1,1]),opts.fine?.width||.1)}};
+  const defines={};if(opts.fine)defines.FINE=1;if(opts.flat)defines.FLAT=1;if(opts.batch)defines.BATCH=1;if(opts.vine)defines.VINE=1;if(opts.lawn)defines.LAWN=1;if(opts.roofTiles)defines.ROOF_TILES=1;
   return new T.ShaderMaterial({uniforms,vertexColors:true,side:opts.side??T.FrontSide,defines,
     vertexShader:`
       varying vec3 world,vNormal,vColor,vLocal;varying vec2 vUv;varying float vGlow;
@@ -351,7 +355,7 @@ export function landmarkMaterial(opts={}){
       ${shadowGLSL}
       uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow,fillAmount,groundLevel,planSide;uniform vec3 tintColor;uniform vec3 flood;
       varying vec3 world,vNormal,vColor,vLocal;varying vec2 vUv;varying float vGlow;
-      uniform vec2 landmarkFade;
+      uniform vec2 landmarkFade;uniform vec4 fineTo;
       #ifdef BATCH
       varying float vHide;
       #endif
@@ -367,6 +371,9 @@ export function landmarkMaterial(opts={}){
         bool fadeCut=(landmarkFade.x>0. || landmarkFade.y<1.) && (fadeRank()<landmarkFade.x || fadeRank()>=landmarkFade.y);
         #endif
         vec3 ink=vColor*tintColor;float lit=0.;
+        #ifdef FINE
+        {float px=max(length(dFdx(world)),length(dFdy(world)));ink=mix(fineTo.rgb*tintColor,ink,1.-smoothstep(fineTo.w*.6,fineTo.w*2.5,px));}
+        #endif
         #ifndef BATCH
         // Untextured glass parts (dark blue-grey vertex colour: classical GLASS #394a52, 学堂 #30363a)
         // light up like painted glass; neutral grey brick and stone never match.
@@ -426,15 +433,19 @@ export function landmarkMaterial(opts={}){
           if(rows<.5){
             ink*=eave;
           }else{
-            float k=1.-smoothstep(.30,.55,fu),kv=1.-smoothstep(.25,.5,fv);
+            // Relief in full only while a barrel pitch spans ≥ 8 px, gone by ≈ 3.5 px (it faded from
+            // 3.3 px to 1.8 px and beat into moiré stripes across the 图书馆 roof, critique c59 #9).
+            float k=1.-smoothstep(.12,.28,fu),kv=1.-smoothstep(.12,.3,fv);
             float x=fract(vUv.x),course=rows-.5,rowf=fract(course);
             bool barrel=x<.72;
             float s=clamp(x/.72*2.-1.,-1.,1.),t=(x-.72)/.28*2.-1.;
             float tilt=barrel?s*.85:-t*.35;
             float ao=barrel?1.-.30*s*s*s*s:.70+.10*(1.-t*t);
             float lap=barrel?smoothstep(.84,.97,rowf)*.24*kv:0.;
-            float relief=mix(1.,(barrel?1.12:.76)*ao*(1.-lap),k);
-            float kTile=1.-smoothstep(.45,.9,max(fu,fv*.6));
+            // Over its mean (≈ .90: barrels 72 % at ≈ 1.05 less laps, troughs at ≈ .58), so the roof
+            // keeps its tone as the relief fades instead of brightening by a tenth while zooming out.
+            float relief=mix(1.,(barrel?1.12:.76)*ao*(1.-lap)/.90,k);
+            float kTile=1.-smoothstep(.2,.45,max(fu,fv*.6));
             float tone=(grainNoise(vec2(floor(vUv.x),floor(course))+fract(groundLevel*.37)*50.)-.5)*.10*kTile;
             float streak=softNoise(vec2(vUv.x*.45,course*.035)+fract(groundLevel*.37)*50.)*.65+softNoise(vec2(vUv.x*.13,course*.012)+3.)*.35;
             float patchy=softNoise(world.xz*.11+7.);
