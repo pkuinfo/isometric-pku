@@ -119,6 +119,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   // 4 × 4 ordered dither over SOFT_MS (the shadow lookups filter 4–9 texels, so the term blends
   // like the buildings' dither fade). Only maps that changed hold a staging target, only during
   // the transition; nothing runs otherwise.
+  const STILL_MS=200,lastCamera=new T.Matrix4();let cameraMoved=0,lastCameraZoom=0;
   const SOFT_MS=250,transitions=[];let soft=false,recastPending=false,moving=false,softFrame=0,lastNearWindow='';
   const swapScene=new T.Scene(),swapCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const swapMaterial=new T.ShaderMaterial({uniforms:{source:{value:null},level:{value:0}},depthTest:false,depthWrite:false,
@@ -278,10 +279,13 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     u.envAO.value=wantAO&&aoReady?aoWeight:0;
     // New card crowns (promoted just outside the frame) must cast their own shadows before they
     // pan into view: the near map redraws, or the region map while there is no near map.
-    // At rest (no gesture), caster changes dither in (stage); a moving camera re-renders outright.
-    soft=false;
-    if(active && trees.version!==treeVersion){treeVersion=trees.version;soft=!moving;if(u.envNearInfo.value.z>0)nearKey='';else casters=true;}
-    if(recastPending && !dirty){recastPending=false;soft=!moving;dirty=casters=true;}
+    // At rest, caster changes dither in (stage); a moving camera re-renders outright. A gesture
+    // that holds the camera still (STILL_MS) counts as at rest: a swap there re-rendered outright
+    // and its shadow edges stepped in one frame (7-9k px just after a zoom ended).
+    // (Not when the held view also needs a new map window: old and new windows would mix.)
+    soft=false;const still=!moving || performance.now()-cameraMoved>STILL_MS && !dirty;
+    if(active && trees.version!==treeVersion){treeVersion=trees.version;soft=still;if(u.envNearInfo.value.z>0)nearKey='';else casters=true;}
+    if(recastPending && !dirty){recastPending=false;soft=still;dirty=casters=true;}
     else if(dirty)recastPending=false;
     if((dirty||casters) && (active||wantAO)){
       const full=dirty;dirty=false;casters=false;
@@ -428,6 +432,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     // Camera manipulation in progress (orbit.js): caster changes then re-render outright.
     motion(on){moving=on;},
     focus(p,camera){
+      if(!lastCamera.equals(camera.matrixWorld) || camera.zoom!==lastCameraZoom){lastCamera.copy(camera.matrixWorld);lastCameraZoom=camera.zoom;cameraMoved=performance.now();}
       // Cache a padded light frustum while the user pans. Near views resolve sub-metre roof edges.
       if(skyWash.dataset.tone==='sky'&&solar.apparent<16&&solar.apparent>-9){
         const azimuth=Math.atan2(camera.position.x-p.x,camera.position.z-p.z);

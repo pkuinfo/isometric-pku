@@ -15,17 +15,20 @@ const FLAGS={
   // pixelBudget caps drawing-buffer pixels; msaa is the scene capture's sample count. Frames in
   // motion render at the same resolution as frames at rest (no dynamic resolution: it read as blur
   // and mosaic during zoom).
-  low:{surfaceDetail:false,maxDpr:1,shadowSize:1024,ambientOcclusion:false,treeDetail:0,textureSize:512,landmarkDetail:0,triangleBudget:240000,glassBlur:false,
+  low:{surfaceDetail:false,maxDpr:1,shadowSize:1024,ambientOcclusion:false,treeDetail:0,textureSize:512,landmarkDetail:0,landmarkAhead:4,triangleBudget:240000,glassBlur:false,
     pixelBudget:1400000,msaa:0,nearModels:12,farDetail:0},
-  medium:{surfaceDetail:true,maxDpr:1.5,shadowSize:2048,ambientOcclusion:false,treeDetail:1,textureSize:1024,landmarkDetail:1,triangleBudget:950000,glassBlur:true,
+  medium:{surfaceDetail:true,maxDpr:1.5,shadowSize:2048,ambientOcclusion:false,treeDetail:1,textureSize:1024,landmarkDetail:1,landmarkAhead:8,triangleBudget:950000,glassBlur:true,
     pixelBudget:1900000,msaa:2,nearModels:32,farDetail:1},
-  high:{surfaceDetail:true,maxDpr:2,shadowSize:3072,ambientOcclusion:true,treeDetail:2,textureSize:2048,landmarkDetail:2,triangleBudget:950000,glassBlur:true,
+  high:{surfaceDetail:true,maxDpr:2,shadowSize:3072,ambientOcclusion:true,treeDetail:2,textureSize:2048,landmarkDetail:2,landmarkAhead:40,triangleBudget:950000,glassBlur:true,
     pixelBudget:2700000,msaa:4,nearModels:32,farDetail:2},
 };
 
 export const quality={tier:'high',source:'default',lean:false};
 const listeners=new Set();
 
+// landmarkAhead = how many landmarks near the view keep their first close-up level built ahead
+// of a zoom-in (landmarks/index.js ahead()): ~3-6 MB of canvas and geometry each, so phones
+// (medium) keep 8, desktops 40.
 // surfaceDetail = the per-pixel material extras (atlas + normal maps, occlusion, specular,
 // soft penumbrae, ground octaves, edge smoothing, water mirror). `lean` switches them off
 // within the current tier; only `#…&detail=lean` sets it (A/B runs), never the running map.
