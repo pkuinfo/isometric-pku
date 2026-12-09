@@ -193,6 +193,17 @@
    "wall": "8c8984",
    "evidence": "estimate",
    "note": "same as PKU off-campus blocks"
+  },
+  {
+   "pack": "thu",
+   "district": "*campus",
+   "name": "清华校内未核名楼栋",
+   "from": [
+    "bcb4a2"
+   ],
+   "wall": "948f86",
+   "evidence": "estimate",
+   "note": "tools/tsinghua/typology.py 'plain' fallback (188,180,162): buildings nothing is known about rendered as bright cream boxes across the campus (map survey 2026-12-09, e.g. 校医院, the blocks east of 主楼). Same grey-beige as the PKU campus placeholder rule (燕园内未核名楼栋); the typed academic/housing tints keep their own estimates."
   }
  ],
  "roof": {

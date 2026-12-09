@@ -90,10 +90,13 @@ export default {
     plain.push(box(L,2.6,.2,STONE,0,11.6,zf-.1));                                   // fascia underside depth
     plain.push(box(L,.6,zf-zg,STONE,0,11.6,(zf+zg)/2));
     plain.push(box(L,.55,zf-zg+.3,PIER,0,5.9,(zf+zg)/2));                           // first-floor slab edge
-    for(let k=0;k<=8;k++)for(const s of [-1,1]){
-      const x=-L/2+k*L/8+s*.75;if(Math.abs(x)>L/2)continue;
-      plain.push(box(.75,11.6,.95,PIER,x,0,zf-.5));
-      if(detail>1)plain.push(box(.25,11.6,.25,'#c4bbad',x+s*.55,0,zf-.95));    // thin secondary fin
+    // Round 81 (front photo from the plaza axis): 14 pairs of piers, 13 bays — a wider entrance bay
+    // on the axis under the relief, six ≈ 4.4 m bays each side — not 9 pairs at 7.5 m.
+    const bay=L/13.6,mid=bay*.8;
+    for(let k=0;k<7;k++)for(const side of [-1,1])for(const s of [-1,1]){
+      const x=side*(mid+k*bay)+s*.5;if(Math.abs(x)>L/2)continue;
+      plain.push(box(.6,11.6,.95,PIER,x,0,zf-.5));
+      if(detail>1)plain.push(box(.22,11.6,.25,'#c4bbad',x+s*.42,0,zf-.95));    // thin secondary fin
     }
     walls.push({...box(3.6,2.4,.14,'#ffffff',0,8.2,zf+.02),uv:uvRelief});
     // Steps along the whole front.

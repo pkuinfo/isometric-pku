@@ -92,6 +92,14 @@ export default {
       const ix=dx-w*.035;
       glassD([[cx,dt+h*.01],[cx+ix,dm],[cx,db-h*.01],[cx-ix,dm]],cx,dt,db);
       c.fillStyle='#b9b4a8';c.fillRect(cx-1,dt+h*.01,2,db-dt-h*.02);c.fillRect(cx-ix*.55,dm-1,ix*1.1,2);
+      // Round 81 (front photos, 新清华学堂 west plaza): the lower ring is a deep sawtooth — folded
+      // panels, two per bay, whose downward points run from under the diamond ring (v .50) to v .22,
+      // lit on the left face and in shade on the right, so the drum reads as a zig-zag band from
+      // the plaza and not as plain wall; the glazed triangles sit in the folds.
+      for(let i=0;i<2;i++){const x=i*w/2+w/4,hw=w/4,t=h*.50,b2=h*.22;
+        tri([[x-hw,t],[x,t],[x,b2]],'rgba(255,226,200,.09)');
+        tri([[x,t],[x+hw,t],[x,b2]],'rgba(40,12,4,.24)');
+        c.fillStyle='rgba(40,12,4,.30)';c.fillRect(x-hw,t-1,2*hw,h*.012);}
       // Row of glazed downward triangles, two per bay.
       for(let i=0;i<2;i++){const x=i*w/2+w/4,hw=w*.13,t=h*.41,b2=h*.27;
         tri([[x-hw-w*.015,t+h*.01],[x+hw+w*.015,t+h*.01],[x,b2-h*.012]],'#c09074');
