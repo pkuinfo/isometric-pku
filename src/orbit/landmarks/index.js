@@ -651,8 +651,11 @@ export function disposeObject(object){
 export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // Re-render the cached sun shadow map once things settle (one pass, not one per landmark build;
   // 300 ms, not 700: the recast then mostly lands while the camera still moves, not after it stops).
-  let shadowTimer=0;
-  const shadowsChanged=()=>{clearTimeout(shadowTimer);shadowTimer=setTimeout(reshadow,300);};
+  // Throttled, not debounced: a burst of swaps (a zoom-in crossing many landmarks' level bands)
+  // re-renders every SHADOW_MS instead of once 300 ms after the last one, so the shadows of the
+  // incoming looks change with their fades instead of after the camera stopped.
+  let shadowTimer=0;const SHADOW_MS=120;
+  const shadowsChanged=()=>{if(!shadowTimer)shadowTimer=setTimeout(()=>{shadowTimer=0;reshadow();},SHADOW_MS);};
   if(new URLSearchParams(location.hash.slice(1)).get('landmarks')==='0')return {update(){},motion(){},pick(){},top(){return null;},dispose(){}};
   const group=new T.Group();group.name='landmarks';scene.add(group);
   const frustum=new T.Frustum(),projection=new T.Matrix4();
@@ -726,7 +729,8 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
       job.elapsed=(job.elapsed||0)+(job.last===undefined?0:Math.min(50,Math.max(0,now-job.last)));job.last=now;
       const t=Math.min(1,job.elapsed/job.duration);
       // A voxel fade ends with the replaced models collapsed (they cast until then): reshadow.
-      if(t>=1){settle(entry);if(entry.clipAfter){entry.clipAfter=false;replaceVoxels(entry);}if(job.voxels)shadowsChanged();continue;}
+      // A close-up build that faded out stops casting too (the far batch casts all along).
+      if(t>=1){settle(entry);if(entry.clipAfter){entry.clipAfter=false;replaceVoxels(entry);}if(job.voxels || job.from!=='far' && job.from!==null)shadowsChanged();continue;}
       if(job.voxels){
         // First arrival over the catalog model's voxels (voxelFade): the incoming look takes the
         // dither ranks the dissolving voxels give up ('far' voxels keep the top, 'near' the bottom).
@@ -752,6 +756,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   function crossFade(entry,to){
     // Already fading to it: let the fade run (cutting it short jumped to the end in one frame).
     if(entry.fade?.to===to)return;
+    if(entry.ahead===to){entry.ahead=undefined;aheadSet.delete(entry);}   // made ahead, now used
     let from=entry.fade?entry.fade.to:entry.shown;
     // Culled (hide) with a far bake: the batch drew it all along, so it fades from there.
     if(from===null && entry.hidden && hiddenData[entry.slot]===0 && batchReady(entry))from='far';
@@ -770,6 +775,9 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     if(from===to || !ready || !visible){if(settle(entry) || cut)refresh();return;}
     entry.fade={from,to,start:performance.now(),duration:FADE_MS};fading.add(entry);
     if(!fadeFrame)fadeFrame=requestAnimationFrame(fadeStep);
+    // An incoming close-up build casts from the fade's start (one built ahead never re-rendered
+    // the shadows when attached); the far batch casts all along.
+    if(to!=='far')shadowsChanged();
   }
   // A landmark's first look replaces the catalog model's voxels by cross-fading with them (it used
   // to swap in one frame, 7-15k px at once on settling). Needs every replaced model at a resting
@@ -832,6 +840,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   }
   // object null: the entry's prebake (see prebake below) joins the batch.
   function addToBatch(entry,object){
+
     entry.baked=object?bakeOf(entry,object):entry.prebaked;entry.prebaked=null;
     const b=batches.get(entry.spec.campus)||{mesh:null,dirty:false};batches.set(entry.spec.campus,b);
     b.dirty=true;
@@ -935,42 +944,51 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
       crossFade(entry,'far');
     }else{
       if(!fresh(entry,detail,false)){
-        const textureSize=qualityFlags().textureSize,object=build(entry,detail);if(!object)return;
-        object.userData.textureSize=textureSize;object.name=entry.spec.id;
-        object.traverse(o=>{if(o.isMesh){if(!o.userData.noShadow)o.layers.enable(2);o.userData.landmark=entry;if(!o.material.transparent)o.renderOrder=OCCLUDERS;}});   // noShadow: alpha-cut decals
-        // Attached once its shaders are compiled; until then the entry keeps what it shows (the
-        // far bake, another level or a build made at another texture size), then cross-fades.
-        entry.pending.set(detail,object);
-        warm(object,()=>{
-          if(entry.pending.get(detail)!==object){disposeObject(object);return;}
-          entry.pending.delete(detail);
-          const old=entry.built.get(detail);
-          // A rebuild of a level the entry is leaving (shown or fading out): keep the old build
-          // (disposing it blanked the landmark, or cut its fade short, for a frame or more).
-          if(old && entry.target!==detail && (entry.shown===detail || entry.fade?.from===detail || entry.fade?.to===detail)){disposeObject(object);return;}
-          if(old){
-            if(entry.fade)settle(entry);
-            // Shown: it stays as 'prev' and the rebuild cross-fades over it (it swapped in one frame).
-            if(entry.shown===detail && entry.target===detail){
-              const prev=entry.built.get('prev');if(prev){group.remove(prev);disposeObject(prev);}
-              entry.built.set('prev',old);entry.shown='prev';
-            }else{group.remove(old);disposeObject(old);}
-          }
-          entry.built.set(detail,object);object.visible=false;
-          group.add(object);
-          if(entry.target===detail){
-            if(old && entry.shown===detail){entry.shown=null;}   // (not shown: no 'prev' kept)
-            crossFade(entry,detail);replaceVoxels(entry);
-          }
-          shadowsChanged();refresh();
-        });
+        const object=build(entry,detail);if(!object)return;
+        attach(entry,detail,object);
         // A first appearance with nothing to keep (no bake yet) shows the voxels until then.
         if(entry.shown===null && !entry.baked)return;
         if(entry.shown===null)crossFade(entry,'far');
-      }else crossFade(entry,detail);
+      }
+      // Still compiling (pending): attach() cross-fades once it can draw. (Fading to it now marked
+      // it shown with nothing to draw: the landmark blinked out until the compile finished.)
+      else if(entry.built.has(detail))crossFade(entry,detail);
     }
     // crossFade, replace() and clip() redraw when they change what is drawn.
     replaceVoxels(entry);
+  }
+  // A finished close-up build joins the group (hidden) once its shaders are compiled; until then
+  // the entry keeps what it shows (the far bake, another level or a build made at another texture
+  // size), then cross-fades if that level is still wanted. ahead: built in advance (prelevel
+  // below), nothing changes on screen.
+  function attach(entry,detail,object,ahead=false){
+    object.userData.textureSize=qualityFlags().textureSize;object.name=entry.spec.id;
+    object.traverse(o=>{if(o.isMesh){if(!o.userData.noShadow)o.layers.enable(2);o.userData.landmark=entry;if(!o.material.transparent)o.renderOrder=OCCLUDERS;}});   // noShadow: alpha-cut decals
+    entry.pending.set(detail,object);
+    warm(object,()=>{
+      if(entry.pending.get(detail)!==object){disposeObject(object);return;}
+      entry.pending.delete(detail);
+      const old=entry.built.get(detail);
+      // A rebuild of a level the entry is leaving (shown or fading out): keep the old build
+      // (disposing it blanked the landmark, or cut its fade short, for a frame or more).
+      if(old && entry.target!==detail && (entry.shown===detail || entry.fade?.from===detail || entry.fade?.to===detail)){disposeObject(object);return;}
+      if(old){
+        if(entry.fade)settle(entry);
+        // Shown: it stays as 'prev' and the rebuild cross-fades over it (it swapped in one frame).
+        if(entry.shown===detail && entry.target===detail){
+          const prev=entry.built.get('prev');if(prev){group.remove(prev);disposeObject(prev);}
+          entry.built.set('prev',old);entry.shown='prev';
+        }else{group.remove(old);disposeObject(old);}
+      }
+      entry.built.set(detail,object);object.visible=false;
+      group.add(object);
+      if(ahead && entry.target!==detail){entry.ahead=detail;aheadSet.add(entry);return;}
+      if(entry.target===detail){
+        if(old && entry.shown===detail){entry.shown=null;}   // (not shown: no 'prev' kept)
+        crossFade(entry,detail);replaceVoxels(entry);
+      }
+      shadowsChanged();refresh();
+    });
   }
   // The landmark takes over from the catalog model's voxels once it draws something.
   function replaceVoxels(entry){
@@ -1005,40 +1023,78 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
       // The painted landmark goes back through update(): it swaps in if it is still wanted.
       const ms=!busy() && idleDeadline?.timeRemaining?Math.min(40,Math.max(8,idleDeadline.timeRemaining())):8;
       if(paintSlice(ms)){if(last)update(...last);}
-      if(!queued && (painting || queue.size || !prebakeDone))queued=idle(runQueue);
+      if(!queued && (painting || queue.size || !aheadDone))queued=idle(runQueue);
       return;
     }
     let next=null;
     for(const [entry,job] of queue)if(!next || job.priority>next[1].priority)next=[entry,job];
-    if(!next){if(!moving && prebake())queued=idle(runQueue);return;}
+    // Nothing wanted now: work ahead (far bakes and close-up levels near the view, see ahead()).
+    if(!next){
+      if(busy()){queued=setTimeout(runQueue,Math.max(40,STILL_MS-(performance.now()-lastMove)));return;}
+      if(ahead())queued=idle(runQueue);
+      return;
+    }
     // While the camera moves, a new geometry build (20-70 ms of main thread, critique 9 jank) waits
     // for it to hold still; painting slices (≤ 8 ms) and swaps of finished builds go on.
     if(busy() && !next[0].prebuilt.has(next[1].far?'far':next[1].detail) && !fresh(next[0],next[1].detail,next[1].far) && !(next[1].far && prebaked(next[0]))){queued=setTimeout(runQueue,Math.max(40,STILL_MS-(performance.now()-lastMove)));return;}
     queue.delete(next[0]);
     show(next[0],next[1].detail,next[1].far);
-    if(queue.size || painting || !prebakeDone)queued=idle(runQueue);
+    if(queue.size || painting || !aheadDone)queued=idle(runQueue);
   }
-  // One step of the far prebake: true while there is more to do. The nearest landmark without a
-  // current bake loads its module, builds (painting runs in the queue's slices) and bakes.
-  let prebakeDone=false;
-  function prebake(){
-    if(prebakeDone || !last)return false;
-    const size=qualityFlags().textureSize,eye=last[0].position;let best=null,distance=Infinity;
-    for(const entry of entries){
-      if(entry.loading || Date.now()<entry.failed || entry.baked?.textureSize===size || entry.prebaked?.textureSize===size)continue;
-      const d=entry.box.distanceToPoint(eye);
-      if(d<distance){distance=d;best=entry;}
+  // Work ahead of need, one step per idle slice: the landmark nearest the view axis that lacks
+  // its far bake (prebake) or, among the AHEAD nearest, its first close-up level (prelevel) loads
+  // its module, builds (painting runs in the queue's slices) and bakes or attaches. True while
+  // there is more to do. Nearest first for both, so the looks around the view are ready first.
+  // Close-up levels made ahead: a zoom-in brings dozens of landmarks past their level band at
+  // once (36 near the library at 492 m), and building them one by one (50-150 ms each) kept the
+  // view changing for 2-3 s after the camera stopped. Made ahead, they are compiled and attached
+  // hidden; crossing the band then only starts the fade, in that frame. Their number is bounded
+  // per tier (landmarkAhead, ~1-3 MB each): builds made ahead and never shown are freed, farthest
+  // first, once the view moves on and more than that many are kept.
+  const aheadSet=new Set();let aheadDone=false,aheadTurn=false;
+  const axis=new T.Ray(),centre=new T.Vector3();
+  function ahead(){
+    if(aheadDone || !last || painting)return false;
+    const flags=qualityFlags(),size=flags.textureSize,cap=flags.landmarkAhead??0,level=Math.min(flags.landmarkDetail,1);
+    const camera=last[0];
+    axis.origin.setFromMatrixPosition(camera.matrixWorld);camera.getWorldDirection(axis.direction);
+    const live=entries.filter(e=>!(Date.now()<e.failed) && !e.loading).map(e=>[Math.sqrt(axis.distanceSqToPoint(e.box.getCenter(centre))),e]);
+    // Far bakes nearest first; close-up levels by distance over size: a landmark reaches its
+    // band (140 px) only once the view is a few of its sizes across, so a large one a few hundred
+    // metres off needs it before a small gate next to the axis.
+    const order=live.sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+    const near=live.map(([d,e])=>[d/Math.max(e.size,1),e]).sort((a,b)=>a[0]-b[0]).slice(0,cap).map(x=>x[1]);
+    // Over the cap: free the made-ahead build farthest from the view (never one shown or fading).
+    if(aheadSet.size>cap){
+      let drop=null,most=-1;
+      for(const entry of aheadSet){
+        const level=entry.ahead;
+        if(near.includes(entry) || entry.target===level || entry.shown===level || entry.fade?.to===level || entry.fade?.from===level)continue;
+        const d=axis.distanceSqToPoint(entry.box.getCenter(centre));if(d>most){most=d;drop=entry;}
+      }
+      if(drop){
+        const built=drop.built.get(drop.ahead);if(built){group.remove(built);disposeObject(built);drop.built.delete(drop.ahead);}
+        drop.ahead=undefined;aheadSet.delete(drop);
+      }
     }
-    if(!best){prebakeDone=true;return false;}
-    if(!best.module){
-      best.loading=true;
-      best.spec.load().then(module=>{best.module=module.default;best.loading=false;if(!queued)queued=idle(runQueue);})
-        .catch(error=>{best.loading=false;best.failed=Date.now()+30000;console.warn('Landmark module',best.spec.id,error);});
+    // One of each in turn while both have work left.
+    const far=order.find(e=>e.baked?.textureSize!==size && e.prebaked?.textureSize!==size);
+    const close=near.find(e=>!e.built.has(level) && !e.pending.has(level));
+    aheadTurn=!aheadTurn;
+    const entry=close && (aheadTurn || !far)?close:far;
+    if(entry){
+      if(!entry.module){
+        entry.loading=true;
+        entry.spec.load().then(module=>{entry.module=module.default;entry.loading=false;if(!queued)queued=idle(runQueue);})
+          .catch(error=>{entry.loading=false;entry.failed=Date.now()+30000;console.warn('Landmark module',entry.spec.id,error);});
+        return true;
+      }
+      // null while its painting runs (paintSlice keeps the result in prebuilt for the next call)
+      if(entry===far){const object=build(entry,0,true);if(object)entry.prebaked=bakeOf(entry,object);}
+      else{const object=build(entry,level);if(object)attach(entry,level,object,true);}
       return true;
     }
-    const object=build(best,0,true);   // null while its painting runs (paintSlice keeps it in prebuilt)
-    if(object)best.prebaked=bakeOf(best,object);
-    return true;
+    aheadDone=true;return false;
   }
   function request(entry,detail,far,priority){
     // Already built at this level (or prebaked): swapping is cheap, do it now.
@@ -1067,7 +1123,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   let last=null;
   function update(camera,view,span){
     last=[camera,view,span];
-    if(!lastMatrix.equals(camera.matrixWorld) || camera.zoom!==lastZoom){lastMatrix.copy(camera.matrixWorld);lastZoom=camera.zoom;lastMove=performance.now();}
+    if(!lastMatrix.equals(camera.matrixWorld) || camera.zoom!==lastZoom){lastMatrix.copy(camera.matrixWorld);lastZoom=camera.zoom;lastMove=performance.now();aheadDone=false;}
     projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(projection);
     const flags=qualityFlags();
@@ -1075,11 +1131,12 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
       if(!frustum.intersectsBox(entry.box)){queue.delete(entry);hide(entry);continue;}
       const pixels=entry.size*view.clientHeight/span;
       // Hysteresis: a zoom that hovers around a threshold does not swap the look back and forth.
-      // The band is narrow (a few %, jitter only): the look at rest must not depend on whether the
-      // view was reached by zooming in or out (110/140 and 440/520 bands left them differing).
+      // The band is narrow (about 1 %, jitter only): the look at rest must not depend on whether the
+      // view was reached by zooming in or out (110/140 and 440/520 bands left them differing; a
+      // 132/140 band still left 花神 shore at 136 px far zoomed in, close zoomed out, library 492 m).
       const now=entry.target??entry.shown,close=now!==null && now!=='far';
-      const far=pixels<=(close?132:140);
-      const detail=Math.min(flags.landmarkDetail,pixels>(now===2?496:520)?2:pixels>(close?132:140)?1:0);
+      const far=pixels<=(close?138.5:140);
+      const detail=Math.min(flags.landmarkDetail,pixels>(now===2?515:520)?2:pixels>(close?138.5:140)?1:0);
       if(entry.module){request(entry,detail,far,pixels);continue;}
       if(entry.loading || Date.now()<entry.failed)continue;
       entry.loading=true;
@@ -1091,7 +1148,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
         console.warn('Landmark module',entry.spec.id,error);
       });
     }
-    if(!queued && !moving && !prebakeDone)queued=idle(runQueue);
+    if(!queued && !aheadDone)queued=idle(runQueue);
   }
   // Builds depend only on the texture size (ctx.textureSize) and their detail level (picked per
   // update). A quality change used to dispose and rebuild every landmark in one task: a 1–2 s
@@ -1099,7 +1156,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // longer shows are freed, and builds made at another texture size are replaced through the
   // build queue while they keep drawing.
   onQualityChange(()=>{
-    const flags=qualityFlags();prebakeDone=false;
+    const flags=qualityFlags();aheadDone=false;
     for(const entry of entries){
       for(const [level,built] of entry.built)if(level>flags.landmarkDetail){
         group.remove(built);disposeObject(built);entry.built.delete(level);if(entry.shown===level)entry.shown=null;
@@ -1112,9 +1169,17 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   return {
     update,
     // Camera manipulation in progress (orbit.js controls start/end): defer new builds.
-    motion(on){moving=on;if(!on && !queued && (queue.size || painting || !prebakeDone))queued=idle(runQueue);},
+    motion(on){moving=on;if(!on && !queued && (queue.size || painting || !aheadDone))queued=idle(runQueue);},
     // Diagnostics (window.__iso with debug=1): what each landmark in view shows.
-    bakes(){return {done:prebakeDone,prebaked:entries.filter(e=>e.prebaked).length,baked:entries.filter(e=>e.baked).length,total:entries.length,queued:queue.size,painting:Boolean(painting)};},
+    bakes(){
+      // Bytes held by the builds made ahead (canvas pixels + geometry arrays); GPU copies only once shown.
+      let bytes=0;const seen=new Set(),list=[];
+      for(const entry of aheadSet){const before=bytes;entry.built.get(entry.ahead)?.traverse(o=>{
+        if(!o.isMesh)return;
+        if(!seen.has(o.geometry)){seen.add(o.geometry);for(const a of Object.values(o.geometry.attributes))bytes+=a.array.byteLength;bytes+=o.geometry.index?.array.byteLength||0;}
+        const map=o.material.uniforms?.map?.value;if(map?.image && !seen.has(map)){seen.add(map);bytes+=map.image.width*map.image.height*4;}
+      });list.push(entry.spec.id+':'+((bytes-before)/1e6).toFixed(1));}
+      return {done:aheadDone,ahead:aheadSet.size,aheadMB:+(bytes/1e6).toFixed(1),list:list.join(' '),prebaked:entries.filter(e=>e.prebaked).length,baked:entries.filter(e=>e.baked).length,total:entries.length,queued:queue.size,painting:Boolean(painting)};},
     state(){
       const view=last;if(!view)return [];
       return entries.filter(e=>frustum.intersectsBox(e.box)).map(e=>({id:e.spec.id,shown:e.shown,pixels:Math.round(e.size*view[1].clientHeight/view[2]),queued:queue.has(e),built:[...e.built.keys()],painting:painting?.entry===e,hidden:e.hidden,batch:hiddenData[e.slot],fade:e.fade&&[e.fade.from,e.fade.to,e.fade.voxels||''].join('>'),levels:e.spec.replaces.map(id=>e.region.architecture.level?.(id)).join(','),target:e.target,prebaked:Boolean(e.prebaked)}));

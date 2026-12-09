@@ -1015,7 +1015,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         // Ranked by size alone: on screen every model scales with the zoom alike, so the order
         // never changes while zooming. (A centre weighting made models drift down the ranking as
         // a zoom-in pushed them outwards: buildings flipped to the overview and back mid-zoom.)
-        ranked.push([chosen?Infinity:pixels*(resident?1.04:1),i,resident]);
+        // (No bonus for models already detailed: it made the set at the budget's edge depend on the
+        // path to the view, e.g. 六教 at 492 m zoomed in vs out differed by two buildings.)
+        ranked.push([chosen?Infinity:pixels,i,resident]);
       }
       ranked.sort((a,b)=>b[0]-a[0]);nearby.sort((a,b)=>b[0]-a[0]);
       // Near-model streaming follows the device tier (see orbit-quality.js).
@@ -1024,8 +1026,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const fullTextures=textureSize>=1024;
       desired=[];let total=0;
       if(overviewOnly)ranked.length=nearby.length=0;
-      // Largest first, the models already detailed ahead by a small margin (against jitter at the
-      // budget's edge). The set is then a function of the view, not of the path to it: zooming in
+      // Largest first. The set is then a function of the view, not of the path to it: zooming in
       // to a view and zooming out to it end on the same detailed buildings. (Residents used to keep
       // their place outright: a zoom-out kept a dozen buildings the same view zoomed into lacked.)
       // A zoom-in still never swaps a detailed building back (every size scales alike and the
