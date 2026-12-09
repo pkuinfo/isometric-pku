@@ -649,9 +649,10 @@ export function disposeObject(object){
 // reshadow(): re-render the sun shadow map (it is cached until the sun moves), called once per
 // frame batch whenever landmarks are built or swap in for voxels.
 export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
-  // Re-render the cached sun shadow map once things settle (one pass, not one per landmark build).
+  // Re-render the cached sun shadow map once things settle (one pass, not one per landmark build;
+  // 300 ms, not 700: the recast then mostly lands while the camera still moves, not after it stops).
   let shadowTimer=0;
-  const shadowsChanged=()=>{clearTimeout(shadowTimer);shadowTimer=setTimeout(reshadow,700);};
+  const shadowsChanged=()=>{clearTimeout(shadowTimer);shadowTimer=setTimeout(reshadow,300);};
   if(new URLSearchParams(location.hash.slice(1)).get('landmarks')==='0')return {update(){},motion(){},pick(){},top(){return null;},dispose(){}};
   const group=new T.Group();group.name='landmarks';scene.add(group);
   const frustum=new T.Frustum(),projection=new T.Matrix4();
@@ -823,10 +824,15 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     }
     retarget();shadowsChanged();refresh();
   }
-  function addToBatch(entry,object){
-    entry.baked=bake(object,entry.slot);
-    entry.baked.box=boxOf(entry.baked.pos);entry.baked.textureSize=qualityFlags().textureSize;
+  function bakeOf(entry,object){
+    const baked=bake(object,entry.slot);
+    baked.box=boxOf(baked.pos);baked.textureSize=qualityFlags().textureSize;
     disposeObject(object);   // the batch keeps only the baked arrays
+    return baked;
+  }
+  // object null: the entry's prebake (see prebake below) joins the batch.
+  function addToBatch(entry,object){
+    entry.baked=object?bakeOf(entry,object):entry.prebaked;entry.prebaked=null;
     const b=batches.get(entry.spec.campus)||{mesh:null,dirty:false};batches.set(entry.spec.campus,b);
     b.dirty=true;
     // Landmarks bake one after another while the camera pans: one rebuild covers a burst of them.
@@ -880,10 +886,11 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
       return null;
     }catch(error){console.error('Landmark',entry.spec.id,error);entry.failed=Date.now()+60000;return null;}
   }
-  // Run painting steps for ~8 ms; true once the job is done. A paint step is recorded, then its
-  // calls are replayed until the slice's deadline (a big facade spans several slices).
-  function paintSlice(){
-    const job=painting,start=performance.now(),deadline=start+8;
+  // Run painting steps for ~8 ms (up to 40 ms of an idle period with the camera still); true
+  // once the job is done. A paint step is recorded, then its calls are replayed until the slice's
+  // deadline (a big facade spans several slices).
+  function paintSlice(ms=8){
+    const job=painting,start=performance.now(),deadline=start+ms;
     try{
       do{
         if(job.ops){
@@ -893,7 +900,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
         }
         // A step's own run (recording a big facade, a bake's texture average) can take 5–15 ms:
         // start one only early in a slice, so a slice stays near its 8 ms.
-        if(performance.now()>start+3)break;
+        if(performance.now()>Math.max(start+3,deadline-5))break;
         const step=job.steps.shift();
         if(typeof step==='function'){step();continue;}
         const list=record(step.c,step.draw,step.args);
@@ -909,6 +916,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   }
   // A build (or bake) is current when it was made at today's texture size; older ones stay on
   // screen until their rebuild is done (see the build queue below).
+  const prebaked=entry=>entry.prebaked?.textureSize===qualityFlags().textureSize;
   const fresh=(entry,detail,far)=>{
     const size=qualityFlags().textureSize;
     if(far)return entry.baked?.textureSize===size;
@@ -920,7 +928,10 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     entry.target=key;
     if(entry.shown===key && fresh(entry,detail,far))return;
     if(far){
-      if(!fresh(entry,0,true)){const object=build(entry,0,true);if(!object)return;addToBatch(entry,object);}
+      if(!fresh(entry,0,true)){
+        if(prebaked(entry))addToBatch(entry,null);
+        else{const object=build(entry,0,true);if(!object)return;addToBatch(entry,object);}
+      }
       crossFade(entry,'far');
     }else{
       if(!fresh(entry,detail,false)){
@@ -977,29 +988,61 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // 20–250 ms of main thread; run inline from update() they froze the drag that brought the
   // landmark into view. Missing builds are queued instead, largest on screen first, and run one per
   // idle slice; until then the entry keeps what it showed (its voxels, or its previous build).
-  const queue=new Map();let queued=0,moving=false;
+  // Far bakes are made ahead of need (prebake): with the camera at rest and nothing queued, every
+  // landmark's overview bake is computed in idle slices, nearest first, and kept aside (not in the
+  // batch, which casts shadows whether a slot is drawn or not). A zoom-out that brings landmarks
+  // to their far look then swaps them in while the camera still moves, instead of baking them one
+  // by one for 2-3 s after it stopped.
+  // Builds also run while a gesture holds the camera still (STILL_MS without a camera change):
+  // only a moving camera defers them (a 20-70 ms build there is a dropped frame).
+  const queue=new Map();let queued=0,moving=false,lastMove=0;const STILL_MS=250;
+  const lastMatrix=new T.Matrix4();let lastZoom=0;
+  const busy=()=>moving && performance.now()-lastMove<STILL_MS;
   const idle=globalThis.requestIdleCallback?fn=>requestIdleCallback(fn,{timeout:250}):fn=>setTimeout(fn,30);
-  function runQueue(){
+  function runQueue(idleDeadline){
     queued=0;
     if(painting){
       // The painted landmark goes back through update(): it swaps in if it is still wanted.
-      if(paintSlice()){if(last)update(...last);}
-      if(painting || queue.size)queued=idle(runQueue);
+      const ms=!busy() && idleDeadline?.timeRemaining?Math.min(40,Math.max(8,idleDeadline.timeRemaining())):8;
+      if(paintSlice(ms)){if(last)update(...last);}
+      if(!queued && (painting || queue.size || !prebakeDone))queued=idle(runQueue);
       return;
     }
     let next=null;
     for(const [entry,job] of queue)if(!next || job.priority>next[1].priority)next=[entry,job];
-    if(!next)return;
+    if(!next){if(!moving && prebake())queued=idle(runQueue);return;}
     // While the camera moves, a new geometry build (20-70 ms of main thread, critique 9 jank) waits
-    // for it to settle; painting slices (≤ 8 ms) and swaps of finished builds go on.
-    if(moving && !next[0].prebuilt.has(next[1].far?'far':next[1].detail) && !fresh(next[0],next[1].detail,next[1].far)){queued=setTimeout(runQueue,200);return;}
+    // for it to hold still; painting slices (≤ 8 ms) and swaps of finished builds go on.
+    if(busy() && !next[0].prebuilt.has(next[1].far?'far':next[1].detail) && !fresh(next[0],next[1].detail,next[1].far) && !(next[1].far && prebaked(next[0]))){queued=setTimeout(runQueue,Math.max(40,STILL_MS-(performance.now()-lastMove)));return;}
     queue.delete(next[0]);
     show(next[0],next[1].detail,next[1].far);
-    if(queue.size || painting)queued=idle(runQueue);
+    if(queue.size || painting || !prebakeDone)queued=idle(runQueue);
+  }
+  // One step of the far prebake: true while there is more to do. The nearest landmark without a
+  // current bake loads its module, builds (painting runs in the queue's slices) and bakes.
+  let prebakeDone=false;
+  function prebake(){
+    if(prebakeDone || !last)return false;
+    const size=qualityFlags().textureSize,eye=last[0].position;let best=null,distance=Infinity;
+    for(const entry of entries){
+      if(entry.loading || Date.now()<entry.failed || entry.baked?.textureSize===size || entry.prebaked?.textureSize===size)continue;
+      const d=entry.box.distanceToPoint(eye);
+      if(d<distance){distance=d;best=entry;}
+    }
+    if(!best){prebakeDone=true;return false;}
+    if(!best.module){
+      best.loading=true;
+      best.spec.load().then(module=>{best.module=module.default;best.loading=false;if(!queued)queued=idle(runQueue);})
+        .catch(error=>{best.loading=false;best.failed=Date.now()+30000;console.warn('Landmark module',best.spec.id,error);});
+      return true;
+    }
+    const object=build(best,0,true);   // null while its painting runs (paintSlice keeps it in prebuilt)
+    if(object)best.prebaked=bakeOf(best,object);
+    return true;
   }
   function request(entry,detail,far,priority){
-    // Already built at this level: swapping is cheap, do it now.
-    if(fresh(entry,detail,far)){queue.delete(entry);show(entry,detail,far);return;}
+    // Already built at this level (or prebaked): swapping is cheap, do it now.
+    if(fresh(entry,detail,far) || far && prebaked(entry)){queue.delete(entry);show(entry,detail,far);return;}
     // Back in view with its voxels already replaced but the wanted build still queued (deferred
     // while the camera moves): it drew nothing at all until then (a hole, then a pop on settling).
     // A build it already has stands in meanwhile; the queued one cross-fades over it.
@@ -1024,6 +1067,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   let last=null;
   function update(camera,view,span){
     last=[camera,view,span];
+    if(!lastMatrix.equals(camera.matrixWorld) || camera.zoom!==lastZoom){lastMatrix.copy(camera.matrixWorld);lastZoom=camera.zoom;lastMove=performance.now();}
     projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(projection);
     const flags=qualityFlags();
@@ -1031,9 +1075,11 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
       if(!frustum.intersectsBox(entry.box)){queue.delete(entry);hide(entry);continue;}
       const pixels=entry.size*view.clientHeight/span;
       // Hysteresis: a zoom that hovers around a threshold does not swap the look back and forth.
+      // The band is narrow (a few %, jitter only): the look at rest must not depend on whether the
+      // view was reached by zooming in or out (110/140 and 440/520 bands left them differing).
       const now=entry.target??entry.shown,close=now!==null && now!=='far';
-      const far=pixels<=(close?110:140);
-      const detail=Math.min(flags.landmarkDetail,pixels>(now===2?440:520)?2:pixels>(close?110:140)?1:0);
+      const far=pixels<=(close?132:140);
+      const detail=Math.min(flags.landmarkDetail,pixels>(now===2?496:520)?2:pixels>(close?132:140)?1:0);
       if(entry.module){request(entry,detail,far,pixels);continue;}
       if(entry.loading || Date.now()<entry.failed)continue;
       entry.loading=true;
@@ -1045,6 +1091,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
         console.warn('Landmark module',entry.spec.id,error);
       });
     }
+    if(!queued && !moving && !prebakeDone)queued=idle(runQueue);
   }
   // Builds depend only on the texture size (ctx.textureSize) and their detail level (picked per
   // update). A quality change used to dispose and rebuild every landmark in one task: a 1–2 s
@@ -1052,7 +1099,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // longer shows are freed, and builds made at another texture size are replaced through the
   // build queue while they keep drawing.
   onQualityChange(()=>{
-    const flags=qualityFlags();
+    const flags=qualityFlags();prebakeDone=false;
     for(const entry of entries){
       for(const [level,built] of entry.built)if(level>flags.landmarkDetail){
         group.remove(built);disposeObject(built);entry.built.delete(level);if(entry.shown===level)entry.shown=null;
@@ -1065,11 +1112,12 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   return {
     update,
     // Camera manipulation in progress (orbit.js controls start/end): defer new builds.
-    motion(on){moving=on;},
+    motion(on){moving=on;if(!on && !queued && (queue.size || painting || !prebakeDone))queued=idle(runQueue);},
     // Diagnostics (window.__iso with debug=1): what each landmark in view shows.
+    bakes(){return {done:prebakeDone,prebaked:entries.filter(e=>e.prebaked).length,baked:entries.filter(e=>e.baked).length,total:entries.length,queued:queue.size,painting:Boolean(painting)};},
     state(){
       const view=last;if(!view)return [];
-      return entries.filter(e=>frustum.intersectsBox(e.box)).map(e=>({id:e.spec.id,shown:e.shown,pixels:Math.round(e.size*view[1].clientHeight/view[2]),queued:queue.has(e),built:[...e.built.keys()],painting:painting?.entry===e,hidden:e.hidden,batch:hiddenData[e.slot],fade:e.fade&&[e.fade.from,e.fade.to,e.fade.voxels||''].join('>'),levels:e.spec.replaces.map(id=>e.region.architecture.level?.(id)).join(','),target:e.target}));
+      return entries.filter(e=>frustum.intersectsBox(e.box)).map(e=>({id:e.spec.id,shown:e.shown,pixels:Math.round(e.size*view[1].clientHeight/view[2]),queued:queue.has(e),built:[...e.built.keys()],painting:painting?.entry===e,hidden:e.hidden,batch:hiddenData[e.slot],fade:e.fade&&[e.fade.from,e.fade.to,e.fade.voxels||''].join('>'),levels:e.spec.replaces.map(id=>e.region.architecture.level?.(id)).join(','),target:e.target,prebaked:Boolean(e.prebaked)}));
     },
     // Highest point of the landmark shown for place `id` (its close-up build), or null.
     top(id){

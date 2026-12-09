@@ -1002,7 +1002,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         if(replaced.has(i) || yielding.has(i) || !wide.intersectsBox(boxes[i]))continue;
         const pixels=sizes[i]*view.clientHeight/span;
         const resident=visibleNear.has(i), chosen=row.id===selected;
-        if(pixels<(resident?41:62) && !chosen)continue;
+        // Hysteresis only against jitter (a few %): the set at rest must not depend on whether
+        // the view was reached by zooming in or out (a 41/62 band left them differing by a dozen).
+        if(pixels<(resident?58:62) && !chosen)continue;
         screen.fromArray(row.origin).project(camera);
         const off=Math.hypot(screen.x,screen.y);
         if(!frustum.intersectsBox(boxes[i])){
@@ -1013,7 +1015,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         // Ranked by size alone: on screen every model scales with the zoom alike, so the order
         // never changes while zooming. (A centre weighting made models drift down the ranking as
         // a zoom-in pushed them outwards: buildings flipped to the overview and back mid-zoom.)
-        ranked.push([chosen?Infinity:pixels,i,resident]);
+        ranked.push([chosen?Infinity:pixels*(resident?1.04:1),i,resident]);
       }
       ranked.sort((a,b)=>b[0]-a[0]);nearby.sort((a,b)=>b[0]-a[0]);
       // Near-model streaming follows the device tier (see orbit-quality.js).
@@ -1022,12 +1024,13 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const fullTextures=textureSize>=1024;
       desired=[];let total=0;
       if(overviewOnly)ranked.length=nearby.length=0;
-      // Models already detailed keep their place while on screen (until they shrink below the
-      // drop size above); newcomers take what budget is left, largest first. A zoom-in then never
-      // swaps a detailed building back to the overview mesh (the in-view set only shrinks), and
-      // each building changes level at most once per zoom direction.
-      for(const pass of [true,false])for(const [p,i,resident] of ranked){
-        if(resident!==pass && p!==Infinity || desired.includes(i))continue;
+      // Largest first, the models already detailed ahead by a small margin (against jitter at the
+      // budget's edge). The set is then a function of the view, not of the path to it: zooming in
+      // to a view and zooming out to it end on the same detailed buildings. (Residents used to keep
+      // their place outright: a zoom-out kept a dozen buildings the same view zoomed into lacked.)
+      // A zoom-in still never swaps a detailed building back (every size scales alike and the
+      // in-view set only shrinks); a zoom-out hands slots to larger buildings as they come into view.
+      for(const [,i] of ranked){
         if(desired.length && (total+models[i].detail>triangleBudget || desired.length>=nearModels))continue;
         desired.push(i);total+=models[i].detail;
       }
