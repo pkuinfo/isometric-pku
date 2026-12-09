@@ -6,7 +6,10 @@ cover alpha is still ramping out), and a short blend there left white voids betw
 This mask says where ground belongs: the full-alpha survey of both campuses, plus every modelled
 building (catalog bounds) grown by BUILDING_MARGIN and the modelled municipal streets along the
 campus edge (art/3d/surfaces.json `streets`, both kerbs plus STREET_MARGIN), closed over
-CLOSE_RADIUS gaps and with holes filled. It is stored as a signed distance to that edge (metres × SCALE + 128, positive inside) on
+CLOSE_RADIUS gaps and with holes filled. Bays narrower than about 2 × BAY_RADIUS that remain along the edge
+(the plaza south of 圆明园 between the campuses, blocks with no mapped building east and west of 燕园)
+are closed as well, so the ground edge runs past them instead of leaving a white notch in the city;
+the edge blocks with mapped buildings are modelled (tools/tsinghua/edge_buildings.py). It is stored as a signed distance to that edge (metres × SCALE + 128, positive inside) on
 the Tsinghua terrain grid's bounds at STEP metres, so the shader's bilinear read gives a smooth
 curved edge at any zoom instead of cell stair-steps (orbit-geography.js `groundExtent`).
 
@@ -25,6 +28,7 @@ WORK = 2.0            # working cell, metres
 BUILDING_MARGIN = 14.0
 STREET_MARGIN = 12.0
 CLOSE_RADIUS = 40.0
+BAY_RADIUS = 120.0    # closes white bays along the edge; 150 m would bridge to the north-east annex
 SMOOTH = 4.0          # gaussian sigma on the distance field, metres (rounds bbox corners)
 SCALE = 4.0           # stored units per metre (±32 m range)
 
@@ -67,6 +71,8 @@ def main():
     grown = ndimage.distance_transform_edt(~mask) * WORK <= CLOSE_RADIUS
     mask = ndimage.distance_transform_edt(grown) * WORK > CLOSE_RADIUS
     mask = ndimage.binary_fill_holes(mask)
+    grown = ndimage.distance_transform_edt(~mask) * WORK <= BAY_RADIUS
+    mask |= ndimage.distance_transform_edt(grown) * WORK > BAY_RADIUS
     sd = (ndimage.distance_transform_edt(mask) - ndimage.distance_transform_edt(~mask)) * WORK
     sd = ndimage.gaussian_filter(sd, SMOOTH / WORK)
     k = int(STEP / WORK)
