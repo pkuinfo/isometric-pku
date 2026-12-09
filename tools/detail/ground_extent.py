@@ -31,6 +31,10 @@ CLOSE_RADIUS = 40.0
 BAY_RADIUS = 120.0    # closes white bays along the edge; 150 m would bridge to the north-east annex
 SMOOTH = 4.0          # gaussian sigma on the distance field, metres (rounds bbox corners)
 SCALE = 4.0           # stored units per metre (±32 m range)
+# Buildings drawn by landmarks rather than catalog models (local x0, z0, x1, z1 bounds): the
+# single-storey service blocks and toilet outside 圆明园南门 (OSM ways 171504586–90; the first four
+# are src/orbit/landmarks/thu/west-street.js), which otherwise stood on the white city plane.
+LANDMARK_BUILT = [(290.6, -839.6, 409.2, -768.0)]
 
 
 def survey(folder, threshold, xs, zs):
@@ -58,6 +62,10 @@ def main():
             i0, i1 = np.searchsorted(xs, [x0, x1])
             j0, j1 = np.searchsorted(zs, [z0, z1])
             built[j0:max(j1, j0 + 1), i0:max(i1, i0 + 1)] = True
+    for x0, z0, x1, z1 in LANDMARK_BUILT:
+        i0, i1 = np.searchsorted(xs, [x0, x1])
+        j0, j1 = np.searchsorted(zs, [z0, z1])
+        built[j0:j1, i0:i1] = True
     mask |= ndimage.distance_transform_edt(~built) * WORK <= BUILDING_MARGIN
     for street in json.loads((ROOT / 'art/3d/surfaces.json').read_text())['streets']:
         line = np.zeros_like(mask)
