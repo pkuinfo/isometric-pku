@@ -27,7 +27,7 @@ const ST=3.9,GROUND=4.2;
 export default {
   id:'thu-sixth-teaching',campus:'thu',replaces:['way/79701106','way/83690464','way/79701107'],
   build(ctx){
-    const {detail,anchor}=ctx,g=new T.Group(),wall=[],bands=[],plain=[],decks=[],glazed=[];
+    const {detail,anchor}=ctx,g=new T.Group(),wall=[],bands=[],plain=[],decks=[],glazed=[],lobby=[];
     // Solid terracotta panel walls with deep punched openings (critique 8 #11: the old full-width
     // glass band per storey read as red/blue stripes). Two-bay pattern (7.2 m) from 6jiao.jpg and
     // 6jiao_bridge.jpg: a 2 m window in a deep reveal with sloping aluminium louvre blades across
@@ -54,6 +54,14 @@ export default {
       glass(c,1.15,1.2,5.05,1.8,{cols:5,rows:1,frame:'#9aa0a2',bar:.05,color:'rgba(52,66,74,.66)'});
     }});
     const southA=(i)=>i===0;
+    // Round 81 (6jiao photos from the forecourt and the south stair): the recessed ground storey is
+    // glazed — tall mullioned panes with a transom behind the white columns — not a blank slate
+    // wall. One 3.6 m bay: three lights over a dark spandrel strip, light aluminium frames.
+    const lobbyMap=bayTexture(ctx,{bay:3.6,storey:GROUND,px:detail>1?40:20,draw(c,bw,bh){
+      c.fillStyle='#3d4a52';c.fillRect(0,0,bw,bh);
+      glass(c,.12,.1,bw-.24,bh-.55,{cols:3,rows:1,frame:'#a7acab',bar:.07,color:'rgba(36,48,56,.88)'});
+      c.fillStyle='#a7acab';c.fillRect(.12,bh*.66,bw-.24,.07);                            // transom
+    }});
     // Round 28 (critique 30, 6jiao_bridge.jpg + No.6_Teaching_Building…jpg): the bands on that
     // front sit in deep projecting terracotta frames — a head slab sloping out and down like a
     // sun-shade, a sill and two side cheeks, ≈ 0.9 m proud — so the face reads in relief rather
@@ -78,7 +86,7 @@ export default {
       // west faces (terrain probe, round 11): the recessed glazed storey and its columns run on
       // down to the ground there instead of leaving a void under the walls.
       const dip=Math.min(0,...pts.map(([x,z])=>ctx.ground(anchor.center.x+x,anchor.center.z+z)-anchor.ground));
-      plain.push(walls(inner,dip,GROUND,{color:0x3d4a52}),cap(pts,GROUND,0x8c5a4c,true));
+      lobby.push(walls(inner,dip,GROUND,{bay:3.6,storey:GROUND}));plain.push(cap(pts,GROUND,0x8c5a4c,true));
       wall.push(walls(pts,GROUND,h,{bay:7.2,storey:ST,v0:GROUND,skip:pts===A?southA:null}));
       if(pts===A)bands.push(walls(pts,GROUND,h,{bay:7.2,storey:ST,v0:GROUND,skip:i=>!southA(i)}));
       // Roofs: the shared membrane deck (lib/roof.js). The ESRI aerial (winter sun) has C's drum
@@ -112,6 +120,7 @@ export default {
     }
     g.add(ctx.merge(wall,ctx.material({map,flat:true,snow:.3,glow:.9})),ctx.merge(bands,ctx.material({map:bandMap,flat:true,snow:.3,glow:.9})),ctx.merge(plain,ctx.material({snow:.8,flat:true})),ctx.merge(decks,roofMaterial(ctx)));
     g.add(ctx.merge(glazed,ctx.material({map:glassMap,snow:.5,glow:.9,side:T.DoubleSide})));
+    g.add(ctx.merge(lobby,ctx.material({map:lobbyMap,flat:true,snow:.3,glow:.9})));
     g.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     // Forecourt south of A in the world frame, each piece on the terrain: bike rows along the
     // face, two lamps, a hedge at the road and (detail ≥ 1) a few people (photo; positions ±3 m).
