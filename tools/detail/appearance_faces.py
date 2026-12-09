@@ -12,7 +12,7 @@ from scipy.ndimage import distance_transform_edt
 
 ROOT=Path(__file__).resolve().parents[2]
 # Atlas size per campus (unchanged GPU memory) and the gutter around every face, in texels.
-ATLAS={'3d':(1920,1960),'tsinghua':(1920,3360)}
+ATLAS={'3d':(1920,1960),'tsinghua':(1920,3520)}
 GUTTER=2
 SUPER=2
 # Axes (across, up, outward) of each side's projection, as in appearance_faces.cpp.

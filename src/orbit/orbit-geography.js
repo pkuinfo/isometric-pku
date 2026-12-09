@@ -427,7 +427,10 @@ export async function loadGeography(folder='art/3d/'){
         vec3 ink=mix(cityInk(city,roads),campusInk(city,roads),survey);
         tint=mix(ink,tint,detail);
       }
-      bool openWater=water && r!=5. && (w>0. || (hydro==4. && r==0.));
+      // Water known only from the evidence raster (hydro 4, no mapped water) is drawn on campus
+      // ground only: off it, dark roofs and shadows the classifier took for water stood as flat
+      // blue-grey blocks on the pale city plane (west of 颐和园路).
+      bool openWater=water && r!=5. && (w>0. || (hydro==4. && r==0. && detail>0.));
       bool frozen=openWater && envPhysical>.5 && envIce>.5;
       if(frozen){
         vec2 stepUV=vec2(2.8)/bounds.zw;
