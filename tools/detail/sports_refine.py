@@ -12,7 +12,8 @@ and buff court blotches (清华东大操场), and courts as red/buff jigsaws (�
    asphalt apron. Shadows of the stands, the winter dome over the pitch and blue-grey corners had
    turned 清华东大操场 into red and blue blotches over the whole 2.4 ha ground;
 4. a running track mapped as one filled oval (no inner ring: the newer OSM tracks at 清华附中 and
-   东北 grounds) or as a line (a sprint straight) is a track surface wherever no pitch or court inside it set a class. They were left
+   东北 grounds) or as a line (a sprint straight) is a track surface wherever no pitch or court mapped
+   inside it set a class. They were left
    unpainted, so the land-cover track class showed through: a flat, lighter red band without the
    track grain, its outer edge in 1.5 m land-cover stair-steps.
 sports_appearance.py runs it after each bake; run it alone to refine the committed rasters:
@@ -119,7 +120,13 @@ def solid_tracks(cls, features, west, north, report=None):
             geom = geom.buffer(2)   # a mapped straight: as the land cover draws it (tools/tsinghua/ground.py)
         if not polygons(geom) or any(p.interiors for p in polygons(geom)):
             continue
-        m = area(geom, cls.shape, west, north) & (cls == 0)
+        # Pitches and courts mapped inside the oval keep their classes; a ground mapped around it
+        # (紫荆操场's turf under the whole 2 ha) does not cover the lanes and D-zones.
+        inner = [g for o, g in features if o['id'] != f['id'] and o['properties'].get('leisure') != 'track'
+                 and 0 < g.area < geom.area and g.intersects(geom)]
+        m = area(geom, cls.shape, west, north) & np.isin(cls, (0, TURF))
+        if inner:
+            m &= ~raster([(p.exterior.coords, 1) for g in inner for p in polygons(g)], cls.shape, west, north)
         if not m.any():
             continue
         cls[m] = BLUE_TRACK if f['id'] in BLUE_TRACKS else RED_TRACK
