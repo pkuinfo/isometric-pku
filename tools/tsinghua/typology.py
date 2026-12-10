@@ -4,7 +4,12 @@ architecture.Mesh.facade() draws every ordinary building from one of the TYPES b
 and rhythm, storey height, plinth, parapet, frames, balconies, street entrance. The type is assigned
 by assign(): first the EVIDENCE table (buildings or groups seen in photographs, source cited), then
 the map tags (building=dormitory/residential/office/…) and the name. A building nothing is known
-about gets 'plain': an honest wall with a sparse row of ordinary windows per storey, not a grid.
+about gets 'plain': one ordinary framed window per 3.6 m bay on every storey. Its first version (a
+sparse row of small unframed windows, one bay in 4.2 m, every other one left out on the ground
+floor) glazed ~11 % of the wall; under the measured wall tone the 172 'plain' and many 'service'
+buildings read as blank grey boxes far out and windowless walls up close, where the orthophotos and
+street photos show ordinary punched windows on every storey. A pale surround (as 'academic') keeps
+the storey rows legible in the far atlas.
 
 Photographs (Wikimedia Commons, references only, never shipped):
   DORM_S   = Dormitory area of Tsinghua University 5/6/7.JPG (CC BY-SA 4.0): 南区 30 号楼群 —
@@ -29,7 +34,7 @@ import re
 
 GLASS = (103, 122, 128)
 # kind: punched (windows in a wall), ribbon (continuous glazing band), curtain (all glass),
-# zigzag (sawtooth bay windows), plain (sparse small windows).
+# zigzag (sawtooth bay windows), plain (one window per bay, alternate ground-floor bays: sheds, kiosks).
 TYPES = {
     'dorm-brick': dict(kind='punched', wall=(104, 59, 50), storey=3.3, bay=3.3, win=(1.5, 1.5), sill=.95,
                        frame=(58, 56, 52), panel=(2.2, 1.9, (190, 188, 180)), plinth=(.6, (96, 90, 84)),
@@ -56,10 +61,10 @@ TYPES = {
                     frame=(60, 68, 74), glass=(74, 91, 121), plinth=(0, None), entrance='glazed'),
     'canteen': dict(kind='punched', wall=(160, 126, 98), storey=4.2, bay=4.2, win=(2.4, 2.2), sill=1.0,
                     frame=(70, 66, 60), ground=(3.6, 3.0), plinth=(.6, (120, 116, 108)), entrance='glazed'),
-    'service': dict(kind='plain', wall=(172, 166, 152), storey=3.4, bay=4.8, win=(1.2, 1.3), sill=1.1,
-                    frame=(80, 80, 78), frames=False, plinth=(.4, (130, 128, 122)), entrance='door'),
-    'plain': dict(kind='plain', wall=None, storey=3.4, bay=4.2, win=(1.3, 1.4), sill=1.0,
-                  frame=(84, 82, 78), frames=False, plinth=(.5, (132, 130, 124)), entrance='door'),
+    'service': dict(kind='plain', wall=(172, 166, 152), storey=3.4, bay=3.9, win=(1.5, 1.5), sill=1.0,
+                    frame=(196, 192, 184), plinth=(.4, (130, 128, 122)), entrance='door'),
+    'plain': dict(kind='punched', wall=None, storey=3.4, bay=3.6, win=(1.5, 1.7), sill=.95,
+                  frame=(196, 192, 184), plinth=(.5, (132, 130, 124)), entrance='door'),
 }
 
 # Evidence-based assignments: id or name pattern → type (+ overrides). Sources in the module docstring.
