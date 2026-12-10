@@ -299,6 +299,27 @@ export async function loadGeography(folder='art/3d/'){
               if(share>top){top=share;sport=int(cls[a]);}
             }
           }else sport=int(cls[0]);
+          // A track's outer edge is a long curve: the B-spline 1/2 iso-line of its 2 m cells still
+          // waved in 2 m scallops. Where only track and unpainted cells meet, the edge is the 1/2
+          // iso-line of a Gaussian (σ 1.4 cells) share over the 5 × 5 cells, as for broad streets.
+          // Edges against pitches and courts keep the B-spline pick (square corners).
+          if(mixed){
+            bool track=false,bare=false,painted=false;float dTrack=9.;int tc=1;
+            for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+              int v=int(cls[j*3+i]);vec2 dv=vec2(float(i-1),float(j-1))-t;float d=dot(dv,dv);
+              if(v==1 || v==2){track=true;if(d<dTrack){dTrack=d;tc=v;}}
+              else if(v==0)bare=true;else painted=true;
+            }
+            if(track && bare && !painted){
+              float gs=0.,gw=0.;
+              for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){
+                int v=int(floor(texelFetch(sportCover,clamp(ivec2(c0)+ivec2(i,j),ivec2(0),size-1),0).r*255.+.5));
+                vec2 dv=vec2(float(i),float(j))-t;float w=exp(-dot(dv,dv)/3.92);
+                gw+=w;if(v==1 || v==2)gs+=w;
+              }
+              sport=gs>.5*gw?tc:0;
+            }
+          }
         }
         // Surfaces as photographed in sun ÷ ~1.33 (the light lifts a flat swatch): tracks are a
         // brick-red polyurethane (~#8C4234 in shade, #A9473A lit); acrylic courts are worn green
@@ -319,7 +340,10 @@ export async function loadGeography(folder='art/3d/'){
         if(sport==11)tint=asphaltDetail(tint,ground.xz,pixel);
         // Green sports land with no painted surface (school grounds, 紫荆学生区 between the
         // courts) is grass and lawn in the aerial: it takes the lawns' seasons below.
-        naturalPitch=sport==0 && (g==4. || g==6.);
+        // The track land-cover class (g 5) past the painted track's smooth edge is its 1.5 m cell
+        // fringe: drawn as its own flat red it ringed tracks with saturated stair-steps.
+        naturalPitch=sport==0 && (g==4. || g==5. || g==6.);
+        if(sport==0 && g==5.)tint=vec3(.46,.58,.41);
         // …in the mapped lawns' tone and grain: the sports-land swatch (a pale mint, lit) framed
         // 紫荆's courts and pitches as hard-edged rectangles beside the lawns.
         if(naturalPitch && green)tint=vec3(.62,.68,.48);
