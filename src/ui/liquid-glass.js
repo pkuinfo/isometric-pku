@@ -280,6 +280,6 @@ export function glideNavigation(nav, previous) {
   if (!previous || !active || previous === active || reducedMotion()) return;
   const x = key => key === 'orbit' ? 'translateX(calc(100% + var(--segment-gap)))' : 'translateX(0)';
   nav.animate([{transform:x(previous)}, {transform:x(active)}], {
-    pseudoElement:'::before', duration:370, easing:'cubic-bezier(.18,.9,.22,1.08)',
+    pseudoElement:'::before', duration:320, easing:'cubic-bezier(.2,.8,.2,1)',
   });
 }
