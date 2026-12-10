@@ -44,7 +44,11 @@ const roofSamples = new Map(readFileSync(join(root, 'data/appearance-review.csv'
   .map(l => l.split(',')).filter(c => /^\d+ \d+ \d+$/.test(c[11] || '')).map(c => [c[0], c[11].split(' ').map(Number)]));
 // PKU villas with hipped tile roofs (tools/detail/pku_cottages.py): one estate roof sample.
 const cottages = JSON.parse(readFileSync(join(root, 'data/pku-cottages.json'), 'utf8'));
-const cottageRoof = id => cottages.ids.includes(id) ? cottages.roofSample : undefined;
+// A villa whose own sample is clearly red (red tile, r - g > 30: 燕东园 30号) keeps its own.
+const cottageRoof = id => {
+  const own = roofSamples.get(id);
+  return !cottages.ids.includes(id) ? undefined : own && own[0] - own[1] > 30 ? own : cottages.roofSample;
+};
 const {roof: roofRule} = JSON.parse(readFileSync(join(root, 'data/building-tones.json'), 'utf8'));
 const hex = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
 
