@@ -1794,3 +1794,25 @@ html[data-quality=low] :is(.view-root,#_):not(.night-ui) .orientation.liquid-sur
   #env-panel .calendar-head button{width:44px;min-height:44px}
   .view-root #env-panel #weather-details summary{min-height:44px;display:flex;align-items:center}
 }
+
+/* 5. Sheet title: the close button was a white disc on a white sheet. A quiet ink-tinted disc (night:
+   a lifted pane) that still reads as a target; the 实况 chip gets the same fill so the row is one family. */
+.view-root :is(#map-layers,#env-panel) .panel-title>button:not(.sheet-grip){background:color-mix(in srgb,var(--glass-ink) 8%,transparent);color:var(--glass-ink);
+  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .5);transition:background-color .2s ease-out,scale .2s cubic-bezier(.2,.8,.2,1)}
+.view-root.night-ui :is(#map-layers,#env-panel) .panel-title>button:not(.sheet-grip){background:rgb(255 255 255 / .12);box-shadow:inset 0 .5px 0 rgb(255 255 255 / .18)}
+.view-root :is(#map-layers,#env-panel) .panel-title>button:not(.sheet-grip):active{scale:.94}
+.view-root #env-panel .panel-title :is(.sky-now-chip,#_){background:color-mix(in srgb,var(--glass-ink) 6%,transparent)}
+.view-root.night-ui #env-panel .panel-title :is(.sky-now-chip,#_){background:rgb(255 255 255 / .1)}
+/* 6. Desktop place card over foliage: the same cooler frost as the phone card. */
+@media (min-width:731px){
+@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
+  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) #place-card{
+    --glass-sheet:rgb(250 252 254 / .84);
+    -webkit-backdrop-filter:blur(30px) saturate(.35) contrast(.7) brightness(1.5);backdrop-filter:blur(30px) saturate(.35) contrast(.7) brightness(1.5)}
+}}
+@media (max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
+  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) #place-card{-webkit-backdrop-filter:blur(32px) saturate(.3) contrast(.6) brightness(1.7);backdrop-filter:blur(32px) saturate(.3) contrast(.6) brightness(1.7)}
+}
+  @media (max-width:380px){.orbit-root:not(#_) .location:not(:focus-within) #place{width:82px}}
+}
