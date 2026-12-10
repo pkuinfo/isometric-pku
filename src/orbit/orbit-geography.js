@@ -102,7 +102,27 @@ export async function loadGeography(folder='art/3d/'){
     void main(){
       vec4 layers=floor(texture2D(cover,mapUV)*255.+.5);
       #ifndef SOLID
+      #ifdef REGIONAL
+      // Tsinghua's grid leaves a hole for 燕园 (zero alpha inside the PKU map extent, 1.5 m cells)
+      // and the PKU grid fills it from its own 0.67 m raster: along the boundary the two stair-steps
+      // missed each other by up to a cell and the white backdrop showed through as a jagged dotted
+      // line (颐和园路, 西门, the south wall). A hole cell beside surveyed cells draws its first
+      // surveyed neighbour's classes, pushed ~2 m back in depth so the PKU ground wins wherever both
+      // draw: only the crack shows it.
+      float fillBias=0.;
+      if(layers.a<1.){
+        ivec2 coverSize=textureSize(cover,0),cell=ivec2(mapUV*vec2(coverSize));
+        vec4 fill=vec4(0.);
+        for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+          vec4 k=floor(texelFetch(cover,clamp(cell+ivec2(i,j),ivec2(0),coverSize-1),0)*255.+.5);
+          if(k.a>=1. && fill.a<1.)fill=k;
+        }
+        if(fill.a<1.)discard;
+        layers=fill;fillBias=1.;
+      }
+      #else
       if(layers.a<1.)discard;
+      #endif
       #endif
       // Close up, the 1 m class grid reads as stair-steps along lawn, path and shore edges.
       // Re-pick the class by kind (water, lawn, sports, other): the kind with the largest
@@ -415,6 +435,13 @@ export async function loadGeography(folder='art/3d/'){
         float coverA=mix(mix(COVER_A(ivec2(0,0)),COVER_A(ivec2(1,0)),cf.x),mix(COVER_A(ivec2(0,1)),COVER_A(ivec2(1,1)),cf.x),cf.y);
         #undef COVER_A
         float survey=smoothstep(.78,.95,coverA);
+        #ifndef REGIONAL
+        // PKU's cover alpha is binary and its grid only draws where it is set (the discard above),
+        // so every drawn texel is surveyed ground. Read bilinearly, the outermost half texel came out
+        // as partial survey and took the pale city ink: a thin white seam along the boundary with
+        // the Tsinghua grid's ground (颐和园路, 西门, the south wall).
+        survey=1.;
+        #endif
         detail=smoothstep(.05,.98,city.g)*survey;
         #ifdef REGIONAL
         // Where buildings and the edge streets stand, the ground is campus ground even past the
@@ -520,6 +547,9 @@ export async function loadGeography(folder='art/3d/'){
       // dry ground .97 so the water pass mirrors only upright things (trees, buildings).
       float mask=!waterMask?1.:openWater && !frozen ? .16+clamp(ground.y,-12.,20.)*.002+(w==2.?.40:0.) : .97;
       gl_FragColor=vec4(lit,mask);
+      #if defined(REGIONAL) && !defined(SOLID)
+      gl_FragDepth=gl_FragCoord.z+fillBias*2e-4;
+      #endif
     }`});
   // Chunk the shared height grid so a close camera only draws the intersecting terrain.
   // Chunks are contiguous ranges of one index buffer, so a wide view can draw the

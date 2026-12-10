@@ -37,7 +37,7 @@ export async function loadSurfaceData(){
 }
 
 // All ground pieces sample the same height function as the camera and contour lines.
-export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,context:firstContext,heavy}){
+export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,context:firstContext,heavy},regional){
   let context=firstContext;
   const {height}=terrain,roads=new T.Group(),sports=new T.Group(),guide=new T.Group(),buffers=new Map();
   scene.add(roads,sports);guide.visible=false;roads.add(guide);
@@ -89,13 +89,18 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   }
   function flat(x,z,y){return [x,height(x,z)+y,z];}
   function quad(group,a,b,c,d,col,kind=0){tri(group,a,b,c,col,kind);tri(group,a,c,d,col,kind);}
-  const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms:terrain.thematic,vertexShader:`
+  // The campus ground ends at the Tsinghua grid's ground extent (tools/detail/ground_extent.py,
+  // a signed distance in metres × 4 + 128). The city map's campus mask is the wider OSM university
+  // land, so corridor pieces past the ground (颐和园路 west of 畅春园, side streets off the
+  // corridors) stood on the white plane as grey strips and stubs; they now fade with the ground.
+  const extent={groundExtent:regional?.groundExtent??{value:null},extentBounds:regional?.bounds??{value:new T.Vector4(0,0,1,1)}};
+  const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...terrain.thematic,...extent},defines:regional?.groundExtent?{GROUND_EXTENT:1}:{},vertexShader:`
     attribute vec3 tint;attribute float surface;varying vec3 ink,p;varying float k;
     void main(){p=position;ink=tint;k=surface;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader:`
     ${shadowGLSL}
     varying vec3 ink,p;varying float k;
-    uniform bool contours,districtView,waterMask;uniform sampler2D districtTex;uniform vec4 bounds;uniform vec3 zoneColors[12];uniform int activeZone;
+    uniform bool contours,districtView,waterMask;uniform sampler2D districtTex,groundExtent;uniform vec4 bounds,extentBounds;uniform vec3 zoneColors[12];uniform int activeZone;
     float noise(vec2 xy){vec3 q=fract(vec3(xy.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
     void main(){
       vec3 color=ink;
@@ -113,6 +118,11 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
         }}
       vec3 city=citySample(p);
       float inCampus=smoothstep(.05,.98,city.g);
+      #ifdef GROUND_EXTENT
+      // Same ramp as the terrain's own edge (orbit-geography.js, built): the last 10 m outside.
+      vec2 extentUV=(p.xz-extentBounds.xy)/extentBounds.zw;
+      inCampus=min(inCampus,smoothstep(-10.,0.,(texture2D(groundExtent,extentUV).r*255.-128.)*.25));
+      #endif
       if(envPhysical>.5)color=mix(campusInk(city,true),color,inCampus);
       vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(n.y<0.)n=-n;
       vec3 lit=surfaceLight(color,p,n,.42,.82,1.,asphalt?.90:.78,.02);

@@ -622,7 +622,7 @@ function unavailable(reason){
   landmarks=createLandmarks(architectureGroup,[{campus:'pku',models:catalog.models,architecture},{campus:'thu',models:thuCatalog.models,architecture:thuArchitecture}],terrain.height,refresh,()=>env.recast());
   streetLife=createStreetLife(scene,[{campus:'pku',architecture},{campus:'thu',architecture:thuArchitecture}],terrain.height,refresh);
   if(new URLSearchParams(location.hash.slice(1)).get('debug')==='1')window.__iso={architecture,thuArchitecture,landmarks,streetLife,scene,camera};
-  surface=createSurfaces(scene,pku,refresh,terrain.height,surfaceData);
+  surface=createSurfaces(scene,pku,refresh,terrain.height,surfaceData,thu.thematic);
   const regionalRequest=loadRegionalStreets();
   regionalRoads=createRegionalStreets(scene,thu,regionalRequest,refresh);
   Promise.allSettled([surfaceData.heavy,regionalRequest,trees.loaded]).then(refinementsAllowed);
