@@ -10,7 +10,11 @@ and buff court blotches (清华东大操场), and courts as red/buff jigsaws (�
 3. a sports ground whose layout a photo or aerial settles (APRON_SITES) is drawn from its track ring
    instead of the imagery classes: the ring red, its infield turf, the rest of the ground the grey
    asphalt apron. Shadows of the stands, the winter dome over the pitch and blue-grey corners had
-   turned 清华东大操场 into red and blue blotches over the whole 2.4 ha ground.
+   turned 清华东大操场 into red and blue blotches over the whole 2.4 ha ground;
+4. a running track mapped as one filled oval (no inner ring: the newer OSM tracks at 清华附中 and
+   东北 grounds) or as a line (a sprint straight) is a track surface wherever no pitch or court inside it set a class. They were left
+   unpainted, so the land-cover track class showed through: a flat, lighter red band without the
+   track grain, its outer edge in 1.5 m land-cover stair-steps.
 sports_appearance.py runs it after each bake; run it alone to refine the committed rasters:
   python tools/detail/sports_refine.py
 """
@@ -23,7 +27,10 @@ from scipy import ndimage
 
 from bake import ROOT, local, write_json
 
-RED_TRACK, TURF, APRON = 1, 3, 11
+RED_TRACK, BLUE_TRACK, TURF, APRON = 1, 2, 3, 11
+BLUE_TRACKS = {'relation/19720779', 'relation/20957464'}   # sports_appearance.py
+SOLID_TRACK = '地图跑道面（实心环）；场内球场保留'
+TRACK_LINE = '地图跑道直道（按 4 米宽）'
 COURTS = np.arange(4, 9)          # GREEN_COURT … BUFF (sports_appearance.py palette)
 IMAGERY = '配准影像约 2 米分区取色'
 # Ground → its track ring. 东大操场 (ESRI winter aerial, 東操.jpg): a red ring (rectangle with notched
@@ -95,8 +102,30 @@ def refine(cls, features, west, north, report=None):
         if report is not None and f['id'] in report:
             rec['basis'] = IMAGERY + '；整片取众数'
             rec['classes'] = [int(v) for v in np.unique(cls[inside & (cls > 0)])]
+    solid_tracks(cls, features, west, north, report)
     aprons(cls, features, west, north, report)
     return cls
+
+
+def solid_tracks(cls, features, west, north, report=None):
+    """Filled-oval tracks and mapped straights: their unclassified cells (the lanes, D-zones and run-off; pitches and
+    courts inside keep their own classes) take the track colour."""
+    for f, geom in features:
+        t = f['properties']
+        if t.get('leisure') != 'track':
+            continue
+        line = 'LineString' in geom.geom_type
+        if line:
+            geom = geom.buffer(2)   # a mapped straight: as the land cover draws it (tools/tsinghua/ground.py)
+        if not polygons(geom) or any(p.interiors for p in polygons(geom)):
+            continue
+        m = area(geom, cls.shape, west, north) & (cls == 0)
+        if not m.any():
+            continue
+        cls[m] = BLUE_TRACK if f['id'] in BLUE_TRACKS else RED_TRACK
+        if report is not None and f['id'] in report:
+            report[f['id']]['basis'] = TRACK_LINE if line else SOLID_TRACK
+            report[f['id']]['classes'] = [int(v) for v in np.unique(cls[area(geom, cls.shape, west, north) & (cls > 0)])]
 
 
 def aprons(cls, features, west, north, report=None):
