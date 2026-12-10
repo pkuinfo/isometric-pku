@@ -127,6 +127,17 @@ def solid_tracks(cls, features, west, north, report=None):
         m = area(geom, cls.shape, west, north) & np.isin(cls, (0, TURF))
         if inner:
             m &= ~raster([(p.exterior.coords, 1) for g in inner for p in polygons(g)], cls.shape, west, north)
+        # A turf ground mapped around the oval (紫荆操场) is the track's red apron out to its edge in
+        # the aerial: its turf left a 1–3 cell green rim, stair-stepped against the red.
+        around = [g for o, g in features if o['properties'].get('leisure') != 'track'
+                  and g.area > geom.area and g.contains(geom.centroid)]
+        for g in around:
+            rim = area(g, cls.shape, west, north) & (cls == TURF)
+            others = [h for o, h in features if o['properties'].get('leisure') != 'track'
+                      and 0 < h.area < g.area and h.intersects(g) and not h.equals(g)]
+            if others:
+                rim &= ~raster([(p.exterior.coords, 1) for h in others for p in polygons(h)], cls.shape, west, north)
+            m |= rim
         if not m.any():
             continue
         cls[m] = BLUE_TRACK if f['id'] in BLUE_TRACKS else RED_TRACK
