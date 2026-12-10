@@ -97,7 +97,9 @@ for (const [pack, spec] of Object.entries(PACKS)) {
     }
     // Roofs of the off-campus blocks and of every toned (placeholder) model: the orthophoto median,
     // white-balanced like the ground and scaled to the campus roofs' tone (roof rule in the JSON).
-    const sample = roofSamples.get(m.id);
+    // A rule's roofSample (one orthophoto roof colour for the estate, as photos show one tile)
+    // replaces the per-building medians, which pick up the trees over small cottages.
+    const sample = rule?.roofSample || roofSamples.get(m.id);
     if (sample && (!inside(c, campus) || rule)) {
       const src = hex(dominantWall(folder, m, true) || '808080');
       const lum = .2126 * src[0] + .7152 * src[1] + .0722 * src[2];
