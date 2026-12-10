@@ -12,7 +12,9 @@ Evidence, in order of trust:
      building has none, from the same path-facing rule in tools/detail/facades.py.
      Row length, occupancy and offsets are estimates from campus photographs, not counts.
 Every row records its basis code so the map stays honest about what is mapped and what is
-inferred. Rows never enter a building, water or a carriageway.
+inferred. Rows never enter a building, water or a carriageway, and nothing is placed off the
+campus ground (art/tsinghua/ground-extent.png): a shed mapped out in the city stood on the white
+plane as a floating cyan bar.
 
     python tools/detail/street_life.py
 """
@@ -29,6 +31,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
+from PIL import Image
 from bake import ROOT, local, write_json
 import facades
 
@@ -105,7 +108,22 @@ def split_row(start, u, n, keep):
     return runs
 
 
+def ground_test():
+    """Point test against the ground extent (signed distance, metres x 4 + 128, positive inside)."""
+    geo = json.loads((ROOT/'art/tsinghua/geography.json').read_bytes())
+    west, north, east, south = geo['bounds']
+    sd = (np.asarray(Image.open(ROOT/'art/tsinghua/ground-extent.png'), np.float32)-128)/4
+    h, w = sd.shape
+    def on_ground(pts, margin=2.0):
+        pts = np.atleast_2d(np.asarray(pts, float))
+        u = np.clip(((pts[:, 0]-west)/(east-west)*w).astype(int), 0, w-1)
+        v = np.clip(((pts[:, 1]-north)/(south-north)*h).astype(int), 0, h-1)
+        return bool((sd[v, u] >= margin).all())
+    return on_ground
+
+
 def main():
+    on_ground = ground_test()
     solid_index, road_index, _ = obstacles()
     rows = []; sheds = []; hide = []; basis = Counter()
 
@@ -122,6 +140,7 @@ def main():
             keep &= clear_positions(pts, solid_index)
             keep &= clear_positions(pts, road_index)
         for start, count in split_row(np.asarray(p0, float), u, n, keep):
+            if not on_ground([start, start+u*(count-1)*PITCH]): continue
             seed = int(abs(start[0]*131+start[1]*71)) % 997
             rows.append([round(start[0], 2), round(start[1], 2), round(u[0], 4), round(u[1], 4), count, code, round(occupancy, 2), seed, yaw])
             basis[BASIS[code]] += count
@@ -144,6 +163,7 @@ def main():
                 edges = np.roll(rect, -1, axis=0)-rect
                 k = np.linalg.norm(edges, axis=1).argmax(); u = edges[k]/np.linalg.norm(edges[k]); v = np.array([-u[1], u[0]])
                 centre = rect.mean(axis=0); a, b = np.ptp(rect@u), np.ptp(rect@v)
+                if not on_ground(rect): continue
                 shed = t.get('bicycle_parking') == 'shed' or (t.get('building') and t.get('bicycle_parking') != 'building')
                 if shed:
                     sheds.append([round(centre[0], 2), round(centre[1], 2), round(u[0], 4), round(u[1], 4), round(a, 2), round(b, 2), 'way/'+el.get('id')])
