@@ -122,9 +122,49 @@
    "from": [
     "c2b79d"
    ],
-   "wall": "94918c",
-   "evidence": "estimate",
-   "note": "light grey stone/tile of the new physics building; no measured facade"
+   "wall": "615f5a",
+   "evidence": "photo",
+   "note": "北京大学物理学院 photos (物院风貌 album for the 110th anniversary of PKU physics, via Bing image search 2026-12-10): grey-brown brick blocks with pale stone entrance; brick under overcast light ≈ (136,134,126) /1.4; the main building's backlit brick reads the same grey-brown"
+  },
+  {
+   "ids": [
+    "relation/21816163",
+    "way/1573163492",
+    "way/1573163493",
+    "way/1573163498",
+    "way/1573163502",
+    "way/1573163509",
+    "way/1573163510",
+    "way/1573163514",
+    "way/1573163518",
+    "way/1573163529",
+    "way/1573163530",
+    "way/1573163531",
+    "way/1573174910",
+    "way/1573174911"
+   ],
+   "name": "镜春园",
+   "from": [
+    "c2b79d"
+   ],
+   "wall": "958f89",
+   "evidence": "photo",
+   "note": "北京大学教育基金会「镜春园75号院」photo (pkuef.org, via Bing image search 2026-12-10): one-storey courtyard houses of grey brick with red doors and grey tile roofs; sunlit brick ≈ (208,201,192) /1.4. The 14 placeholder blocks inside the 镜春园 garden outline (relation/21816109, a green area, so listed by id)"
+  },
+  {
+   "ids": [
+    "way/295071478",
+    "way/295071692",
+    "way/295072178",
+    "way/295073722"
+   ],
+   "name": "化学学院（A–D 区）",
+   "from": [
+    "c2b79d"
+   ],
+   "wall": "787571",
+   "evidence": "photo",
+   "note": "北京大学化学楼 photos (college introduction page and Sina campus gallery, via Bing image search 2026-12-10): mid-grey tiled tower and wings; front-lit tile ≈ (168,165,159) /1.4"
   },
   {
    "district": "*campus",
