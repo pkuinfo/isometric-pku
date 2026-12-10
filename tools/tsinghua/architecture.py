@@ -1,5 +1,7 @@
 """Bake footprint roofs, courtyards, facade bays and landmark volumes in metres."""
+import json
 import math
+from pathlib import Path
 import numpy as np
 from shapely import affinity, constrained_delaunay_triangles
 from shapely.geometry import Point, Polygon, box
@@ -12,6 +14,29 @@ from typology import TYPES,assign
 def apex_pt(pt,apex,y):return pt(apex[0],y,apex[1])
 
 BRICK=(164,110,93); STONE=(213,205,179); GLASS=(103,122,128)
+# Brick cottages with hipped tile roofs and eaves (胜因院, 新林院): data/tsinghua-cottages.json.
+COTTAGES=set(json.loads((Path(__file__).resolve().parents[2]/'data/tsinghua-cottages.json').read_text())['ids'])
+COTTAGE_PITCH=math.tan(math.radians(30));COTTAGE_EAVE=.5
+
+def hip_depth(poly):
+    """Run of a hipped roof: the mitred inset at which the footprint shrinks to its ridge lines."""
+    lo,hi=0.,math.sqrt(poly.area)
+    for _ in range(18):
+        mid=(lo+hi)/2;s=poly.buffer(-mid,join_style='mitre')
+        if s.is_empty or s.area<.05:hi=mid
+        else:lo=mid
+    return max(lo-.12,.3)
+
+def offset_ring(coords,d):
+    """Mitred outward offset of a counter-clockwise ring, vertex for vertex."""
+    pts=np.array(coords[:-1],float);n=len(pts);out=[]
+    for i in range(n):
+        p,a,b=pts[i],pts[i-1],pts[(i+1)%n]
+        e1=(p-a)/max(np.linalg.norm(p-a),1e-9);e2=(b-p)/max(np.linalg.norm(b-p),1e-9)
+        n1=np.array([e1[1],-e1[0]]);n2=np.array([e2[1],-e2[0]])
+        m=n1+n2;k=np.dot(m,n1)
+        out.append(p+d*n1 if abs(k)<.2 else p+d*m/k)
+    return out
 class Mesh:
     def __init__(self):self.tris=[];self.tints=[]
     def tri(self,a,b,c,col,mat=2):
@@ -169,6 +194,22 @@ class Mesh:
                 for a,b in zip(ring.coords,list(ring.coords)[1:]):
                     u=nearest_points(Point(a),inset.boundary)[1];v=nearest_points(Point(b),inset.boundary)[1]
                     self.quad((a[0],low,a[1]),(b[0],low,b[1]),(v.x,high,v.y),(u.x,high,u.y),colour,4)
+    def hipped(self,g,eave,high,colour,wall):
+        """Hipped roof at COTTAGE_PITCH from the eave line to the ridge lines (the footprint's mitred
+        inset at hip_depth), carried out COTTAGE_EAVE beyond the walls with a soffit underneath."""
+        for poly in family(g,'Polygon'):
+            poly=orient(poly.simplify(.05),sign=1)
+            d=hip_depth(poly);inset=poly.buffer(-d,join_style='mitre')
+            if inset.is_empty:continue
+            for part in family(inset,'Polygon'):self.lid(part,high,colour)
+            low=eave-(high-eave)*COTTAGE_EAVE/d
+            ring=list(poly.exterior.coords);outer=offset_ring(ring,COTTAGE_EAVE)
+            n=len(ring)-1
+            for i in range(n):
+                a,b=ring[i],ring[(i+1)%n];oa,ob=outer[i],outer[(i+1)%n]
+                u=nearest_points(Point(a),inset.boundary)[1];v=nearest_points(Point(b),inset.boundary)[1]
+                self.quad((oa[0],low,oa[1]),(ob[0],low,ob[1]),(v.x,high,v.y),(u.x,high,u.y),colour,4)
+                self.quad((a[0],eave,a[1]),(b[0],eave,b[1]),(ob[0],low,ob[1]),(oa[0],low,oa[1]),tuple(int(c*.7) for c in wall),2)
     def column(self,x,z,r,low,high,col,n=12):
         self.walls(Point(x,z).buffer(r,quad_segs=max(2,n//4)),low,high,col,col,False,1)
     def dome(self,cx,cz,r,base,rise,n=32):
@@ -399,7 +440,7 @@ def model(g,t,height,roof,detail,parts):
                             face(l,r,y0,y1,.5,stone);jamb(l,y0,y1,(150,140,124));jamb(r,y0,y1,(166,154,138))
                             face(r,l+bw,y0,y1,.02,GLASS,12)
         return m
-    if t.get('building')=='bungalow':
+    if t.get('building')=='bungalow' and t.get('modelId') not in COTTAGES:
         m.walls(g,0,min(height,3.35),(188,180,162),roof,detail,1)
         if height>3.35:m.pitched(g,3.35,height,roof)
         return m
@@ -522,6 +563,17 @@ def model(g,t,height,roof,detail,parts):
         return m
     pitched=t.get('roof:shape') in ('gabled','hipped','pyramidal') or name in ('工字厅','第二教学楼')
     key,spec=assign(t.get('modelId',''),t,height)
+    if t.get('modelId') in COTTAGES and not parts:
+        # Walls to the eave, then the hipped roof; ridge at the published peak height.
+        wall=(188,180,162) if t.get('building')=='bungalow' else spec['wall'] or (188,180,162)
+        spec={**spec,'wall':wall,'eave':None,'balcony':None}
+        d=min(hip_depth(orient(p.simplify(.05),sign=1)) for p in family(g,'Polygon'))
+        # A wide block (the 4400 m² hall in 胜因院) keeps 55 % of its height as wall: a lower pitch.
+        eave=max(2.8,height-COTTAGE_PITCH*d,height*.55)
+        storeys=max(1,min(floors,round(eave/3.2)))
+        m.walls(g,0,eave,wall,roof,detail,storeys,spec=spec,street=t.get('_street'))
+        m.hipped(g,eave,height,roof,wall)
+        return m
     wall=BRICK if name=='第二教学楼' or t.get('building:colour')=='red' else (spec['wall'] or (188,180,162))
     spec['wall']=wall
     street=t.get('_street')
