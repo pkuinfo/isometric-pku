@@ -149,16 +149,51 @@
   {
    "pack": "thu",
    "districts": [
-    "way/226670876",
-    "way/226671070",
     "way/226671071",
+    "way/226670876"
+   ],
+   "name": "胜因院、新林院",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "7f695c",
+   "evidence": "photo",
+   "note": "胜因院 public photos (Tsinghua news 林徽因设计的清华胜因院小楼 and travel-guide photos, via Bing image search 2026-12-10): red-brown brick cottages with grey pitched roofs; sunlit brick (179,147,129) /1.4. 新林院 8号 (梁思成、林徽因故居) photos show the same pink-red brick"
+  },
+  {
+   "pack": "thu",
+   "district": "way/628038926",
+   "name": "蓝旗营教师住宅区",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "8c8270",
+   "evidence": "photo",
+   "note": "蓝旗营小区 listing and street photos (fang.com, zhihu 京房回忆, via Bing image search 2026-12-10): sand-beige tiled towers with grey bands; sunlit tile ≈ (196,182,157) /1.4"
+  },
+  {
+   "pack": "thu",
+   "district": "way/385514039",
+   "name": "清华大学西北小区",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "958f86",
+   "evidence": "photo",
+   "note": "Baidu Baike 清华大学西北小区 photo (via Bing image search 2026-12-10): off-white / pale grey-beige painted slabs; lit render ≈ (209,200,188) /1.4"
+  },
+  {
+   "pack": "thu",
+   "districts": [
+    "way/226671070",
     "way/226684173",
     "way/265789821",
     "way/358643556",
-    "way/385514039",
     "way/409368388",
     "way/409376794",
-    "way/628038926",
     "way/915704784",
     "way/993288494",
     "way/1059596760",
@@ -172,7 +207,7 @@
     "way/1378015874",
     "way/1382339979"
    ],
-   "name": "清华周边住区（西南、西楼、东楼、南楼、西院、一区、新林院、普吉院、胜因院、西王庄、蓝旗营、双清苑等）",
+   "name": "清华周边住区（西南、西楼、东楼、南楼、西院、一区、普吉院、西王庄、双清苑等）",
    "from": [
     "b2aa9a",
     "bcb4a2"
