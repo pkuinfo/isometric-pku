@@ -44,7 +44,7 @@ def projector(temp):
     lib = Path(temp) / 'faces.so'
     subprocess.run(['c++', '-std=c++17', '-O3', '-shared', '-fPIC', str(ROOT / 'tools/detail/appearance_faces.cpp'), '-o', str(lib)], check=True)
     project = ctypes.CDLL(str(lib)).project_faces
-    project.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    project.argtypes = [ctypes.c_char_p, ctypes.c_int] + [ctypes.c_void_p] * 5   # …, pixels, heights (sky term)
     project.restype = None
     return project
 
@@ -57,7 +57,8 @@ def hidden(project, near, m):
     size = np.maximum(.01, hi - lo)
     dims = np.array([[int(np.ceil(size[a] / RES)) + 2 * PAD, int(np.ceil(size[b] / RES)) + 2 * PAD] for a, b, _ in AXES], np.int32)
     pixels = np.zeros(int((dims[:, 0] * dims[:, 1]).sum()) * 6, 'u1')
-    project(near, len(faces), lo.ctypes.data, hi.ctypes.data, dims.ctypes.data, pixels.ctypes.data)
+    heights = np.zeros(pixels.size // 6, 'f4')   # outward depth per texel; unused here
+    project(near, len(faces), lo.ctypes.data, hi.ctypes.data, dims.ctypes.data, pixels.ctypes.data, heights.ctypes.data)
     images, at = [], 0
     for w, h in dims:
         images.append(pixels[at:at + w * h * 6].reshape(h, w, 6))
