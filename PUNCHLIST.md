@@ -46,3 +46,19 @@ Shots live in the session scratchpad (`$S/<round>/…`); a closed item names the
 
 R1: shoots close-ups along every main road and at 40 places, compares them with public photos,
 and adds each defect above with a shot and a proposed done test.
+
+## Reviewer findings (round 1)
+
+Shot against the live site (https://map.pkuharness.com, 2026-12-11), 2026-09-23 10:00 clear, desktop 1440×900
+unless noted. Camera = `#at=<x>,0,<z>&orbit=<azimuth>,<pitch>,<span>`. Shots in `$S/rv/` (S = session
+scratchpad); satellite references are Esri World Imagery exports of the same box (`$S/rv/sat_*.jpg`).
+Rig: `$S/pw/rv.mjs` (one load, camera moved per shot, settle on streaming/landmark queues).
+
+| ID | Place / camera | What's wrong | Evidence | Shot | Sev | Proposed done test |
+|----|----------------|--------------|----------|------|-----|--------------------|
+| V1 | 校景亭 by 红湖, `at=-297,0,-331 orbit=20,40,120` | A pale mint semicircular disc (~25 m across, soft gradient edge) sits on the ground around the pavilion, cutting across lawn and path. Reads as a stray selection halo, not a real surface. Same pale disc around the small pavilion west of 大礼堂 (`at=1168,0,-1167`) | Satellite: the pavilion stands on a wooded mound by 红湖, no paved disc. | `rv_V_xiaojing_disc.jpg` | high | No disc or halo around either pavilion at 120 m and 60 m; ground matches the lawn/path around it |
+| V2 | North edge of 朗润园, `at=135,0,-638 orbit=20,40,120` | The water channel between the north road (along the 圆明园 wall) and 朗润园 is drawn as a lumpy grey-white band. North of the road, the 圆明园 side is a white void | Satellite: a ~20 m dark water channel with footbridges runs along the south side of the road, and north of the road there is a paved plaza with buildings and trees. The same channel *is* drawn as water further east, at 清华西门 | `rv_V_langrun_north.jpg`, `sat_langrun_north.jpg` | high | The channel is continuous water from 朗润园 to 清华西门. North of the road it's ground with simplified blocks, not a white void, at 120 and 300 m |
+| V3 | Inside 清华西南门 (west of the curving entry road), `at=940,0,-14 orbit=20,40,120` | A ~100 m × 120 m flat grey void with no buildings, trees or paths | Satellite: a school with a sports court, mid-rise blocks and courtyards fill this area | `rv_V_thu_xinan_void.jpg`, `sat_thu_xinan.jpg` | high | Buildings present (simplified is fine), with trees and paths; no grey expanse > 40 m without features |
+| V4 | North of PKU 第一体育场 ("攀岩与户外拓展区"), `at=124,0,-216 orbit=20,40,120` | The area is drawn as a large grey asphalt plaza with irregular green paint-blob lawns | Satellite: a brown earth field with a grid of lines, a blue-roofed structure at its west end and a green court at its east end; no blob lawns | `rv_V_yiti_north.jpg`, `sat_yiti_north.jpg` | medium | Surface reads as an earth/sport field matching satellite; no blob-shaped grass patches on hard ground |
+| V5 | 学一 / 家园 forecourt, `at=-197,0,638 orbit=20,40,120` | Four red vertical posts (~3 m, thin, casting shadows) stand in a line across the forecourt between 家园食堂 and 学一/松林餐厅. They're unidentifiable: they look like markers or debug pins | No such red poles in photos of the 家园 forecourt (bike racks and lawn only) | `rv_V_xueyi_redposts.jpg` | medium | Each post is identified from a photo (and drawn as that object) or removed |
+| V6 | 清华西门 surroundings, `at=451,0,-736 orbit=20,40,120` | West of 中关村北大街, the whole block is a flat grey ground with parking-stripe marks; east of the gate it's grey ground with one white canopy | Satellite: west side has a parking lot, long sheds and buildings; NE quadrant has single-storey courtyard housing | `rv_V_thu_westgate.jpg`, `sat_thu_westgate.jpg` | medium | Off-campus blocks along the road present (simplified boxes OK); no featureless grey > 60 m beside a main road |
