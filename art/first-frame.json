@@ -19,8 +19,8 @@
   "stride": 4
  },
  "art/3d/terrain-delta.dat": {
-  "revision": "728b6ab0cd5db4f4",
-  "sha": "aa4312e76a170ebc",
+  "revision": "85965cd9deb3eecf",
+  "sha": "381e8d171cccb149",
   "source": "art/3d/terrain.dat"
  },
  "art/environment/city-first.webp": {

@@ -188,6 +188,15 @@ def build(args):
         interior=atmask(mask([(g,1)]))>0
         if not interior.any():continue
         level=float(np.median(h[interior]));h[interior]=level;lake_levels[ident]=round(level+relief['datum'],2)
+    # 湖心岛 is not part of the lake polygon and kept the TIN's lake bed, 1.1 m under the water:
+    # raise such islands to their models' pad and re-anchor the models on them (island_ground.py).
+    from island_ground import raise_islands,island_models,sampler
+    lakes=[(g,lake_levels[i]-relief['datum']) for i,(g,slot) in zip(water_ids,water) if i in lake_levels]
+    footprints=[(m['bounds'][0],m['bounds'][2],m['bounds'][3],m['bounds'][5],m['bounds'][1]+offsets[m['id']])
+                for m in catalog['models'] if m['id'] in offsets]
+    islands=raise_islands(h,x,z,lakes,footprints,STEP)
+    h[:]=np.rint(h*100)/100
+    offsets.update(island_models(sampler(h,WEST,NORTH,STEP),islands,catalog,offsets,WEST,NORTH,STEP))
     height_cm=np.rint(h*100).astype('<i2');(OUT/'terrain.dat').write_bytes(height_cm.tobytes())
     # Label positions lie on the very same contour field rendered by the GPU.
     level_labels=[]
