@@ -1,31 +1,61 @@
 {
- "about": "PKU historic villas drawn with hipped grey tile roofs and eaves (tools/detail/pku_cottages.py): the two-storey brick villas of 燕东园 (1920s Yenching faculty houses), the small (100-480 m²) default-height footprint reconstructions inside the 燕东园 outline (relation/17308243); apartments, school blocks, the canteen and sheds under 100 m² are left flat. Ridge height = the published model peak; pitch 30 degrees; eave overhang 0.5 m. roofSample = the median of the 21 villas' orthophoto roof medians (data/appearance-review.csv), used by building_tones.mjs for all of them except a clearly red one (own sample r - g > 30: way/392563307, 燕东园 30号, (156,114,88)) (single samples pick up tree cover and sky blue).",
- "ids": [
-  "way/392563287",
-  "way/392563288",
-  "way/392563289",
-  "way/392563290",
-  "way/392563291",
-  "way/392563292",
-  "way/392563293",
-  "way/392563294",
-  "way/392563295",
-  "way/392563296",
-  "way/392563299",
-  "way/392563300",
-  "way/392563301",
-  "way/392563303",
-  "way/392563305",
-  "way/392563307",
-  "way/392563325",
-  "way/392563326",
-  "way/392563327",
-  "way/392563329",
-  "way/392563330"
- ],
- "roofSample": [
-  120,
-  116,
-  99
+ "about": "PKU historic houses drawn with pitched grey tile roofs and eaves (tools/detail/pku_cottages.py), by estate. Pitch 30 degrees, eave overhang 0.5 m. roofSample = the per-channel median of the estate's orthophoto roof medians (data/appearance-review.csv), used by building_tones.mjs for all of an estate's houses except a clearly red one (own sample r - g > 30) (single samples pick up tree cover and sky blue). Modern apartment slabs, school blocks and sheds stay flat; hand-built landmarks (src/orbit/landmarks/pku/) are not listed.",
+ "estates": [
+  {
+   "name": "燕东园",
+   "about": "the two-storey brick villas (1920s Yenching faculty houses): the small (100-480 m²) default-height footprint reconstructions inside the 燕东园 outline (relation/17308243); ridge = the published model peak. 燕东园 30号 (way/392563307) keeps its own red sample (156,114,88).",
+   "roof": "hipped",
+   "roofSample": [
+    120,
+    116,
+    99
+   ],
+   "ids": [
+    "way/392563287",
+    "way/392563288",
+    "way/392563289",
+    "way/392563290",
+    "way/392563291",
+    "way/392563292",
+    "way/392563293",
+    "way/392563294",
+    "way/392563295",
+    "way/392563296",
+    "way/392563299",
+    "way/392563300",
+    "way/392563301",
+    "way/392563303",
+    "way/392563305",
+    "way/392563307",
+    "way/392563325",
+    "way/392563326",
+    "way/392563327",
+    "way/392563329",
+    "way/392563330"
+   ]
+  },
+  {
+   "name": "镜春园",
+   "about": "the single-storey courtyard wings inside the 镜春园 garden outline (relation/21816109, the houses round 镜春园 75号院 / 教育基金会) that were drawn as flat 3.7 m or default 9.4 m boxes: orthophoto shows grey pitched roofs on every wing; photos (北京大学教育基金会「镜春园75号院」, 国发院「云游朗润园」, 燕园风物「古园影踪：朗润园」, Bing image search 2026-12-11) show grey 筒瓦 gable roofs on one-storey grey brick courtyard houses. Single wings get gables, the U-shaped house (way/1573174911) and the two courtyard rings (relation/21816110, relation/21816163) hipped roofs over every wing. The neighbouring wings already modelled with roofs are not listed.",
+   "roof": "gable",
+   "storeys": 1,
+   "roofSample": [
+    138,
+    136,
+    115
+   ],
+   "ids": [
+    "way/1573163493",
+    "way/1573163498",
+    "way/1573163510",
+    "way/1573163514",
+    "way/1573163518",
+    "way/1573163531",
+    "way/1573174910",
+    "relation/21816110",
+    "relation/21816163",
+    "way/1573174911"
+   ]
+  }
  ]
 }
