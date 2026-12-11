@@ -1,13 +1,13 @@
 // Forecourts of the main Tsinghua canteens: bike seas nose-in to a clipped hedge, planters at
-// the doors, parasols with tables on 清芬园's apron (the terrace in every lunchtime photo), and
-// at 桃李园 only bikes and planters, since its glazed front is a curve the hedge line would not
+// the doors (U10: the parasols once drawn on 清芬园's apron are gone — no photo of the entrance shows
+// any; its forecourt is a timber deck with planters), and at 桃李园 only bikes and planters, since its glazed front is a curve the hedge line would not
 // follow. Front lines come from the voxel footprints (art/tsinghua/catalog.json) and the side each
 // landmark module faces; counts are photo estimates (±30 %). World coordinates, +x east, +z south.
 import {bikeRow,hedge,planter,parasol} from '../lib/forecourt.js';
 
 const FRONTS={
   guanchou:{a:[1073.8,-1536],b:[1073.8,-1481],out:[1,0],door:.5,doorW:10,bikes:[[.04,.36],[.64,.96]]},
-  qingfen:{a:[1517.8,-1444],b:[1517.8,-1351],out:[-1,0],door:.5,doorW:10,parasols:4,bikes:[[.04,.34],[.66,.96]]},
+  qingfen:{a:[1517.8,-1444],b:[1517.8,-1351],out:[-1,0],door:.5,doorW:10,bikes:[[.04,.34],[.66,.96]]},
   taoli:{a:[1390.6,-2000],b:[1390.6,-1938],out:[1,0],door:.5,doorW:12,noHedge:true,bikes:[[.04,.34],[.66,.96]]},
 };
 
