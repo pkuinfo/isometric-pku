@@ -31,8 +31,8 @@ export async function loadSurfaceData(){
     retry(attempt=>imageTexture(first||'art/environment/city-preview.webp?v=16200',attempt?{cache:'reload'}:undefined))]);
   context.anisotropy=4;environmentUniforms.envCityMap.value=context;context.userData.standIn=Boolean(first);
   const gz=url=>fetchRetry(url,{read:'blob'}).then(blob=>new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-  const heavy=secondary.then(()=>Promise.all([gz('art/3d/paving.bin.gz'),gz('art/3d/bridge-decks.bin.gz')]))
-    .then(([packed,deckBuffer])=>({packed,deckBuffer}));
+  const heavy=secondary.then(()=>Promise.all([gz('art/3d/paving.bin.gz'),gz('art/3d/bridge-decks.bin.gz'),fetchRetry('art/3d/footbridges.json')]))
+    .then(([packed,deckBuffer,footbridges])=>({packed,deckBuffer,footbridges}));
   return {data,avenue,context,heavy};
 }
 
@@ -81,7 +81,7 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   const setWide=on=>{wide=on;for(const t of tiled)t.setWide(on);};
   const surface={data,roads,sports,outer,guide,detail,setWide};
   Promise.all([heavy,afterPaint()]).then(([assets])=>build(assets)).catch(error=>console.error('Campus surfaces',error));
-  function build({packed,deckBuffer}){
+  function build({packed,deckBuffer,footbridges}){
   function tri(group,a,b,c,color,kind=0){
     const key=group.id+':'+Math.floor(a[0]/175)+','+Math.floor(a[2]/175);
     let buf=buffers.get(key);if(!buf){buf={group,p:[],c:[],k:[]};buffers.set(key,buf);}
@@ -323,37 +323,149 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
       beam(roads,pos,[pos[0]-dx*.05,pos[1],pos[2]-dz*.05],.13,['#ad7465','#a79764','#688b75'][i]);
     }
   }
-  const spanHeight=new Map(),ptKey=p=>p.join(',');
-  for(const b of data.bridges.filter(b=>b.part==='span')){
-    const floor=Math.max(...b.points.map(([x,z])=>height(x,z)))+5.15;
-    for(const pt of b.points)spanHeight.set(ptKey(pt),floor);
+  // Pedestrian overpasses (tools/detail/footbridges.py): a flat deck square across the road on a
+  // pier at each end, concrete stair flights with 15 cm risers (a landing halfway) and switchback
+  // ramps down to the pavement, solid parapet panels with a handrail, columns under ramps and
+  // landings. Grey painted steel girders and railings, as on Beijing's standard footbridges.
+  const bh=contextHeight;
+  const C={walk:rgb('#8f928e'),fascia:rgb('#bec1c0'),soffit:rgb('#959a9a'),panel:rgb('#c9cbc8'),inner:rgb('#b3b5b2'),
+    rail:'#7d878b',pier:'#c2bfb7',tread:rgb('#aaa79e'),riser:rgb('#8e8b83')};
+  const GIRDER=.9,PARAPET=1.15;
+  const along=(p,d,dist)=>[p[0]+d[0]*dist,p[1]+d[1]*dist];
+  const unit2=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;return [dx/l,dz/l];};
+  const at3=(p,y)=>[p[0],y,p[1]];
+  // Parapet from a to b (plan) standing on floor heights ya, yb: a low kerb upstand, then grey steel
+  // posts every 1.5 m with a mid rail and a handrail (the open railings of Beijing's steel box-girder
+  // footbridges); the deck reads as a walkway, not a closed box.
+  function parapet(a,b,ya,yb,outward){
+    const o=[outward[0]*.08,outward[1]*.08],UP=.3;
+    const ai=[a[0]-o[0],a[1]-o[1]],bi=[b[0]-o[0],b[1]-o[1]],ao=[a[0]+o[0],a[1]+o[1]],bo=[b[0]+o[0],b[1]+o[1]];
+    quad(roads,at3(ao,ya-GIRDER*.5),at3(bo,yb-GIRDER*.5),at3(bo,yb+UP),at3(ao,ya+UP),C.panel);
+    quad(roads,at3(ai,ya),at3(bi,yb),at3(bi,yb+UP),at3(ai,ya+UP),C.inner);
+    quad(roads,at3(ao,ya+UP),at3(bo,yb+UP),at3(bi,yb+UP),at3(ai,ya+UP),C.panel);
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(len/1.5));
+    for(let k=0;k<=n;k++){const t=k/n,y=ya+(yb-ya)*t,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;beam(roads,[x,y+UP,z],[x,y+PARAPET,z],.06,C.rail);}
+    for(const dy of [.7,PARAPET])beam(roads,[a[0],ya+dy,a[1]],[b[0],yb+dy,b[1]],dy===PARAPET?.07:.045,C.rail);
   }
-  for(const bridge of data.bridges){
-    const stairs=bridge.part==='stairs',points=bridge.points,path=profile(points,stairs?.38:1.4);
-    if(!path.length)continue;
-    const length=path.at(-1).d,top=spanHeight.get(ptKey(points[0]))??(height(...points[0])+5.15);
-    const bottom=height(...points.at(-1))+.10,rise=Math.max(1,Math.round((top-bottom)/.155));
-    const floor=d=>stairs?top+(bottom-top)*Math.round(d/length*rise)/rise:top;
-    let lastPost=-10;
-    for(let j=0;j<path.length;j++){
-      const p=path[j],y=floor(p.d);
-      if(j){
-        const q=path[j-1],yp=floor(q.d),col=rgb('#aea99b'),half=bridge.width/2;
-        const a=pos(q,-half,yp),b=pos(q,half,yp),c=pos(p,half,yp),d=pos(p,-half,yp);
-        quad(roads,a,b,c,d,col);
-        if(stairs && yp!==y)quad(roads,d,c,pos(p,half,y),pos(p,-half,y),rgb('#877f70'));
-        for(const sign of [-1,1]){
-          const off=sign*half;quad(roads,pos(q,off,yp),pos(p,off,yp),pos(p,off,y-.38),pos(q,off,yp-.38),rgb('#837d70'));
-          for(const dy of [.52,1.08])beam(roads,pos(q,off,yp+dy),pos(p,off,y+dy),.078,metal);
+  // A walkway slab between plan points a, b (floor ya, yb), width w: walking surface, girder
+  // fascias and soffit; sides: which parapets to stand ([left, right]).
+  function slab(a,b,ya,yb,w,sides=[true,true],depth=GIRDER){
+    const d=unit2(a,b),n=[-d[1],d[0]],h=w/2;
+    const L=[a[0]+n[0]*h,a[1]+n[1]*h],R=[a[0]-n[0]*h,a[1]-n[1]*h],L2=[b[0]+n[0]*h,b[1]+n[1]*h],R2=[b[0]-n[0]*h,b[1]-n[1]*h];
+    quad(roads,at3(L,ya),at3(L2,yb),at3(R2,yb),at3(R,ya),C.walk);
+    quad(roads,at3(L,ya-depth),at3(L2,yb-depth),at3(R2,yb-depth),at3(R,ya-depth),C.soffit);
+    for(const [p,q] of [[L,L2],[R,R2]])quad(roads,at3(p,ya),at3(q,yb),at3(q,yb-depth),at3(p,ya-depth),C.fascia);
+    if(sides[0])parapet(L,L2,ya,yb,n);
+    if(sides[1])parapet(R,R2,ya,yb,[-n[0],-n[1]]);
+  }
+  function endCap(p,d,y,w,depth=GIRDER){
+    const n=[-d[1],d[0]],h=w/2,L=[p[0]+n[0]*h,p[1]+n[1]*h],R=[p[0]-n[0]*h,p[1]-n[1]*h];
+    quad(roads,at3(L,y),at3(R,y),at3(R,y-depth),at3(L,y-depth),C.fascia);
+    return [L,R];
+  }
+  function column(p,yTop,size=.7){
+    const g=bh(p[0],p[1]);
+    if(yTop-g<.3)return;
+    beam(roads,[p[0],g,p[1]],[p[0],yTop,p[1]],size,C.pier);
+  }
+  for(const bridge of footbridges?.bridges||[]){
+    const w=bridge.width;
+    let ground=-Infinity;
+    for(const deck of bridge.decks)for(let i=1;i<deck.length;i++)for(let t=0;t<=1;t+=.05){
+      const x=deck[i-1][0]+(deck[i][0]-deck[i-1][0])*t,z=deck[i-1][1]+(deck[i][1]-deck[i-1][1])*t;ground=Math.max(ground,bh(x,z));
+    }
+    // Walking surface: 5 m clear under a 0.9 m girder.
+    const top=ground+5+GIRDER;
+    const key=p=>p[0].toFixed(1)+','+p[1].toFixed(1);
+    const flightsAt=new Map();
+    for(const f of bridge.flights){if(!flightsAt.has(key(f.at)))flightsAt.set(key(f.at),[]);flightsAt.get(key(f.at)).push(f);}
+    const deckEnds=new Map();
+    for(const deck of bridge.decks)for(const p of [deck[0],deck.at(-1)])deckEnds.set(key(p),(deckEnds.get(key(p))||0)+1);
+    for(const deck of bridge.decks){
+      for(let i=1;i<deck.length;i++){
+        let a=deck[i-1],b=deck[i];const d=unit2(a,b),n=[-d[1],d[0]];
+        const open=[false,false];
+        for(const [end,sign,isStart] of [[a,-1,true],[b,1,false]]){
+          if(isStart?i!==1:i!==deck.length-1)continue;
+          const fl=flightsAt.get(key(end))||[];
+          const joined=deckEnds.get(key(end))>1;
+          // Platform past the end: the stair flights leave it sideways, or a straight-on flight from it.
+          const ext=fl.length?Math.max(...fl.map(f=>f.width))+.3:joined?w/2:.4;
+          const tip=along(end,d,sign*ext);
+          slab(isStart?tip:end,isStart?end:tip,top,top,w,[!fl.some(f=>f.dir[0]*n[0]+f.dir[1]*n[1]>.5),!fl.some(f=>f.dir[0]*n[0]+f.dir[1]*n[1]<-.5)]);
+          if(!joined){
+            const [L,R]=endCap(tip,d,top,w);
+            if(!fl.some(f=>f.dir[0]*d[0]*sign+f.dir[1]*d[1]*sign>.5))parapet(L,R,top,top,[d[0]*sign,d[1]*sign]);
+          }
+          // Pier under the deck end: a wall-like column across the deck.
+          const pg=bh(end[0],end[1]);
+          beam(roads,[end[0]-n[0]*w*.25,pg,end[1]-n[1]*w*.25],[end[0]-n[0]*w*.25,top-GIRDER,end[1]-n[1]*w*.25],.8,C.pier);
+          beam(roads,[end[0]+n[0]*w*.25,pg,end[1]+n[1]*w*.25],[end[0]+n[0]*w*.25,top-GIRDER,end[1]+n[1]*w*.25],.8,C.pier);
+          beam(roads,[end[0]-n[0]*w*.42,top-GIRDER-.35,end[1]-n[1]*w*.42],[end[0]+n[0]*w*.42,top-GIRDER-.35,end[1]+n[1]*w*.42],.7,C.pier);
+        }
+        slab(a,b,top,top,w);
+        // A bend in the deck: a square platform over the corner closes the mitre gap.
+        if(i<deck.length-1){
+          const h=w/2,c=b,sq=[[-h,-h],[h,-h],[h,h],[-h,h]].map(([u,v])=>[c[0]+d[0]*u+n[0]*v,c[1]+d[1]*u+n[1]*v]);
+          quad(roads,...sq.map(p=>at3(p,top+.004)),C.walk);
+          quad(roads,...sq.map(p=>at3(p,top-GIRDER)),C.soffit);
         }
       }
-      if(p.d-lastPost>=2.05 || j===path.length-1){
-        for(const sign of [-1,1])beam(roads,pos(p,sign*bridge.width/2,y),pos(p,sign*bridge.width/2,y+1.08),.086,metal);
-        lastPost=p.d;
-      }
     }
-    if(!stairs)for(const pt of [path[0],path.at(-1)]){
-      beam(roads,[pt.x,height(pt.x,pt.z),pt.z],[pt.x,top-.38,pt.z],.6,'#959184');
+    // Stair flights: from the deck edge down along the pavement.
+    for(const f of bridge.flights){
+      const d=f.dir,fw=f.width;
+      const deck=bridge.decks.find(k=>key(k[0])===key(f.at)||key(k.at(-1))===key(f.at));
+      const t=deck?(key(deck[0])===key(f.at)?unit2(deck[1],deck[0]):unit2(deck.at(-2),deck.at(-1))):d;
+      const across=Math.abs(d[0]*-t[1]+d[1]*t[0]);
+      // Perpendicular flights leave the platform past the deck end (clear of the deck's parapets).
+      const start=across>.5?along(along(f.at,t,fw/2+.15),d,w/2):along(f.at,d,fw+.3);
+      let end=along(start,d,14),rise=top-bh(end[0],end[1]);
+      const steps=Math.max(4,Math.round(rise/.155)),r=rise/steps,tread=.3,half=Math.floor(steps/2),land=1.6;
+      const sAt=i=>i*tread+(i>half?land-tread:0);
+      const n=[-d[1],d[0]],h=fw/2;
+      const side=(s,y,k)=>[start[0]+d[0]*s+n[0]*h*k,y,start[1]+d[1]*s+n[1]*h*k];
+      for(let i=0;i<steps;i++){
+        const y=top-(i+1)*r,s0=sAt(i),s1=i===half-1?sAt(i)+land:sAt(i)+tread;
+        quad(roads,side(s0,y+r,-1),side(s0,y+r,1),side(s0,y,1),side(s0,y,-1),C.riser);
+        quad(roads,side(s0,y,-1),side(s0,y,1),side(s1,y,1),side(s1,y,-1),C.tread);
+      }
+      const total=sAt(steps-1)+tread;
+      // Stringers: solid side panels under the nosing line, and the parapet above it.
+      for(const k of [-1,1]){
+        const a=[start[0]+n[0]*h*k,start[1]+n[1]*h*k],b=[a[0]+d[0]*total,a[1]+d[1]*total];
+        quad(roads,at3(a,top),at3(b,top-rise+r),at3(b,top-rise-.35),at3(a,top-.75),C.fascia);
+        parapet(a,b,top,top-rise+r,[n[0]*k,n[1]*k]);
+      }
+      quad(roads,side(0,top-.75,-1),side(0,top-.75,1),side(total,top-rise-.35,1),side(total,top-rise-.35,-1),C.soffit);
+      const mid=along(start,d,sAt(half)+land/2);column(mid,top-rise/2-.3,.5);
+    }
+    // Switchback ramps: descend along their length to the pavement, a square landing at each turn.
+    for(const ramp of bridge.ramps){
+      const pts=ramp.points,rw=ramp.width,len=[0];
+      for(let i=1;i<pts.length;i++)len.push(len[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+      const foot=bh(...pts.at(-1))+.05,total=len.at(-1),y=s=>top+(foot-top)*s/total;
+      for(let i=1;i<pts.length;i++){
+        const a=pts[i-1],b=pts[i],ya=y(len[i-1]),yb=y(len[i]);
+        const depth=Math.max(.45,Math.min(GIRDER,Math.min(ya,yb)-bh(...b)));
+        slab(a,b,ya,yb,rw,[true,true],Math.min(ya,yb)-Math.max(bh(...a),bh(...b))<1.6?Math.max(ya,yb)-Math.min(bh(...a),bh(...b)):depth);
+        if(i<pts.length-1){
+          const d=unit2(a,b),c=b,hh=rw/2;
+          const corner=[[c[0]-d[0]*hh-d[1]*hh,c[1]-d[1]*hh+d[0]*hh],[c[0]+d[0]*hh-d[1]*hh,c[1]+d[1]*hh+d[0]*hh],[c[0]+d[0]*hh+d[1]*hh,c[1]+d[1]*hh-d[0]*hh],[c[0]-d[0]*hh+d[1]*hh,c[1]-d[1]*hh-d[0]*hh]];
+          quad(roads,...corner.map(p=>at3(p,yb+.005)),C.walk);
+        }
+      }
+      for(const c of ramp.columns||[]){
+        let best=0,bd=Infinity;
+        for(let i=0;i<pts.length;i++){const dd=Math.hypot(pts[i][0]-c[0],pts[i][1]-c[1]);if(dd<bd){bd=dd;best=i;}}
+        // Height at the column from the nearest segment.
+        let s=0,dmin=Infinity;
+        for(let i=1;i<pts.length;i++){
+          const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1,t=Math.max(0,Math.min(1,((c[0]-a[0])*dx+(c[1]-a[1])*dz)/(L*L)));
+          const dd=Math.hypot(a[0]+dx*t-c[0],a[1]+dz*t-c[1]);if(dd<dmin){dmin=dd;s=len[i-1]+L*t;}
+        }
+        if(y(s)-bh(c[0],c[1])>1.8)column(c,y(s)-GIRDER,.55);
+      }
     }
   }
   for(const [width,line] of data.sportsPaint)strip(sports,profile(line,1.65),0,width,paint,.082);
