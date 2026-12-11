@@ -1,10 +1,10 @@
 {
  "art/3d/campus-first.bin.gz": {
-  "revision": "37efeee555b60e46",
+  "revision": "32ea516582ae9d10",
   "scale": 0.06,
-  "sha": "349a557f8d69b866",
+  "sha": "67d4cd6b8fb4b3c8",
   "source": "art/3d/catalog.json",
-  "triangles": 29048
+  "triangles": 29011
  },
  "art/3d/geography-first.webp": {
   "revision": "196b61d0c6010a53",

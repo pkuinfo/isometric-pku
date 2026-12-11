@@ -42,12 +42,13 @@ const centre = g => {
 // Orthophoto roof medians per building (data/appearance-review.csv, Esri World Imagery 2026-01-11).
 const roofSamples = new Map(readFileSync(join(root, 'data/appearance-review.csv'), 'utf8').replace(/^\uFEFF/, '').split('\n').slice(1)
   .map(l => l.split(',')).filter(c => /^\d+ \d+ \d+$/.test(c[11] || '')).map(c => [c[0], c[11].split(' ').map(Number)]));
-// PKU villas with hipped tile roofs (tools/detail/pku_cottages.py): one estate roof sample.
-const cottages = JSON.parse(readFileSync(join(root, 'data/pku-cottages.json'), 'utf8'));
-// A villa whose own sample is clearly red (red tile, r - g > 30: 燕东园 30号) keeps its own.
+// PKU historic houses with pitched tile roofs (tools/detail/pku_cottages.py): one roof sample per estate.
+const cottages = new Map(JSON.parse(readFileSync(join(root, 'data/pku-cottages.json'), 'utf8')).estates
+  .flatMap(e => e.ids.map(id => [id, e.roofSample])));
+// A house whose own sample is clearly red (red tile, r - g > 30: 燕东园 30号) keeps its own.
 const cottageRoof = id => {
   const own = roofSamples.get(id);
-  return !cottages.ids.includes(id) ? undefined : own && own[0] - own[1] > 30 ? own : cottages.roofSample;
+  return !cottages.has(id) ? undefined : own && own[0] - own[1] > 30 ? own : cottages.get(id);
 };
 const {roof: roofRule} = JSON.parse(readFileSync(join(root, 'data/building-tones.json'), 'utf8'));
 const hex = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -107,7 +108,7 @@ for (const [pack, spec] of Object.entries(PACKS)) {
     // A rule's roofSample (one orthophoto roof colour for the estate, as photos show one tile)
     // replaces the per-building medians, which pick up the trees over small cottages.
     const sample = rule?.roofSample || cottageRoof(m.id) || roofSamples.get(m.id);
-    if (sample && (!inside(c, campus) || rule)) {
+    if (sample && (!inside(c, campus) || rule || cottages.has(m.id))) {
       const src = hex(dominantWall(folder, m, true) || '808080');
       const lum = .2126 * src[0] + .7152 * src[1] + .0722 * src[2];
       m.roofTone = sample.map((s, i) => Math.round(1000 * Math.min(1.99, s * roofRule.scale * roofRule.balance[i] / Math.max(lum, 1))) / 1000);
