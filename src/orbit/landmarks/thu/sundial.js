@@ -90,7 +90,8 @@ export default {
     const back=new T.CircleGeometry(.312,seg);back.rotateX(Math.PI/2);back.translate(0,-.076,0);
     parts.push(part(disc,0xffffff,tilt.clone(),plain));
     for(const f of [face,back]){
-      const uv=f.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i),1-uv.getY(i));
+      // No v flip: merge maps the circle's own uvs into the atlas cell right way round (a second
+      // flip mirrored the hour ring).
       parts.push(part(f,0xffffff,tilt.clone(),dial));
     }
     // Gnomon through the dial, parallel to the polar axis (dial normal).
