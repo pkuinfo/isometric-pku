@@ -83,11 +83,17 @@ class Mesh:
                     self.walls(box(c.x-2.2,c.y-1.5,c.x+2.2,c.y+1.5),h,h+2.4,(150,146,138),(128,126,120),False,1)
             # Entrance wall: the long exterior edge nearest the street, else the longest south-facing one.
             edges=[(a,b) for a,b in zip(poly.exterior.coords,list(poly.exterior.coords)[1:]) if math.hypot(b[0]-a[0],b[1]-a[1])>=7]
+            if edges and spec.get('units'):
+                # Unit doors go on a long side, never a gable end.
+                longest=max(math.hypot(b[0]-a[0],b[1]-a[1]) for a,b in edges);edges=[e for e in edges if math.dist(*e)>=.6*longest]
             if edges and door is None:
                 def score(e):
                     (ax,az),(bx,bz)=e;L=math.hypot(bx-ax,bz-az);nx,nz=(bz-az)/L,-(bx-ax)/L
                     mid=Point((ax+bx)/2+nx*2,(az+bz)/2+nz*2)
-                    if street is not None:return street.distance(mid)
+                    # Slabs with south balconies (housing, 紫荆 tile type) have their stair cores and unit
+                    # doors on the north side (Beijing 板楼), whichever side the nearest street is on.
+                    north=60 if balcony and spec.get('units') and nz<-.5 else 0
+                    if street is not None:return street.distance(mid)-north
                     return (0 if nz>.3 else 50)-L*.1
                 best=min(edges,key=score)
                 if street is None or score(best)<45:door=best
@@ -101,6 +107,8 @@ class Mesh:
                     panel_(0,length,base,h,wall,2,0)
                     if length<2.5:continue
                     south=nz>.5
+                    # Shopfronts (底商): ground storey of a street-facing wall of a shop or commercial block.
+                    shop=spec.get('shopfront') and length>=6 and (street.distance(Point(*pt(length/2,0,3)[::2]))<25 if street is not None else nz>.3)
                     if plinth_h and plinth_col:panel_(0,length,base,base+plinth_h,plinth_col,2,.05)
                     if tile:panel_(0,length,base+plinth_h,base+tile[0]*rise,tile[1],2,.04)
                     if eave:panel_(0,length,h-eave[0],h,eave[1],2,.08)
@@ -108,10 +116,15 @@ class Mesh:
                         for f in range(1,floors):
                             for k in range(bands[0]):panel_(0,length,base+f*rise-.12-k*.42,base+f*rise-.12-k*.42+bands[1],bands[2],2,.05)
                     # Street entrance on this edge: door, canopy or glazed lobby; no window beside it.
-                    entrance=None
-                    if door and (a[0],a[1])==tuple(door[0]) and (b[0],b[1])==tuple(door[1]):
-                        entrance=spec.get('entrance','door');du=length/2
+                    entrance=None;doors=[length/2]
+                    if door and not shop and (a[0],a[1])==tuple(door[0]) and (b[0],b[1])==tuple(door[1]):
+                        entrance=spec.get('entrance','door')
+                        doors=self.unit_doors(length,spec,kind,bay)
+                    for du in doors if entrance else ():
                         dark=(58,68,72)
+                        if entrance=='unit':
+                            self.unit_entrance(pt,du,base,rise,floors,h,wall,frame,glass)
+                            continue
                         if entrance=='glazed':
                             w=min(8,length*.5);panel_(du-w/2,du+w/2,base+.1,base+min(h-base-.6,(ground[0] if ground else rise)+rise*.6),glass,12,.07)
                             panel_(du-1.3,du+1.3,base+.1,base+2.5,dark,12,.09)
@@ -141,7 +154,7 @@ class Mesh:
                             y=base+f*rise;top=y+rise-(.9 if kind=='curtain' else max(.5,rise-sill-wh))
                             lo=y+(.9 if kind=='curtain' else sill)
                             if entrance and f==0:
-                                # Glazing stops either side of the entrance.
+                                # Glazing stops either side of the entrance (ribbon types: one door).
                                 for l,r in [(.25,length/2-3.4),(length/2+3.4,length-.25)]:
                                     if r-l>1:panel_(l,r,lo,top,glass,12,.065)
                             else:panel_(.25,length-.25,lo,top,glass,12,.065)
@@ -154,16 +167,19 @@ class Mesh:
                         if bw<ww+.5:continue
                     for f in range(floors):
                         y=base+f*rise;wtop=min(wh,rise-sill-.35)
+                        if shop and f==0:
+                            self.shopfront(pt,length,y,rise,frame,glass,wall)
+                            continue
                         if ground and f==0:
                             # Tall glazed ground storey (dining halls): one wide pane per bay.
                             for j in range(n):
                                 cu=(j+.5)*bw
-                                if entrance and abs(cu-length/2)<3.4:continue
+                                if entrance and min(abs(cu-u) for u in doors)<3.4:continue
                                 panel_(cu-bw/2+.4,cu+bw/2-.4,y+.5,y+.5+ground[1],frame,2,.045);panel_(cu-bw/2+.47,cu+bw/2-.47,y+.57,y+.43+ground[1],glass,12,.065)
                             continue
                         for j in range(n):
                             cu=(j+.5)*bw
-                            if entrance and f==0 and abs(cu-length/2)<3.4:continue
+                            if entrance and min(abs(cu-u) for u in doors)<(1.0 if entrance=='unit' else 3.4) and (f==0 or entrance=='unit'):continue
                             if kind=='plain' and f==0 and j%2:continue
                             if kind=='zigzag':
                                 # Sawtooth bay window: two angled panes meeting 0.5 m proud of the wall.
@@ -176,15 +192,77 @@ class Mesh:
                             if panel:panel_(cu-panel[0]/2,cu+panel[0]/2,y+sill-.3,y+sill-.3+min(panel[1],rise-.5),panel[2],2,.03)
                             if spec.get('frames',True):panel_(cu-ww/2-.06,cu+ww/2+.06,y+sill-.06,y+sill+wtop+.06,frame,2,.045)
                             panel_(cu-ww/2,cu+ww/2,y+sill,y+sill+wtop,glass,12,.065)
-                            if balcony and south and f>0 and not (entrance and f==0):
+                            # Enclosed balconies sit on every other bay (the living rooms); open ones on every bay.
+                            if balcony and south and f>0 and not (entrance and f==0) and (len(balcony)<4 or j%2==0):
                                 # Slab top, slab front and railing front only: the faces seen from above.
-                                bd,rh,bc=balcony;y0=y+.02
+                                bd,rh,bc=balcony[:3];y0=y+.02
                                 c0,c1=pt(cu-bw/2+.3,y0,.02),pt(cu+bw/2-.3,y0,.02);d0,d1=pt(cu-bw/2+.3,y0,bd),pt(cu+bw/2-.3,y0,bd)
                                 lift=lambda p,dy:(p[0],p[1]+dy,p[2])
                                 self.quad(lift(c0,.14),lift(c1,.14),lift(d1,.14),lift(d0,.14),bc,2)
                                 self.quad(d0,d1,lift(d1,.14+rh),lift(d0,.14+rh),bc,2)
-                                self.quad(d1,lift(d1,.14+rh),lift(c1,.14+rh),c1,tuple(int(v*.9) for v in bc),2)
+                                side=tuple(int(v*.9) for v in bc)
+                                if len(balcony)>3:
+                                    # Enclosed (封闭阳台): glazing over the parapet up to the slab above, side walls
+                                    # full height, a lid on the top storey.
+                                    top=y+rise-.02 if f<floors-1 else y+rise-.3;head=y+rise-.4
+                                    at=lambda p,yy:(p[0],yy,p[2])
+                                    self.quad(lift(d0,.14+rh),lift(d1,.14+rh),at(d1,head),at(d0,head),glass,12)
+                                    self.quad(at(d0,head),at(d1,head),at(d1,top),at(d0,top),bc,2)
+                                    # Two mullions: the casements of an enclosed balcony, not one sheet of glass.
+                                    for k in (1,2):
+                                        m0=pt(cu-bw/2+.3+(bw-.6)*k/3-.05,y0,bd+.03);m1=pt(cu-bw/2+.3+(bw-.6)*k/3+.05,y0,bd+.03)
+                                        self.quad(at(m0,y0+.14+rh),at(m1,y0+.14+rh),at(m1,head),at(m0,head),frame,2)
+                                    self.quad(d1,(d1[0],top,d1[2]),(c1[0],top,c1[2]),c1,side,2)
+                                    self.quad(c0,(c0[0],top,c0[2]),(d0[0],top,d0[2]),d0,side,2)
+                                    if f==floors-1:self.quad((c0[0],top,c0[2]),(c1[0],top,c1[2]),(d1[0],top,d1[2]),(d0[0],top,d0[2]),bc,2)
+                                else:self.quad(d1,lift(d1,.14+rh),lift(c1,.14+rh),c1,side,2)
         return self
+    def shopfront(self,pt,length,y,rise,frame,glass,wall):
+        """Ground-floor shops: a glazed front per 3–4.5 m bay in a dark frame under a fascia board, one
+        signboard colour per shop of two or three bays, the whole storey a few cm proud of the wall."""
+        def face(l,r,lo,hi,off,col,slot=2):self.quad(pt(l,lo,off),pt(r,lo,off),pt(r,hi,off),pt(l,hi,off),col,slot)
+        n=max(1,round(length/3.8));bw=length/n;top=y+min(rise-.25,3.4)
+        signs=((150,52,44),(52,78,120),(62,104,74),(196,176,120),(170,162,150),(122,60,40))
+        face(.2,length-.2,y+.02,top-.75,.05,(48,52,56))
+        k=int(abs(pt(0,0)[0]*7+pt(0,0)[2]*3))   # a fixed per-wall start in the colour cycle
+        j=0
+        while j<n:
+            w=2+(k+j)%2;col=signs[(k+j)%len(signs)]
+            face(j*bw+.2,min(n,j+w)*bw-.2,top-.7,top-.05,.14,col)
+            j+=w
+        for j in range(n):
+            face(j*bw+.35,(j+1)*bw-.35,y+.12,top-.85,.08,glass,12)
+    @staticmethod
+    def unit_doors(length,spec,kind,bay):
+        """Positions along the entrance wall of its doors: one per `units` metres (单元门 of a housing
+        slab, the stair doors of a long dormitory), each on the centre of a window bay; else the middle."""
+        units=spec.get('units')
+        if not units or kind not in ('punched','zigzag') or length<units*1.5:return [length/2]
+        n=max(1,round(length/units));nb=max(1,round(length/bay));bw=length/nb
+        return sorted({(min(nb-1,int((j+.5)*length/n/bw))+.5)*bw for j in range(n)})
+    def unit_entrance(self,pt,du,base,rise,floors,h,wall,frame,glass):
+        """单元门: a dark door in a shallow recess (two cheeks and a lintel), a thin concrete canopy,
+        two steps, and above it the stair window of each half landing, offset half a storey from the flats'."""
+        def face(l,r,lo,hi,off,col,slot=2):self.quad(pt(l,lo,off),pt(r,lo,off),pt(r,hi,off),pt(l,hi,off),col,slot)
+        cheek=tuple(int(v*.82) for v in wall);dark=(52,58,62);slab=(196,192,184);stone=(150,146,138)
+        face(du-.75,du+.75,base+.05,base+2.25,.03,dark,12)
+        for u in (du-.95,du+.95):self.quad(pt(u,base,.02),pt(u,base,.42),pt(u,base+2.55,.42),pt(u,base+2.55,.02),cheek,2)
+        face(du-.95,du+.95,base+2.25,base+2.55,.42,cheek)
+        # Canopy slab: top, front and the two ends.
+        y=base+2.55;cw,cd=1.45,1.25
+        corners=[pt(du-cw,y,.02),pt(du+cw,y,.02),pt(du+cw,y,cd),pt(du-cw,y,cd)]
+        up=lambda p:(p[0],y+.16,p[2])
+        self.quad(*[up(c) for c in corners],slab,6);self.quad(*corners[::-1],slab,2)
+        self.quad(corners[3],corners[2],up(corners[2]),up(corners[3]),slab,2)
+        for i,j in ((0,3),(2,1)):self.quad(corners[i],corners[j],up(corners[j]),up(corners[i]),slab,2)
+        for i,(d0,d1) in enumerate([(0,.75),(.75,1.15)]):
+            tread=[pt(du-1.2,base,d0),pt(du+1.2,base,d0),pt(du+1.2,base,d1),pt(du-1.2,base,d1)];yt=base+.3-.15*i
+            self.quad(*[(x,yt,z) for x,_,z in tread],stone,2)
+            self.quad(tread[2],tread[3],(tread[3][0],yt,tread[3][2]),(tread[2][0],yt,tread[2][2]),stone,2)
+        for f in range(1,floors-1):
+            lo=base+(f+.5)*rise+.45;hi=min(lo+1.0,h-.6)
+            if hi-lo<.5:break
+            face(du-.66,du+.66,lo-.06,hi+.06,.045,frame);face(du-.6,du+.6,lo,hi,.065,glass,12)
     def pitched(self,g,low,high,colour):
         for poly in family(g,'Polygon'):
             inset=poly.buffer(-min(3.3,math.sqrt(poly.area)*.10),join_style='mitre')
