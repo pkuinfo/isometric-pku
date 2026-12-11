@@ -85,6 +85,23 @@ def ground_inside():
     return unary_union(polys).buffer(0)
 
 
+def corridors():
+    """Measured carriageways the campus street meshes draw (the 颐和园路 / 成府路 cross-sections and
+    中关村北大街, art/3d/surfaces.json and data/zhongguancun-avenue.json). They continue past the
+    campus ground's edge, where the city ribbon used to take over with its own estimated width and
+    tone: a step in the road's edge and shade at the ground's last metres."""
+    from shapely.geometry import Polygon
+    polys = []
+    for road in json.loads((ROOT / 'art/3d/surfaces.json').read_text())['citySections']:
+        rows = road['sections']
+        xy = (lambda s_, o: (s_, o)) if road['axis'] == 'x' else (lambda s_, o: (o, s_))
+        ring = [xy(r[0], r[1]) for r in rows] + [xy(r[0], r[4]) for r in rows[::-1]]
+        polys.append(Polygon(ring).buffer(0))
+    rows = json.loads((ROOT / 'data/zhongguancun-avenue.json').read_text())['sections']
+    polys.append(Polygon([(r[1], r[0]) for r in rows] + [(r[3], r[0]) for r in rows[::-1]]).buffer(0))
+    return unary_union(polys)
+
+
 def at_grade():
     """Way ids of road and cycle bridges that cross another road (data/bridge-crossings.json)."""
     rows = json.loads((ROOT / 'data/bridge-crossings.json').read_text())
@@ -156,6 +173,17 @@ def chains(coords, raw):
         A, B = items[i], items[j]
         if A[0] != B[0]:
             continue
+        # Not through a sharp turn (a ramp joining its road at a node): the mitred join there
+        # spiked into an arrowhead up to twice the road's width.
+        def heading(refs):
+            a, b = (refs[1], refs[0]) if refs[0] == node else (refs[-2], refs[-1])
+            dx, dz = coords[b][0] - coords[a][0], coords[b][1] - coords[a][1]
+            l = float(np.hypot(dx, dz)) or 1.0
+            return dx / l, dz / l
+        ha, hb = heading(A[1]), heading(B[1])
+        # Both headings point away from the node: a straight run has them opposite.
+        if ha[0] * hb[0] + ha[1] * hb[1] > -.64:
+            continue
         oneway = A[0][2]
         ra, rb = A[1], B[1]
         if ra[-1] == node and rb[0] == node:
@@ -222,6 +250,7 @@ def build(cache):
     for attrs, refs in items:
         for r in refs:
             widest[r] = max(widest[r], attrs[4])
+    measured = corridors()
     out, total, segs = [], 0, 0
     for (cls, lanes, oneway, layer, hwid, over), refs in items:
         pts = [coords[r] for r in refs]
@@ -238,7 +267,9 @@ def build(cache):
                 cuts.append((acc[min(k, len(acc) - 1)], widest[r] + 4.0))
         piece = line.intersection(world)
         if not over:
-            piece = piece.difference(ground)
+            # The ribbon's end runs on half a width (orbit-city-streets.js): stop that much short
+            # of a measured carriageway, so the two meet edge to edge.
+            piece = piece.difference(ground).difference(measured.buffer(hwid, join_style=2))
         parts = list(piece.geoms) if isinstance(piece, MultiLineString) else [piece] if not piece.is_empty and piece.geom_type == 'LineString' else []
         for part in parts:
             if part.length < 2:
