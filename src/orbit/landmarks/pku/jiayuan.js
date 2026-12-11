@@ -9,8 +9,9 @@
 // the footprint, the 2° skew and the heights (parapet 20.9 m, terrace 19.8 m, ridge 24.1 m) follow
 // the voxel model; pier count, band heights and window sizes are photo / model estimates.
 import {atlas} from '../lib/paint.js';
-import {box} from '../lib/geometry.js';
-import {tiles,hipRoof} from '../lib/facade.js';
+import * as T from 'three';
+import {box,part} from '../lib/geometry.js';
+import {tiles} from '../lib/facade.js';
 import {metres,brickWall,pane,letters,plate,band} from '../lib/campus.js';
 import {deck,gear,roofMaterial} from '../lib/roof.js';
 
@@ -18,6 +19,22 @@ const CX=-194,CZ=549.2,SKEW=.035;
 const W=34.5,D=37.75,H=20.9,TER=19.8,PORCH=13,DEPTH=3;
 const BRICK=[104,104,99],STONE='#bfbbb1',PX=11;
 const C0=-15.8,C1=27.2;   // colonnade on the south front
+
+// A hipped ring: the slopes rise from the outer rectangle o (eaves at y) to the inner rectangle i
+// (y + rise), mitred along the corner hips; the inner edge drops in a short wall to the court.
+function hipRing(o,i,y,rise,color,fascia){
+  const [ox0,oz0,ox1,oz1]=o,[ix0,iz0,ix1,iz1]=i,t=y+rise;
+  const O=[[ox0,oz1],[ox1,oz1],[ox1,oz0],[ox0,oz0]],I=[[ix0,iz1],[ix1,iz1],[ix1,iz0],[ix0,iz0]];
+  const pos=[],wall=[];
+  for(let k=0;k<4;k++){
+    const a=O[k],b=O[(k+1)%4],c=I[(k+1)%4],d=I[k];
+    pos.push(a[0],y,a[1],b[0],y,b[1],c[0],t,c[1], a[0],y,a[1],c[0],t,c[1],d[0],t,d[1]);
+    wall.push(d[0],t,d[1],c[0],t,c[1],c[0],y,c[1], d[0],t,d[1],c[0],y,c[1],d[0],y,d[1]);
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();
+  const w=new T.BufferGeometry();w.setAttribute('position',new T.Float32BufferAttribute(wall,3));w.computeVertexNormals();
+  return [part(g,color),part(w,fascia),band(O,y-.35,y,fascia)];
+}
 
 export default {
   id:'pku-jiayuan',campus:'pku',replaces:['way/444894329'],
@@ -84,12 +101,24 @@ export default {
       plain.push(box(1.4,PORCH-3,1.4,'#62625d',x,3,D-.7));
     }
     plain.push(plate([[C0,D],[C1,D],[C1,D-DEPTH],[C0,D-DEPTH]],PORCH,'#d4d2cc',[],true));
-    // Roof: terrace inside the parapet, low dark hipped roof over the dining hall.
+    // Roof: terrace inside the parapet; the dark hipped roof is only a ring (World Imagery
+    // 2026-01-11, critique V7): four slopes rising from the terrace to a high inner edge, mitred at
+    // the corners, round an open flat court with roof terraces and a glazed skylight over the light
+    // well. Ring and skylight extents are measured on that image (±1 m); the ring's pitch (the
+    // model's 4.3 m rise) and the skylight's 0.6 m upstand are estimates.
     const foot=[[-W,D],[W,D],[W,-D],[-W,-D]];
-    const decks=[deck(foot,TER)];   // membrane terrace round the hipped roof (lib/roof.js)
-    plain.push(...gear(foot,TER,{detail,seed:10,heads:0,tank:false,rows:2,avoid:[[-24,-30,26,22]]}));
+    const decks=[deck(foot,TER)];   // membrane terrace round and inside the ring (lib/roof.js)
+    const RO=[-32.5,-35.5,30,26],RI=[-19.5,-25.5,19,19.5],RISE=4.3;   // outer / inner x0,z0,x1,z1
+    plain.push(...gear(foot,TER,{detail,seed:10,heads:0,tank:false,rows:2,avoid:[RO]}));
     plain.push(band(foot.map(([x,z])=>[x*.985,z*.986]),TER,H,'#77756f',true));
-    plain.push(...hipRoof(49,50.4,4.3,.6,1.2,TER,-4.4,'#55585b',null,'#3f4143'));
+    plain.push(...hipRing(RO,RI,TER,RISE,'#55585b','#3f4143'));
+    {
+      const [x0,z0,x1,z1]=[-3,-12,18.5,6],SH=.6;   // skylight over the light well
+      plain.push(box(x1-x0,SH,z1-z0,'#3f4143',(x0+x1)/2,TER,(z0+z1)/2));
+      plain.push(box(x1-x0-.4,.06,z1-z0-.4,'#7f939c',(x0+x1)/2,TER+SH,(z0+z1)/2));
+      for(let k=1;k<6;k++)plain.push(box(.12,.08,z1-z0-.4,'#4a4f52',x0+k*(x1-x0)/6,TER+SH,(z0+z1)/2));
+      plain.push(box(x1-x0-.4,.08,.12,'#4a4f52',(x0+x1)/2,TER+SH,(z0+z1)/2));
+    }
     if(detail>0){
       for(let i=0;i<3;i++)plain.push(box(C1-C0+2-i*.6,.15*(3-i),1.0+(2-i)*.45,'#b2aea6',(C0+C1)/2,0,D+.5+(2-i)*.22));
     }
