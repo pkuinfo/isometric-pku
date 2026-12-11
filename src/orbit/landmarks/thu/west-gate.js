@@ -127,7 +127,8 @@ export default {
         c.font='bold 22px "Noto Serif CJK SC","Songti SC",serif';c.fillText('西门',w/2,h*.58);
         c.fillStyle='rgba(42,33,24,.75)';c.fillRect(w*.2,h*.78,w*.6,3);c.fillRect(w*.28,h*.86,w*.44,2);
       });
-      const pg=new T.PlaneGeometry(1.1,.85);
+      // Own flipY=false canvas: flip v so canvas row 0 is the plate's top (it read upside down).
+      const pg=new T.PlaneGeometry(1.1,.85);{const t=pg.attributes.uv;for(let i=0;i<t.count;i++)t.setY(i,1-t.getY(i));}
       group.add(ctx.merge([part(pg,0xffffff,pose(-5.9,2.0,(D+.2)/2+.06))],ctx.material({map:plateMap,snow:0,fill:.6})));
       group.add(ctx.merge([box(1.16,.91,.05,0x8c6d22,-5.9,2.0-.455,(D+.2)/2+.03)],ctx.material({fill:.5})));
     }
