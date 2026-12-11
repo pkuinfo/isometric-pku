@@ -140,15 +140,8 @@ export default {
       for(let i=0;i<8;i++)plain.push(box(E1-E0,PL-(i+1)*.175,.4,'#b4b0a8',(E0+E1)/2,0,D-ER+2.6+i*.4));
       for(const x of [E0+.2,E1-.2])plain.push(box(.35,PL+.9,5.6,'#8f8a83',x,0,D-ER+2.8));
       plain.push(sphere(1.6,'#b2a898',-28.5,.7,D+3.2,8,6,1.7,.75,1.05,.3));
-      // Red carved inscription on the boulder's street face (p9_lijiao_refs.jpg 01, 04, 06: a red
-      // brush character on the boulder by the steps; too small in the photos to read, so drawn as
-      // generic brush strokes, not a specific character). Strokes sit on the sphere's west bulge.
-      {
-        const bz=D+3.2+1.55,red='#b3261e';
-        for(const [x,y,w,h,r] of [[-.1,1.22,.7,.09,.06],[-.15,1.02,.1,.42,0],[.15,1.0,.09,.4,-.3],[0,.8,.6,.08,-.04]]){
-          const g=new T.BoxGeometry(w,h,.25);g.rotateZ(r);g.translate(-28.5+x,y,bz);plain.push({geometry:g,color:red});
-        }
-      }
+      // No inscription is drawn (U10): the photos (p9_lijiao_refs.jpg 01, 04, 06) show red characters
+      // on the boulder but too small to read with certainty, and the old four-bar stand-in glyph was invented.
       if(detail>1){
         for(const [x0,x1] of [[-W+1,E0-1.2],[E1+1.2,W-1]])plain.push(box(x1-x0,.75,1.1,'#4f6a3e',(x0+x1)/2,0,D+1.6));
         for(let i=0;i<14;i++)plain.push(box(.05,.9,1.6,'#5b6064',E1+3+i*.8,0,D+5.5));   // bike-rack stands

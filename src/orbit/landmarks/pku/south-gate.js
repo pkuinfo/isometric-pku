@@ -15,8 +15,8 @@
 // (≈ #a4a5a2 under overcast in south_gate.jpg), darker than the white guard rooms, never near-white. The side bays are open: the glazed guard rooms stand ≈ 3 m inside, behind
 // the piers, not in the openings. Street furniture at the gate from the same photo: a red-white
 // barrier arm across the carriageway, granite bollards and white railings at the side bays,
-// red-flower planters at the pier feet. The bus shelter on the south pavement of 海淀路 opposite
-// is an estimate (the stop exists; its exact position is not surveyed).
+// red-flower planters at the pier feet. (U10: the module's own bus shelter, at a guessed spot opposite
+// the gate, is gone — pku/haidian-road.js already stands one on that pavement 16 m east of it.)
 import {box,cylinder} from '../lib/geometry.js';
 import {atlas,granite} from '../lib/paint.js';
 
@@ -120,16 +120,6 @@ export default {
         const px=sx*(centre/2+pierW+side+pierW+.9);
         plain.push(box(1.4,.45,1.0,'#9a9790',px,0,pierD/2+.3),box(1.3,.3,.9,'#b8323a',px,.45,pierD/2+.3));
       }
-    }
-    if(detail>1){
-      // Bus shelter on the south pavement of 海淀路 opposite (position estimated): grey steel frame,
-      // translucent roof, a route board.
-      const sz=22.5;
-      for(const dx of [-2.2,2.2])plain.push(cylinder(.06,.06,2.6,'#6c7076',dx,0,sz,5));
-      plain.push(box(5.0,.08,1.6,'#9fb0b8',0,2.6,sz-.3),box(4.6,.06,.06,'#6c7076',0,2.5,sz-1.0));
-      plain.push(box(1.2,1.6,.08,'#eef0f2',1.6,.6,sz+.1),box(.08,2.2,.08,'#6c7076',-2.9,0,sz),box(.6,.3,.04,'#2a7fcf',-2.9,2.0,sz));
-      plain.push(box(4.4,.06,.4,'#8a8a86',0,.45,sz-.2));
-      for(const dx of [-1.8,1.8])plain.push(box(.06,.45,.4,'#8a8a86',dx,0,sz-.2));
     }
     group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.6,flat:true,fill:.45,glow:.5})));
     group.add(ctx.merge(plain,ctx.material({snow:.6,flat:true,fill:.4})));

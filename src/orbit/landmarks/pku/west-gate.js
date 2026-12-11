@@ -133,8 +133,9 @@ export default {
         for(let bx=-gridW/2+.6;bx<=gridW/2-.5;bx+=1.15)plain.push(...bracketSet(bx,.45+colH+beamH,z+sign*.1,sign>0?0:Math.PI,'#2b5a8c'));
       }
       for(const sx of [-1,1])for(let bz=-depth/2+.6;bz<=depth/2-.5;bz+=1.15)plain.push(...bracketSet(sx*gridW/2+sx*.1,.45+colH+beamH,bz,sx>0?Math.PI/2:-Math.PI/2,'#2b5a8c'));
-      // Palace lanterns under the central bay.
-      for(const sx of [-1,1]){plain.push(cylinder(.26,.26,.42,'#b8322a',sx*1.3,eaveY-1.0,depth/2+.6,6));plain.push(cylinder(.05,.05,.5,'#3a2a1a',sx*1.3,eaveY-.58,depth/2+.6,4));}
+      // Lanterns under the central bay. U10: PekingUniversityGate.jpg shows hexagonal lanterns of pale
+      // glass in dark frames hanging at the beam ends, not red palace lanterns — tone taken from it.
+      for(const sx of [-1,1]){plain.push(cylinder(.26,.26,.42,'#c4c2b6',sx*1.3,eaveY-1.0,depth/2+.6,6));plain.push(cylinder(.05,.05,.5,'#3a2a1a',sx*1.3,eaveY-.58,depth/2+.6,4));}
     }
     const r=roof({width:gridW,depth,eaveY,ridgeY,overhang:1.35,style:'xieshan',detail,breakV:.42,upturn:.30,flare:.26,gableHalf:gridW/2-.3,rafterColor:'#9a3a2e',rafterCap:'#d2ad4c'});
     plain.push(...r.trim);

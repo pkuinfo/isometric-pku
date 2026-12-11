@@ -8,9 +8,10 @@
 // between plain piers. The 7 + entrance + 7 bay rhythm, the high small windows of the north front,
 // the east side door, the 2° skew and the 6.4 m height follow the voxel model; the block's 12.6 m
 // width, 8 m height, panel joints and window sizes are photo estimates. Roof: shared flat-roof
-// treatment (lib/roof.js) plus two kitchen exhaust stacks at the back (typical, not surveyed).
+// treatment (lib/roof.js). (U10: the two "typical" kitchen exhaust stacks are gone — the Esri aerial shows
+// none on the hall roof.)
 import {atlas} from '../lib/paint.js';
-import {box,cylinder} from '../lib/geometry.js';
+import {box} from '../lib/geometry.js';
 import {tiles} from '../lib/facade.js';
 import {metres,elevation,pane,letters} from '../lib/campus.js';
 import {flatRoof,roofMaterial} from '../lib/roof.js';
@@ -72,11 +73,10 @@ export default {
     plain.push(box(5.4,.9,PROUD+.4,STONE,0,HE,D/2+PROUD/2-.3),box(5.6,.2,PROUD+.6,WHITE,0,HE+.9,D/2+PROUD/2-.3));   // raised centre
     plain.push(box(E,.08,.2,WHITE,0,3.75,zf+.04));                                 // floor-band drip
     if(detail>0)for(let i=0;i<3;i++)plain.push(box(E-1.2-i*.6,.15*(3-i),.5+(2-i)*.35,'#aeaba5',0,0,zf+.3+(2-i)*.17));
-    // Flat roof: membrane deck, coping, stair head, condensers, tank, drains; kitchen exhaust stacks at the back.
+    // Flat roof: membrane deck, coping, stair head, condensers, tank, drains.
     const foot=[[-L/2,D/2],[L/2,D/2],[L/2,-D/2],[-L/2,-D/2]];
     const roof=flatRoof(ctx,foot,H,{parapet:.45,coping:'#c9c6c2',over:.1,seed:1,avoid:[[-E/2-1,D/2-4,E/2+1,D/2+1]]});
     plain.push(...roof.plain);
-    if(detail>0)for(const x of [-14,9])plain.push(cylinder(.4,.38,2.4,'#9a9c9a',x,H,-D/2+3.2,detail>1?10:6),cylinder(.55,.5,.25,'#7c7e7c',x,H+2.4,-D/2+3.2,detail>1?10:6));
     group.add(ctx.merge([...walls,...plain.map(p=>({...p,uv:uvWhite}))],ctx.material({map:A.texture(),snow:.6,glow:.8,flat:true})));
     group.add(ctx.merge(roof.deck,roofMaterial(ctx)));
     return group;
