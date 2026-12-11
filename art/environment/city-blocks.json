@@ -1,1 +1,1 @@
-{"region": [-2700, -4200, 4400, 2400], "step": 4, "blocks": 4433, "heights": {"cnbh": 4174, "osm": 3, "neighbour": 101, "type": 123, "default": 32}, "trees": {"osm": 195, "row": 555, "kerb": 13951}}
+{"region": [-2700, -4200, 4400, 2400], "step": 4, "blocks": 4410, "elevated": 149, "droppedOnRoad": 6, "clippedOffRoad": 376, "heights": {"cnbh": 4154, "osm": 2, "neighbour": 98, "type": 122, "default": 34}, "trees": {"osm": 192, "row": 517, "kerb": 8520}}
