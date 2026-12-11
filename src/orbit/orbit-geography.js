@@ -1,3 +1,4 @@
+import {terrainGrid} from './terrain-grid.js';
 import {detailTexture} from './orbit-materials.js';
 import {retry,fetchRetry} from './orbit-retry.js';
 import * as T from 'three';
@@ -38,20 +39,8 @@ export async function loadGeography(folder='art/3d/'){
       texture.needsUpdate=true;uniforms[key].value=texture;invalidate();
     },undefined,()=>requested.delete(key));
   }
-  // terrain-delta.dat: the terrain.dat grid (int16 cm) as 2-D differences (tools/detail/first_frame.py).
-  const h=new Int16Array(deltas);
-  if(h.length!==info.cols*info.rows)throw Error('Terrain dimensions');
-  for(let i=1;i<info.cols;i++)h[i]+=h[i-1];
-  for(let j=1,k=info.cols;j<info.rows;j++)for(let i=0;i<info.cols;i++,k++)h[k]+=h[k-info.cols]+(i?h[k-1]-h[k-info.cols-1]:0);
+  const {h,height}=terrainGrid(info,deltas);
   const [west,north,east,south]=info.bounds,step=info.step;
-  function height(x,z){
-    const u=T.MathUtils.clamp((x-west)/step,0,info.cols-1.00001),v=T.MathUtils.clamp((z-north)/step,0,info.rows-1.00001);
-    const i=Math.floor(u),j=Math.floor(v),p=j*info.cols+i,a=u-i,b=v-j;
-    // Match the diagonal in the rendered grid exactly for roots and annotations.
-    if(a+b<=1)return (h[p]+(h[p+1]-h[p])*a+(h[p+info.cols]-h[p])*b)/100;
-    const k=p+info.cols+1;
-    return (h[k]+(h[k-1]-h[k])*(1-a)+(h[k-info.cols]-h[k])*(1-b))/100;
-  }
   const coords=new Float32Array(h.length*3);
   for(let j=0;j<info.rows;j++)for(let i=0;i<info.cols;i++){
     const k=j*info.cols+i;

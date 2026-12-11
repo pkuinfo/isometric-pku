@@ -50,6 +50,7 @@ function paint(c,w,h){
 
 export default {
   id:'thu-lotus',campus:'thu',replaces:[],
+  footing:false,   // leaves stand on stalks over the water: no footings (lib/settle.js)
   build(ctx){
     const {THREE:T,detail,ground,anchor}=ctx;
     const g=new T.Group();

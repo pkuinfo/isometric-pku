@@ -43,8 +43,8 @@
   "stride": 4
  },
  "art/tsinghua/terrain-delta.dat": {
-  "revision": "efbaf5ba8fd248d2",
-  "sha": "f39c41cf124ed50b",
+  "revision": "0e355544d0266bf1",
+  "sha": "3848968e363a1bb8",
   "source": "art/tsinghua/terrain.dat"
  }
 }
