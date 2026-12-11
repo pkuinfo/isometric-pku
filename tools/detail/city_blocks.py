@@ -30,8 +30,9 @@ Outputs:
     B the region's soft outer edge (1 inside, 0 beyond FEATHER at the border), read by
     orbit-shadow.js `cityInk`.
 
-Buildings already modelled (both catalogs) or standing on the campus ground (ground-extent.png,
-signed distance > -EXCLUDE m at the footprint's centroid) are skipped.
+Buildings already modelled (both catalogs) are skipped. On the campus ground (ground-extent.png,
+signed distance > -EXCLUDE m at the footprint's centroid) a footprint is kept only when no catalog
+model's box comes within ISOLATED m of it (a building neither campus models).
 
 Usage: python3 tools/detail/city_blocks.py <osm tile cache> CNBH10m_X117Y39.tif CNBH10m_X117Y41.tif
 """
@@ -58,6 +59,7 @@ FEATHER = 700.0       # outer edge of the region: blocks and land fade into the 
 STEP = 4              # land raster cell, metres (B-spline read, edge drawn at the half-coverage contour)
 HSTEP = 5.0           # height sampling grid, metres
 EXCLUDE = 4.0         # metres of campus ground at a footprint's centroid that skip it
+ISOLATED = 2.0        # …unless no catalog model's box comes within this many metres of it
 NEIGHBOUR = 200.0
 MIN_AREA = 12.0
 SIMPLIFY = .6
@@ -255,12 +257,56 @@ def street_trees(nodes, ways, found, models, sd_at, water, green):
                 for i in range(1, k):
                     q = part.interpolate(i * KERB_STEP)
                     cand.append((q.x, q.y, 2))
+    # 中关村北大街 from 清华西门 north (AVENUE_NORTH) runs on the Tsinghua ground raster, so its kerb
+    # rows fell on 'campus ground' and were dropped: the imagery shows trees along both kerbs the
+    # whole way (reviewer V11). Kerb pits there are kept where that raster draws open ground (no
+    # road, path or water) and no campus tree stands within 4 m.
+    thu = json.loads((ROOT / 'art/tsinghua/geography.json').read_text())
+    tw, tn, te, _ = thu['bounds']
+    cover = np.asarray(Image.open(ROOT / 'art/tsinghua/geography.webp').convert('RGBA'))
+    tpx = (te - tw) / cover.shape[1]
+    from scipy.spatial import cKDTree
+    campus_trees = cKDTree([(t[1], t[2]) for t in thu['trees']])
+
+    def kerb_on_campus(x, z):
+        if not (AVENUE_NORTH[0] < x < AVENUE_NORTH[2] and AVENUE_NORTH[1] < z < AVENUE_NORTH[3]):
+            return False
+        i, j = int((z - tn) / tpx), int((x - tw) / tpx)
+        if not (0 <= i < cover.shape[0] and 0 <= j < cover.shape[1]) or cover[i, j, 0] or cover[i, j, 1]:
+            return False
+        return campus_trees.query((x, z))[0] > 4
+
+    # Its kerbs are the measured cross-sections (art/tsinghua/street-sections.json: centre, normal,
+    # left and right kerb offsets every 4 m). Behind most of them the raster draws a side road or
+    # paving; the pit goes KERB_OFFSET m behind the kerb, or where that is paved, 1 m past the
+    # outer edge of the paving (searched up to 14 m out), never on it.
+    avenue = json.loads((ROOT / 'art/tsinghua/street-sections.json').read_text())['sections']
+
+    def open_at(x, z):
+        i, j = int((z - tn) / tpx), int((x - tw) / tpx)
+        return 0 <= i < cover.shape[0] and 0 <= j < cover.shape[1] and not cover[i, j, 0] and not cover[i, j, 1]
+    last = None
+    for d, cx, cz, nx, nz, left, right, *_ in avenue:
+        if not (AVENUE_NORTH[1] < cz < AVENUE_NORTH[3]) or (last is not None and d - last < KERB_STEP):
+            continue
+        last = d
+        for kerb, out in ((left, -1), (right, 1)):
+            for step in [KERB_OFFSET] + list(range(2, 15)):
+                off = kerb + out * step
+                x, z = cx + nx * off, cz + nz * off
+                if open_at(x, z) and (step == KERB_OFFSET or open_at(x - nx * out, z - nz * out) is False):
+                    if step != KERB_OFFSET:
+                        x, z = x + nx * out, z + nz * out
+                    cand.append((x, z, 2))
+                    break
+
     kept, grid = [], {}
     for x, z, kind in cand:
         if not (w + 20 < x < e - 20 and n + 20 < z < s - 20):
             continue
         pt = Point(x, z)
-        if sd_at(x, z) > -6 or land(x, z, water) > .3 or carriage.contains(pt) or blocked.contains(pt):
+        on_campus = sd_at(x, z) > -6 and not (kind == 2 and kerb_on_campus(x, z))
+        if on_campus or land(x, z, water) > .3 or carriage.contains(pt) or blocked.contains(pt):
             continue
         if kind == 2 and bridges.contains(pt):
             continue
@@ -280,6 +326,7 @@ def street_trees(nodes, ways, found, models, sd_at, water, green):
 
 
 KERB_STEP = 9.0
+AVENUE_NORTH = (380, -1960, 820, -736)   # 中关村北大街, 清华西门 to the map's north edge (x0, z0, x1, z1)
 KERB_OFFSET = 2.6
 ROW_STEP = 7.0
 CALM = .5
@@ -320,10 +367,17 @@ def main():
                 continue
             c = part.representative_point()
             if sd_at(c.x, c.y) > -EXCLUDE:
-                continue
-            overlap = sum(part.intersection(models[i]).area for i in model_tree.query(part))
-            if overlap > .2 * part.area:
-                continue
+                # On the campus ground the catalogs draw the buildings. A footprint that no catalog
+                # model comes within ISOLATED m of is one neither campus models (the school and
+                # 加速器楼 inside 清华西南门, the sheds north-west of 清华西门): a plain block too,
+                # so the ground there is not a featureless void (reviewer V3, V6).
+                near = part.buffer(ISOLATED)
+                if any(near.intersects(models[i]) for i in model_tree.query(near)):
+                    continue
+            else:
+                overlap = sum(part.intersection(models[i]).area for i in model_tree.query(part))
+                if overlap > .2 * part.area:
+                    continue
             found.append((Polygon(part.exterior).simplify(SIMPLIFY), tags))
     print(len(found), 'buildings')
 
