@@ -128,12 +128,26 @@ export function campusStreets(data,draw){
     const [x,z]=item.p;
     if(item.type==='bollard'){beam(flat(x,z,.04),flat(x,z,.85),.18,'#787971');continue;}
     const [dx,dz]=item.dir,at=(along,side,y)=>flat(x+along*dx-side*dz,z+along*dz+side*dx,y);
-    beam(at(-1.4,0,0),at(-1.4,0,2.4),.08,'#827f73');
-    beam(at(-1.4,0,1.8),at(-1.4,0,2.35),.34,'#78968c');
-    if(item.bench)beam(at(-.8,0,.48),at(.8,0,.48),.31,'#928978');
+    // Beijing stop (photos of 中关村北大街 / 海淀路 stops): a tall stop column with the route boards
+    // at the kerb end, and where mapped a shelter: a 6 m canopy, thick and pale grey, on grey steel
+    // posts, with a glazed back wall, an advertising light box at one end and a bench.
+    beam(at(-3.4,0,0),at(-3.4,0,2.9),.12,'#6f777a');
+    quad(at(-3.4,-.05,1.7),at(-3.4,.55,1.7),at(-3.4,.55,2.85),at(-3.4,-.05,2.85),'#c9cfd2');
+    beam(at(-3.4,.25,2.86),at(-3.4,.25,2.98),.62,'#3f6f9a');
     if(item.shelter){
-      for(const s of [-1.6,1.6])beam(at(s,.5,0),at(s,.5,2.35),.09,'#83887f');
-      quad(at(-2,-.8,2.38),at(2,-.8,2.38),at(2,.8,2.48),at(-2,.8,2.48),'#9caca6');
+      const back=.95,front=-.35,top=2.55;
+      for(const s of [-2.8,0,2.8]){beam(at(s,back,0),at(s,back,top),.1,'#737a7d');beam(at(s,front+.15,0),at(s,front+.15,top),.08,'#737a7d');}
+      // Canopy: a 20 cm box, overhanging the posts.
+      const c=(u,v,y)=>at(u,v,y);
+      quad(c(-3.1,front-.25,top+.2),c(3.1,front-.25,top+.2),c(3.1,back+.25,top+.2),c(-3.1,back+.25,top+.2),'#c8cbca');
+      quad(c(-3.1,front-.25,top),c(3.1,front-.25,top),c(3.1,back+.25,top),c(-3.1,back+.25,top),'#8e9394');
+      for(const [u0,v0,u1,v1] of [[-3.1,front-.25,3.1,front-.25],[-3.1,back+.25,3.1,back+.25],[-3.1,front-.25,-3.1,back+.25],[3.1,front-.25,3.1,back+.25]])
+        quad(c(u0,v0,top),c(u1,v1,top),c(u1,v1,top+.2),c(u0,v0,top+.2),'#aeb2b2');
+      // Glazed back wall (tinted, low contrast) and the light box at the downstream end.
+      quad(at(-2.8,back,.25),at(2.8,back,.25),at(2.8,back,2.2),at(-2.8,back,2.2),'#93a3a6');
+      for(const v of [back-.12,back+.12])quad(at(2.15,v,.1),at(2.8,v,.1),at(2.8,v,2.1),at(2.15,v,2.1),'#d9dcd4');
+      quad(at(2.15,back-.12,2.1),at(2.8,back-.12,2.1),at(2.8,back+.12,2.1),at(2.15,back+.12,2.1),'#9ea3a3');
     }
+    if(item.bench || item.shelter)beam(at(-1.6,.55,.46),at(1.6,.55,.46),.38,'#8a8f90');
   }
 }
