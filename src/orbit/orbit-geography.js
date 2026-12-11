@@ -274,10 +274,21 @@ export async function loadGeography(folder='art/3d/'){
       }
       float pattern=sin(ground.x*.28+ground.z*.19)*sin(ground.z*.21)*.009;
       float pixel=max(length(dFdx(ground.xz)),length(dFdy(ground.xz)));
+      // Screen pixel in 2 m sports-cover cells (taken here, outside the branches below: derivatives
+      // need uniform control flow). It sets the width of the antialiased class edge.
+      vec2 sportCells=mapUV*vec2(textureSize(sportCover,0));
+      float sportPx=max(length(dFdx(sportCells)),length(dFdy(sportCells)));
       bool naturalPitch=false;
       if(baseline==0 && w==0. && r==0. && g>=4.){
         int sport=int(texture2D(sportCover,mapUV).r*255.+.5);
-        if(envTier>.5 && pixel<.9){
+        // Edge antialiasing: the runner-up class (alt) and the winner's weight (keep) across the
+        // edge. Far off (critique r96: tracks and courts blurry and stair-stepped at 400–1500 m
+        // spans) the nearest 2 m cell decided each pixel: 2–4 px stair-steps that crawled as the
+        // camera moved. The smooth pick now runs at every distance, and the pixel straddling its
+        // 1/2 iso-line blends the two classes by how far the line is in pixels, so the edge stays
+        // the same curve from close up to the overview (no switch to pop at a zoom threshold).
+        int alt=sport;float keep=1.;
+        if(envTier>.5){
           // 2 m class cells: pick the class with the largest quadratic B-spline share over the
           // 3 × 3 cells around the pixel. Its 1/2 iso-line runs smoothly along court and track
           // edges (the 2 × 2 bilinear share still left 2 m scallops on curves and diagonals).
@@ -292,12 +303,18 @@ export async function loadGeography(folder='art/3d/'){
             mixed=mixed || cls[j*3+i]!=cls[0];
           }
           if(mixed){
-            float top=-1.;
+            float top=-1.,second=-1.;alt=-1;
             for(int a=0;a<9;a++){
+              int c=int(cls[a]);
+              if(top>=0. && (c==sport || c==alt))continue;   // class already counted
               float share=0.;
               for(int b=0;b<9;b++)share+=cls[b]==cls[a]?wt[b]:0.;
-              if(share>top){top=share;sport=int(cls[a]);}
+              if(share>top){if(top>=0.){second=top;alt=sport;}top=share;sport=c;}
+              else if(share>second){second=share;alt=c;}
             }
+            // The shares change by about one per cell across an edge: the difference is the
+            // distance from the 1/2 line in cells, divided by the pixel's size in cells.
+            if(second>=0.)keep=.5+.5*clamp((top-second)/max(sportPx,1e-3),0.,1.);else alt=sport;
           }else sport=int(cls[0]);
           // A track's outer edge is a long curve: the B-spline 1/2 iso-line of its 2 m cells still
           // waved in 2 m scallops. Where only track and unpainted cells meet, the edge is the 1/2
@@ -317,7 +334,9 @@ export async function loadGeography(folder='art/3d/'){
                 vec2 dv=vec2(float(i),float(j))-t;float w=exp(-dot(dv,dv)/3.92);
                 gw+=w;if(v==1 || v==2)gs+=w;
               }
-              sport=gs>.5*gw?tc:0;
+              sport=gs>.5*gw?tc:0;alt=gs>.5*gw?0:tc;
+              // The Gaussian share changes by about .4 per cell across a straight edge.
+              keep=.5+.5*clamp(abs(gs/gw-.5)/max(.4*sportPx,1e-3),0.,1.);
             }
           }
         }
@@ -336,6 +355,7 @@ export async function loadGeography(folder='art/3d/'){
         const vec3 colors[11]=vec3[11](vec3(124,82,62),vec3(72,94,122),vec3(68,96,64),
           vec3(82,98,80),vec3(116,78,66),vec3(64,88,112),vec3(126,98,100),
           vec3(150,137,110),vec3(74,128,138),vec3(176,164,136),vec3(100,98,92));
+        vec3 bare=tint;
         if(sport>0 && sport<=11)tint=colors[sport-1]/255.;
         if(sport==11)tint=asphaltDetail(tint,ground.xz,pixel);
         // Green sports land with no painted surface (school grounds, 紫荆学生区 between the
@@ -347,6 +367,15 @@ export async function loadGeography(folder='art/3d/'){
         // …in the mapped lawns' tone and grain: the sports-land swatch (a pale mint, lit) framed
         // 紫荆's courts and pitches as hard-edged rectangles beside the lawns.
         if(naturalPitch && green)tint=vec3(.62,.68,.48);
+        if(keep<1. && alt!=sport){
+          // The runner-up class's flat colour (as above, before the seasons and grain).
+          vec3 other=bare;
+          if(alt>0 && alt<=11)other=colors[alt-1]/255.;
+          if(alt==11)other=asphaltDetail(other,ground.xz,pixel);
+          if(alt==0 && g==5.)other=vec3(.46,.58,.41);
+          if(alt==0 && green && (g==4. || g==5. || g==6.))other=vec3(.62,.68,.48);
+          tint=mix(other,tint,keep);
+        }
         if(envPhysical>.5){
           // Artificial turf does not go straw, but dust and the low sun dull it in winter.
           if(sport==3)tint=mix(tint,vec3(.42,.45,.36),envPhenology.w*.40);
