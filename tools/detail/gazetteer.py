@@ -61,6 +61,7 @@ def generate(upstream):
             g=g.intersection(clip)
             if g.is_empty:continue
             aliases=[t.get(k) for k in ('name','short_name','alt_name','name:en')]
+            aliases=[s.replace('Arhaeology','Archaeology') if s else s for s in aliases]   # OSM name:en typo (赛克勒博物馆)
             if name=='智华楼':aliases+=['丁石孙教室']; guide=MATH
             else:guide=None
             add(ident,name,category,metric(locate(g)),'https://www.openstreetmap.org/'+ident,aliases,guide)
