@@ -98,7 +98,30 @@ def generate(upstream):
     bridge=next(f for f in features if f['id']=='way/272351545')
     add(bridge['id'],'鹊桥','文物景点',local(bridge).interpolate(.5,normalized=True),
         'https://www.openstreetmap.org/way/272351545',[],GUIDE)
+    qualify(entries,features)
     (ROOT/'data/map-names.json').write_text(json.dumps(entries,ensure_ascii=False,separators=(',',':'))+'\n')
     from collections import Counter
     print(len(entries),Counter(e['district'] for e in entries))
-if __name__=='__main__':generate(Path(sys.argv[1]))
+def qualify(entries,features):
+    """A bare gate name that repeats (西门: PKU's west gate and the 燕东园 gate, OSM node/3957789229)
+    takes the name of the mapped district enclosing the other gate, so search lists 西门 once."""
+    official={'way/226703926'}
+    districts=[(f['properties']['name'],local(f)) for f in features
+               if f['properties'].get('kind')=='district' and f['properties'].get('name') and f['properties']['name']!='北京大学']
+    from collections import Counter
+    count=Counter(e['name'] for e in entries)
+    for e in entries:
+        if e['district']!='出入口' or count[e['name']]<2 or e['id'] in official:continue
+        pt=Point(e['point'])
+        inside=sorted((g.area,name) for name,g in districts if g.geom_type in ('Polygon','MultiPolygon') and g.covers(pt))
+        if not inside:continue
+        short=inside[0][1].removeprefix('北京大学')
+        e['aliases']=list(dict.fromkeys([*e.get('aliases',[]),e['name']]))
+        e['name']=short+e['name']
+if __name__=='__main__':
+    if sys.argv[1:]==['--qualify']:
+        # Apply the duplicate-gate rule to the committed gazetteer (no upstream checkout needed).
+        entries=json.loads((ROOT/'data/map-names.json').read_bytes())
+        qualify(entries,json.loads((ROOT/'data/campus.geojson').read_bytes())['features'])
+        (ROOT/'data/map-names.json').write_text(json.dumps(entries,ensure_ascii=False,separators=(',',':'))+'\n')
+    else:generate(Path(sys.argv[1]))
