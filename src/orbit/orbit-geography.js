@@ -493,7 +493,7 @@ export async function loadGeography(folder='art/3d/'){
         float built=smoothstep(-10.,0.,(texture2D(groundExtent,mapUV).r*255.-128.)*.25);
         survey=max(survey,built);detail=max(detail,built);
         #endif
-        vec3 ink=mix(cityInk(city,roads),campusInk(city,roads),survey);
+        vec3 ink=mix(cityInk(city,ground,roads),campusInk(city,roads),survey);
         tint=mix(ink,tint,detail);
       }
       // Water known only from the evidence raster (hydro 4, no mapped water) is drawn on campus

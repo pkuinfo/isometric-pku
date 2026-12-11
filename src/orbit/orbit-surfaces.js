@@ -26,10 +26,14 @@ const asphalt='#6b6d6a', stone='#999791';
 export async function loadSurfaceData(){
   // A wide start view draws its first frame with a lighter encoding of the same map (city-first.webp).
   const first=standIn('art/environment/city-first.webp');
-  const [data,avenue,context]=await Promise.all([
+  // The simplified city's land (tools/detail/city_blocks.py, 49 KB): part of the first frame, so the
+  // ground around the campuses never changes tone after it appears.
+  const [data,avenue,context,land]=await Promise.all([
     fetchRetry('art/3d/surfaces.json',{fetcher:early}),fetchRetry('data/zhongguancun-avenue.json',{fetcher:early}),
-    retry(attempt=>imageTexture(first||'art/environment/city-preview.webp?v=16200',attempt?{cache:'reload'}:undefined))]);
+    retry(attempt=>imageTexture(first||'art/environment/city-preview.webp?v=16200',attempt?{cache:'reload'}:undefined)),
+    retry(attempt=>imageTexture('art/environment/city-land.webp?v=1',attempt?{cache:'reload'}:undefined))]);
   context.anisotropy=4;environmentUniforms.envCityMap.value=context;context.userData.standIn=Boolean(first);
+  environmentUniforms.envLandMap.value=land;
   const gz=url=>fetchRetry(url,{read:'blob'}).then(blob=>new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const heavy=secondary.then(()=>Promise.all([gz('art/3d/paving.bin.gz'),gz('art/3d/bridge-decks.bin.gz'),fetchRetry('art/3d/footbridges.json')]))
     .then(([packed,deckBuffer,footbridges])=>({packed,deckBuffer,footbridges}));

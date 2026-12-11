@@ -1,4 +1,5 @@
 import {bounds as cityBounds} from '../../art/environment/city-extent.json';
+import {region as landRegion} from '../../art/environment/city-blocks.json';
 import * as T from 'three';
 
 // Reference textures and colour maps are in display RGB, as are the campus face swatches.
@@ -6,7 +7,7 @@ export const environmentUniforms={
   envSun:{value:new T.Vector3(0,1,0)},envBeam:{value:new T.Vector3(1,1,1)},envSky:{value:new T.Vector3(.7,.7,.7)},
   envGround:{value:new T.Vector3(.45,.43,.38)},
   envShadow:{value:null},envShadowMatrix:{value:new T.Matrix4()},envMapSize:{value:2048},
-  envCityMap:{value:null},envLampMap:{value:null},envLampBounds:{value:new T.Vector4(-1704,-3168,5124,4512)},
+  envCityMap:{value:null},envLandMap:{value:null},envLampMap:{value:null},envLampBounds:{value:new T.Vector4(-1704,-3168,5124,4512)},
   envWind:{value:new T.Vector3(.86,.51,2.5)},envIce:{value:0},envWeather:{value:new T.Vector4()},envPhenology:{value:new T.Vector4(1,0,0,0)},envDark:{value:0},
   envHaze:{value:new T.Vector3()},envGlow:{value:new T.Vector3()},envFocus:{value:new T.Vector3()},envEye:{value:new T.Vector3(0,0,1)},
   envSpan:{value:320},envShadowOn:{value:0},envPhysical:{value:1},
@@ -102,7 +103,7 @@ export function createHeightOcclusion(renderer,uniforms,depthMaterial){
 
 export const shadowGLSL=`
 #include <packing>
-uniform sampler2D envShadow,envLampMap,envCityMap,envTop;
+uniform sampler2D envShadow,envLampMap,envCityMap,envLandMap,envTop;
 // City map (4 m texels close up): cubic B-spline in four bilinear taps. Read bilinearly, its road,
 // campus and land masks drew 45° chamfered stair steps one texel wide wherever a mask edge runs
 // across the grid (燕东园 at 60 m and 315 m, r60); the B-spline gives smooth, round contours.
@@ -121,7 +122,32 @@ uniform float envSpan;
 // Same ink at every zoom: nothing may change colour with the view span. The city's streets are no
 // longer inked from the soft road raster (a pale ghost that dissolved away from the campus): they
 // are drawn as asphalt from their centrelines (orbit-city-streets.js), so the plane is plain.
-vec3 cityInk(vec3 c,bool roads){return vec3(.90,.90,.885);}
+// Off the campus ground the city is simplified, not erased (tools/detail/city_blocks.py): its
+// ground is a calm neutral pavement grey a little lighter than the campus granite, parks and wood
+// a muted grey-green, water a grey blue, and the buildings stand as plain masses on it
+// (orbit-city-blocks.js). city-land.webp (4 m, read with the same B-spline as the city map, so its
+// edges are smooth curves at any zoom) holds park land (r), water (g) and the region's soft outer
+// edge (b); a kilometre past the campuses the plane fades back to the old pale ink. Same ink at
+// every zoom: nothing may change colour with the view span.
+const vec3 CITY_PALE=vec3(.90,.90,.885),CITY_GROUND=vec3(.535,.53,.515),CITY_PARK=vec3(.47,.52,.43),CITY_WATER=vec3(.50,.58,.61);
+vec3 landSample(vec3 p){
+  vec2 uv=(p.xz-vec2(${landRegion[0]}.0,${landRegion[1]}.0))/vec2(${landRegion[2]-landRegion[0]}.0,${landRegion[3]-landRegion[1]}.0);
+  if(any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.))))return vec3(0.);
+  vec2 size=vec2(textureSize(envLandMap,0)),st=uv*size-.5,i=floor(st),f=st-i,f2=f*f,f3=f2*f;
+  vec2 w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w2=(1.+3.*f+3.*f2-3.*f3)/6.,w3=f3/6.;
+  vec2 g0=w0+w1,g1=w2+w3,h0=(i-.5+w1/g0)/size,h1=(i+1.5+w3/g1)/size;
+  return g0.y*(g0.x*texture2D(envLandMap,vec2(h0.x,h0.y)).rgb+g1.x*texture2D(envLandMap,vec2(h1.x,h0.y)).rgb)
+        +g1.y*(g0.x*texture2D(envLandMap,vec2(h0.x,h1.y)).rgb+g1.x*texture2D(envLandMap,vec2(h1.x,h1.y)).rgb);
+}
+vec3 cityInk(vec3 c,vec3 p,bool roads){
+  vec3 land=landSample(p);
+  // Park and water edges at the half-coverage contour of the smooth field, anti-aliased over a
+  // pixel: a crisp curved edge close up instead of a 20 m blur, the same coverage far away.
+  vec2 aa=max(fwidth(land.rg)*.7,vec2(.04));
+  land.rg=smoothstep(.5-aa,.5+aa,land.rg);
+  vec3 ground=mix(mix(CITY_GROUND,CITY_PARK,land.r*.92),CITY_WATER,land.g*.92);
+  return mix(CITY_PALE,ground,land.b);
+}
 // Inside the campus the city map's open ground is paving, not the cream city plane: road ink
 // over a warm granite grey (lit ≈ #A29E96; photographed paving #9C9A94, dry asphalt #8E8B84).
 // The granite tone holds at every view span: the overview used to blend the campus ground back
@@ -129,7 +155,7 @@ vec3 cityInk(vec3 c,bool roads){return vec3(.90,.90,.885);}
 // ground changed colour while zooming. groundNear() stays for its callers and is now constant.
 float groundNear(){return 1.;}
 vec3 campusInk(vec3 c,bool roads){
-  return mix(cityInk(c,roads),mix(vec3(.475,.47,.455),vec3(.40,.41,.39),roads?c.r*(.50+.50*c.g):0.),groundNear());
+  return mix(vec3(.475,.47,.455),vec3(.40,.41,.39),roads?c.r*(.50+.50*c.g):0.);
 }
 uniform mat4 envShadowMatrix,envTopMatrix;
 uniform vec4 envWeather,envPhenology,envLampBounds,envTopInfo;
@@ -585,7 +611,7 @@ vec3 sceneLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pool
 // their 100–300 m humps out as soft grey-and-cream "cloud" blotches over the Tsinghua-side city
 // while the flat backdrop beside it stayed even (haze31).
 vec3 cityGround(vec3 c,vec3 p,vec3 n,bool roads){
-  vec3 ink=cityInk(c,roads),lit=sceneLight(ink,p,vec3(0.,1.,0.),.35,.65,0.);
+  vec3 ink=cityInk(c,p,roads),lit=sceneLight(ink,p,vec3(0.,1.,0.),.35,.65,0.);
   // The plane stands in for blocks it does not model. Under a low sun the street canyons fall
   // into shade (less open sky) and the walls turned to the sun catch the warm beam: a flat
   // plane under that light came out a neutral mauve-grey at 17:16 where photos of the city
