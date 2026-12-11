@@ -20,7 +20,7 @@ Shots live in the session scratchpad (`$S/<round>/…`); a closed item names the
 | U7 | 燕园–畅春新园 bridge, heads and road | Deck straight across 颐和园路; ramps land on the pavement; median planted with kerbs; crossings match satellite | `r95/changchun_*`, `r97/ccA_*` | done (46e22ad, e8f57ff) |
 | U8 | Roadside structures look abnormal | Close-up walk of every main road shows no floating, odd-angled or stray pieces (reviewer R1) | `r97/` | partly done: 四通桥 north approach band, white wedge at ground-edge junction corners — r102 check: no white wedges at the ground-edge corners now (`r102/before/U8e_d.jpg`, `U8n_d.jpg`); the 四通桥 north approach still shows a faint lighter arc where the campus ground meets the city ground (`r102/before/U8s_d.jpg`) — open |
 | U9 | Stadium blurry and jagged from far | At 400–1500 m spans: smooth track edges, continuous lane and pitch lines | `r96/sport_*_before_after.png` | done (75dab3c, 6f08f0b) |
-| U10 | Text and objects "guessed" (no-guess rule) | Each landmark element is backed by a source or photo; unverified elements removed or simplified | `r94/` | partly done: invented 海淀路 shop names removed (3f7bf56); full pass open; 三角地 poster wall (removed in reality 2007) needs the user's call |
+| U10 | Text and objects "guessed" (no-guess rule) | Each landmark element is backed by a source or photo; unverified elements removed or simplified | `r94/`, `r103/u10_*` | done for the full pass (r103: 5734180, 134faee; table "U10 no-guess audit" below): 6 elements removed, 1 simplified; invented 海淀路 shop names removed earlier (3f7bf56). Open for the user: 三角地 poster wall (removed in reality 2007), and four whole buildings drawn from type estimates (45楼, 28楼 ×4, 动振小楼, 西阶梯教室) |
 
 ## Open, found by us
 
@@ -88,3 +88,51 @@ the phone viewport and the remaining Tsinghua places at 60 m. V1–V15 are ranke
 
 - **Checks (r99):** stipple on the 30 places, main → r99: 528 → 520 in total, worst shot +2 (thu_zijingfield_d, pku_lijiao_d). Zoom sweep at 家园食堂 (1500 → 60 → 1500 m): worst step 2.86 % on main and 2.86 % on r99 (mean 5.31 → 5.32), so no worse than main.
 - **r102 checks:** stipple on the 30 places 514 vs base 529 (no shot beyond ±50); zoom sweep over 大礼堂/闻亭 worst step 1.16 % big-pixel (base run 35.5 %, a transient).
+
+### U10 no-guess audit (r103)
+
+Pass over the ~100 modules in `src/orbit/landmarks/{pku,thu}`: every header source list read, every element marked
+"estimate / typical / assumed" checked against the reference photos in `$S/refs`, Esri crops (`r103/u10_*.jpg`)
+and image search. Elements checked ≈ 60 doubtful (of ≈ 400 listed); 6 removed, 1 simplified, the rest kept.
+Before/after close-ups: `r103/u10_ba_*.jpg`.
+
+| Module | Element | Verdict | Evidence |
+|---|---|---|---|
+| pku/lijiao | red four-bar "glyph" on the entrance boulder | removed (boulder kept) | photos 01/04/06: characters too faded to read (`r103/u10_lijiao_boulder_photo.jpg`); the bars were a stand-in |
+| pku/xueyi | two kitchen exhaust stacks on the roof | removed | header said "typical, not surveyed"; Esri aerial shows none (`r103/u10_xueyi.jpg`) |
+| pku/south-gate | bus shelter 22 m south of the gate | removed | position "estimated"; duplicate of haidian-road's shelter 16 m east; drew only at detail 2 |
+| pku/west-gate | red palace lanterns under the centre bay | simplified: pale glass tone | PekingUniversityGate.jpg: hexagonal glass lanterns in dark frames |
+| thu/main-building | two Ø 9 m fountain basins with water | removed | "± 30 m" estimate; aerial shows round tree beds (`r103/u10_main.jpg`); lawn photos show no basin |
+| thu/canteens 紫荆园 | red 紫荆园 sign on the entrance frame | removed | placement and size guessed; thumbnail and image search show no lettering there |
+| thu/canteen-fronts 清芬园 | four parasols with tables on the apron | removed | entrance photos: timber deck, planters, banner stands, no parasols (`r103/u10_refs_canteens.jpg`) |
+| pku/minzhu | stone lion pair at the steps | verified, kept | Commons 北京大學民主樓.jpg (refs/yenching/minzhu/c132.jpg) |
+| pku/east-gate | marble lion pair | verified, kept | east_gate_lion.jpg |
+| pku/south-gate | barrier arm, railings, bollards, planters, holiday-only poles | verified, kept | 2017 and ordinary-day photos |
+| pku/canteen-fronts 学五 | parasol stalls on the apron | verified, kept | xue52_00.jpg (red gazebo tents) |
+| pku/dorms28 | tiled porch on red columns, red doors, bikes | verified as a type, kept | south_dorm_entrance.jpg, south_dorm_court.jpg |
+| pku/yannan | chimney on each villa | verified, kept | yannan_22, yannan_03 |
+| pku/yannan | one dormer on every villa | plausible, kept (small) | only yannan_22 shows dormers (two); 03 shows none |
+| pku/sanjiaodi | hoop fence, pines, rubble wall | verified, kept | 2010 Commons photo, 基建 news |
+| pku/sanjiaodi | bench and people on the corner | plausible, kept (small) | not in the 2010 photo; people are generic street life |
+| pku/sanjiaodi | poster wall | **user's call** | the boards were removed 31 Oct 2007; kept as remembered (critique 10 #5) |
+| pku/dorms28 | notice board, blue number plate, drying racks | plausible, kept (small) | not photographed on these blocks |
+| pku/haidian-road | shop awnings and blank fascia boards | plausible, kept | street photos show boards over doors; no names drawn (3f7bf56) |
+| lib/roof.js (all flat roofs) | stair heads, condensers, tanks | plausible, kept | generic; aerials show plant on most roofs; not per-building surveyed |
+| thu/main-building | radar domes, flag mast, globe lamp posts | verified, kept | aerial (white domes), thu_main_ref.jpg |
+| thu/east-gate | stele, half-disc planter, white railing | verified, kept | thu_eastgate_ref.jpg |
+| thu/east-gate | daylily tufts in the beds | plausible, kept (low) | beds planted in the photo, species not checked |
+| thu/second-gate | planter urns, bollards, railing, cones | verified, kept | thu_ermen_ref.jpg, 2019年二校門.jpg |
+| thu/west-gate | urns, lions, name plate (lanterns left out) | verified, kept | thu_westgate_ref.jpg |
+| thu/science-hall | red name boards beside the door | verified, kept | 清華大學科學館.jpg |
+| thu/canteens 桃李园 / 清芬园 | circle + Y entrance; 清芬园 name on brick | verified, kept | image search, qingfenyuan.png |
+| thu/dianji | chimney behind the gable | plausible, kept (small) | dormers on the aerial; chimney not confirmed |
+| thu/wen-pavilion, moonlight-pavilion | open side / exact spot | plausible, kept | pavilions photographed; orientation estimated |
+| thu/west-fuel | two pump islands, four dispensers | plausible, kept | standard layout, no brand drawn |
+| pku/dorms45 | 45 / 45甲 / 45乙 | **flag: type estimate** | photos are unnamed Sina dorm shots; the plans and Esri (`r103/u10_d45.jpg`) confirm the flat-roofed slabs and wings, not the facades |
+| pku/dorms28 | 28 / 29 / 30 / 32楼 | **flag: one design ×4** | six storeys from the official room list; the facade type comes from a three-storey south dorm photo; Esri (`r103/u10_dorm28_d45_sat.jpg`) shows paler grey hip roofs than the render |
+| thu/xuetang | 动振小楼 annex | **flag: no photo** | massing from the aerial; facade estimated |
+| thu/west-lecture | 西阶梯教室 | **flag: no photo** | "estimated throughout" (lawn family style) |
+
+Checks (r103): stipple on the 30 places, base → r103: 560 → 572 in total, worst shot +12 (pku_centennial_d), best −4
+(`r103/u10_stipple.txt`). Zoom sweep at 理教 (1500 → 60 → 1500 m): worst step 1.27 % big-pixel on base, 1.26 % on
+r103 (mean 2.98 → 3.01).
