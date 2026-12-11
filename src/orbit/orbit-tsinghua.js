@@ -26,7 +26,28 @@ export function createRegionalStreets(scene,terrain,request,refresh){
   // 240 m pavement chunks; wide views draw them in one call (orbit-chunks.js).
   let tiled=null,wide=false;
   const empty=()=>new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([],3));
-  const sports=new T.Mesh(empty(),new T.MeshBasicMaterial({color:0xe0dece,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}));
+  // Field lines (18 cm) are sub-pixel from far: as in orbit-surfaces.js (sports lines), a line
+  // thinner than LINE_PX pixels is widened to it and drawn with its lost coverage as opacity, a
+  // continuous faint stroke instead of dotted dashes (the frame's alpha, the water pass's height, kept).
+  const LINE_PX=2,linePixel={value:0},drawSize=new T.Vector2();
+  const lineMaterial=new T.MeshBasicMaterial({color:0xe0dece,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,
+    transparent:true,depthWrite:false,blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor});
+  lineMaterial.onBeforeCompile=shader=>{
+    shader.uniforms.linePixel=linePixel;
+    shader.vertexShader=shader.vertexShader.replace('void main() {','attribute vec3 across;uniform float linePixel;varying float vCover;\nvoid main() {')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        float hw=length(across),need=.5*${LINE_PX.toFixed(2)}*linePixel;vCover=1.;
+        if(hw>0. && hw<need){transformed+=across*(need/hw-1.);vCover=hw/need;}`);
+    shader.fragmentShader=shader.fragmentShader.replace('void main() {','varying float vCover;\nvoid main() {')
+      .replace('vec4 diffuseColor = vec4( diffuse, opacity );','vec4 diffuseColor = vec4( diffuse, opacity*vCover );');
+  };
+  const sports=new T.Mesh(empty(),lineMaterial);
+  sports.onBeforeRender=(renderer,scene,camera)=>{
+    if(!camera.isOrthographicCamera){linePixel.value=0;return;}
+    const target=renderer.getRenderTarget(),h=target?target.height:renderer.getDrawingBufferSize(drawSize).y;
+    linePixel.value=(camera.top-camera.bottom)/camera.zoom/Math.max(1,h);
+  };
   const guide=new T.Mesh(empty(),new T.MeshBasicMaterial({color:0xffebad,side:T.DoubleSide}));
   guide.visible=false;group.add(guide);scene.add(group,sports);
   Promise.all([request,afterPaint()]).then(([data])=>build(data)).catch(error=>console.error('Regional streets',error));
@@ -64,7 +85,7 @@ export function createRegionalStreets(scene,terrain,request,refresh){
     // Paving draws before the terrain it lies on, so early depth skips the terrain shading under it.
     group.traverse(m=>{if(m.isMesh)m.renderOrder=GROUND_COVER;});
   }
-  const fieldPositions=[];
+  const fieldPositions=[],fieldAcross=[];
   for(const points of lines)for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
     if(len<.01)continue;
@@ -76,9 +97,11 @@ export function createRegionalStreets(scene,terrain,request,refresh){
     for(let k=0;k<steps;k++){
       const f=k/steps,t=(k+1)/steps;
       for(const pt of [edge(f,-1),edge(t,-1),edge(t,1),edge(f,-1),edge(t,1),edge(f,1)])fieldPositions.push(...pt);
+      for(const side of [-1,-1,1,-1,1,1])fieldAcross.push(ex*side,0,ez*side);
     }
   }
   sports.geometry.dispose();sports.geometry=new T.BufferGeometry();sports.geometry.setAttribute('position',new T.Float32BufferAttribute(fieldPositions,3));
+  sports.geometry.setAttribute('across',new T.Float32BufferAttribute(fieldAcross,3));
   const arrows=[];
   for(const [x,z,dx,dz] of directions){
     for(const [u,v] of [[3.7,0],[-1.8,-1.15],[-1.8,1.15]]){
