@@ -26,7 +26,7 @@ function parse(buffer){
     const points=[[x/4,z/4]];
     for(let i=1;i<n;i++){x+=view.getInt16(at,true);z+=view.getInt16(at+2,true);at+=4;points.push([x/4,z/4]);}
     const marks=new Uint8Array(buffer,at,n-1).slice();at+=n-1;
-    roads.push({points,cls,lanes,oneway:flags&1,layer:flags>>1,half,marks});
+    roads.push({points,cls,lanes,oneway:flags&1,layer:(flags>>1)&7,over:(flags>>4)&1,half,marks});
   }
   return roads;
 }
@@ -57,7 +57,10 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
       vec4 v=modelViewMatrix*vec4(p,1.);
       // Drawn over the city plane (and its surface-model humps between the 12 m samples): pulled
       // toward the eye in depth only, which leaves the orthographic image where it is.
-      v.z+=.35+.04*(2.-meta.z);
+      // Higher road classes, then bridges (OSM layer) over the roads they cross: an overpass is drawn
+      // at grade but whole, its carriageway and paint running on over the road beneath.
+      float cls=mod(meta.z,4.),layer=floor(mod(meta.z,32.)/4.);
+      v.z+=.35+.04*(2.-cls)+.15*layer;
       gl_Position=projectionMatrix*v;
     }`,fragmentShader:`
     ${shadowGLSL}
@@ -76,7 +79,8 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
       // The campus ground draws its own streets: end on its edge (signed distance, positive inside).
       vec2 extentUV=(p.xz-bounds.xy)/bounds.zw;
       float sd=all(greaterThanEqual(extentUV,vec2(0.))) && all(lessThanEqual(extentUV,vec2(1.)))?(texture2D(groundExtent,extentUV).r*255.-128.)*.25:-99.;
-      if(sd>0.)discard;
+      // Overpasses drawn at grade (city_streets.py) run on over the ground, which has no street there.
+      if(sd>0. && info.z<32.)discard;
       float u=lateral.x,hw=lateral.y,fu=fwidth(u),fs=fwidth(along);
       float px=max(length(dFdx(p.xz)),length(dFdy(p.xz)));
       float cover=band(u,2.*hw,fu);
@@ -88,7 +92,7 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
       vec3 colour=asphaltDetail(vec3(.375,.38,.375),p.xz,px);
       // Paint: edge lines on every road with lanes to mark, lane lines and the centre line on major
       // and tertiary roads (Beijing urban marking: 6 m dashes on 9 m gaps, 15 cm lines).
-      float lanes=info.x,oneway=info.y,cls=info.z;
+      float lanes=info.x,oneway=info.y,cls=mod(info.z,4.);
       if(mark>.5 && cls<1.5 && hw>2.6){
         float white=0.,yellow=0.,inner=hw-.45;
         white=max(white,band(abs(u)-inner,.15,fu));
@@ -181,7 +185,7 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
         const paint=k===1 || k===stations.length-1?0:marks[k-2];
         const base=position.length/3;
         for(const [x,z,yy,mx,mz,sd] of [stations[k-1],stations[k]])for(const side of [-1,1]){
-          position.push(x,yy,z);miter.push(mx,mz);road.push(r.half,side,sd,paint);meta.push(r.lanes,r.oneway,r.cls);
+          position.push(x,yy,z);miter.push(mx,mz);road.push(r.half,side,sd,paint);meta.push(r.lanes,r.oneway,r.cls+4*r.layer+32*r.over);
         }
         index.push(base,base+1,base+2,base+1,base+3,base+2);
       }

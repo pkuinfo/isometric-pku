@@ -36,20 +36,48 @@ MOTOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified'
          'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link'}
 RAMP_GAP = .5        # clear gap between switchback legs, metres
 COLUMN_STEP = 10.0
+FOOT = {'footway', 'steps', 'path', 'pedestrian', 'cycleway'}
 
 
 def roads():
+    """Motor carriageways at grade, and the footway/steps ways on bridges (pieces of footbridges
+    that surfaces.json does not list: OSM's stair ways at the deck ends)."""
     src = ET.parse(gzip.open(ROOT / 'data/source.osm.gz'))
     nodes = {n.get('id'): ((float(n.get('lon')) - 116.304) * 85403.82, (39.992 - float(n.get('lat'))) * 111034.48)
              for n in src.findall('node')}
-    out = []
+    out, foot = [], []
     for w in src.findall('way'):
         t = {x.get('k'): x.get('v') for x in w.findall('tag')}
+        p = [nodes[n.get('ref')] for n in w.findall('nd') if n.get('ref') in nodes]
+        if len(p) < 2:
+            continue
         if t.get('highway') in MOTOR and t.get('bridge') in (None, 'no') and t.get('tunnel') in (None, 'no'):
-            p = [nodes[n.get('ref')] for n in w.findall('nd') if n.get('ref') in nodes]
-            if len(p) > 1:
-                out.append(LineString(p))
-    return out
+            out.append(LineString(p))
+        elif t.get('highway') == 'steps' or (t.get('highway') in FOOT and t.get('bridge') not in (None, 'no')):
+            foot.append(('way/' + w.get('id'), t.get('highway'), [[round(x, 2), round(z, 2)] for x, z in p]))
+    return out, foot
+
+
+def attached(pieces, foot):
+    """Bridge foot ways that start or end on a footbridge's own points belong to that footbridge:
+    OSM maps the other sides of a deck as separate footways (the 四通桥 ring): they join the bridge
+    as spans. Steps are attached later, to deck vertices only (stairs())."""
+    known = {p['id'] for p in pieces}
+    ends = [tuple(q) for p in pieces for q in p['points']]
+    extra = []
+    for ident, kind, pts in foot:
+        if ident in known or kind == 'steps':
+            continue
+        for k in (0, -1):
+            hit = next((e for e in ends if math.dist(e, pts[k]) < .3), None)
+            if hit is None:
+                continue
+            pts = pts if k == 0 else pts[::-1]
+            pts[0] = list(hit)
+            extra.append({'id': ident, 'part': 'stairs' if kind == 'steps' else 'span', 'points': pts,
+                          'width': 2.3 if kind == 'steps' else 3.0})
+            break
+    return extra
 
 
 def groups(pieces):
@@ -117,11 +145,32 @@ def separate(arm, width):
     return [[round(x, 2), round(z, 2)] for x, z in pts]
 
 
+def stairs(decks, steps, width):
+    """Steps ways that start on a deck vertex are the bridge's stair flights (OSM maps them as
+    separate ways, bridge-tagged or not: 中关村北大街 south, the 四通桥 ring)."""
+    out, used = [], []
+    vertices = [tuple(p) for d in decks for p in d]
+    for ident, _, pts in steps:
+        for k in (0, -1):
+            hit = next((v for v in vertices if math.dist(v, pts[k]) < .3), None)
+            if hit is None:
+                continue
+            far = pts[-1] if k == 0 else pts[0]
+            d = unit(hit, far)
+            out.append({'at': list(hit), 'dir': [round(d[0], 4), round(d[1], 4)], 'width': 2.3})
+            used.append(ident)
+            break
+    return out, used
+
+
 def build():
-    road = roads()
+    road, foot = roads()
     pieces = json.loads((ROOT / 'art/3d/surfaces.json').read_text())['bridges']
+    extra = attached(pieces, foot)
+    pieces += extra
     crosses = lambda a, b: any(LineString([a, b]).crosses(r) for r in road)
-    result = []
+    result, steps_owned = [], []
+    known = {p['id'] for p in pieces}
     for group in groups(pieces):
         width = max(p['width'] for p in group if p['part'] == 'span') if any(p['part'] == 'span' for p in group) else 3.4
         decks, flights, ramps, piers = [], [], [], []
@@ -135,6 +184,11 @@ def build():
             if not any(over):
                 over = [True] * len(over)
             first, last = over.index(True), len(over) - 1 - over[::-1].index(True)
+            # An arm too short to be a ramp (< 3 m, a corner of a ring) stays part of the deck.
+            if sum(math.dist(a, b) for a, b in zip(pts, pts[1:first + 1])) < 3:
+                first = 0
+            if sum(math.dist(a, b) for a, b in zip(pts[last + 1:], pts[last + 2:])) < 3:
+                last = len(over) - 1
             deck = pts[first:last + 2]
             decks.append(deck)
             for arm in (pts[:first + 1][::-1], pts[last + 1:]):
@@ -147,6 +201,11 @@ def build():
             if tuple(ramp['points'][-1]) in ends() and tuple(ramp['points'][0]) in ends():
                 ramps.remove(ramp)
                 decks.append(ramp['points'])
+        found, used = stairs(decks, [f for f in foot if f[1] == 'steps' and f[0] not in known], width)
+        # The same flight already given by a stairs piece of surfaces.json.
+        found = [f for f in found if not any(math.dist(f['at'], g['at']) < 1 and f['dir'][0] * g['dir'][0] + f['dir'][1] * g['dir'][1] > .8 for g in flights)]
+        flights += found
+        steps_owned.extend(used)
         # Too short to ramp at 1:8 (a 5 m rise needs ~40 m): a stair flight along the arm instead.
         for ramp in list(ramps):
             pts = ramp['points']
@@ -174,7 +233,8 @@ def build():
                     ramp['columns'].append([round(a[0] + (b[0] - a[0]) * k / n, 2), round(a[1] + (b[1] - a[1]) * k / n, 2)])
         result.append({'id': group[0]['id'], 'width': width, 'decks': decks, 'flights': flights, 'ramps': ramps,
                        'piers': [[round(x, 2), round(z, 2)] for x, z in piers]})
-    (ROOT / 'art/3d/footbridges.json').write_text(json.dumps({'bridges': result}, ensure_ascii=False, separators=(',', ':')) + '\n')
+    owned = sorted({p['id'] for p in extra} | set(steps_owned))
+    (ROOT / 'art/3d/footbridges.json').write_text(json.dumps({'bridges': result, 'owned': owned}, ensure_ascii=False, separators=(',', ':')) + '\n')
     for b in result:
         print(b['id'], len(b['decks']), 'decks', len(b['flights']), 'flights', len(b['ramps']), 'ramps', len(b['piers']), 'piers')
 
