@@ -36,8 +36,18 @@ def ribbons(points,width,foot,edges=True,ground=None):
             yield from strip(border+[0,-.22,0],border+[0,.35 if foot else .24,0],SIDE)
 
 
+def at_grade(rows):
+    """Road and cycle bridges over another carriageway (中关村大街 over 北四环 at 四通桥): the 3D map
+    draws them at grade with the city's streets (tools/detail/city_streets.py, same rule), not as a
+    short deck humping 5 m over 37 m."""
+    return {r['id'] for r in rows if r['owner']=='deck' and r['crossedRoads'] and r['type'] not in ('footway','steps','path','pedestrian')}
+
+
 def build():
     rows=read('data/bridge-crossings.json')
+    # Ways a footbridge structure owns (its stairs and other sides, tools/detail/footbridges.py):
+    # the 3D map draws them as flights and decks there; their flat ribbons stay in the pixel map.
+    owned=set(read('art/3d/footbridges.json').get('owned',[]))|at_grade(rows)
     custom=read('art/3d/surfaces.json')['bridges']
     h=height_field('art/3d')
     mbase=read('art/3d/geography.json')['offsets']['heritage/lake-flat-bridge']
@@ -72,7 +82,7 @@ def build():
                 pieces.append((np.column_stack([line[:,0],y,line[:,1]]),b['width'],True,True))
         for points,width,foot,edges in pieces:
             for face,col in ribbons(points,width,foot,edges,h if not edges else None):
-                xyz.append(face);rgb.append(col);pixel.append(row['owner']=='overpass')
+                xyz.append(face);rgb.append(col);pixel.append(row['owner']=='overpass' or row['id'] in owned)
         row['faces']=[start,len(rgb)-start]
     result=np.zeros(len(rgb),PACK)
     result['xyz']=xyz;result['rgb']=rgb;result['pixelOnly']=pixel
