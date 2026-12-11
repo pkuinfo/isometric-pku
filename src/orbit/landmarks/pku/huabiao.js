@@ -58,7 +58,7 @@ function column(ctx,x,y,z,r,detail){
   cloud.moveTo(-.85,0);cloud.bezierCurveTo(-1.05,.15,-1.0,.55,-.7,.5);cloud.bezierCurveTo(-.5,.62,-.3,.42,0,.46);
   cloud.bezierCurveTo(.3,.42,.5,.62,.7,.5);cloud.bezierCurveTo(1.0,.55,1.05,.15,.85,0);cloud.lineTo(-.85,0);
   const board=new T.ExtrudeGeometry(cloud,{depth:.14,bevelEnabled:false,curveSegments:detail>1?6:3});board.translate(0,0,-.07);
-  plain.push(part(board.toNonIndexed(),MARBLE,pose(x,base+shaftH-1.15,z,Math.PI/2)));
+  plain.push(part(board,MARBLE,pose(x,base+shaftH-1.15,z,Math.PI/2)));
   // 承露盘 (lotus plate) and the crouching 犼.
   const head=base+shaftH;
   plain.push(lathe([[r*.92,0],[.62,.18],[.62,.30],[.5,.36],[0,.36]],MARBLE,x,head,z,seg));
