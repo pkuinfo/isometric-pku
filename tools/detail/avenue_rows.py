@@ -105,6 +105,11 @@ def main():
 
     # 二校门 splits 清华路: poplars to the west, the ginkgo rows around the gate, planes east (推定 beyond the gate).
     ermen = next(local(f).centroid for f in read('art/tsinghua/campus.geojson')['features'] if f['id'] == 'way/993282841')
+    # The gate's axis stays open from the arch across 清华路 (World Imagery: an open paved forecourt
+    # south of the gate, the ginkgo rows only to either side; critique V8). Pits that fall in front of
+    # the arch are left out; the rng draw is still spent so every other tree keeps its size.
+    gx0, gz0, gx1, gz1 = local(next(f for f in read('art/tsinghua/campus.geojson')['features'] if f['id'] == 'way/993282841')).bounds
+    ermen_axis = Polygon([(gx0 - 3, gz1), (gx1 + 3, gz1), (gx1 + 3, gz1 + 28), (gx0 - 3, gz1 + 28)])
     def qinghua_lu(k, x, z):
         if abs(x - ermen.x) < 170: return GINKGO
         return POPLAR if x < ermen.x else PLANE
@@ -143,7 +148,9 @@ def main():
             t = existing[j]
             reassign.append([t[1], t[2], sp, lime]); basis[why + '（原有树改种）'] += 1
             return False
-        trees.append([TEMPLATE.get(sp, 'deciduous-street-0'), round(x, 2), round(z, 2), round(height(base, x, z, sp) / H0, 3)])
+        h = height(base, x, z, sp)
+        if ermen_axis.covers(Point(x, z)): basis['二校门轴线留空（World Imagery）'] += 1; return False
+        trees.append([TEMPLATE.get(sp, 'deciduous-street-0'), round(x, 2), round(z, 2), round(h / H0, 3)])
         species.append(sp); paint.append(lime); basis[why] += 1; placed.append((x, z))
         return True
 
