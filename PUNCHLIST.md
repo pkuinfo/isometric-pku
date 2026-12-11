@@ -34,6 +34,7 @@ Shots live in the session scratchpad (`$S/<round>/…`); a closed item names the
 | O6 | Fixed isometric pixel map lacks this week's buildings | Re-baked tiles show the edge buildings and roofs | open |
 | O7 | 17 Tsinghua estates on estimated wall colours | Photo-sourced tone or documented "no clear photo" | open |
 | O8 | Pale walls in shade show faint windows from far | Window rows visible at 220 m span | open |
+| O9 | Landmarks seen mid-dissolve (dotted ghost) 14–22 s after a place opens while the machine is loaded (三角地, 清华学堂, 理教 in integration runs; clean on re-shoot) | On a throttled CPU/GPU (e.g. 4× CPU slowdown), no landmark is still dissolving 5 s after the camera settles; the old look stays fully visible until the new one is painted | open |
 
 ## Permanent checks (run before every deploy)
 
