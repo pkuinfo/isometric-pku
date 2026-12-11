@@ -29,7 +29,7 @@ export function createRegionalStreets(scene,terrain,request,refresh){
   // Field lines (18 cm) are sub-pixel from far: as in orbit-surfaces.js (sports lines), a line
   // thinner than LINE_PX pixels is widened to it and drawn with its lost coverage as opacity, a
   // continuous faint stroke instead of dotted dashes (the frame's alpha, the water pass's height, kept).
-  const LINE_PX=1.3,linePixel={value:0},drawSize=new T.Vector2();
+  const LINE_PX=2,linePixel={value:0},drawSize=new T.Vector2();
   const lineMaterial=new T.MeshBasicMaterial({color:0xe0dece,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,
     transparent:true,depthWrite:false,blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
     blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor});

@@ -101,10 +101,10 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   // Painted sports lines (5–12 cm) are far thinner than a pixel beyond ~150 m spans: the
   // multisampled raster caught them on some pixels only, so lanes and pitch lines broke into dotted,
   // stair-stepped dashes (critique r96: tracks jagged from far). The line material widens each line
-  // to LINE_PX pixels when it is thinner and draws it with the coverage it lost as opacity, so a
+  // to LINE_PX (2) pixels when it is thinner and draws it with the coverage it lost as opacity, so a
   // distant line keeps its average brightness as a continuous faint stroke (blended over the ground,
   // keeping the frame's alpha channel, which the water pass reads as height).
-  const LINE_PX=1.3,linePixel={value:0},drawSize=new T.Vector2();
+  const LINE_PX=2,linePixel={value:0},drawSize=new T.Vector2();
   const groundMaterial=lines=>new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...terrain.thematic,...extent,...(lines?{linePixel}:{})},
     defines:{...(regional?.groundExtent?{GROUND_EXTENT:1}:{}),...(lines?{LINES:1}:{})},
     ...(lines?{transparent:true,depthWrite:false,blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
