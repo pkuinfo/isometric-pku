@@ -86,13 +86,13 @@ export default {
       walls.push({...box(w,h0,2.4,'#ffffff',x,0,FRONT_Z+1.2),uv:uvBrick});
       plain.push(box(w+.4,.4,2.8,STONE,x,h0,z));
       // Arch opening: dark glazing panel and a brick ring (torus half) with a stone keystone band.
-      walls.push({geometry:(()=>{const g=new T.PlaneGeometry(2*r-.4,h0-.5);g.translate(0,(h0-.5)/2+.2,0);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));g.translate(x,0,z+1.21);return g;})(),color:'#ffffff',uv:uvGlass});
+      walls.push({geometry:(()=>{const g=new T.PlaneGeometry(2*r-.4,h0-.5);g.translate(0,(h0-.5)/2+.2,0);g.translate(x,0,z+1.21);return g;})(),color:'#ffffff',uv:uvGlass});
       const ring=new T.TorusGeometry(r,.32,4,detail>1?20:10,Math.PI);ring.translate(x,h0-r-.6,z+1.25);
       plain.push(part(ring,0x8a6a4a));
       for(const s of [-1,1])plain.push(box(.5,h0-r-.6,.3,0x8a6a4a,x+s*(r+.05),0,z+1.25));
       plain.push(box(.7,.5,.4,STONE,x,h0-.7,z+1.3));
       // Glass curtain wall to the west of the arch bay (yf_sina1 left), in a stone frame.
-      walls.push({geometry:(()=>{const g=new T.PlaneGeometry(9,2*FL);g.translate(0,FL,0);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));g.translate(x-w/2-4.6,0,FRONT_Z+.06);return g;})(),color:'#ffffff',uv:uvGlass});
+      walls.push({geometry:(()=>{const g=new T.PlaneGeometry(9,2*FL);g.translate(0,FL,0);g.translate(x-w/2-4.6,0,FRONT_Z+.06);return g;})(),color:'#ffffff',uv:uvGlass});
       if(detail>0){
         for(let i=0;i<4;i++)plain.push(box(w+10,.16*(4-i),.4,'#9c968c',x-2,0,z+1.2+.2+i*.4));
         plain.push(box(w+10,.7,1.2,'#a9a399',x-2,0,z+1.2+.6));

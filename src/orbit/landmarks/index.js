@@ -595,6 +595,9 @@ export function mergeParts(parts,material){
     let uv=g.attributes.uv?.array;
     const count=p.length/3;
     // part.uv = [x,y,w,h] atlas rectangle (0-1, y from the top): the part's 0-1 uvs are remapped into it.
+    // The remap flips v (three's v 1 = top of a plane → the cell's top canvas row), so a part with
+    // an atlas rect keeps three's own uvs: do not also apply the flipY=false v flip that a quad with
+    // its own canvas texture needs (lib/massing.js panel) — that paints the cell upside down.
     if(part.uv){
       const [ax,ay,aw,ah]=part.uv,mapped=new Float32Array(count*2);
       for(let i=0;i<count;i++){
