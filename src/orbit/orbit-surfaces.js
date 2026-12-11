@@ -110,6 +110,8 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
       if(k>.5 && k<4.5)color*=mix(asphalt?vec3(1.11):vec3(1.20,1.17,1.10),vec3(1.),groundNear());
       if(asphalt)color=asphaltDetail(color,p.xz,px);
       else if(k>1.5 && k<4.5)color=slabDetail(color,p.xz,vec2(.60,.30),.012,px,.5);
+      // Planted medians (kind 5): turf and low shrubs like the campus lawns, not a flat swatch.
+      else if(k>4.5 && k<5.5)color=grassDetail(color,p.xz,px);
       if(contours && k>.5)discard;
       if(districtView){vec2 uv=(p.xz-bounds.xy)/bounds.zw;
         if(all(greaterThanEqual(uv,vec2(0.))) && all(lessThanEqual(uv,vec2(1.)))){
@@ -125,7 +127,7 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
       #endif
       // Carriageways and their paint stay asphalt past the ground: the city's streets continue them
       // (orbit-city-streets.js). Pavements and verges still fade into the city plane.
-      if(k<1.5)inCampus=1.;
+      if(k<1.5 || k>4.5 && k<5.5)inCampus=1.;
       if(envPhysical>.5)color=mix(campusInk(city,true),color,inCampus);
       vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(n.y<0.)n=-n;
       vec3 lit=surfaceLight(color,p,n,.42,.82,1.,asphalt?.90:.78,.02);
