@@ -77,7 +77,17 @@ function unavailable(reason){
   catalog.models=catalog.models.filter(m=>!aliases[m.id]);
   for(const id of Object.keys(aliases))places.delete(id);
   for(const [area,layer] of [[catalog,pku],[thuCatalog,thu]])for(const m of area.models){
-    const offset=layer.info.offsets[m.id]??layer.height(m.origin[0],m.origin[2]);
+    let offset=layer.info.offsets[m.id]??layer.height(m.origin[0],m.origin[2]);
+    // Small props (steles, carved stones, a lintel: < 30 m² and < 8 m tall) anchored by an upstream
+    // pad that the 4 m terrain does not reproduce hung in the air: no point of their base touched
+    // the ground (audit r96: 断桥残雪 lintel 0.9 m, the 燕宫太液 and 挹翠 stones 1 m up). Rest
+    // them on the highest ground under their box.
+    const [x0,y0,z0,x1,y1,z1]=m.bounds;
+    if((x1-x0)*(z1-z0)<30 && y1-y0<8){
+      const ground=[0,.5,1].flatMap(u=>[0,.5,1].map(v=>layer.height(x0+(x1-x0)*u,z0+(z1-z0)*v)));
+      const lift=y0+offset-Math.max(...ground);
+      if(lift>.15)offset-=lift;
+    }
     m.origin[1]+=offset;m.bounds[1]+=offset;m.bounds[4]+=offset;
   }
   // Context creation fails transiently when GPU memory is exhausted; try again before giving up.
