@@ -31,7 +31,7 @@ export function pavilion(ctx,{sides=6,R=2.3,COL=3.0,BASE=.45,mound=1.6,bell=fals
     const M=mound;
     if(M>0){
       const hill=[];for(let i=0;i<=6;i++){const t=i/6;hill.push([lerp(8,3.5,t),M*Math.sin(t*Math.PI/2)]);}hill.push([0,M]);
-      plain.push(lathe(hill,0x66844c,0,-.2,0,detail>1?28:12));
+      plain.push(lathe(hill,0x3f5a2a,0,-.2,0,detail>1?28:12));
     }
     if(M>0 && detail>0){
       let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
