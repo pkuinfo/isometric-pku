@@ -17,7 +17,14 @@ art/environment/city-streets.bin.gz, a list of polylines
                   then one uint8 per segment: 1 = lane markings, 0 = junction (no markings).
 
 class 0 major (motorway, trunk, primary, secondary and their links), 1 tertiary, 2 minor
-(unclassified, residential, living_street). flags bit 0 oneway, bits 1–3 draw layer (bridge/layer).
+(unclassified, residential, living_street). flags bit 0 oneway, bits 1–3 draw layer (bridge/layer),
+bit 4 overpass drawn at grade (see at_grade()).
+
+Overpasses: the city's road bridges over another carriageway (中关村大街 over 北四环 at 四通桥, the
+G7 over 信息路) are drawn at grade, whole, over the road they cross (the higher layer wins the depth
+test): the image an orthophoto gives, with no deck floating on stubs. Their baked campus decks
+(tools/detail/bridge_decks.py, same rule) are left to the fixed-angle map, and their ribbons are not
+cut at the campus ground, which has no street of its own there.
 
 Centrelines are cut where the campus ground stands (ground-extent.png signed distance > INSIDE m):
 there the campus street meshes and the terrain draw the roads; the city ribbon runs INSIDE metres
@@ -78,6 +85,30 @@ def ground_inside():
     return unary_union(polys).buffer(0)
 
 
+def corridors():
+    """Measured carriageways the campus street meshes draw (the 颐和园路 / 成府路 cross-sections and
+    中关村北大街, art/3d/surfaces.json and data/zhongguancun-avenue.json). They continue past the
+    campus ground's edge, where the city ribbon used to take over with its own estimated width and
+    tone: a step in the road's edge and shade at the ground's last metres."""
+    from shapely.geometry import Polygon
+    polys = []
+    for road in json.loads((ROOT / 'art/3d/surfaces.json').read_text())['citySections']:
+        rows = road['sections']
+        xy = (lambda s_, o: (s_, o)) if road['axis'] == 'x' else (lambda s_, o: (o, s_))
+        ring = [xy(r[0], r[1]) for r in rows] + [xy(r[0], r[4]) for r in rows[::-1]]
+        polys.append(Polygon(ring).buffer(0))
+    rows = json.loads((ROOT / 'data/zhongguancun-avenue.json').read_text())['sections']
+    polys.append(Polygon([(r[1], r[0]) for r in rows] + [(r[3], r[0]) for r in rows[::-1]]).buffer(0))
+    return unary_union(polys)
+
+
+def at_grade():
+    """Way ids of road and cycle bridges that cross another road (data/bridge-crossings.json)."""
+    rows = json.loads((ROOT / 'data/bridge-crossings.json').read_text())
+    return {r['id'].removeprefix('way/') for r in rows
+            if r['owner'] == 'deck' and r['crossedRoads'] and r['type'] not in ('footway', 'steps', 'path', 'pedestrian')}
+
+
 def ways(cache):
     coords, seen = {}, {}
     for file in sorted(cache.glob('city-roads-*.osm.gz')):
@@ -96,7 +127,7 @@ def ways(cache):
             if t.get('access') == 'private' and CLASS[hw] == 2:
                 continue
             refs = [r.get('ref') for r in way.findall('nd')]
-            seen[ident] = (t, hw, link, refs)
+            seen[ident] = (t, hw, link, refs, ident)
     return coords, seen
 
 
@@ -117,13 +148,14 @@ def chains(coords, raw):
     """Ways with the same cross-section that simply continue each other become one polyline, so
     lane markings and the ribbon run on through OSM's way splits instead of breaking there."""
     items = []
-    for t, hw, link, refs in raw.values():
+    over = at_grade()
+    for t, hw, link, refs, ident in raw.values():
         refs = [r for r in refs if r in coords]
         if len(refs) < 2:
             continue
         if t.get('oneway') == '-1':
             refs = refs[::-1]
-        items.append([attributes(t, hw, link), refs])
+        items.append([attributes(t, hw, link) + (ident in over,), refs])
     use = defaultdict(int)
     for _, refs in items:
         for r in set(refs):
@@ -140,6 +172,17 @@ def chains(coords, raw):
         i, j = ks
         A, B = items[i], items[j]
         if A[0] != B[0]:
+            continue
+        # Not through a sharp turn (a ramp joining its road at a node): the mitred join there
+        # spiked into an arrowhead up to twice the road's width.
+        def heading(refs):
+            a, b = (refs[1], refs[0]) if refs[0] == node else (refs[-2], refs[-1])
+            dx, dz = coords[b][0] - coords[a][0], coords[b][1] - coords[a][1]
+            l = float(np.hypot(dx, dz)) or 1.0
+            return dx / l, dz / l
+        ha, hb = heading(A[1]), heading(B[1])
+        # Both headings point away from the node: a straight run has them opposite.
+        if ha[0] * hb[0] + ha[1] * hb[1] > -.64:
             continue
         oneway = A[0][2]
         ra, rb = A[1], B[1]
@@ -165,6 +208,39 @@ def chains(coords, raw):
     return items, use
 
 
+def deck_fill(items, coords):
+    """One deck under each group of at-grade overpass carriageways: OSM maps 四通桥's deck as six
+    separate ways (main lanes, side lanes, ramps) a few metres apart, and drawn alone they read as
+    loose strips. The group's ribbons are joined (gaps under 8 m closed) and the outline filled with
+    unmarked 3 m strips along the group's direction, drawn under the carriageways."""
+    lines = [(LineString([coords[r] for r in refs]), a[4], a[3]) for a, refs in items if a[5]]
+    if not lines:
+        return []
+    shape_ = unary_union([l.buffer(h, cap_style=2) for l, h, _ in lines]).buffer(4, join_style=2).buffer(-4, join_style=2)
+    out = []
+    for poly in getattr(shape_, 'geoms', [shape_]):
+        mine = [(l, lay) for l, h, lay in lines if l.intersects(poly)]
+        # Mean direction of the group's ways.
+        dx = sum((l.coords[-1][0] - l.coords[0][0]) * (1 if (l.coords[-1][1] - l.coords[0][1]) >= 0 else -1) for l, _ in mine)
+        dz = sum(abs(l.coords[-1][1] - l.coords[0][1]) for l, _ in mine)
+        n = float(np.hypot(dx, dz)) or 1
+        ux, uz = dx / n, dz / n
+        cx, cz = poly.centroid.x, poly.centroid.y
+        reach = float(np.hypot(poly.bounds[2] - poly.bounds[0], poly.bounds[3] - poly.bounds[1]))
+        layer = max(lay for _, lay in mine)
+        k = -reach
+        while k <= reach:
+            ox, oz = cx - uz * k, cz + ux * k
+            seg = LineString([(ox - ux * reach, oz - uz * reach), (ox + ux * reach, oz + uz * reach)]).intersection(poly.buffer(-1.5))
+            for part in getattr(seg, 'geoms', [seg]):
+                if part.is_empty or part.geom_type != 'LineString' or part.length < 3:
+                    continue
+                q = [tuple(c) for c in part.coords]
+                out.append((2, 1, 1 | (layer << 1) | 16, 1.6, q, [0] * (len(q) - 1)))
+            k += 2.8
+    return out
+
+
 def build(cache):
     coords, raw = ways(cache)
     ground = ground_inside()
@@ -174,8 +250,9 @@ def build(cache):
     for attrs, refs in items:
         for r in refs:
             widest[r] = max(widest[r], attrs[4])
+    measured = corridors()
     out, total, segs = [], 0, 0
-    for (cls, lanes, oneway, layer, hwid), refs in items:
+    for (cls, lanes, oneway, layer, hwid, over), refs in items:
         pts = [coords[r] for r in refs]
         # Junction stretches: no lane markings within the crossing road's half width + 2 m.
         line = LineString(pts)
@@ -188,7 +265,11 @@ def build(cache):
         for k, r in enumerate(refs):
             if r in coords and use[r] > 1:
                 cuts.append((acc[min(k, len(acc) - 1)], widest[r] + 4.0))
-        piece = line.intersection(world).difference(ground)
+        piece = line.intersection(world)
+        if not over:
+            # The ribbon's end runs on half a width (orbit-city-streets.js): stop that much short
+            # of a measured carriageway, so the two meet edge to edge.
+            piece = piece.difference(ground).difference(measured.buffer(hwid, join_style=2))
         parts = list(piece.geoms) if isinstance(piece, MultiLineString) else [piece] if not piece.is_empty and piece.geom_type == 'LineString' else []
         for part in parts:
             if part.length < 2:
@@ -214,11 +295,12 @@ def build(cache):
                 at += L
             if len(q) < 2:
                 continue
-            out.append((cls, lanes, (1 if oneway else 0) | (layer << 1), hwid, q, flags))
+            out.append((cls, lanes, (1 if oneway else 0) | (layer << 1) | (16 if over else 0), hwid, q, flags))
             total += part.length
             segs += len(q) - 1
+    out += deck_fill(items, coords)
     # Draw order: minor first, then by layer (bridges last), so major roads cover minor ends.
-    out.sort(key=lambda r: (r[2] >> 1, -r[0]))
+    out.sort(key=lambda r: ((r[2] >> 1) & 7, -r[0]))
     blob = bytearray(struct.pack('<i', len(out)))
     for cls, lanes, flags, hwid, q, marks in out:
         blob += struct.pack('<HBBBB', len(q), cls, lanes, flags, min(255, round(hwid * 8)))

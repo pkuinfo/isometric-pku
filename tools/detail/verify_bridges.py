@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 from shapely.geometry import LineString
 from bridge_layout import ROOT, HERITAGE, ISLAND, NORTH_PATH, read, height_field
-from bridge_decks import PACK
+from bridge_decks import PACK, at_grade
 from street_paving import PACK as PAVING
 
 
@@ -15,6 +15,7 @@ def verify():
     records=read('data/bridge-crossings.json')
     by_id={r['id']:r for r in records}
     surveyed=read('art/3d/surfaces.json')['bridges']
+    owned=set(read('art/3d/footbridges.json').get('owned',[]))|at_grade(records)
     sources={p['id'] for p in surveyed}
     for path in ['data/campus.geojson','art/tsinghua/campus.geojson']:
         for f in read(path)['features']:
@@ -56,7 +57,8 @@ def verify():
                 assert count>0 and not np.any((faces['xyz'][:,:,2].mean(1)>-197.9)&(faces['xyz'][:,:,2].mean(1)<-191)),i
             else:assert count==0,i
         else:
-            assert owner=='deck' and count>0 and not np.any(faces['pixelOnly']),i
+            assert owner=='deck' and count>0,i
+            assert np.all(faces['pixelOnly']) if i in owned else not np.any(faces['pixelOnly']),i
             xyz=np.array(r['deck']);axis=LineString(r['points'])
             assert np.linalg.norm(xyz[0,[0,2]]-axis.coords[0])<.002 and np.linalg.norm(xyz[-1,[0,2]]-axis.coords[-1])<.002,i
             terrain=height['pku' if 'pku' in r['regions'] else 'thu']

@@ -33,7 +33,13 @@ export function municipalStreets(corridors,draw){
         const ribbon=(aa,bb,cc,dd,color,lift,kind)=>band(xy(prev,aa),xy(prev,bb),xy(s,cc),xy(s,dd),color,lift,kind);
         ribbon(A,B,b,a,'#757775',.09,1);
         {
-          if(!open(mid) && (R-L>.45 || r-l>.45))ribbon(L,R,r,l,cheng?'#b5b2a5':'#9caa82',.115,cheng?2:1);
+          // 颐和园路's median is planted (turf, hedges and trees in photos and imagery): lawn, not
+          // the asphalt-shaded pale swatch it was; 成府路's is a paved island.
+          if(!open(mid) && (R-L>.45 || r-l>.45)){
+            ribbon(L,R,r,l,cheng?'#b5b2a5':'#7b9055',.115,cheng?2:5);
+            // Kerbs of the island: a pale 20 cm upstand line on each side.
+            if(!cheng && R-L>1.2 && r-l>1.2){ribbon(L,L+.2,l+.2,l,'#b7b2a3',.125,0);ribbon(R-.2,R,r,r-.2,'#b7b2a3',.125,0);}
+          }
           // The west-gate footway is pinched between the trees and the road.
           // Interpolate its sampled widths along this side instead of extending a broad uniform pavement.
           if(!horizontal && !sideOpen(1,mid)){
