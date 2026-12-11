@@ -82,24 +82,52 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   const surface={data,roads,sports,outer,guide,detail,setWide};
   Promise.all([heavy,afterPaint()]).then(([assets])=>build(assets)).catch(error=>console.error('Campus surfaces',error));
   function build({packed,deckBuffer,footbridges}){
-  function tri(group,a,b,c,color,kind=0){
+  // across: per vertex, the vector from a painted line's centre to that vertex (sports lines only).
+  function tri(group,a,b,c,color,kind=0,across=null){
     const key=group.id+':'+Math.floor(a[0]/175)+','+Math.floor(a[2]/175);
-    let buf=buffers.get(key);if(!buf){buf={group,p:[],c:[],k:[]};buffers.set(key,buf);}
+    let buf=buffers.get(key);if(!buf){buf={group,p:[],c:[],k:[],a:[]};buffers.set(key,buf);}
     buf.p.push(...a,...b,...c);buf.c.push(...color,...color,...color);buf.k.push(kind,kind,kind);
+    if(group===sports)buf.a.push(...(across?across.flat():[0,0,0,0,0,0,0,0,0]));
   }
   function flat(x,z,y){return [x,height(x,z)+y,z];}
-  function quad(group,a,b,c,d,col,kind=0){tri(group,a,b,c,col,kind);tri(group,a,c,d,col,kind);}
+  function quad(group,a,b,c,d,col,kind=0,across=null){
+    tri(group,a,b,c,col,kind,across&&[across[0],across[1],across[2]]);tri(group,a,c,d,col,kind,across&&[across[0],across[2],across[3]]);
+  }
   // The campus ground ends at the Tsinghua grid's ground extent (tools/detail/ground_extent.py,
   // a signed distance in metres × 4 + 128). The city map's campus mask is the wider OSM university
   // land, so pavements of corridor pieces past the ground (颐和园路 west of 畅春园, side streets off
   // the corridors) fade with the ground; their carriageways run on into the city's streets.
   const extent={groundExtent:regional?.groundExtent??{value:null},extentBounds:regional?.bounds??{value:new T.Vector4(0,0,1,1)}};
-  const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...terrain.thematic,...extent},defines:regional?.groundExtent?{GROUND_EXTENT:1}:{},vertexShader:`
+  // Painted sports lines (5–12 cm) are far thinner than a pixel beyond ~150 m spans: the
+  // multisampled raster caught them on some pixels only, so lanes and pitch lines broke into dotted,
+  // stair-stepped dashes (critique r96: tracks jagged from far). The line material widens each line
+  // to LINE_PX (2) pixels when it is thinner and draws it with the coverage it lost as opacity, so a
+  // distant line keeps its average brightness as a continuous faint stroke (blended over the ground,
+  // keeping the frame's alpha channel, which the water pass reads as height).
+  const LINE_PX=2,linePixel={value:0},drawSize=new T.Vector2();
+  const groundMaterial=lines=>new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...terrain.thematic,...extent,...(lines?{linePixel}:{})},
+    defines:{...(regional?.groundExtent?{GROUND_EXTENT:1}:{}),...(lines?{LINES:1}:{})},
+    ...(lines?{transparent:true,depthWrite:false,blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+      blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor}:{}),vertexShader:`
     attribute vec3 tint;attribute float surface;varying vec3 ink,p;varying float k;
-    void main(){p=position;ink=tint;k=surface;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+    #ifdef LINES
+    attribute vec3 across;uniform float linePixel;varying float cover;
+    #endif
+    void main(){
+      p=position;ink=tint;k=surface;
+      #ifdef LINES
+      // Half width in metres against the half width LINE_PX pixels need here (linePixel: metres
+      // per pixel of the orthographic view, 0 when unknown).
+      float hw=length(across),need=.5*${LINE_PX.toFixed(2)}*linePixel;cover=1.;
+      if(hw>0. && hw<need){p+=across*(need/hw-1.);cover=hw/need;}
+      #endif
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader:`
     ${shadowGLSL}
     varying vec3 ink,p;varying float k;
+    #ifdef LINES
+    varying float cover;
+    #endif
     uniform bool contours,districtView,waterMask;uniform sampler2D districtTex,groundExtent;uniform vec4 bounds,extentBounds;uniform vec3 zoneColors[12];uniform int activeZone;
     float noise(vec2 xy){vec3 q=fract(vec3(xy.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
     void main(){
@@ -133,7 +161,17 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
       if(envPhysical>.5 && inCampus<1.)lit=mix(cityGround(city,p,n,true),lit,inCampus);
       // Flat paving is marked .97 in the water capture: water must not mirror it (orbit-water).
       gl_FragColor=vec4(lit,waterMask && k>.5 && k<4.5?.97:1.);
+      #ifdef LINES
+      gl_FragColor.a=cover;
+      #endif
     }`});
+  const material=groundMaterial(false),lineMaterial=groundMaterial(true);
+  // Metres per pixel of the target being drawn (an orthographic view: the same everywhere).
+  function measureLines(renderer,scene,camera){
+    if(!camera.isOrthographicCamera){linePixel.value=0;return;}
+    const target=renderer.getRenderTarget(),h=target?target.height:renderer.getDrawingBufferSize(drawSize).y;
+    linePixel.value=(camera.top-camera.bottom)/camera.zoom/Math.max(1,h);
+  }
   function profile(points,maxStep=2.4){
     const out=[];let total=0;
     for(let i=1;i<points.length;i++){
@@ -163,8 +201,9 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
         const end=pattern ? Math.min(b.d,d-phase+(painted?pattern[0]:period)) : b.d;
         if(painted){
           const p=between(a,b,(d-a.d)/(b.d-a.d)),q=between(a,b,(end-a.d)/(b.d-a.d));
-          const vertices=[[p,-1],[p,1],[q,1],[q,-1]].map(([s,sign])=>{const v=pos(s,offset+sign*width/2,null);v[1]+=lift;return v;});
-          quad(group,...vertices,col,kind);
+          const ends=[[p,-1],[p,1],[q,1],[q,-1]];
+          const vertices=ends.map(([s,sign])=>{const v=pos(s,offset+sign*width/2,null);v[1]+=lift;return v;});
+          quad(group,...vertices,col,kind,group===sports?ends.map(([s,sign])=>[s.nx*sign*width/2,0,s.nz*sign*width/2]):null);
         }
         d=end;
       }
@@ -482,9 +521,11 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   const byGroup=new Map();
   for(const buf of buffers.values()){
     if(!byGroup.has(buf.group))byGroup.set(buf.group,[]);
-    byGroup.get(buf.group).push({position:buf.p,tint:buf.c,surface:buf.k});
+    byGroup.get(buf.group).push({position:buf.p,tint:buf.c,surface:buf.k,...(buf.group===sports?{across:buf.a}:{})});
   }
-  for(const [group,pieces] of byGroup)tiled.push(tiledMesh(group,material,pieces,{position:3,tint:3,surface:1}));
+  for(const [group,pieces] of byGroup)tiled.push(group===sports?tiledMesh(group,lineMaterial,pieces,{position:3,tint:3,surface:1,across:3}):
+    tiledMesh(group,material,pieces,{position:3,tint:3,surface:1}));
+  sports.traverse(m=>{if(m.isMesh)m.onBeforeRender=measureLines;});
   for(const t of tiled)t.setWide(wide);
   // Paving draws before the terrain it lies on, so early depth skips the terrain shading under it.
   for(const group of [roads,sports])group.traverse(m=>{if(m.isMesh)m.renderOrder=GROUND_COVER;});
