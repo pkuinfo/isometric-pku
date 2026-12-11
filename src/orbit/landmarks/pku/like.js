@@ -18,8 +18,11 @@ import {deck,gear,roofMaterial} from '../lib/roof.js';
 import {massing,mansard} from '../lib/blocks.js';
 
 const SKEW=.0525;   // OSM edges run 3.0° off the axes (same as 新太阳)
-// Photographed sunlit tile ≈ #cfcfcb, roof ≈ #6a6462, eave concrete ≈ #b8b5ae; painted at ≈ 1/1.4.
-const TILE='#b4b3ab',TILE_SHADE='#a7a69f',ROOF='#4c4746',CONCRETE='#9b9993',FRAME='#2a2d30',PIER='#bdbcb5';
+// Photographed sunlit tile ≈ #cfcfcb, eave concrete ≈ #b8b5ae; painted at ≈ 1/1.4. Roof: a neutral dark grey
+// (reviewer W15: the former warm #4c4746 rendered mauve-brown). Overcast photo lk_yifu_nipic samples the tile at
+// (117,113,119), /1.4 ≈ #534f55; the Esri slopes white-balance to a neutral grey; the graded lk_eecs / lk_pkuef
+// photos tint it pink or blue. The voxel models' far roofs take the same albedo (data/building-tones.json).
+const TILE='#b4b3ab',TILE_SHADE='#a7a69f',ROOF='#48494b',CONCRETE='#9b9993',FRAME='#2a2d30',PIER='#bdbcb5';
 const GF=4.2,FL=3.5,LOG=3.5,EAVE=.9,BAY=3.6,RISE=4.5,RUN=4.2;
 
 // Bars [x0,z0,x1,z1] in the local frame (+x east, +z south), `levels` = typical floors (full height when

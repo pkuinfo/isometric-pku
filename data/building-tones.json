@@ -3,6 +3,19 @@
  "rules": [
   {
    "ids": [
+    "relation/13059307",
+    "relation/14962081",
+    "relation/11975585",
+    "relation/3249764",
+    "relation/14962080"
+   ],
+   "name": "理科楼群屋面",
+   "roofSample": [82, 81, 72],
+   "evidence": "photo+imagery",
+   "note": "Roof only (no `from`/`wall`: the walls keep their voxel colour). Near, these buildings are the pku/like.js landmarks, whose roof is the neutral dark grey #48494b (reviewer W15: the voxel and landmark roofs rendered mauve-brown; photos show dark grey tile: Bing image search 北京大学理科一号楼, overcast $S/refs/places7/like/lk_yifu_nipic.jpg (117,113,119)/1.4; the Esri 2026-01 slopes white-balance to a neutral grey). roofSample is that colour put through the roof rule below (÷ scale × balance), so the far voxel roofs match the near ones at every zoom."
+  },
+  {
+   "ids": [
     "way/1568420018",
     "way/169215123"
    ],
