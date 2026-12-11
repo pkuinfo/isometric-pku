@@ -1,17 +1,18 @@
 // Forecourts of the main PKU canteens — what the photos show in front of the doors and the
 // landmark modules left empty: a sea of parked bikes nose-in to a clipped hedge, granite planters
-// at the entrance, and at 家园食堂 the red vertical banners on the colonnade piers
-// ($S/refs/critique6/pku_jiayuan_ref.jpg, pku_xuewu_ref.jpg; 学五's breakfast stalls stand under
+// at the entrance ($S/refs/critique6/pku_jiayuan_ref.jpg, pku_xuewu_ref.jpg; 学五's breakfast stalls stand under
 // parasols on the apron). Front lines come from the voxel footprints (art/3d/catalog.json) and
 // the fronts the landmark modules face (view azimuths); bike counts and stall numbers are photo
-// estimates (±30 %). World coordinates, +x east, +z south.
+// estimates (±30 %). World coordinates, +x east, +z south. 家园食堂 has no banners: none of the
+// photos shows them, and drawn on this old front line (12 m south of the rebuilt colonnade) they
+// stood as four unexplained red posts in the forecourt (critique V5).
 import {bikeRow,hedge,planter,banner,parasol} from '../lib/forecourt.js';
 
 // a→b runs along the front from west to east; out points away from the building (south).
 const FRONTS={
   xuewu:{a:[-291,501.6],b:[-250,501.6],out:[0,1],door:.5,doorW:9,parasols:4,bikes:[[.04,.36],[.64,.96]]},
   xueyi:{a:[-233,651.1],b:[-158,651.1],out:[0,1],door:.5,doorW:8,bikes:[[.03,.4],[.6,.97]]},
-  jiayuan:{a:[-229,599.1],b:[-157,599.1],out:[0,1],door:.52,doorW:14,banners:4,bikes:[[.03,.3],[.74,.97]]},
+  jiayuan:{a:[-229,599.1],b:[-157,599.1],out:[0,1],door:.52,doorW:14,bikes:[[.03,.3],[.74,.97]]},
 };
 
 function forecourt(ctx,parts,f){
