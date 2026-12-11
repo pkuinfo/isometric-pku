@@ -27,7 +27,10 @@ export default {
       map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
       const p=new T.PlaneGeometry(6.2,3.1);p.translate(0,.7+1.55,0);
       const uv=p.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));
-      g.add(ctx.merge([{geometry:p}],ctx.material({map,alphaTest:.5,side:T.DoubleSide,snow:0})));
+      // Faces read from the front only; from behind (west) the cut-out shows the letters' dark steel
+      // backs (the same silhouette, grey), not the white faces mirrored.
+      g.add(ctx.merge([{geometry:p}],ctx.material({map,alphaTest:.5,snow:0})));
+      g.add(ctx.merge([{geometry:p.clone()}],ctx.material({map,alphaTest:.5,side:T.BackSide,snow:0,color:0x2c2e30})));
     }
     g.add(ctx.merge(plain,ctx.material({flat:true,snow:.3})));
     return g;

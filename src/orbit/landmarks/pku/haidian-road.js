@@ -111,7 +111,7 @@ export default {
       }
     }
     for(const style of Object.keys(byStyle))if(byStyle[style].length)group.add(ctx.merge(byStyle[style],ctx.material({map:blockTexture(ctx,style,detail),flat:true,snow:.4,glow:.7,fill:.5})));
-    if(front.length)group.add(ctx.merge(front,ctx.material({map:shopfrontTexture(ctx,detail),flat:true,snow:.2,glow:1,fill:.5})));
+    if(front.length)group.add(ctx.merge(front,ctx.material({map:shopfrontTexture(ctx,detail,SHOP_NAMES.map(()=>'')),flat:true,snow:.2,glow:1,fill:.5})));
     // Pavement in front of the shops (south kerb at z ≈ 772.6 opposite the gate), railing on the
     // double yellow line broken at the gate crossing, signals at the 五四路 junction, lamps.
     pavement(plain,ctx,88,772.8,160,779.8);
