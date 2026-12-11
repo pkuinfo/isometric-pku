@@ -4,6 +4,7 @@ import {qualityFlags,onQualityChange} from '../orbit-quality.js';
 import {warm,OCCLUDERS} from '../orbit-warm.js';
 import {boxOf} from '../geometry-bounds.js';
 import {record,replay} from './recorder.js';
+import {settle as settleFootings} from './lib/settle.js';
 
 /*
 Landmark framework — hand-modelled replacements for boxy voxel landmarks.
@@ -888,6 +889,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     if(painting)return null;
     try{
       const ctx=context(entry,detail,bake),object=entry.module.build(ctx);
+      if(entry.module.footing!==false)settleFootings(object,ground,entry.anchor.ground);   // footings reach the ground on slopes (lib/settle.js)
       object.userData.fade=ctx.paints.fade;
       const count=triangles(object);
       if(count>BUDGET[detail])console.warn('Landmark',entry.spec.id,'detail',detail,'uses',count,'triangles (budget',BUDGET[detail]+')');

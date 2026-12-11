@@ -135,6 +135,9 @@ def ground(cache,base,extent,artery,rows):
     factor=np.exp(-np.hypot(dx,dz)/38)
     seam=nd.map_coordinates(oldH,[(z-n)/old['step'],(x-w)/old['step']],order=1,mode='nearest')
     heights=(1-factor)*heights+factor*seam
+    # Take the roofs' humps out of the surface model (building_pads.py).
+    from building_pads import pad
+    heights=pad(heights,dict(bounds=BOUNDS,step=STEP,rows=GSHAPE[0],cols=GSHAPE[1]),[g for g,_ in build],[g for g,v in water if v==1],old['bounds'])
     np.rint(heights*100).astype('<i2').tofile(OUT/'terrain.dat')
     ds=[('清华园',extent,'#a694c1')]
     palette=['#d6a66a','#91ac8e','#84aabb','#be9991','#c2b579','#8db9a7','#b399ba','#9ea3bb','#b2bb8e','#c79474','#8cb7b9']
