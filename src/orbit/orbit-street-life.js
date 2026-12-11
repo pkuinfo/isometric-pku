@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
+import {shedPosts} from './street-life-sheds.js';
 import {quality,qualityFlags,onQualityChange} from './orbit-quality.js';
 
 // Parked bicycles and bike shelters (tools/detail/street_life.py → art/environment/street-life.json).
@@ -147,14 +148,14 @@ function shedGeometry(sheds,height){
       const [t0,t1]=[ts[i],ts[i+1]];
       quad(at(-half,t0,arch(t0)),at(half,t0,arch(t0)),at(half,t1,arch(t1)),at(-half,t1,arch(t1)),roof);
     }
-    const bays=Math.max(2,Math.round(length/3.6));
+    const bays=Math.max(2,Math.round(length/3.6)),posts=shedPosts([cx,cz,ux,uz,length,width],height);
     for(let k=0;k<=bays;k++){
       const s=-half+.15+(length-.3)*k/bays;
-      for(const side of [-1,1]){
-        const t=side*(width/2-.25);
+      for(const side of [0,1]){
+        const [,foot,,,t]=posts[2*k+side],f=foot-y0;
         // Square 0.09 m post: two crossed faces suffice at this size.
-        quad(at(s-.045,t,0),at(s+.045,t,0),at(s+.045,t,arch(t)),at(s-.045,t,arch(t)),steel);
-        quad(at(s,t-.045,0),at(s,t+.045,0),at(s,t+.045,arch(t)),at(s,t-.045,arch(t)),steel);
+        quad(at(s-.045,t,f),at(s+.045,t,f),at(s+.045,t,arch(t)),at(s-.045,t,arch(t)),steel);
+        quad(at(s,t-.045,f),at(s,t+.045,f),at(s,t+.045,arch(t)),at(s,t-.045,arch(t)),steel);
       }
       for(let i=0;i<steps;i++){
         const [t0,t1]=[ts[i],ts[i+1]];

@@ -88,6 +88,9 @@ export default {
     // Dial faces get the hour ring; the rim stays plain.
     const face=new T.CircleGeometry(.312,seg);face.rotateX(-Math.PI/2);face.translate(0,.076,0);
     const back=new T.CircleGeometry(.312,seg);back.rotateX(Math.PI/2);back.translate(0,-.076,0);
+    // The upper face looks north and up: its ring turned half round reads upright from there, with
+    // 午 at the foot, where the noon shadow of the polar rod falls (the sign check had it upside down).
+    {const u=face.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,1-u.getX(i),1-u.getY(i));}
     parts.push(part(disc,0xffffff,tilt.clone(),plain));
     for(const f of [face,back]){
       // No v flip: merge maps the circle's own uvs into the atlas cell right way round (a second

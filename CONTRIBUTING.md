@@ -10,5 +10,6 @@ Find the source module and its verification steps in the [architecture guide](do
 
 1. Create a branch for your change.
 2. For interface or renderer changes, run `bun install --frozen-lockfile`, `bun run build` and `bun run check`. Include the rebuilt browser files so that a plain static checkout remains usable.
+   `bun run check` also runs the map checks in `tests/` that need no browser: `grounding.test.mjs` (no catalog model wall, landmark footing or bike-shed post more than 0.15 m above the ground) and `signs.test.mjs` (no landmark lettering flipped or mirrored). Run them before every deploy; for a list of offenders, run `node tools/checks/grounding.mjs` or `node tools/checks/signs.mjs [id regex]`. After changing Tsinghua terrain or models, rerun `tools/tsinghua/building_pads.py`, `tools/detail/model_ground.py` and `tools/detail/first_frame.py --skip-mesh`.
 3. Open both views locally. For geometry changes, inspect the feature at overview and street scale. Update the source notes and credits for changed inputs.
 4. Open a pull request with an English title and a description of the change and how you verified it.

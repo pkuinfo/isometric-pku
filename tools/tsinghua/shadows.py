@@ -22,7 +22,8 @@ def build(cache):
     with raw.open('wb') as f,subprocess.Popen([exe],stdin=subprocess.PIPE,stdout=f) as child:
         child.stdin.write(f'{w} {h} {lo} {top} {step} -.72 -.52\n'.encode())
         for m in models:
-            x,y,s=m['origin'];y+=height(x,s);payload=gzip.decompress((OUT/'models'/(m['file']+'.bin.gz')).read_bytes())
+            x,y,s=m['origin'];y+=info['offsets'].get(m['id'],height(x,s))   # model_ground.py offsets, as orbit.js places them
+            payload=gzip.decompress((OUT/'models'/(m['file']+'.bin.gz')).read_bytes())
             child.stdin.write(struct.pack('<I3f',m['detail'],x,y,s));child.stdin.write(payload)
         child.stdin.close()
     if child.returncode:raise RuntimeError(child.returncode)

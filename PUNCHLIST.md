@@ -26,8 +26,8 @@ Shots live in the session scratchpad (`$S/<round>/…`); a closed item names the
 
 | # | Item | Done test | Status |
 |---|------|-----------|--------|
-| O1 | ~450 Tsinghua buildings and 6 landmarks with gaps under walls on slopes (art-academy 8.8 m, relation/19719020 5.7 m, 六教 3.1 m, main-wings, 紫荆, 新清华学堂, 主楼, 博雅塔 1.9 m) | Grounding audit: no visible gap > 0.15 m on any model or landmark; close-ups of the worst 15 | open |
-| O2 | 5 bike sheds with posts 0.15–0.3 m off the ground on slopes | Grounding audit: 0 | open |
+| O1 | ~450 Tsinghua buildings and 6 landmarks with gaps under walls on slopes (art-academy 8.8 m, relation/19719020 5.7 m, 六教 3.1 m, main-wings, 紫荆, 新清华学堂, 主楼, 博雅塔 1.9 m) | Grounding audit: no visible gap > 0.15 m on any model or landmark; close-ups of the worst 15 | done (r101: building pads + wall-foot grounding + landmark footings; tests/grounding.test.mjs 0 floaters, was 601 models / 33 landmarks); `r101/worst_sheet.jpg` |
+| O2 | 5 bike sheds with posts 0.15–0.3 m off the ground on slopes | Grounding audit: 0 | done (r101: posts reach the ground under their own foot); tests/grounding.test.mjs |
 | O3 | PKU estate pitched roofs (蔚秀园, 承泽园, 镜春园, 朗润园) | Roofs match satellite/photos; zoom sweep ≤ 2 % | done for 镜春园/朗润园 (cb064f5); 蔚秀园/承泽园 have no qualifying houses |
 | O4 | PKU unit entrances on residential blocks | As Tsinghua (cfa490a) | open (after O3) |
 | O5 | Toilet outside 圆明园南门 (way 171504590) not modelled | Present, grounded, same look at every zoom | open: built in 6efdf26 on an old base, redo on current main |
@@ -37,8 +37,8 @@ Shots live in the session scratchpad (`$S/<round>/…`); a closed item names the
 
 ## Permanent checks (run before every deploy)
 
-- **Sign orientation:** the sign finder (r94) runs as a test; it fails on any flipped or mirrored text.
-- **Grounding:** the audit (`r96ground`) runs as a test; it fails on a new floater above 0.15 m.
+- **Sign orientation:** `tests/signs.test.mjs` (`bun run test`; the r94 sign finder in node, no browser; `node tools/checks/signs.mjs` lists offenders) fails on any flipped or mirrored text. First run (r101) found the 日晷 hour ring upside down on its upper face; fixed.
+- **Grounding:** `tests/grounding.test.mjs` (`bun run test`; models' wall feet, landmark footings, bike-shed posts against terrain-delta.dat; `node tools/checks/grounding.mjs` lists offenders) fails on any floater above 0.15 m.
 - **Continuity:** the zoom sweep worst step stays within 2 % (or no worse than main); stipple on the 30 places stays within +200 blocks per shot.
 - **Merges:** merge in the integration worktree, never the main checkout. After any hand-resolved conflict, rerun stipple and the sweep before deploying.
 
