@@ -44,6 +44,7 @@ REACH = 250.0
 BASIS_LEVELS = '地图层数 × 3.3 米估算'
 BASIS_NEAR = '按 250 米内两校校外楼栋屋面中位高估算，待核'
 BASIS_SMALL = '小型附属建筑类型估高，待核'
+BASIS_TOILET = '公厕按单层 3.3 米估算'
 
 
 def local(g):
@@ -98,6 +99,8 @@ def main():
         levels = int(levels) if levels and levels == int(levels) else levels
         if levels:
             h, basis = levels * 3.3, BASIS_LEVELS
+        elif t.get('amenity') == 'toilets':
+            h, basis = 3.3, BASIS_TOILET
         elif geom.area < 300:
             h, basis = 6.6, BASIS_SMALL
         else:
@@ -108,6 +111,7 @@ def main():
         h = round(h * 2) / 2
         roof = tuple(int(v) for v in np.rint(np.median([n[1] for n in near], axis=0)))
         name = t.get('name')
+        if name and t.get('amenity') == 'toilets': name += '公厕'
         source = 'https://www.openstreetmap.org/' + ident
         row = dict(id=ident, name=name or '未命名建筑 ' + ident.split('/')[1], modelPeakM=h, modelRoofRGB=list(roof),
                    basis=basis, source=source, osm=source, areaM2=round(geom.area, 1), levels=levels,

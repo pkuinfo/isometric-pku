@@ -30,7 +30,7 @@ Shots live in the session scratchpad (`$S/<round>/…`); a closed item names the
 | O2 | 5 bike sheds with posts 0.15–0.3 m off the ground on slopes | Grounding audit: 0 | done (r101: posts reach the ground under their own foot); tests/grounding.test.mjs |
 | O3 | PKU estate pitched roofs (蔚秀园, 承泽园, 镜春园, 朗润园) | Roofs match satellite/photos; zoom sweep ≤ 2 % | done for 镜春园/朗润园 (cb064f5); 蔚秀园/承泽园 have no qualifying houses |
 | O4 | PKU unit entrances on residential blocks | As Tsinghua (cfa490a) | open (after O3) |
-| O5 | Toilet outside 圆明园南门 (way 171504590) not modelled | Present, grounded, same look at every zoom | open: built in 6efdf26 on an old base, redo on current main |
+| O5 | Toilet outside 圆明园南门 (way 171504590) not modelled | Present, grounded, same look at every zoom | done (r107): 3.5 m Tsinghua edge model 圆明园南门外公厕; the 11.8 m city block that stood in its outline is gone; grounding test 0 floaters; zoom sweep at the toilet worst step 0.77 % big; `r107/{before,after}/o5_toilet_{40,120,400,1500}_{d,p}.jpg` |
 | O6 | Fixed isometric pixel map lacks this week's buildings | Re-baked tiles show the edge buildings and roofs | open |
 | O7 | 17 Tsinghua estates on estimated wall colours | Photo-sourced tone or documented "no clear photo" | open |
 | O8 | Pale walls in shade show faint windows from far | Window rows visible at 220 m span | open |
