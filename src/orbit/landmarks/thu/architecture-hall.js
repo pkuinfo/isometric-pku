@@ -80,7 +80,7 @@ export default {
       const w=30,d=6,z=FRONT_Z+d/2;
       walls.push({...box(w,FL-.3,d,'#ffffff',0,0,z),uv:uvGlass});
       plain.push(box(w+.4,.35,d+.4,'#9a9b98',0,FL-.3,z));
-      const p=new T.PlaneGeometry(8,8);p.translate(0,4,0);const uv=p.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));p.translate(0,0,FRONT_Z+.08);
+      const p=new T.PlaneGeometry(8,8);p.translate(0,4,0);p.translate(0,0,FRONT_Z+.08);   // atlas cell: merge maps v 1 to its top
       walls.push({geometry:p,color:'#ffffff',uv:uvPortal});
       if(detail>0)for(let i=0;i<3;i++)plain.push(box(w+4,.15*(3-i),.4,'#a9a69f',0,0,z+d/2+.2+i*.4));
     }

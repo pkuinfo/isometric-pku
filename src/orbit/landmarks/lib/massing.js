@@ -126,7 +126,8 @@ export function signTexture(ctx,{text,vertical=false,ink='#8a6a2a',ground=null,p
 // A vertical quad facing +z (width w, height h, bottom-left-centred at x,y,z), for signs and glazing.
 export function panel(w,h,x,y,z,ry=0,color=0xffffff){
   const g=new T.PlaneGeometry(w,h);g.translate(0,h/2,0);
-  // Flip v so canvas row 0 (top) lands at the top: framework textures use flipY=false.
+  // Flip v so canvas row 0 (top) lands at the top: framework textures use flipY=false. For a quad
+  // with its own texture only: an atlas cell (part.uv) is remapped by merge, which flips v itself.
   const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));
   g.rotateY(ry);g.translate(x,y,z);
   return part(g,color);

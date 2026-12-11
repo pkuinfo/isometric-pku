@@ -90,8 +90,9 @@ export default {
     const uvPlinth=A.add('bp',...cell(BAY,.6),metres(BAY,.6,(c,w,h)=>{c.fillStyle='#8f8b82';c.fillRect(0,0,w,h);c.fillStyle='rgba(0,0,0,.12)';for(let x=0;x<w;x+=1.2)c.fillRect(x,0,.03,h);}));
     // Sign quad: width w, height h, bottom-centre at (x,z), facing `ry`, lifted .08 m off the wall.
     const sign=(uv,w,h,x,y,z,ry)=>{
+      // Plane uvs as three makes them (v 1 at the top): merge's atlas remap puts v 1 on the
+      // cell's canvas top row. No v flip here (that is only for a quad with its own texture).
       const g=new T.PlaneGeometry(w,h);g.translate(0,h/2,0);
-      const t=g.attributes.uv;for(let i=0;i<t.count;i++)t.setY(i,1-t.getY(i));
       signs.push({...part(g,'#ffffff',pose(x+Math.sin(ry)*.08,y,z+Math.cos(ry)*.08,ry)),uv});
     };
     // ---- 1号楼: walls from the footprint, plinth + 4 banded storeys, flat roof with parapet ----
