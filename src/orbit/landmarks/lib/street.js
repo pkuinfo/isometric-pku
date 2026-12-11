@@ -98,6 +98,7 @@ export function blockTexture(ctx,style,detail){
 // bay with red (or blue / green) characters, as the boards over the doors opposite 南门 are
 // (pku_southgate_ref.jpg: small white fascias at door height), roller doors.
 // Generic trade names (the shops are not surveyed): the usual row outside a Beijing campus gate.
+// An empty name leaves that bay's sign band blank (no invented lettering where no photo shows it).
 export const SHOP_NAMES=['便利店','打印复印','奶茶','眼镜','药店','水果','书店','理发','快餐','手机维修','文具','面馆'];
 export function shopfrontTexture(ctx,detail,names=SHOP_NAMES){
   const B=4.0,n=names.length,bay=B*n,storey=4.2;
@@ -112,7 +113,7 @@ export function shopfrontTexture(ctx,detail,names=SHOP_NAMES){
       const x=k*B,ink=inks[k%inks.length];
       glass(c,x+.25,.1,B-.5,2.6,{cols:3,rows:1,frame:'#2f3134',bar:.06,color:'rgba(30,40,50,.6)'});
       c.fillStyle=ink;c.fillRect(x+.1,2.9,B-.2,1.1);c.fillStyle='#f4f2ec';c.fillRect(x+.16,2.96,B-.32,.98);
-      c.save();c.translate(x+B/2,3.45);c.scale(1,-1);c.fillStyle=ink;c.font='bold .62px "Noto Sans CJK SC","Noto Sans SC",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(names[k],0,0);c.restore();
+      if(names[k])c.save(),c.translate(x+B/2,3.45),c.scale(1,-1),c.fillStyle=ink,c.font='bold .62px "Noto Sans CJK SC","Noto Sans SC",sans-serif',c.textAlign='center',c.textBaseline='middle',c.fillText(names[k],0,0),c.restore();
     }
     c.fillStyle='#6f6b66';c.fillRect(0,storey-.15,bay,.15);
   });
