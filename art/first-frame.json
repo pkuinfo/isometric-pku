@@ -1,14 +1,14 @@
 {
  "art/3d/campus-first.bin.gz": {
-  "revision": "32ea516582ae9d10",
+  "revision": "dd8c861ceaca632f",
   "scale": 0.06,
-  "sha": "67d4cd6b8fb4b3c8",
+  "sha": "5e47340f0577ab2c",
   "source": "art/3d/catalog.json",
   "triangles": 29011
  },
  "art/3d/geography-first.webp": {
-  "revision": "196b61d0c6010a53",
-  "sha": "5616a4f74312468a",
+  "revision": "07bd14759bd7e4b4",
+  "sha": "542c60bfadc7cb0a",
   "source": "art/3d/geography.webp",
   "stride": 4
  },
@@ -31,8 +31,8 @@
   "source": "art/environment/city-preview.webp"
  },
  "art/tsinghua/geography-first.webp": {
-  "revision": "333e2278e7405dc2",
-  "sha": "0cb1b29662bbbfe5",
+  "revision": "bee6e7e158998b73",
+  "sha": "70f83fba4e348ffc",
   "source": "art/tsinghua/geography.webp",
   "stride": 4
  },

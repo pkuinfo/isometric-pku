@@ -124,6 +124,9 @@ def build(args):
         canopy_ground=im.getchannel('A').transform((MAP[1],MAP[0]),Image.Transform.AFFINE,
             (a*PIXEL,-a*PIXEL,ox/3+a*(WEST-NORTH),b*PIXEL,b*PIXEL,oy/3+b*(WEST+NORTH)),Image.Resampling.NEAREST)
     greens[(np.asarray(canopy_ground)>127)&(greens==0)&(buildings==0)&(waters==0)&(roads==0)]=3
+    # Most of that class is tree crowns over paving: keep only planted ground (vegetation_patches.py).
+    from vegetation_patches import planted
+    planted(greens,PIXEL)
     Image.fromarray(np.stack([roads,waters,greens,land],-1)).save(OUT/'geography.webp',lossless=True,quality=100,method=6,exact=True)
     Image.fromarray(chm).save(OUT/'canopy.png',optimize=True)
     zs=np.arange(NORTH,SOUTH+1,STEP);xs=np.arange(WEST,EAST+1,STEP);x,z=np.meshgrid(xs,zs)
