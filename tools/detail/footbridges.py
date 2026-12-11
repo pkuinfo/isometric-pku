@@ -34,6 +34,11 @@ from shapely.geometry import LineString, Point
 ROOT = Path(__file__).resolve().parents[2]
 MOTOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential',
          'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link'}
+# City footbridges beyond both campuses, each checked against the imagery before it is drawn (the
+# city layer, tools/detail/city_blocks.py, stands around them now):
+#   way/32954930  成府路 at 蓝旗营 (reviewer W6): Esri 0.23 m/px shows a red H — one deck across the
+#                 road at x ≈ 1242, ramps east along both kerbs to x ≈ 1293, steps west (OSM 121511481/3).
+CITY_CHECKED = {'way/32954930'}
 RAMP_GAP = .5        # clear gap between switchback legs, metres
 COLUMN_STEP = 10.0
 FOOT = {'footway', 'steps', 'path', 'pedestrian', 'cycleway'}
@@ -80,6 +85,7 @@ def outside(pieces, road, foot):
     # Only ways the 3D map draws (data/bridge-crossings.json, tools/detail/bridge_layout.py): the
     # city's own footbridges beyond both campuses are not part of the street layer.
     drawn = {r['id'] for r in json.loads((ROOT / 'data/bridge-crossings.json').read_text()) if r['owner'] == 'deck'}
+    drawn |= CITY_CHECKED
     cand = [(i, k, pts) for i, k, pts in foot if k in ('footway', 'path', 'pedestrian') and i not in known and i in drawn]
     def crossing(pts):
         line = LineString(pts)

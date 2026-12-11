@@ -18,7 +18,9 @@ Outputs:
 
         header  int32 count
         per building: uint16 points, uint16 height × 10 (metres), uint8 r, g, b (wall colour),
-                      int32 x×4, int32 z×4 (first point), then int16 deltas×4 per further point.
+                      uint8 base × 10 (metres; 0 = standing on the ground, else the underside of an
+                      elevated mass), int32 x×4, int32 z×4 (first point), then int16 deltas×4 per
+                      further point.
 
     Height: the median CNBH pixel inside the footprint (≥ 2 pixels), else OSM height or levels × 3 m,
     else the median of the measured buildings within NEIGHBOUR m, else by building type. Colour: a
@@ -30,7 +32,20 @@ Outputs:
     B the region's soft outer edge (1 inside, 0 beyond FEATHER at the border), read by
     orbit-shadow.js `cityInk`.
 
-Buildings already modelled (both catalogs) are skipped. On the campus ground (ground-extent.png,
+Buildings already modelled (both catalogs, and the street blocks the landmark modules draw:
+`pts:[[x, z], …]` outlines in src/orbit/landmarks) are skipped, and so are underground ones (OSM
+layer < 0: the 13号线 / 15号线 station boxes under 学院路 and 颐和园路). No block stands on a road
+(reviewer W1): a footprint overlapping a drawn carriageway (roads(): the OSM ribbons at
+city_streets.py's widths, bridges included as the map draws them at grade, and its measured corridors) by more than DROP_SHARE of its area is
+dropped (OSM's toll canopies and roofs over the lanes); a smaller overlap is clipped away
+(CLEAR m off the ribbon). tests/city-layer.test.mjs checks the outputs.
+
+Elevated rail (reviewer W2): 13号线 runs on a viaduct over 成府路 and the 五道口 station deck spans the
+road (photos: a single-column concrete viaduct with car parks under it, the station's curved roof
+above the street). OSM railway=subway ways tagged bridge=viaduct become a VIADUCT_WIDTH m deck from
+VIADUCT_UNDER to VIADUCT_TOP m, and OSM train_station buildings with layer ≥ 1 an elevated box from
+VIADUCT_UNDER m up to their CNBH roof; both stand on PIER m square columns along the track every
+PIER_STEP m, none on a carriageway. On the campus ground (ground-extent.png,
 signed distance > -EXCLUDE m at the footprint's centroid) a footprint is kept only when no catalog
 model's box comes within ISOLATED m of it (a building neither campus models).
 
@@ -80,6 +95,14 @@ TONES = {
     'service': (174, 173, 168), 'garage': (168, 168, 164), 'garages': (168, 168, 164), 'roof': (170, 170, 166),
 }
 DEFAULT_TONE = (188, 183, 172)
+SMALL, SMALL_CAP = 100.0, 9.0   # footprints under SMALL m² take at most SMALL_CAP m from CNBH
+DROP_SHARE = .25      # a footprint this much on a carriageway is a roof over the road: dropped
+CLEAR = .4            # clipped footprints keep this far off the carriageway edge
+VIADUCT_WIDTH = 10.0  # double-track deck, Esri 0.46 m/px at 五道口 (dark track bed ≈ 10–12 m)
+VIADUCT_UNDER = 7.0   # deck underside: ~4–5 car heights in the 五道口 car-park photos
+VIADUCT_TOP = 9.0
+PIER = 1.8
+PIER_STEP = 30.0      # spans in the same photos
 TYPE_HEIGHT = {'house': 4, 'bungalow': 4, 'detached': 6, 'garage': 3, 'garages': 3, 'roof': 4, 'service': 4,
                'kiosk': 3, 'toilets': 3, 'shed': 3, 'hut': 3}
 
@@ -212,7 +235,110 @@ def read_streets():
     return out
 
 
-def street_trees(nodes, ways, found, models, sd_at, water, green):
+def roads(cache):
+    """Drawn carriageways (the overlap rule above): the OSM road ribbons that city_streets.py
+    draws (uncut at the campus ground, where the campus streets draw the same roads; bridges too,
+    since the map draws them at grade), buffered to its half widths, plus its measured corridors. Also the junction nodes
+    (shared by two or more of those ways) with the widest half width meeting there."""
+    import city_streets as cs
+    from collections import defaultdict
+    coords, raw = cs.ways(cache)
+    polys, use, half = [], defaultdict(set), defaultdict(float)
+    for t, hw, link, refs, _ in raw.values():
+        pts = [coords[r] for r in refs if r in coords]
+        if len(pts) < 2:
+            continue
+        cls, lanes, oneway, layer, h = cs.attributes(t, hw, link)
+        polys.append(LineString(pts).buffer(h, cap_style='flat'))
+        for r in set(refs):
+            if r in coords:
+                use[r].add((ident(t), refs.index(r) in (0, len(refs) - 1)))
+                half[r] = max(half[r], h)
+    # A junction: three or more ways meet, or two differently named roads (a plain way split,
+    # two ends of the same road, is not one).
+    junctions = [(coords[r], half[r]) for r, ws in use.items()
+                 if len(ws) > 2 or (len(ws) == 2 and len({w[0] for w in ws}) == 2) or (len(ws) == 2 and not all(w[1] for w in ws))]
+    roads.ribbons = polys
+    return unary_union(polys + [cs.corridors()]), junctions
+
+
+def ident(t):
+    return t.get('name') or t.get('ref') or t.get('highway')
+
+
+def landmark_outlines():
+    """Street blocks the landmark modules draw themselves (`pts:[[x,z],…]` in their BLOCKS lists)."""
+    import re
+    out = []
+    for f in sorted((ROOT / 'src/orbit/landmarks').rglob('*.js')):
+        for m in re.finditer(r'pts:\[(\[\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\](?:\s*,\s*\[\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\])+)\]', f.read_text()):
+            pts = [tuple(map(float, q)) for q in re.findall(r'\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\]', m.group(1))]
+            if len(pts) >= 3:
+                p = Polygon(pts)
+                out.append(p if p.is_valid else p.buffer(0))
+    return out
+
+
+def elevated_rail(nodes, ways, road, stations):
+    """13号线's viaduct decks and piers, and the elevated station boxes (see the module notes):
+    (polygon, height, base, rgb) blocks."""
+    lines = []
+    for refs, tags in ways.values():
+        if tags.get('railway') == 'subway' and tags.get('bridge') in ('viaduct', 'yes'):
+            pts = [nodes[r] for r in refs if r in nodes]
+            if len(pts) > 1:
+                lines.append(LineString(pts))
+    if not lines:
+        return []
+    region = box(*REGION)
+    deck = unary_union([l.buffer(VIADUCT_WIDTH / 2, cap_style='flat', join_style='mitre') for l in lines]).buffer(.5).buffer(-.5)
+    station_area = unary_union([p for p, _ in stations]) if stations else None
+    if station_area is not None:
+        deck = deck.difference(station_area)
+    deck = deck.intersection(region)
+    concrete = (168, 167, 162)
+    out = []
+    # Deck pieces of at most ~60 m (short rings: the renderer triangulates each as one roof).
+    for part in getattr(deck, 'geoms', [deck]):
+        if part.area < MIN_AREA:
+            continue
+        x0, z0, x1, z1 = part.bounds
+        along_z = (z1 - z0) >= (x1 - x0)
+        lo, hi = (z0, z1) if along_z else (x0, x1)
+        k = lo
+        while k < hi:
+            cut = box(x0 - 1, k, x1 + 1, min(hi, k + 60)) if along_z else box(k, z0 - 1, min(hi, k + 60), z1 + 1)
+            piece = part.intersection(cut)
+            for q in getattr(piece, 'geoms', [piece]):
+                if q.geom_type == 'Polygon' and q.area >= MIN_AREA:
+                    out.append((Polygon(q.exterior).simplify(SIMPLIFY), VIADUCT_TOP, VIADUCT_UNDER, concrete))
+            k += 60
+    for p, h in stations:
+        out.append((p, max(h, VIADUCT_TOP + 3), VIADUCT_UNDER, (190, 190, 186)))
+    # Piers on the track centre (the mean of the two tracks), none on a carriageway.
+    clear = road.buffer(1.0)
+    seen = []
+    for l in lines:
+        n = int(l.length // PIER_STEP)
+        for i in range(n + 1):
+            q = l.interpolate(i * PIER_STEP)
+            if not region.contains(q) or any(q.distance(s) < PIER_STEP * .6 for s in seen):
+                continue
+            # Centre between the two tracks: the nearest point on the other lines.
+            others = [o for o in lines if o is not l and o.distance(q) < 12]
+            if others:
+                o = min(others, key=lambda o: o.distance(q))
+                r = o.interpolate(o.project(q))
+                q = type(q)((q.x + r.x) / 2, (q.y + r.y) / 2)
+            pier = box(q.x - PIER / 2, q.y - PIER / 2, q.x + PIER / 2, q.y + PIER / 2)
+            seen.append(q)
+            if pier.intersects(clear):
+                continue
+            out.append((pier, VIADUCT_UNDER + .2, 0, concrete))
+    return out
+
+
+def street_trees(nodes, ways, found, models, sd_at, water, green, road, junctions):
     """Calm street trees off the campus ground: OSM trees and tree rows, and kerb rows along the
     major and tertiary streets (Beijing's arterials are planted along both kerbs; OSM maps few of
     those rows), every KERB_STEP m, KERB_OFFSET m outside the carriageway. Nothing on a carriageway,
@@ -223,9 +349,33 @@ def street_trees(nodes, ways, found, models, sd_at, water, green):
     region = box(*REGION)
     carriage = unary_union([l.buffer(h + 1.2, cap_style='flat') for l, _, _, h in streets if l.intersects(region)])
     bridges = unary_union([l.buffer(h + 14) for l, _, layer, h in streets if layer > 0 and l.intersects(region)])
-    blocked = unary_union([p.buffer(2.0) for p, _ in found] + [m.buffer(2.0) for m in models])
+    # Footbridges (art/3d/footbridges.json): no tree on a deck, ramp or stair flight.
+    spans = []
+    for b in json.loads((ROOT / 'art/3d/footbridges.json').read_text())['bridges']:
+        for line in b['decks'] + [r['points'] for r in b['ramps']]:
+            spans.append(LineString(line).buffer(b['width'] / 2 + 1.5))
+        for f in b['flights']:
+            (x, z), (dx, dz) = f['at'], f['dir']
+            spans.append(LineString([(x, z), (x + dx * 12, z + dz * 12)]).buffer(f['width'] / 2 + 1.5))
+    blocked = unary_union([p.buffer(2.0) for p, _ in found] + [m.buffer(2.0) for m in models] + spans)
     from shapely.prepared import prep
-    carriage, bridges, blocked = prep(carriage), prep(bridges), prep(blocked)
+    # No trunk within TREE_CLEAR m of any drawn carriageway (roads(): every drawn ribbon and the
+    # measured corridors, not only the city-drawn pieces), and no kerb tree in a junction's mouth:
+    # within MOUTH of a junction node, sized by the widest road meeting there (reviewer W9, W10).
+    carriage = carriage.union(road.buffer(TREE_CLEAR))
+    # Plus the junctions of the drawn polylines themselves (tests/city-layer.test.mjs's rule: a
+    # vertex shared by two polylines where one passes through, or three or more meet).
+    from collections import defaultdict
+    shared = defaultdict(list)
+    for ri, (l, _, _, h) in enumerate(streets):
+        cs_ = list(l.coords)
+        for i, (x, z) in enumerate(cs_):
+            shared[(round(x * 2), round(z * 2))].append((ri, i in (0, len(cs_) - 1), h, (x, z)))
+    for uses in shared.values():
+        if len({u[0] for u in uses}) > 1 and (len(uses) > 2 or any(not u[1] for u in uses)):
+            junctions = junctions + [(uses[0][3], max(u[2] for u in uses))]
+    mouths = unary_union([Point(p).buffer(float(np.hypot(h + KERB_OFFSET, h + MOUTH)), 12) for p, h in junctions])
+    carriage, bridges, blocked, mouths = prep(carriage), prep(bridges), prep(blocked), prep(mouths)
     w, n, e, s = REGION
     rows, cols = water.shape
 
@@ -300,6 +450,27 @@ def street_trees(nodes, ways, found, models, sd_at, water, green):
                     cand.append((x, z, 2))
                     break
 
+    # A median narrower than MEDIAN m (carriageways on opposite sides of the trunk, edge to edge
+    # within MEDIAN - KERB_OFFSET): OSM draws carriageways narrower than they are, and on the
+    # 万泉河 interchange and dual carriageways a kerb row there stood on the real lanes (W9).
+    ribbons = roads.ribbons
+    rtree = STRtree(ribbons)
+
+    def between(pt):
+        near = [ribbons[i] for i in rtree.query(pt.buffer(MEDIAN))]
+        dirs = []
+        for r in near:
+            d = r.exterior.distance(pt) if r.geom_type == 'Polygon' else r.distance(pt)
+            if d > MEDIAN:
+                continue
+            from shapely.ops import nearest_points
+            q = nearest_points(r.boundary, pt)[0]
+            v = np.array([q.x - pt.x, q.y - pt.y])
+            n = np.linalg.norm(v)
+            if n > 1e-6:
+                dirs.append(v / n)
+        return any(a @ b < -.5 for i, a in enumerate(dirs) for b in dirs[i + 1:])
+
     kept, grid = [], {}
     for x, z, kind in cand:
         if not (w + 20 < x < e - 20 and n + 20 < z < s - 20):
@@ -308,7 +479,7 @@ def street_trees(nodes, ways, found, models, sd_at, water, green):
         on_campus = sd_at(x, z) > -6 and not (kind == 2 and kerb_on_campus(x, z))
         if on_campus or land(x, z, water) > .3 or carriage.contains(pt) or blocked.contains(pt):
             continue
-        if kind == 2 and bridges.contains(pt):
+        if kind == 2 and (bridges.contains(pt) or mouths.contains(pt) or between(pt)):
             continue
         cell = (int(x // 4), int(z // 4))
         if any((cell[0] + a, cell[1] + b) in grid for a in (-1, 0, 1) for b in (-1, 0, 1)):
@@ -326,6 +497,9 @@ def street_trees(nodes, ways, found, models, sd_at, water, green):
 
 
 KERB_STEP = 9.0
+TREE_CLEAR = 2.0      # trunk to the nearest carriageway edge, metres
+MEDIAN = 11.0         # see street_trees: carriageways closer than this on both sides
+MOUTH = 8.0           # kerb-corner radius past a junction's widest half width
 AVENUE_NORTH = (380, -1960, 820, -736)   # 中关村北大街, 清华西门 to the map's north edge (x0, z0, x1, z1)
 KERB_OFFSET = 2.6
 ROW_STEP = 7.0
@@ -353,17 +527,32 @@ def main():
         for m in json.loads((ROOT / folder / 'catalog.json').read_text())['models']:
             x0, _, z0, x1, _, z1 = m['bounds']
             models.append(box(x0, z0, x1, z1))
+    drawn = landmark_outlines()
+    models += drawn
     model_tree = STRtree(models)
+    road, junctions = roads(args.cache)
+    from shapely.prepared import prep
+    road_p = prep(road)
+    road_clear = road.buffer(CLEAR, join_style='mitre')
+    road_tree = STRtree(list(getattr(road_clear, 'geoms', [road_clear])))
 
     # Buildings.
-    found = []
+    found, stations, dropped, clipped = [], [], 0, 0
     for (geom, tags) in areas(nodes, ways, rels):
         if 'building' not in tags or tags.get('building') in ('no', 'construction') or tags.get('location') == 'underground':
             continue
         if not geom.intersects(region):
             continue
+        layer = number(tags.get('layer')) or 0
+        if layer < 0:
+            continue
         for part in getattr(geom, 'geoms', [geom]):
             if part.area < MIN_AREA:
+                continue
+            if any(part.intersection(m).area > .2 * part.area for m in drawn if m.intersects(part)):
+                continue
+            if layer >= 1 and tags.get('building') == 'train_station':
+                stations.append((Polygon(part.exterior).simplify(SIMPLIFY), tags))
                 continue
             c = part.representative_point()
             if sd_at(c.x, c.y) > -EXCLUDE:
@@ -378,8 +567,22 @@ def main():
                 overlap = sum(part.intersection(models[i]).area for i in model_tree.query(part))
                 if overlap > .2 * part.area:
                     continue
-            found.append((Polygon(part.exterior).simplify(SIMPLIFY), tags))
-    print(len(found), 'buildings')
+            part = Polygon(part.exterior).simplify(SIMPLIFY)
+            if road_p.intersects(part):
+                near = [road_tree.geometries[i] for i in road_tree.query(part)]
+                over = sum(part.intersection(g).area for g in near)
+                if over > DROP_SHARE * part.area:
+                    dropped += 1
+                    continue
+                if over > .05:
+                    clipped += 1
+                    rest = part.difference(unary_union(near))
+                    for q in getattr(rest, 'geoms', [rest]):
+                        if q.geom_type == 'Polygon' and q.area >= MIN_AREA:
+                            found.append((Polygon(q.exterior).simplify(SIMPLIFY), tags))
+                    continue
+            found.append((part, tags))
+    print(len(found), 'buildings', dropped, 'dropped on a road', clipped, 'clipped', len(stations), 'elevated stations')
 
     grid = heights_grid(args.cnbh)
     w, n, e, s = REGION
@@ -420,24 +623,36 @@ def main():
                 h, src = float(np.median(measured[good][near])), 'neighbour'
             else:
                 h, src = 9.0, 'default'
+        if src == 'cnbh' and p.area < SMALL:
+            # Under ~one CNBH pixel: the median is the neighbours' roofs (a kiosk on the 五道口
+            # corner stood 21 m tall, reviewer W2).
+            h = min(h, SMALL_CAP)
         sources[src] += 1
         hs.append(float(np.clip(h, 3, 120)))
     print('heights', sources, 'median', np.median(hs))
 
-    out = bytearray(struct.pack('<i', len(found)))
+    # Elevated stations: roof from CNBH like the rest (median inside the footprint).
+    st = []
+    for p, tags in stations:
+        mask = rasterize([(p, 1)], out_shape=grid.shape, transform=Affine(HSTEP, 0, w, 0, HSTEP, n), dtype='uint8')
+        vals = grid[(mask > 0) & (grid > 0)]
+        st.append((p, float(np.median(vals)) if len(vals) >= 2 else VIADUCT_TOP + 3))
+    rail = elevated_rail(nodes, ways, road, st)
+    print('elevated rail', len(rail), 'pieces')
+    rows_out = [(p, h, 0, tone(tags, i + 1)) for i, ((p, tags), h) in enumerate(zip(found, hs))] + rail
+    out = bytearray(struct.pack('<i', len(rows_out)))
     verts = 0
-    for i, ((p, tags), h) in enumerate(zip(found, hs)):
+    for p, h, base, (r, g, b) in rows_out:
         pts = list(p.exterior.coords)[:-1]
         if not p.exterior.is_ccw:
             pts = pts[::-1]
         q = [(round(x * 4), round(z * 4)) for x, z in pts]
-        r, g, b = tone(tags, i + 1)
-        out += struct.pack('<HHBBBii', len(q), int(round(h * 10)), r, g, b, *q[0])
+        out += struct.pack('<HHBBBBii', len(q), int(round(h * 10)), r, g, b, int(round(base * 10)), *q[0])
         for (ax, az), (bx, bz) in zip(q, q[1:]):
             out += struct.pack('<hh', bx - ax, bz - az)
         verts += len(q)
     (ROOT / 'art/environment/city-blocks.bin.gz').write_bytes(gzip.compress(bytes(out), 9, mtime=0))
-    print('blocks', len(found), 'outline points', verts, 'bytes', len(out))
+    print('blocks', len(rows_out), 'outline points', verts, 'bytes', len(out))
 
     # Land: park/wood and water, rasterised at 2 m and box-averaged to STEP.
     fine = 2
@@ -463,8 +678,9 @@ def main():
     feather = feather * feather * (3 - 2 * feather)
     img = np.rint(np.stack([G, W, feather], 2) * 255).astype(np.uint8)
     Image.fromarray(img).save(ROOT / 'art/environment/city-land.webp', lossless=True, method=6)
-    trees = street_trees(nodes, ways, found, models, sd_at, W, G)
-    meta = {'region': list(REGION), 'step': STEP, 'blocks': len(found), 'heights': sources, 'trees': trees}
+    trees = street_trees(nodes, ways, found + [(p, None) for p, *_ in rail], models, sd_at, W, G, road, junctions)
+    meta = {'region': list(REGION), 'step': STEP, 'blocks': len(found), 'elevated': len(rail), 'droppedOnRoad': dropped,
+            'clippedOffRoad': clipped, 'heights': sources, 'trees': trees}
     (ROOT / 'art/environment/city-blocks.json').write_text(json.dumps(meta) + '\n')
     print('land', img.shape, f'{G.mean():.3f} green {W.mean():.3f} water')
 
