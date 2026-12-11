@@ -37,25 +37,75 @@ MOTOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified'
 RAMP_GAP = .5        # clear gap between switchback legs, metres
 COLUMN_STEP = 10.0
 FOOT = {'footway', 'steps', 'path', 'pedestrian', 'cycleway'}
+# The street crossings campus_surfaces.py surveys (its MAJOR): skywalks between buildings over a
+# residential lane are not street footbridges.
+MAJOR = {'primary', 'secondary', 'tertiary', 'trunk', 'motorway', 'primary_link', 'secondary_link', 'trunk_link', 'motorway_link'}
 
 
 def roads():
     """Motor carriageways at grade, and the footway/steps ways on bridges (pieces of footbridges
-    that surfaces.json does not list: OSM's stair ways at the deck ends)."""
-    src = ET.parse(gzip.open(ROOT / 'data/source.osm.gz'))
-    nodes = {n.get('id'): ((float(n.get('lon')) - 116.304) * 85403.82, (39.992 - float(n.get('lat'))) * 111034.48)
-             for n in src.findall('node')}
-    out, foot = [], []
-    for w in src.findall('way'):
-        t = {x.get('k'): x.get('v') for x in w.findall('tag')}
-        p = [nodes[n.get('ref')] for n in w.findall('nd') if n.get('ref') in nodes]
-        if len(p) < 2:
-            continue
-        if t.get('highway') in MOTOR and t.get('bridge') in (None, 'no') and t.get('tunnel') in (None, 'no'):
-            out.append(LineString(p))
-        elif t.get('highway') == 'steps' or (t.get('highway') in FOOT and t.get('bridge') not in (None, 'no')):
-            foot.append(('way/' + w.get('id'), t.get('highway'), [[round(x, 2), round(z, 2)] for x, z in p]))
+    that surfaces.json does not list: OSM's stair ways at the deck ends). Both OSM snapshots: the
+    Tsinghua one covers 中关村北大街 north of 清华西门, beyond the PKU snapshot's belt."""
+    out, foot, seen = [], [], set()
+    roads.major = []
+    for file in ('data/source.osm.gz', 'art/tsinghua/source.osm.gz'):
+        src = ET.parse(gzip.open(ROOT / file))
+        nodes = {n.get('id'): ((float(n.get('lon')) - 116.304) * 85403.82, (39.992 - float(n.get('lat'))) * 111034.48)
+                 for n in src.findall('node')}
+        for w in src.findall('way'):
+            if w.get('id') in seen:
+                continue
+            t = {x.get('k'): x.get('v') for x in w.findall('tag')}
+            refs = [n.get('ref') for n in w.findall('nd')]
+            if not all(r in nodes for r in refs) or len(refs) < 2:
+                continue
+            seen.add(w.get('id'))
+            p = [nodes[r] for r in refs]
+            if t.get('highway') in MOTOR and t.get('bridge') in (None, 'no') and t.get('tunnel') in (None, 'no'):
+                out.append(LineString(p))
+                if t.get('highway') in MAJOR:
+                    roads.major.append(LineString(p))
+            elif t.get('highway') == 'steps' or (t.get('highway') in FOOT and t.get('bridge') not in (None, 'no')):
+                foot.append(('way/' + w.get('id'), t.get('highway'), [[round(x, 2), round(z, 2)] for x, z in p]))
     return out, foot
+
+
+def outside(pieces, road, foot):
+    """Footbridges beyond the PKU belt that surfaces.json (tools/detail/campus_surfaces.py) does not
+    survey — the 中关村北大街 crossings north of 清华西门 (critique V9): baked as flat ribbons until
+    now. Same rule as campus_surfaces.py: a bridge foot way that crosses a motor carriageway (away
+    from its own ends) is a span; a bridge foot way that meets a span's vertex is split there into
+    stair pieces."""
+    known = {p['id'] for p in pieces}
+    # Only ways the 3D map draws (data/bridge-crossings.json, tools/detail/bridge_layout.py): the
+    # city's own footbridges beyond both campuses are not part of the street layer.
+    drawn = {r['id'] for r in json.loads((ROOT / 'data/bridge-crossings.json').read_text()) if r['owner'] == 'deck'}
+    cand = [(i, k, pts) for i, k, pts in foot if k in ('footway', 'path', 'pedestrian') and i not in known and i in drawn]
+    def crossing(pts):
+        line = LineString(pts)
+        for r in roads.major:
+            if not line.crosses(r):
+                continue
+            hit = line.intersection(r)
+            if all(Point(e).distance(hit) >= 1 for e in (pts[0], pts[-1])):
+                return True
+        return False
+    spans = [(i, pts) for i, k, pts in cand if crossing(pts)]
+    # Any span vertex: OSM joins the stairs down to a median bus stop (中关村北大街's centre bus
+    # lanes) mid-deck.
+    ends = {tuple(q) for _, pts in spans for q in pts}
+    out = [{'id': i, 'part': 'span', 'points': pts, 'width': 3.4} for i, pts in spans]
+    span_ids = {i for i, _ in spans}
+    for i, k, pts in cand:
+        if i in span_ids:
+            continue
+        for ix, q in enumerate(pts):
+            if tuple(q) not in ends:
+                continue
+            for seq in (pts[:ix + 1][::-1], pts[ix:]):
+                if len(seq) > 1:
+                    out.append({'id': i, 'part': 'stairs', 'points': seq, 'width': 2.65})
+    return out
 
 
 def attached(pieces, foot):
@@ -168,6 +218,9 @@ def build():
     pieces = json.loads((ROOT / 'art/3d/surfaces.json').read_text())['bridges']
     extra = attached(pieces, foot)
     pieces += extra
+    beyond = outside(pieces, road, foot)
+    pieces += beyond
+    extra += beyond
     crosses = lambda a, b: any(LineString([a, b]).crosses(r) for r in road)
     result, steps_owned = [], []
     known = {p['id'] for p in pieces}
