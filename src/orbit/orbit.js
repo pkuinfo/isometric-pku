@@ -8,6 +8,7 @@ import {placeGlyph} from '../ui/place-glyph.js';
 import {constrainView} from './orbit-bounds.js';
 import {gestureFrame} from './orbit-gesture.js';
 import {regionJSON,createRegionalStreets,loadRegionalStreets} from './orbit-tsinghua.js';
+import {loadCityStreets,createCityStreets} from './orbit-city-streets.js';
 import {createEnvironment} from './orbit-environment.js';
 import * as T from 'three';
 import {early,critical,criticalLoaded,secondaryLoaded,refinementsAllowed,firstFramePainted} from './orbit-loading.js';
@@ -625,6 +626,7 @@ function unavailable(reason){
   surface=createSurfaces(scene,pku,refresh,terrain.height,surfaceData,thu.thematic);
   const regionalRequest=loadRegionalStreets();
   regionalRoads=createRegionalStreets(scene,thu,regionalRequest,refresh);
+  createCityStreets(surface.roads,terrain.height,thu.info.bounds,thu,loadCityStreets(),refresh);
   Promise.allSettled([surfaceData.heavy,regionalRequest,trees.loaded]).then(refinementsAllowed);
   // Then the appearance atlases of the campuses in view, before paving,
   // pavement, trees and lamps. The camera is placed by resume(), which follows mountOrbit.

@@ -118,8 +118,10 @@ vec3 citySample(vec3 p){
 }
 uniform float envSpan;
 // Neutral pale grey: the city around the campuses is concrete and asphalt, not sand.
-// Same ink at every zoom (no lighter far roads): nothing may change colour with the view span.
-vec3 cityInk(vec3 c,bool roads){return vec3(.90,.90,.885)-vec3(.48,.455,.396)*(roads?c.r:0.)*(.50+.50*c.g);}
+// Same ink at every zoom: nothing may change colour with the view span. The city's streets are no
+// longer inked from the soft road raster (a pale ghost that dissolved away from the campus): they
+// are drawn as asphalt from their centrelines (orbit-city-streets.js), so the plane is plain.
+vec3 cityInk(vec3 c,bool roads){return vec3(.90,.90,.885);}
 // Inside the campus the city map's open ground is paving, not the cream city plane: road ink
 // over a warm granite grey (lit ≈ #A29E96; photographed paving #9C9A94, dry asphalt #8E8B84).
 // The granite tone holds at every view span: the overview used to blend the campus ground back
@@ -590,8 +592,7 @@ vec3 cityGround(vec3 c,vec3 p,vec3 n,bool roads){
   // read warm. Zero from ~33° up (noon unchanged) and once the disc is down (blue hour, night).
   float low=(1.-smoothstep(.15,.55,envSun.y))*smoothstep(-.02,.04,envSun.y)*(1.-envDark);
   if(low>0.)lit+=ink*low*(envBeam*.15-envSky*.17*(1.-envWeather.x));
-  // Streets outside the campus lamp map: a sodium-white glow along the road ink at night.
-  if(envDark>.01 && envPhysical>.5)lit+=envDark*(roads?c.r:0.)*(.50+.50*c.g)*vec3(.30,.21,.12)*(.55+.45*smoothstep(400.,1600.,envSpan));
+  // Streets outside the campus lamp map glow at night on their own ribbons (orbit-city-streets.js).
   return lit;
 }
 vec3 leafColor(vec3 ink,float form,float variant){

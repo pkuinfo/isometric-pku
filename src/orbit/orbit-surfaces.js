@@ -91,8 +91,8 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   function quad(group,a,b,c,d,col,kind=0){tri(group,a,b,c,col,kind);tri(group,a,c,d,col,kind);}
   // The campus ground ends at the Tsinghua grid's ground extent (tools/detail/ground_extent.py,
   // a signed distance in metres × 4 + 128). The city map's campus mask is the wider OSM university
-  // land, so corridor pieces past the ground (颐和园路 west of 畅春园, side streets off the
-  // corridors) stood on the white plane as grey strips and stubs; they now fade with the ground.
+  // land, so pavements of corridor pieces past the ground (颐和园路 west of 畅春园, side streets off
+  // the corridors) fade with the ground; their carriageways run on into the city's streets.
   const extent={groundExtent:regional?.groundExtent??{value:null},extentBounds:regional?.bounds??{value:new T.Vector4(0,0,1,1)}};
   const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...terrain.thematic,...extent},defines:regional?.groundExtent?{GROUND_EXTENT:1}:{},vertexShader:`
     attribute vec3 tint;attribute float surface;varying vec3 ink,p;varying float k;
@@ -123,6 +123,9 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
       vec2 extentUV=(p.xz-extentBounds.xy)/extentBounds.zw;
       inCampus=min(inCampus,smoothstep(-10.,0.,(texture2D(groundExtent,extentUV).r*255.-128.)*.25));
       #endif
+      // Carriageways and their paint stay asphalt past the ground: the city's streets continue them
+      // (orbit-city-streets.js). Pavements and verges still fade into the city plane.
+      if(k<1.5)inCampus=1.;
       if(envPhysical>.5)color=mix(campusInk(city,true),color,inCampus);
       vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(n.y<0.)n=-n;
       vec3 lit=surfaceLight(color,p,n,.42,.82,1.,asphalt?.90:.78,.02);

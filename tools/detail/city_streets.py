@@ -1,0 +1,243 @@
+"""City streets: the road network outside the campus ground as vector centrelines.
+
+The city plane around both campuses used to carry its roads only as a soft 4 m raster
+(art/environment/city-roads.webp, tools/detail/context_roads.py) drawn as a pale grey ghost that
+dissolved with distance from the campus: 北四环, 中关村大街, 颐和园路 and the rest were hard to find.
+Off the campus ground the map now simplifies buildings and land cover, not roads: every street from
+residential up keeps its real carriageway as asphalt with the campus streets' look, drawn from these
+centrelines by src/orbit/orbit-city-streets.js (identical at every zoom: the ribbon is widened to at
+least about a pixel and its contrast scaled by the true width, never swapped for another layer).
+
+Input: the OSM map API tiles cached by context_roads.py (same BOUNDS). Output:
+art/environment/city-streets.bin.gz, a list of polylines
+
+    header  int32 count
+    per polyline: uint16 points, uint8 class, uint8 lanes, uint8 flags, uint8 halfWidth×8,
+                  int32 x×4, int32 z×4 (first point), then int16 deltas×4 per further point,
+                  then one uint8 per segment: 1 = lane markings, 0 = junction (no markings).
+
+class 0 major (motorway, trunk, primary, secondary and their links), 1 tertiary, 2 minor
+(unclassified, residential, living_street). flags bit 0 oneway, bits 1–3 draw layer (bridge/layer).
+
+Centrelines are cut where the campus ground stands (ground-extent.png signed distance > INSIDE m):
+there the campus street meshes and the terrain draw the roads; the city ribbon runs INSIDE metres
+under the ground's own fading edge, so the two meet with no gap.
+
+Usage: python3 tools/detail/city_streets.py <osm tile cache>
+"""
+import argparse
+import gzip
+import json
+import struct
+import xml.etree.ElementTree as ET
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+from shapely.geometry import LineString, MultiLineString, Point, box, shape
+from shapely.ops import unary_union
+from rasterio.features import shapes
+from affine import Affine
+
+ROOT = Path(__file__).resolve().parents[2]
+BOUNDS = (-7500, -7650, 8700, 5850)
+INSIDE = 9.0        # metres the city ribbon runs under the campus ground's edge
+CLASS = {'motorway': 0, 'trunk': 0, 'primary': 0, 'secondary': 0, 'tertiary': 1,
+         'unclassified': 2, 'residential': 2, 'living_street': 2}
+# Default lanes (all directions) where OSM has no lanes tag; one-way carriageways in brackets.
+LANES = {'motorway': (3, 3), 'trunk': (6, 3), 'primary': (4, 3), 'secondary': (4, 2), 'tertiary': (2, 2),
+         'unclassified': (2, 1), 'residential': (2, 1), 'living_street': (1, 1)}
+LANE_WIDTH = {0: 3.5, 1: 3.25, 2: 2.9}
+
+
+def width_of(tags, hw, oneway, lanes):
+    raw = tags.get('width', '').replace('m', '').strip()
+    try:
+        w = float(raw)
+        if 3 <= w <= 60:
+            return w
+    except ValueError:
+        pass
+    cls = CLASS[hw]
+    if hw == 'living_street':
+        return 4.5
+    return lanes * LANE_WIDTH[cls] + (1.0 if oneway else 1.5)
+
+
+def ground_inside():
+    """Polygon where the campus ground stands more than INSIDE m in (ground-extent.png)."""
+    geo = json.loads((ROOT / 'art/tsinghua/geography.json').read_text())
+    west, north, east, south = geo['bounds']
+    sd = (np.asarray(Image.open(ROOT / 'art/tsinghua/ground-extent.png').convert('L'), dtype=np.float32) - 128) / 4
+    h, w = sd.shape
+    inside = (sd > INSIDE).astype(np.uint8)
+    t = Affine((east - west) / w, 0, west, 0, (south - north) / h, north)
+    polys = [shape(g) for g, v in shapes(inside, mask=inside > 0, transform=t) if v == 1]
+    return unary_union(polys).buffer(0)
+
+
+def ways(cache):
+    coords, seen = {}, {}
+    for file in sorted(cache.glob('city-roads-*.osm.gz')):
+        raw = ET.parse(gzip.open(file))
+        for r in raw.findall('node'):
+            coords[r.get('id')] = ((float(r.get('lon')) - 116.304) * 85403.82, (39.992 - float(r.get('lat'))) * 111034.48)
+        for way in raw.findall('way'):
+            ident = way.get('id')
+            if ident in seen:
+                continue
+            t = {v.get('k'): v.get('v') for v in way.findall('tag')}
+            link = t.get('highway', '').endswith('_link')
+            hw = t.get('highway', '').removesuffix('_link')
+            if hw not in CLASS or t.get('area') == 'yes' or t.get('tunnel') in ('yes', 'building_passage'):
+                continue
+            if t.get('access') == 'private' and CLASS[hw] == 2:
+                continue
+            refs = [r.get('ref') for r in way.findall('nd')]
+            seen[ident] = (t, hw, link, refs)
+    return coords, seen
+
+
+def attributes(t, hw, link):
+    oneway = t.get('oneway') in ('yes', '1', '-1') or hw == 'motorway' or t.get('junction') == 'roundabout'
+    try:
+        lanes = max(1, min(10, int(float(t.get('lanes', '').split(';')[0]))))
+    except ValueError:
+        lanes = 1 if link else LANES[hw][1 if oneway else 0]
+    try:
+        layer = max(0, min(7, int(t.get('layer', '0')) + (1 if t.get('bridge') not in (None, 'no') else 0)))
+    except ValueError:
+        layer = 1 if t.get('bridge') not in (None, 'no') else 0
+    return CLASS[hw], lanes, oneway, layer, round(width_of(t, hw, oneway, lanes) / 2, 2)
+
+
+def chains(coords, raw):
+    """Ways with the same cross-section that simply continue each other become one polyline, so
+    lane markings and the ribbon run on through OSM's way splits instead of breaking there."""
+    items = []
+    for t, hw, link, refs in raw.values():
+        refs = [r for r in refs if r in coords]
+        if len(refs) < 2:
+            continue
+        if t.get('oneway') == '-1':
+            refs = refs[::-1]
+        items.append([attributes(t, hw, link), refs])
+    use = defaultdict(int)
+    for _, refs in items:
+        for r in set(refs):
+            use[r] += 1
+    ends = defaultdict(list)
+    for k, (_, refs) in enumerate(items):
+        ends[refs[0]].append(k)
+        ends[refs[-1]].append(k)
+    alive = [True] * len(items)
+    for node, ks in list(ends.items()):
+        ks = [k for k in ks if alive[k]]
+        if use[node] != 2 or len(ks) != 2 or ks[0] == ks[1]:
+            continue
+        i, j = ks
+        A, B = items[i], items[j]
+        if A[0] != B[0]:
+            continue
+        oneway = A[0][2]
+        ra, rb = A[1], B[1]
+        if ra[-1] == node and rb[0] == node:
+            merged = ra + rb[1:]
+        elif rb[-1] == node and ra[0] == node:
+            merged = rb + ra[1:]
+        elif oneway:
+            continue
+        elif ra[-1] == node and rb[-1] == node:
+            merged = ra + rb[::-1][1:]
+        else:
+            merged = ra[::-1] + rb[1:]
+        A[1] = merged
+        alive[j] = False
+        for e in (merged[0], merged[-1]):
+            ends[e] = [i if k == j else k for k in ends[e]]
+    items = [it for k, it in enumerate(items) if alive[k]]
+    use = defaultdict(int)
+    for _, refs in items:
+        for r in refs:
+            use[r] += 1
+    return items, use
+
+
+def build(cache):
+    coords, raw = ways(cache)
+    ground = ground_inside()
+    world = box(*BOUNDS)
+    items, use = chains(coords, raw)
+    widest = defaultdict(float)
+    for attrs, refs in items:
+        for r in refs:
+            widest[r] = max(widest[r], attrs[4])
+    out, total, segs = [], 0, 0
+    for (cls, lanes, oneway, layer, hwid), refs in items:
+        pts = [coords[r] for r in refs]
+        # Junction stretches: no lane markings within the crossing road's half width + 2 m.
+        line = LineString(pts)
+        if line.length < 1:
+            continue
+        cuts = []
+        acc = [0.0]
+        for a, b in zip(pts, pts[1:]):
+            acc.append(acc[-1] + float(np.hypot(b[0] - a[0], b[1] - a[1])))
+        for k, r in enumerate(refs):
+            if r in coords and use[r] > 1:
+                cuts.append((acc[min(k, len(acc) - 1)], widest[r] + 4.0))
+        piece = line.intersection(world).difference(ground)
+        parts = list(piece.geoms) if isinstance(piece, MultiLineString) else [piece] if not piece.is_empty and piece.geom_type == 'LineString' else []
+        for part in parts:
+            if part.length < 2:
+                continue
+            p = [tuple(c) for c in part.coords]
+            # Re-measure the junction stations along this part.
+            start = line.project(Point(p[0]))
+            stations = [(d - start, r) for d, r in cuts]
+            # Split segments at junction-zone boundaries so each segment's marking flag is constant.
+            q, flags, at = [p[0]], [], 0.0
+            for a, b in zip(p, p[1:]):
+                L = float(np.hypot(b[0] - a[0], b[1] - a[1]))
+                if L < 1e-3:
+                    continue
+                marks = sorted({x for d, r in stations for x in (d - r, d + r) if at + .05 < x < at + L - .05})
+                last = at
+                for x in marks + [at + L]:
+                    f = (x - at) / L
+                    q.append((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
+                    mid = (last + x) / 2
+                    flags.append(0 if any(abs(mid - d) < r for d, r in stations) else 1)
+                    last = x
+                at += L
+            if len(q) < 2:
+                continue
+            out.append((cls, lanes, (1 if oneway else 0) | (layer << 1), hwid, q, flags))
+            total += part.length
+            segs += len(q) - 1
+    # Draw order: minor first, then by layer (bridges last), so major roads cover minor ends.
+    out.sort(key=lambda r: (r[2] >> 1, -r[0]))
+    blob = bytearray(struct.pack('<i', len(out)))
+    for cls, lanes, flags, hwid, q, marks in out:
+        blob += struct.pack('<HBBBB', len(q), cls, lanes, flags, min(255, round(hwid * 8)))
+        x0, z0 = round(q[0][0] * 4), round(q[0][1] * 4)
+        blob += struct.pack('<ii', x0, z0)
+        px, pz = x0, z0
+        for x, z in q[1:]:
+            xi, zi = round(x * 4), round(z * 4)
+            dx, dz = xi - px, zi - pz
+            # Long straight segments: deltas fit int16 (±8 km at 0.25 m).
+            blob += struct.pack('<hh', dx, dz)
+            px, pz = xi, zi
+        blob += bytes(marks)
+    dest = ROOT / 'art/environment/city-streets.bin.gz'
+    dest.write_bytes(gzip.compress(bytes(blob), compresslevel=9, mtime=0))
+    print(len(out), 'polylines', segs, 'segments', round(total / 1000), 'km', len(blob), 'bytes raw', dest.stat().st_size, 'gz')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('cache', type=Path)
+    build(parser.parse_args().cache)
