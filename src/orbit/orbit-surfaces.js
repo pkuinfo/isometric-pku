@@ -337,9 +337,21 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
       return t>=low-1 && t<=high+1 && road.crossingStations.some(k=>Math.abs(k-s)<9);
     });
   }
-  for(const {p,axis,width} of data.crossings){
+  // On or at the kerb of a measured corridor's carriageway, a crossing the corridor does not own
+  // (its own stations span the whole road) is an OSM node with no marking tag ('location only'):
+  // drawn with the side way's 5 m width it left short zebra stubs on and along the lanes at 北大西门,
+  // where the imagery and photos show no paint. Those are left out.
+  function onCityCarriageway(x,z){
+    return data.citySections.some(road=>{
+      const [s,t]=road.axis==='x'?[x,z]:[z,x];
+      if(s<road.sections[0][0] || s>road.sections.at(-1)[0])return false;
+      const [,low,,,high]=interpolated(road.sections,s);
+      return t>=low-6 && t<=high+6;
+    });
+  }
+  for(const {p,axis,width,marked} of data.crossings){
     const [x,z]=p,[dx,dz]=axis,nx=-dz,nz=dx;
-    if(inAvenue(x,z) || ownsCityCrossing(x,z))continue;
+    if(inAvenue(x,z) || ownsCityCrossing(x,z) || marked==='location only' && onCityCarriageway(x,z))continue;
     crossing([[x-nx*width/2,z-nz*width/2],[x+nx*width/2,z+nz*width/2]],3.3);
   }
   for(const item of data.imagePaint.filter(item=>!inAvenue(...item.points[0])))strip(roads,profile(item.points),0,item.width,item.color,.121);

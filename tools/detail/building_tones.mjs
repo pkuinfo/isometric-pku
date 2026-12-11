@@ -94,13 +94,13 @@ for (const [pack, spec] of Object.entries(PACKS)) {
     if (!geom) continue;
     const wall = dominantWall(folder, m);
     const c = centre(geom);
-    let rule = packRules.find(r => r.from.includes(wall) && (r.ids ? r.ids.includes(m.id) :
+    let rule = packRules.find(r => (!r.from || r.from.includes(wall)) && (r.ids ? r.ids.includes(m.id) :
       r.district === '*campus' ? inside(c, campus) :
       r.district === '*outside' ? !inside(c, campus) :
       inArea(r, c) || (r.match && new RegExp(r.match).test(names.get(m.id) || ''))));
     // An unnamed block just outside a mapped estate's outline (≤ 35 m) belongs to that estate.
     if (rule?.district === '*outside' && /^未具名/.test(names.get(m.id) || '')) {
-      const near = packRules.find(r => r.from.includes(wall) && district.has(r.district) && edgeDistance(c, district.get(r.district)) < 35);
+      const near = packRules.find(r => r.from?.includes(wall) && district.has(r.district) && edgeDistance(c, district.get(r.district)) < 35);
       if (near) rule = near;
     }
     // Roofs of the off-campus blocks and of every toned (placeholder) model: the orthophoto median,
@@ -114,7 +114,8 @@ for (const [pack, spec] of Object.entries(PACKS)) {
       m.roofTone = sample.map((s, i) => Math.round(1000 * Math.min(1.99, s * roofRule.scale * roofRule.balance[i] / Math.max(lum, 1))) / 1000);
       counts['roof: ' + pack] = (counts['roof: ' + pack] || 0) + 1;
     }
-    if (!rule) continue;
+    // A roof-only rule (no `wall`, no `from`: listed ids) sets the roof colour and keeps the walls.
+    if (!rule || !rule.wall) continue;
     const from = hex(wall), to = hex(rule.wall);
     // Tone on luminance: every wall colour of the model (body, trim, plinth) takes the target hue
     // at its own relative brightness, so pale trims stay pale instead of tinting toward pink.
