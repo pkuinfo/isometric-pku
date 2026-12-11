@@ -52,19 +52,15 @@ export default {
     for(let i=0;i<7;i++)plain.push(box(44,.2,.45,0x9a9892,0,i*.2,42.9+3.15-i*.45));
     // Forecourt (thu_main_ref.jpg, Main_building_of_Tsinghua_University.jpg): the flag flies from
     // a 20 m mast on the plaza axis ≈ 18 m in front of the steps, not from the roof; the broad
-    // stair spans the colonnade (7 risers, built above); two round granite fountain basins flank
-    // the axis on the plaza (Ø 9 m, positions ± 30 m: ESRI aerial estimate), lamp posts with
-    // paired globes line the plaza edge. Mast and basin sizes are estimates.
+    // stair spans the colonnade (7 risers, built above); lamp posts with paired globes line the
+    // plaza edge. Mast size is an estimate. U10: the two Ø 9 m "fountain basins" are gone — the
+    // Esri aerial shows round tree beds there and the lawn photos show no water basin.
     plain.push(lathe([[.14,0],[.1,19.5],[.16,19.7],[0,20]],0xd8d8d8,0,0,64,detail?8:5));
     plain.push(lathe([[.9,0],[.9,.5],[.5,.5],[0,.6]],0x9a9892,0,0,64,detail?10:6));
     if(detail>0){
       const flag=new T.PlaneGeometry(3.0,2.0);flag.translate(1.6,0,0);
       plain.push(part(flag,0xc8201c,pose(0,17.2,64)));
       for(const sx of [-1,1]){
-        const bx=sx*30,bz=68;
-        plain.push(lathe([[4.5,0],[4.5,.55],[4.1,.55],[4.1,.1],[0,.1]],0xa8a49b,bx,0,bz,detail>1?24:12));
-        plain.push(lathe([[4.0,0],[4.0,.4],[0,.4]],0x5f7f8a,bx,.12,bz,detail>1?24:12));          // water
-        plain.push(lathe([[.5,0],[.35,.9],[.6,1.0],[0,1.05]],0xb4b0a6,bx,.4,bz,8));
         for(let i=0;i<5;i++)plain.push(...lampPost({x:sx*(8+i*10),y:0,z:58,h:3.6,detail}));
       }
     }

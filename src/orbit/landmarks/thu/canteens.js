@@ -31,12 +31,8 @@ export const zijingyuan={
     // Entrance block on the curve: glazed two-storey lobby under a white frame.
     plain.push(box(19,8.4,6.8,0xeeece6,2.8,0,21.8),box(17,7.6,.2,0x5f7a88,2.8,.2,25.25),box(21,.5,8,0xeeece6,2.8,8.4,22));
     if(detail>0)for(let x=-5.2;x<=10.8;x+=2)plain.push(box(.08,7.6,.1,0xd8dbdc,x,.2,25.38));
-    // Name over the entrance (critique 5 #5): red characters on the white frame — placement and
-    // size (1.3 m) are estimates, the official thumbnail does not show the entrance.
-    if(detail>0){
-      const s=signTexture(ctx,{text:'紫荆园',ink:'#c8262b',px:detail>1?96:48});
-      g.add(ctx.merge([panel(5.2,1.75,2.8,8.55,26.05)],ctx.material({map:s,alphaTest:.5,snow:0})));
-    }
+    // No name sign (U10): its placement and size were guesses — neither the official thumbnail nor
+    // the public photos found show lettering on this entrance frame.
     // Grey tower rising above the roof at the west end of the curve.
     plain.push(box(7,H+4.5,7,0x9ea3a6,-25,0,6,Math.PI/5),box(7.4,.4,7.4,0xe6e6e2,-25,H+4.5,6,Math.PI/5));
     // Rooftop vents (2 m boxes) on every level: level 2 alone had them, so they popped in at
