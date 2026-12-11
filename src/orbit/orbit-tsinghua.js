@@ -56,16 +56,24 @@ export function createRegionalStreets(scene,terrain,request,refresh){
     vertexShader:`attribute float roadType;varying float kind;varying vec3 p;void main(){kind=roadType;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`${shadowGLSL}
       varying float kind;varying vec3 p;uniform bool waterMask;
-      void main(){float near=groundNear();vec3 c=mix(vec3(.48,.49,.46),vec3(.42,.43,.41),near);
-        // Paths and plazas: granite grey slabs (lit ≈ #A29E96), steps a shade darker.
+      void main(){float near=groundNear();
         float px=max(length(dFdx(p.xz)),length(dFdy(p.xz)));
+        // Carriageways: the city streets' asphalt (orbit-city-streets.js), lit the same way below, so
+        // 学堂路 and the other campus roads read as roads against the grey paving and ground, alike on
+        // both campuses and at every zoom (they were a pale swatch close to the ground's own tone).
+        vec3 c=asphaltDetail(vec3(.375,.38,.375),p.xz,px);
+        // Paths and plazas: granite grey slabs (lit ≈ #A29E96), steps a shade darker.
         if(kind==2.)c=near>0.?mix(vec3(.69,.66,.59),slabDetail(vec3(.595,.59,.57),p.xz,vec2(.60,.30),.012,px,.5),near):vec3(.69,.66,.59);
         if(kind==3.)c=mix(vec3(.62,.60,.54),vec3(.50,.49,.47),near);
         if(kind==4.)c=vec3(.45,.46,.44);if(kind==5.)c=vec3(.69,.68,.60);
         if(kind==6.)c=vec3(.89,.88,.81);if(kind==7.)c=vec3(.83,.75,.51);
         vec3 city=citySample(p);float inCampus=smoothstep(.05,.98,city.g);
+        // Carriageways and their paint stay asphalt past the campus outline, as on PKU (orbit-surfaces.js):
+        // the city's streets continue them.
+        bool road=kind<1.5 || kind>3.5;
+        if(road)inCampus=1.;
         if(envPhysical>.5)c=mix(campusInk(city,true),c,inCampus);
-        vec3 lit=sceneLight(c,p,vec3(0.,1.,0.),.42,.82,1.);
+        vec3 lit=kind<1.5?surfaceLight(c,p,vec3(0.,1.,0.),.42,.82,1.,.90,.02):sceneLight(c,p,vec3(0.,1.,0.),.42,.82,1.);
         // Streets leaving the campus fade into the city plane's own shading (cityGround).
         if(envPhysical>.5 && inCampus<1.)lit=mix(cityGround(city,p,vec3(0.,1.,0.),true),lit,inCampus);
         gl_FragColor=vec4(lit,waterMask?.97:1.);}`});

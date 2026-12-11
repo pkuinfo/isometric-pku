@@ -12,8 +12,9 @@ import {shadowGLSL} from './orbit-shadow.js';
 // box-filters the true carriageway (and each painted line) over the pixel's footprint and mixes it
 // with the city plane's own shading (cityGround). A road thinner than a pixel therefore keeps its
 // share of the pixel instead of flickering or vanishing, and the network reads the same at every
-// zoom: no layer swap, no distance fade. Inside the campus ground (ground-extent.png) the campus
-// meshes and terrain draw the streets; the ribbon ends on the ground's own edge curve there.
+// zoom: no layer swap, no distance fade. Where the campus ground (ground-extent.png) has its own
+// carriageway meshes the ribbon ends on the ground's edge curve; a street the ground has no mesh for
+// runs on across it (flag 32), with a hard edge like the ribbons in the ground's fading rim.
 const MARGIN_PX=1.5;
 
 function parse(buffer){
@@ -26,7 +27,7 @@ function parse(buffer){
     const points=[[x/4,z/4]];
     for(let i=1;i<n;i++){x+=view.getInt16(at,true);z+=view.getInt16(at+2,true);at+=4;points.push([x/4,z/4]);}
     const marks=new Uint8Array(buffer,at,n-1).slice();at+=n-1;
-    roads.push({points,cls,lanes,oneway:flags&1,layer:(flags>>1)&7,over:(flags>>4)&1,half,marks});
+    roads.push({points,cls,lanes,oneway:flags&1,layer:(flags>>1)&7,over:(flags>>4)&1,inner:(flags>>5)&1,half,marks});
   }
   return roads;
 }
@@ -79,7 +80,8 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
       // The campus ground draws its own streets: end on its edge (signed distance, positive inside).
       vec2 extentUV=(p.xz-bounds.xy)/bounds.zw;
       float sd=all(greaterThanEqual(extentUV,vec2(0.))) && all(lessThanEqual(extentUV,vec2(1.)))?(texture2D(groundExtent,extentUV).r*255.-128.)*.25:-99.;
-      // Overpasses drawn at grade (city_streets.py) run on over the ground, which has no street there.
+      // Overpasses drawn at grade, and streets the ground has no carriageway mesh for (双清路's south
+      // section, 清华西路, 清华南路: city_streets.py), run on over the ground.
       if(sd>0. && info.z<32.)discard;
       float u=lateral.x,hw=lateral.y,fu=fwidth(u),fs=fwidth(along);
       float px=max(length(dFdx(p.xz)),length(dFdy(p.xz)));
@@ -185,7 +187,7 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
         const paint=k===1 || k===stations.length-1?0:marks[k-2];
         const base=position.length/3;
         for(const [x,z,yy,mx,mz,sd] of [stations[k-1],stations[k]])for(const side of [-1,1]){
-          position.push(x,yy,z);miter.push(mx,mz);road.push(r.half,side,sd,paint);meta.push(r.lanes,r.oneway,r.cls+4*r.layer+32*r.over);
+          position.push(x,yy,z);miter.push(mx,mz);road.push(r.half,side,sd,paint);meta.push(r.lanes,r.oneway,r.cls+4*r.layer+32*(r.over||r.inner));
         }
         index.push(base,base+1,base+2,base+1,base+3,base+2);
       }
