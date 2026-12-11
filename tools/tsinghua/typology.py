@@ -25,6 +25,14 @@ Photographs (Wikimedia Commons, references only, never shipped):
   FIT      = FIT樓.jpg (CC BY-SA 4.0): blue-green glass curtain wall in horizontal bands with
              pale stone spandrels, stepped massing.
   ZHAOLAN  = refs/thu-every/清華大學照瀾院.jpg, 2019年清華大學電機館窗戶.jpg: old campus brick.
+  HOUSING  = 蓝旗营小区 street photos on public estate listings (soufun / 大山谷图库, viewed 2026-12-11):
+             grey-brown slabs and point blocks with stacked enclosed balconies (glazed over a solid
+             parapet) projecting on the south; as in most Beijing 1980s–2000s 板楼, stair cores and
+             单元门 (door in a shallow recess, small concrete canopy, two steps) on the north side,
+             one unit per ~14 m, the stair window at the half landing. `units` is that spacing; dorm
+             types use it for their several entrances along a long slab.
+  SHOPS    = map building=retail/commercial or a name with 底商: a shopfront ground storey on the
+             street walls (glazed bays, fascia signboards per two or three bays).
 Dimensions below are read off the photos against door/person heights (±15 %) and are estimates.
 Colours are tints: the map shader renders a sunlit wall about 1.4× brighter (clipping near 247), so
 they were chosen by measuring rendered pixels against the photos (brick #7a3f33–#8c4b3c in diffuse
@@ -38,16 +46,16 @@ GLASS = (103, 122, 128)
 TYPES = {
     'dorm-brick': dict(kind='punched', wall=(104, 59, 50), storey=3.3, bay=3.3, win=(1.5, 1.5), sill=.95,
                        frame=(58, 56, 52), panel=(2.2, 1.9, (190, 188, 180)), plinth=(.6, (96, 90, 84)),
-                       eave=(.55, (70, 68, 66)), entrance='canopy'),
+                       eave=(.55, (70, 68, 66)), entrance='canopy', units=45),
     'zijing-tower': dict(kind='zigzag', wall=(168, 164, 150), storey=3.3, bay=3.4, win=(2.6, 1.9), sill=.9,
                          frame=(54, 56, 58), bands=(2, .18, (104, 102, 98)), plinth=(1.0, (120, 118, 112)),
-                         eave=(.5, (160, 156, 146)), entrance='canopy'),
+                         eave=(.5, (160, 156, 146)), entrance='canopy', units=50),
     'zijing-tile': dict(kind='punched', wall=(196, 194, 188), storey=3.2, bay=3.6, win=(1.6, 1.6), sill=.9,
                         frame=(50, 52, 54), base=(2, (150, 118, 80)), bands=(1, .35, (118, 118, 114)),
-                        balcony=(2.4, 1.1, (160, 160, 156)), plinth=(.5, (140, 138, 132)), entrance='canopy'),
+                        balcony=(2.4, 1.1, (160, 160, 156)), plinth=(.5, (140, 138, 132)), entrance='canopy', units=40),
     'housing': dict(kind='punched', wall=(178, 170, 154), storey=2.9, bay=3.4, win=(1.5, 1.5), sill=.9,
-                    frame=(90, 92, 96), frames=False, balcony=(2.2, 1.0, (156, 152, 144)), plinth=(.5, (128, 124, 116)),
-                    entrance='door'),
+                    frame=(90, 92, 96), frames=False, balcony=(1.4, 1.0, (156, 152, 144), 'enclosed'),
+                    plinth=(.5, (128, 124, 116)), entrance='unit', units=14),
     'academic-brick': dict(kind='punched', wall=(116, 68, 54), storey=4.0, bay=4.0, win=(1.5, 2.3), sill=.9,
                            frame=(50, 42, 36), plinth=(1.1, (135, 132, 124)), eave=(.4, (230, 228, 220)),
                            entrance='porch'),
@@ -107,7 +115,12 @@ def assign(ident, t, height):
         key = 'service'
     else:
         key = 'plain'
+    shops = '底商' in name or (b in ('retail', 'commercial') and height > 7)
+    if shops and key == 'service':
+        key = 'plain'   # a multi-storey shop block, not a shed
     spec = dict(TYPES[key])
+    if shops:
+        spec['shopfront'] = True
     if t.get('building:colour') == 'red' and key in ('plain', 'academic'):
         spec['wall'] = TYPES['academic-brick']['wall']
     return key, spec
