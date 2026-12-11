@@ -18,7 +18,7 @@ art/environment/city-streets.bin.gz, a list of polylines
 
 class 0 major (motorway, trunk, primary, secondary and their links), 1 tertiary, 2 minor
 (unclassified, residential, living_street). flags bit 0 oneway, bits 1–3 draw layer (bridge/layer),
-bit 4 overpass drawn at grade (see at_grade()).
+bit 4 overpass drawn at grade (see at_grade()), bit 5 drawn across the campus ground.
 
 Overpasses: the city's road bridges over another carriageway (中关村大街 over 北四环 at 四通桥, the
 G7 over 信息路) are drawn at grade, whole, over the road they cross (the higher layer wins the depth
@@ -26,9 +26,11 @@ test): the image an orthophoto gives, with no deck floating on stubs. Their bake
 (tools/detail/bridge_decks.py, same rule) are left to the fixed-angle map, and their ribbons are not
 cut at the campus ground, which has no street of its own there.
 
-Centrelines are cut where the campus ground stands (ground-extent.png signed distance > INSIDE m):
-there the campus street meshes and the terrain draw the roads; the city ribbon runs INSIDE metres
-under the ground's own fading edge, so the two meet with no gap.
+Centrelines are cut where the campus ground (ground-extent.png signed distance > INSIDE m) draws a
+carriageway of its own (carriageways()): there the campus street meshes draw the road, and the city
+ribbon runs INSIDE metres under the ground's own fading edge, so the two meet with no gap. A street
+the ground has no carriageway mesh for runs on across it (flag bit 5), instead of ending at its edge
+and leaving only the terrain's faint ink band.
 
 Usage: python3 tools/detail/city_streets.py <osm tile cache>
 """
@@ -51,6 +53,7 @@ from affine import Affine
 ROOT = Path(__file__).resolve().parents[2]
 BOUNDS = (-7500, -7650, 8700, 5850)
 INSIDE = 9.0        # metres the city ribbon runs under the campus ground's edge
+DRAWN = 2           # metres a campus carriageway is widened when cutting city ribbons at it
 CLASS = {'motorway': 0, 'trunk': 0, 'primary': 0, 'secondary': 0, 'tertiary': 1,
          'unclassified': 2, 'residential': 2, 'living_street': 2}
 # Default lanes (all directions) where OSM has no lanes tag; one-way carriageways in brackets.
@@ -83,6 +86,37 @@ def ground_inside():
     t = Affine((east - west) / w, 0, west, 0, (south - north) / h, north)
     polys = [shape(g) for g, v in shapes(inside, mask=inside > 0, transform=t) if v == 1]
     return unary_union(polys).buffer(0)
+
+
+def carriageways(ground):
+    """Where the campus ground draws a carriageway of its own: the Tsinghua street mesh's
+    carriageways (art/tsinghua/street-mesh.bin.gz style 1), PKU's asphalt paving
+    (art/3d/paving.bin.gz slot 1) and the measured PKU streets (art/3d/surfaces.json streets),
+    widened DRAWN metres and kept inside the ground. Elsewhere on the ground (双清路's south section,
+    清华西路 to 清华西门, 清华南路, 海淀路 west of 北大南门) no campus mesh draws the road and the terrain
+    showed only a faint ink band: the city ribbon runs on through there instead of stopping at the
+    ground's edge."""
+    from rasterio.features import rasterize
+    from shapely.geometry import Polygon
+    geo = json.loads((ROOT / 'art/tsinghua/geography.json').read_text())
+    west, north, east, south = geo['bounds']
+    w, h = east - west, south - north           # 1 m cells
+    t = Affine(1, 0, west, 0, 1, north)
+    tri = np.frombuffer(gzip.decompress((ROOT / 'art/tsinghua/street-mesh.bin.gz').read_bytes()), '<i4').reshape(-1, 7)
+    thu = tri[tri[:, 6] == 1, :6].reshape(-1, 3, 2) / 100
+    pack = np.dtype([('coords', '<i2', (3, 2)), ('slot', '<u2')])
+    pav = np.frombuffer(gzip.decompress((ROOT / 'art/3d/paving.bin.gz').read_bytes()), pack)
+    pku = pav['coords'][pav['slot'] == 1] / 16
+    q = np.concatenate([thu, pku])
+    area = (q[:, 1, 0] - q[:, 0, 0]) * (q[:, 2, 1] - q[:, 0, 1]) - (q[:, 1, 1] - q[:, 0, 1]) * (q[:, 2, 0] - q[:, 0, 0])
+    geoms = [Polygon(t) for t in q[np.abs(area) > 1e-3]]
+    for street in json.loads((ROOT / 'art/3d/surfaces.json').read_text())['streets']:
+        geoms.append(LineString(street['points']).buffer(street['width'] / 2, cap_style=2))
+    mask = rasterize(((g, 1) for g in geoms), out_shape=(h, w), transform=t, all_touched=True, dtype='uint8')
+    mask = ndimage.binary_dilation(mask, iterations=DRAWN).astype(np.uint8)
+    polys = [shape(g) for g, v in shapes(mask, mask=mask > 0, transform=t) if v == 1]
+    shape_ = unary_union(polys).buffer(0).simplify(.5).intersection(ground)
+    return [g for g in getattr(shape_, 'geoms', [shape_]) if g.geom_type == 'Polygon' and g.area > 1]
 
 
 def corridors():
@@ -137,6 +171,10 @@ def attributes(t, hw, link):
         lanes = max(1, min(10, int(float(t.get('lanes', '').split(';')[0]))))
     except ValueError:
         lanes = 1 if link else LANES[hw][1 if oneway else 0]
+    # lanes=1 on a two-way tertiary or larger road is a tagging slip (双清路's south section: one
+    # lane in OSM, a divided multi-lane road in the imagery): the class default instead.
+    if lanes == 1 and not oneway and not link and CLASS[hw] <= 1:
+        lanes = LANES[hw][0]
     try:
         layer = max(0, min(7, int(t.get('layer', '0')) + (1 if t.get('bridge') not in (None, 'no') else 0)))
     except ValueError:
@@ -244,6 +282,11 @@ def deck_fill(items, coords):
 def build(cache):
     coords, raw = ways(cache)
     ground = ground_inside()
+    # The ground's own carriageways; the rest of the ground (sd > 0) is where ribbons now run on.
+    drawn = carriageways(ground)
+    from shapely import STRtree
+    drawn_tree = STRtree(drawn)
+    onground = ground.buffer(INSIDE)
     world = box(*BOUNDS)
     items, use = chains(coords, raw)
     widest = defaultdict(float)
@@ -269,7 +312,10 @@ def build(cache):
         if not over:
             # The ribbon's end runs on half a width (orbit-city-streets.js): stop that much short
             # of a measured carriageway, so the two meet edge to edge.
-            piece = piece.difference(ground).difference(measured.buffer(hwid, join_style=2))
+            near = drawn_tree.query(piece)
+            if len(near):
+                piece = piece.difference(unary_union([drawn[k] for k in near]))
+            piece = piece.difference(measured.buffer(hwid, join_style=2))
         parts = list(piece.geoms) if isinstance(piece, MultiLineString) else [piece] if not piece.is_empty and piece.geom_type == 'LineString' else []
         for part in parts:
             if part.length < 2:
@@ -295,7 +341,9 @@ def build(cache):
                 at += L
             if len(q) < 2:
                 continue
-            out.append((cls, lanes, (1 if oneway else 0) | (layer << 1) | (16 if over else 0), hwid, q, flags))
+            # Flag 32: the ribbon crosses the campus ground (drawn there, not cut at its edge).
+            inner = 32 if not over and part.intersects(onground) and part.intersection(onground).length > 1 else 0
+            out.append((cls, lanes, (1 if oneway else 0) | (layer << 1) | (16 if over else 0) | inner, hwid, q, flags))
             total += part.length
             segs += len(q) - 1
     out += deck_fill(items, coords)

@@ -207,12 +207,16 @@ export default {
     group.add(ctx.merge(r.tiles,ctx.material({map:tiles,roofTiles:1,snow:1,side:T.DoubleSide})));
     group.add(ctx.merge(painted,ctx.material({map:A.texture(),snow:.3,glow:.6,flat:true})));
     // The west wing's skylight dome (阳光大厅): the voxel cap is a pale aqua egg (critique 9 #15);
-    // this dark-glazed ribbed dome (Ø 16 m, 4.8 m high) covers it. Centre from the plan view
-    // (−29.4, 164.3 world), base at the wing's 15.3 m roof (data/building-audit.csv 模型屋面中位高);
-    // the glass tone is the aerials' blue-grey; rib count is an estimate.
-    const dx=-29.4-CX,dz=164.3-CZ;
-    const dp=dome({r:8.0,h:4.8,x:dx,y:15.1,z:dz,color:0x4a5c68,seg:detail>1?36:detail?24:12,rings:detail?8:4,ribs:detail>1?24:detail?16:0,ribColor:0xd3d7d6});
-    plain.push(...dp,box(16.6,.4,16.6,'#7c7b77',dx,14.95,dz));
+    // this dark-glazed ribbed dome (Ø 17.4 m, the egg's width; the aerial's dome ≈ 15–16 m; 4.8 m high) covers it. Centre: the voxel egg's, measured
+    // on a top-down render (−29.6, 173.9 world; the Esri aerial puts the one dome ≈ 4 m from there),
+    // base at the wing's 15.3 m roof (data/building-audit.csv 模型屋面中位高); the glass tone is the
+    // aerials' blue-grey; rib count is an estimate. The group is turned a quarter (local x = world −z,
+    // local z = world x): the world offset was once used unrotated, which stood the dome on the
+    // flat roof south-east of the hip roof (≈ 27, 198) and left the aqua egg showing as a second,
+    // mint-green dome (reviewer W13).
+    const dx=CZ-173.9,dz=-29.6-CX;
+    const dp=dome({r:8.7,h:4.8,x:dx,y:15.1,z:dz,color:0x4a5c68,seg:detail>1?36:detail?24:12,rings:detail?8:4,ribs:detail>1?24:detail?16:0,ribColor:0xd3d7d6});
+    plain.push(...dp,box(18,.4,18,'#7c7b77',dx,14.95,dz));
     group.add(ctx.merge(plain,ctx.material({snow:.8,flat:true,side:T.DoubleSide})));
     return group;
   },
