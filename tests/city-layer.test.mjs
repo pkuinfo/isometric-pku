@@ -5,7 +5,8 @@ import {test} from 'node:test';
 
 // The simplified city (tools/detail/city_blocks.py) against the roads the map draws
 // (art/environment/city-streets.bin.gz ribbons and the measured corridors): no block on a
-// carriageway (reviewer W1), no street tree on a carriageway or in a junction's mouth (W9, W10).
+// carriageway (reviewer W1), no street tree on a carriageway or in a junction's mouth (W9, W10),
+// no park tree on a road, a park path or water (X1), no small block tall or on a footway (X6).
 const root=new URL('../',import.meta.url);
 const gz=name=>{const b=gunzipSync(readFileSync(new URL(name,root)));return new DataView(b.buffer,b.byteOffset,b.byteLength);};
 const json=name=>JSON.parse(readFileSync(new URL(name,root),'utf8'));
@@ -23,16 +24,26 @@ function streets(){
 function blocks(){
   const v=gz('art/environment/city-blocks.bin.gz'),out=[];let at=4;
   for(let i=0,n=v.getInt32(0,true);i<n;i++){
-    const count=v.getUint16(at,true),lift=v.getUint8(at+7)/10;let x=v.getInt32(at+8,true),z=v.getInt32(at+12,true);at+=16;
+    const at0=at,count=v.getUint16(at,true),lift=v.getUint8(at+7)/10;let x=v.getInt32(at+8,true),z=v.getInt32(at+12,true);at+=16;
     const pts=[[x/4,z/4]];
     for(let k=1;k<count;k++){x+=v.getInt16(at,true);z+=v.getInt16(at+2,true);at+=4;pts.push([x/4,z/4]);}
-    out.push({pts,lift});
+    out.push({pts,lift,height:v.getUint16(at0+2,true)/10});
   }
   return out;
 }
 function trees(){
   const v=gz('art/environment/city-trees.bin.gz'),out=[];
   for(let i=0,n=v.getInt32(0,true);i<n;i++)out.push({x:v.getInt16(4+6*i,true)/4,z:v.getInt16(6+6*i,true)/4,kind:v.getUint8(9+6*i)});
+  return out;
+}
+function paths(){
+  const v=gz('art/environment/city-paths.bin.gz'),out=[];let at=4;
+  for(let i=0,n=v.getInt32(0,true);i<n;i++){
+    const count=v.getUint16(at,true),half=v.getUint8(at+2)/8;let x=v.getInt32(at+3,true),z=v.getInt32(at+7,true);at+=11;
+    const pts=[[x/4,z/4]];
+    for(let k=1;k<count;k++){x+=v.getInt16(at,true);z+=v.getInt16(at+2,true);at+=4;pts.push([x/4,z/4]);}
+    out.push({pts,half});
+  }
   return out;
 }
 // Measured carriageway outlines (city_streets.py corridors()).
@@ -123,4 +134,41 @@ test('no street tree on a carriageway or in a junction mouth',()=>{
   }
   assert.deepEqual(onRoad.slice(0,20),[],`${onRoad.length} trees within 1.5 m of a carriageway`);
   assert.deepEqual(inMouth.slice(0,20),[],`${inMouth.length} kerb trees in a junction mouth`);
+});
+
+const area=pts=>Math.abs(pts.reduce((a,[x,z],i)=>{const [u,w]=pts[(i+1)%pts.length];return a+x*w-u*z;},0))/2;
+
+test('no park tree on a road, a park path or water',()=>{
+  const park=trees().filter(t=>t.kind===3),ways=paths();
+  assert.ok(park.length>5000,`park trees: ${park.length}`);
+  assert.ok(ways.length>100,`park paths: ${ways.length}`);
+  const nearPath=segmentGrid(ways),nearRoad=segmentGrid(roads);
+  // Water: OSM water outlines (city_blocks.py writes data/city-water.json.gz); edges on a grid.
+  const polys=JSON.parse(gunzipSync(readFileSync(new URL('data/city-water.json.gz',root)))).polygons;
+  const edges=segmentGrid(polys.flat().map(pts=>({pts,half:0})));
+  const boxes=polys.map(([r])=>{const xs=r.map(p=>p[0]),zs=r.map(p=>p[1]);return [Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];});
+  const inWater=p=>polys.some(([outer,...islands],i)=>p[0]>=boxes[i][0]&&p[0]<=boxes[i][2]&&p[1]>=boxes[i][1]&&p[1]<=boxes[i][3]&&inside(p,outer)&&!islands.some(h=>inside(p,h)));
+  const onRoad=[],onPath=[],wet=[];
+  for(const t of park){
+    const p=[t.x,t.z];
+    if(nearRoad(p).some(s=>segDist(p,s.a,s.b)<s.half+2)||corr.some(r=>inside(p,r)))onRoad.push(p);
+    if(nearPath(p).some(s=>segDist(p,s.a,s.b)<s.half+1))onPath.push(p);
+    if(edges(p).some(s=>segDist(p,s.a,s.b)<1.5)||inWater(p))wet.push(p);
+  }
+  assert.deepEqual(onRoad.slice(0,20),[],`${onRoad.length} park trees within 2 m of a carriageway`);
+  assert.deepEqual(onPath.slice(0,20),[],`${onPath.length} park trees on a park path`);
+  assert.deepEqual(wet.slice(0,20),[],`${wet.length} park trees in or at the edge of water`);
+});
+
+test('no small city block rises above 9 m or stands on a footway',()=>{
+  const near=segmentGrid(roads),tall=[],kerb=[];
+  for(const b of blocks()){
+    if(b.lift>0)continue;
+    const a=area(b.pts);if(a>=100)continue;
+    const c=[b.pts.reduce((s,p)=>s+p[0],0)/b.pts.length,b.pts.reduce((s,p)=>s+p[1],0)/b.pts.length].map(v=>Math.round(v));
+    if(b.height>9.05)tall.push([...c,b.height]);
+    if(b.pts.some(p=>near(p).some(s=>segDist(p,s.a,s.b)<s.half+3)))kerb.push(c);
+  }
+  assert.deepEqual(tall.slice(0,20),[],`${tall.length} blocks under 100 m² taller than 9 m`);
+  assert.deepEqual(kerb.slice(0,20),[],`${kerb.length} blocks under 100 m² within 3 m of a carriageway`);
 });
