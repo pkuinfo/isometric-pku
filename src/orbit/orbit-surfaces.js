@@ -31,7 +31,7 @@ export async function loadSurfaceData(){
   const [data,avenue,context,land]=await Promise.all([
     fetchRetry('art/3d/surfaces.json',{fetcher:early}),fetchRetry('data/zhongguancun-avenue.json',{fetcher:early}),
     retry(attempt=>imageTexture(first||'art/environment/city-preview.webp?v=16200',attempt?{cache:'reload'}:undefined)),
-    retry(attempt=>imageTexture('art/environment/city-land.webp?v=1',attempt?{cache:'reload'}:undefined))]);
+    retry(attempt=>imageTexture('art/environment/city-land.webp?v=2',attempt?{cache:'reload'}:undefined))]);
   context.anisotropy=4;environmentUniforms.envCityMap.value=context;context.userData.standIn=Boolean(first);
   environmentUniforms.envLandMap.value=land;
   const gz=url=>fetchRetry(url,{read:'blob'}).then(blob=>new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());

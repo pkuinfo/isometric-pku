@@ -10,7 +10,7 @@ import {constrainView} from './orbit-bounds.js';
 import {gestureFrame} from './orbit-gesture.js';
 import {regionJSON,createRegionalStreets,loadRegionalStreets} from './orbit-tsinghua.js';
 import {loadCityStreets,createCityStreets} from './orbit-city-streets.js';
-import {loadCityBlocks,createCityBlocks,loadCityTrees,createCityTrees} from './orbit-city-blocks.js';
+import {loadCityBlocks,createCityBlocks,loadCityTrees,createCityTrees,loadCityPaths,createCityPaths} from './orbit-city-blocks.js';
 import {createEnvironment} from './orbit-environment.js';
 import * as T from 'three';
 import {early,critical,criticalLoaded,secondaryLoaded,refinementsAllowed,firstFramePainted} from './orbit-loading.js';
@@ -631,7 +631,8 @@ function unavailable(reason){
   createCityStreets(surface.roads,terrain.height,thu.info.bounds,thu,loadCityStreets(),refresh);
   const cityBlocks=createCityBlocks(scene,terrain.height,loadCityBlocks(),refresh);
   const cityTrees=createCityTrees(scene,terrain.height,loadCityTrees(),refresh);
-  if(window.__iso)Object.assign(window.__iso,{cityBlocks,cityTrees});
+  const cityPaths=createCityPaths(surface.roads,terrain.height,thu,loadCityPaths(),refresh);
+  if(window.__iso)Object.assign(window.__iso,{cityBlocks,cityTrees,cityPaths});
   Promise.allSettled([surfaceData.heavy,regionalRequest,trees.loaded]).then(refinementsAllowed);
   // Then the appearance atlases of the campuses in view, before paving,
   // pavement, trees and lamps. The camera is placed by resume(), which follows mountOrbit.
