@@ -88,6 +88,7 @@ the phone viewport and the remaining Tsinghua places at 60 m. V1–V15 are ranke
 
 - **Checks (r99):** stipple on the 30 places, main → r99: 528 → 520 in total, worst shot +2 (thu_zijingfield_d, pku_lijiao_d). Zoom sweep at 家园食堂 (1500 → 60 → 1500 m): worst step 2.86 % on main and 2.86 % on r99 (mean 5.31 → 5.32), so no worse than main.
 - **r102 checks:** stipple on the 30 places 514 vs base 529 (no shot beyond ±50); zoom sweep over 大礼堂/闻亭 worst step 1.16 % big-pixel (base run 35.5 %, a transient).
+- **r106 checks (O9, W16):** stipple on the 30 places, main 24d7c7b → r106: 540 → 548 in total, worst shot +5 (pku_library_d) (`r106/stipple_f30.txt`). Zoom sweeps (1500 → 60 → 1500 m): library worst step 1.69 % big-pixel on both (mean 3.22 both), 大礼堂 1.12 % on both (mean 3.17 both).
 
 ## Reviewer findings (round 2)
 
