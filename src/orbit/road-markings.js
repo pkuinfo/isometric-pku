@@ -11,6 +11,23 @@ export const markingStyles = {
   crosswalk: {bar: .40, gap: .60, depth: 5},
 };
 
+// A zebra crossing is painted as one straight band square to the road it crosses (PKU 东门, X4: a
+// traced kerb-to-kerb polyline drawn as such bent the band into a curve, and a fixed skew left it
+// at an angle to the kerb). The band runs perpendicular to the road axis through the trace's mean
+// station, from its first to its last point projected onto that line; with no axis, the chord.
+export function straightCrossing(points, axis) {
+  if (points.length < 2) return points;
+  const [ax, az] = axis || (([a, b]) => [b[1] - a[1], a[0] - b[0]])([points[0], points.at(-1)]);
+  const l = Math.hypot(ax, az), dx = ax / l, dz = az / l, nx = -dz, nz = dx;
+  let along = 0;
+  for (const [x, z] of points) along += x * dx + z * dz;
+  along /= points.length;
+  const across = points.map(([x, z]) => x * nx + z * nz);
+  const ends = [Math.min(...across), Math.max(...across)];
+  if (points[0][0] * nx + points[0][1] * nz > points.at(-1)[0] * nx + points.at(-1)[1] * nz) ends.reverse();
+  return ends.map(t => [along * dx + t * nx, along * dz + t * nz]);
+}
+
 // A crossing is traced from curb to curb. Center the repeat, keeping both ends
 // inside that trace. This also supports skewed and gently curved crossings.
 export function crossingBars(path, sample, depth = markingStyles.crosswalk.depth, axis) {
