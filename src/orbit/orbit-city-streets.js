@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {fetchRetry} from './orbit-retry.js';
-import {afterPaint,secondary} from './orbit-loading.js';
+import {afterPaint,fadesSettled,secondary} from './orbit-loading.js';
 import {shadowGLSL} from './orbit-shadow.js';
 
 // The road network outside the campus ground (tools/detail/city_streets.py): every street from
@@ -139,7 +139,7 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
     uniforms.depthScale.value=.2/Math.max(1,camera.far-camera.near);
   };
   group.add(mesh);
-  Promise.all([request,afterPaint()]).then(([roads])=>build(roads)).catch(error=>console.error('City streets',error));
+  Promise.all([request,afterPaint()]).then(fadesSettled).then(([roads])=>build(roads)).catch(error=>console.error('City streets',error));
   function build(roads){
     const [w,n,e,s]=grid;
     const position=[],miter=[],road=[],meta=[],index=[];

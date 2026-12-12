@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {fetchRetry} from './orbit-retry.js';
-import {afterPaint,secondary} from './orbit-loading.js';
+import {afterPaint,fadesSettled,secondary} from './orbit-loading.js';
 import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
 import {OCCLUDERS} from './orbit-warm.js';
 
@@ -63,7 +63,7 @@ export function createCityBlocks(scene,height,request,refresh){
   const mesh=new T.Mesh(new T.BufferGeometry(),material);
   mesh.renderOrder=OCCLUDERS;mesh.visible=false;mesh.layers.enable(2);
   scene.add(mesh);
-  Promise.all([request,afterPaint()]).then(([blocks])=>build(blocks)).catch(error=>console.error('City blocks',error));
+  Promise.all([request,afterPaint()]).then(fadesSettled).then(([blocks])=>build(blocks)).catch(error=>console.error('City blocks',error));
   function build(blocks){
     let verts=0,tris=0;
     const shapes=[];
@@ -153,7 +153,7 @@ export function createCityTrees(scene,height,request,refresh){
   const mesh=new T.Mesh(new T.BufferGeometry(),material);
   mesh.renderOrder=OCCLUDERS;mesh.visible=false;mesh.layers.enable(2);
   scene.add(mesh);
-  Promise.all([request,afterPaint()]).then(([trees])=>build(trees)).catch(error=>console.error('City trees',error));
+  Promise.all([request,afterPaint()]).then(fadesSettled).then(([trees])=>build(trees)).catch(error=>console.error('City trees',error));
   function build(trees){
     // A softly rounded crown (reviewer W10: the 20-face icosahedron read as a faceted olive
     // prism): three staggered rings of eight and two poles, 26 vertices and 48 triangles, with

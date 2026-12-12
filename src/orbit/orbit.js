@@ -109,8 +109,17 @@ function unavailable(reason){
   const warmTarget=new T.WebGLRenderTarget(1,1);
   setWarmCompiler(object=>{
     const previous=renderer.getRenderTarget();renderer.setRenderTarget(warmTarget);
-    try{return renderer.compileAsync(object,camera,scene);}finally{renderer.setRenderTarget(previous);}
+    // Then its textures go up too (a landmark's painted canvases: 0.1–0.5 s on a slow phone), in
+    // this task rather than in the first frame of the cross-fade that shows it, which then stalled
+    // with the dissolve on screen (O9).
+    try{return renderer.compileAsync(object,camera,scene).then(()=>uploadTextures(object));}finally{renderer.setRenderTarget(previous);}
   });
+  function uploadTextures(object){
+    object.traverse(o=>{for(const m of [o.material].flat()){
+      const map=m?.uniforms?.map?.value||m?.map;
+      if(map?.isTexture && map.image)renderer.initTexture(map);
+    }});
+  }
   // The tier stays what initQuality chose for the whole session (see orbit-quality.js): frame
   // times no longer switch it, or the lean detail, while the camera moves.
   const scene=new T.Scene();scene.background=new T.Color(0xe7e5d6);
