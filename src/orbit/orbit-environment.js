@@ -2,6 +2,7 @@ import {persistentMapPanel} from '../ui/compact-sheet.js';
 import {showGlassPanel} from '../ui/liquid-glass.js';
 import * as T from 'three';
 import {secondary,imageTexture} from './orbit-loading.js';
+import {fetchRetry} from './orbit-retry.js';
 import {environmentUniforms as u,daylightColours,createHeightOcclusion} from './orbit-shadow.js';
 import {qualityFlags,onQualityChange} from './orbit-quality.js';
 import {fadeClock} from './fade-clock.js';
@@ -168,7 +169,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   // (and never on a daytime visit), after the first-frame and building-appearance downloads.
   let lampRequest=null;
   function lamps(){
-    lampRequest??=secondary.then(()=>imageTexture('art/environment/lamps.webp')).then(tex=>{tex.format=T.RedFormat;u.envLampMap.value=tex;refresh();},
+    lampRequest??=secondary.then(()=>Promise.all([imageTexture('art/environment/lamps.webp?v=2'),cityLamps()])).then(([tex])=>{tex.format=T.RedFormat;u.envLampMap.value=tex;refresh();},
       error=>{lampRequest=null;console.warn('Lamp map',error);});
   }
   const [w,n,e,s]=metadata.bounds;u.envLampBounds.value.set(w,n,e-w,s-n);
@@ -178,6 +179,15 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=clamp(2.5+projectionMatrix[1][1]*220.,2.5,9.);}',
     fragmentShader:'uniform float envDark,envSpan;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;float core=1.-smoothstep(.035,.21,d);float glow=1.-smoothstep(.1,.5,d);gl_FragColor=vec4(mix(vec3(1.,.72,.44),vec3(1.,.94,.79),core),envDark*(1.-.72*smoothstep(350.,1800.,envSpan))*(.70*core+.26*glow));}'}));
   scene.add(beacons);
+  // The city's arterial lamps (tools/detail/city_blocks.py city_lamps; their pools are in the same
+  // lamp map): the same beacons, downloaded with the lamp map at dusk.
+  function cityLamps(){
+    return fetchRetry('art/environment/city-lamps.json').then(({lamps})=>{
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(lamps.flatMap(([x,z])=>[x,height(x,z)+5.2,z]),3));
+      scene.add(new T.Points(g,beacons.material));refresh();
+    });
+  }
   function apply(){
     solar=sunPosition(date,minutes,lat,lon);
     const key=date+' '+lat.toFixed(3)+' '+lon.toFixed(3);
