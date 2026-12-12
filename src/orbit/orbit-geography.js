@@ -490,7 +490,11 @@ export async function loadGeography(folder='art/3d/'){
         // survey's full alpha (燕东园 between the surveys) and the city map's soft 13.5 m campus
         // mask (紫荆's fields read washed out): ground-extent.png, a signed distance to that
         // built-up edge (4 units per metre around 128), ends it over the last 10 m outside.
-        float built=smoothstep(-10.,0.,(texture2D(groundExtent,mapUV).r*255.-128.)*.25);
+        // The edge is crisp, at the outer end of those 10 m (anti-aliased over a pixel): blended over
+        // the whole 10 m, the city ink and the campus granite met in a soft light-and-dark band along
+        // every edge street (reviewer W8 成府路, U8 四通桥's north approach).
+        float extentSD=(texture2D(groundExtent,mapUV).r*255.-128.)*.25;
+        float built=clamp((extentSD+10.)/max(pixel,.02)+.5,0.,1.);
         survey=max(survey,built);detail=max(detail,built);
         #endif
         vec3 ink=mix(cityInk(city,ground,roads),campusInk(city,roads),survey);
