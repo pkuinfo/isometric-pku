@@ -12,6 +12,7 @@ from scipy.spatial import cKDTree
 from shapely.geometry import Point
 from shapely import STRtree
 from bake import ROOT,local,write_json
+from city_blocks import paint_lamps
 sys.path.append(str(ROOT/'tools/tsinghua'))
 from orthophoto import Orthophoto
 
@@ -113,14 +114,10 @@ def build(cache,beijing):
             i,j=cell(x,z)
             if any(np.hypot(x-u,z-v)<15 for k in range(i-1,i+2) for l in range(j-1,j+2) for u,v in occupied.get((k,l),())):continue
             sites.append((x,z));occupied.setdefault((i,j),[]).append((x,z))
-    w,n,e,s=BOUNDS;img=np.zeros(((s-n)//STEP,(e-w)//STEP),'u1')
-    for x,z in sites:
-        u,v=(x-w)/STEP,(z-n)/STEP
-        x0,x1=max(0,int(u)-10),min(img.shape[1],int(u)+11);y0,y1=max(0,int(v)-10),min(img.shape[0],int(v)+11)
-        if x0>=x1 or y0>=y1:continue
-        yy,xx=np.mgrid[y0:y1,x0:x1];d=np.hypot(xx+.5-u,yy+.5-v)*STEP
-        val=np.rint(255*np.exp(-d*d/60)).astype('u1');img[y0:y1,x0:x1]=np.maximum(img[y0:y1,x0:x1],val)
-    Image.fromarray(img).save(out/'lamps.webp',lossless=True,quality=100,method=6,exact=True)
+    # The city's arterial lamps (city_blocks.py city_lamps, art/environment/city-lamps.json) light the
+    # same map; city_blocks.py repaints it with these campus sites when it moves them.
+    city=read(out/'city-lamps.json')['lamps'] if (out/'city-lamps.json').exists() else []
+    Image.fromarray(paint_lamps(sites+[tuple(p) for p in city])).save(out/'lamps.webp',lossless=True,quality=100,method=6,exact=True)
     kinds=['broad','pine','evergreen','willow','ginkgo','blossom']
     # Street rows from tools/detail/street_trees.py survive a rebuild; their forms follow the campus ones.
     previous=read(out/'scene.json') if (out/'scene.json').exists() else {}
