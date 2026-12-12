@@ -4,6 +4,7 @@
 // colours and the model's footprint lies in that rule's district, the catalog row gets
 // `tone: [r,g,b]` = target / luminance(dominant). orbit-scene.js paints every non-glass wall of
 // the model as tone × its own luminance, in the near models and on the overview's baked atlas alike.
+// Every model also gets `wallLum`, the luminance of that dominant wall colour (after the tone).
 // Usage: bun tools/detail/building_tones.mjs   (rewrites art/3d and art/tsinghua catalog.json in place)
 import {readFileSync, writeFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -89,10 +90,15 @@ for (const [pack, spec] of Object.entries(PACKS)) {
   const packRules = rules.filter(r => (r.pack || 'pku') === pack);
   const inArea = (r, c) => [r.district, ...(r.districts || [])].some(id => district.has(id) && inside(c, district.get(id)));
   for (const m of catalog.models) {
-    delete m.tone; delete m.roofTone;
+    delete m.tone; delete m.roofTone; delete m.wallLum;
+    const wall = dominantWall(folder, m);
+    // `wallLum`: luminance (0–1) of the model's dominant wall colour as drawn (after any tone below).
+    // orbit-scene.js reads it, the same for the near model and the overview, to darken the panes
+    // of pale walls in shade (window rows otherwise fade into a pale wall far out).
+    const wallLum = c => Math.round(100 * (.2126 * c[0] + .7152 * c[1] + .0722 * c[2]) / 255) / 100;
+    if (wall) m.wallLum = wallLum(hex(wall));
     const geom = footprint.get(m.id);
     if (!geom) continue;
-    const wall = dominantWall(folder, m);
     const c = centre(geom);
     let rule = packRules.find(r => (!r.from || r.from.includes(wall)) && (r.ids ? r.ids.includes(m.id) :
       r.district === '*campus' ? inside(c, campus) :
@@ -121,6 +127,7 @@ for (const [pack, spec] of Object.entries(PACKS)) {
     // at its own relative brightness, so pale trims stay pale instead of tinting toward pink.
     const lum = .2126 * from[0] + .7152 * from[1] + .0722 * from[2];
     m.tone = to.map(t => Math.round(1000 * Math.min(1.99, t / Math.max(lum, 1))) / 1000);
+    m.wallLum = wallLum(to);
     counts[rule.name] = (counts[rule.name] || 0) + 1;
   }
   writeFileSync(join(folder, 'catalog.json'), JSON.stringify(catalog));
