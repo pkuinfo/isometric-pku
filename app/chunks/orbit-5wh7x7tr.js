@@ -203,8 +203,10 @@ vec3 asphaltDetail(vec3 base,vec2 p,float px){
   if(envTier<.5)return base*(1.+aggregate);
   // Stone and binder at 20 cm, ravelled and patched wear at 0.8 m.
   aggregate+=detailOctave(p+4.,5.,px)*.08+detailOctave(p.yx+1.3,1.3,px)*.09;
-  float patches=(softNoise(p*.21)-.5)*.10+(grainNoise(floor(p*.047))-.5)*.05;
-  return base*(1.+aggregate+patches*broad);
+  // No broad tone field: a ±5 % value noise at ~5 m plus ±2.5 % world-aligned 21 m squares drew
+  // soft dark clouds over every carriageway, car park and plaza, and hard 21 m steps where ribbons
+  // overlap (reviewer W8 at 成府路 / 中关村东路, V15 seams on 北四环). Aerial photos show even asphalt.
+  return base*(1.+aggregate);
 }
 vec3 slabDetail(vec3 base,vec2 p,vec2 size,float joint,float px,float bond){
   // Map swatches are paler than granite and brick paving in sun (#9C9A94, #747373).
@@ -1278,11 +1280,31 @@ MaterialSample sampleMaterial(float sw,vec3 world,vec3 n,vec3 base){
         // survey's full alpha (燕东园 between the surveys) and the city map's soft 13.5 m campus
         // mask (紫荆's fields read washed out): ground-extent.png, a signed distance to that
         // built-up edge (4 units per metre around 128), ends it over the last 10 m outside.
-        float built=smoothstep(-10.,0.,(texture2D(groundExtent,mapUV).r*255.-128.)*.25);
+        // The edge is crisp, at the outer end of those 10 m (anti-aliased over a pixel): blended over
+        // the whole 10 m, the city ink and the campus granite met in a soft light-and-dark band along
+        // every edge street (reviewer W8 成府路, U8 四通桥's north approach).
+        float extentSD=(texture2D(groundExtent,mapUV).r*255.-128.)*.25;
+        float built=clamp((extentSD+10.)/max(pixel,.02)+.5,0.,1.);
         survey=max(survey,built);detail=max(detail,built);
+        // Mapped park land outside the campus (圆明园 west of 中关村北大街) is out of ground-extent.png
+        // (tools/detail/ground_extent.py): there the campus ground stops at the extent's edge, which
+        // runs on the park's mapped boundary, instead of ramping ~50 m into the park with the survey's
+        // alpha and the 10 m margin (reviewer V11). The park ink beyond it (cityInk) cuts at the same
+        // half-coverage contour; the boundary wall is a 0.6 m grey line along the edge.
+        float parkShare=landSample(ground).r,wall=0.,parkAA=max(fwidth(parkShare)*.7,.04);
+        if(parkShare>.05){
+          float cut=smoothstep(.5-parkAA,.5+parkAA,parkShare)*clamp(-extentSD/max(pixel,.02)+.5,0.,1.);
+          survey*=1.-cut;detail*=1.-cut;
+          wall=step(.2,parkShare)*clamp((.3-abs(extentSD))/max(pixel,.02)+.5,0.,1.);
+          detail=max(detail,wall);
+        }
         #endif
         vec3 ink=mix(cityInk(city,ground,roads),campusInk(city,roads),survey);
         tint=mix(ink,tint,detail);
+        #ifdef REGIONAL
+        // Grey brick wall capped with dark tiles (圆明园's east wall, seen from above).
+        tint=mix(tint,vec3(.40,.40,.39),wall);
+        #endif
       }
       // Water known only from the evidence raster (hydro 4, no mapped water) is drawn on campus
       // ground only: off it, dark roofs and shadows the classifier took for water stood as flat
@@ -1423,9 +1445,9 @@ MaterialSample sampleMaterial(float sw,vec3 world,vec3 n,vec3 base){
       vec3 city=citySample(p);
       float inCampus=smoothstep(.05,.98,city.g);
       #ifdef GROUND_EXTENT
-      // Same ramp as the terrain's own edge (orbit-geography.js, built): the last 10 m outside.
+      // Same edge as the terrain's own (orbit-geography.js, built): crisp, 10 m outside.
       vec2 extentUV=(p.xz-extentBounds.xy)/extentBounds.zw;
-      inCampus=min(inCampus,smoothstep(-10.,0.,(texture2D(groundExtent,extentUV).r*255.-128.)*.25));
+      inCampus=min(inCampus,clamp(((texture2D(groundExtent,extentUV).r*255.-128.)*.25+10.)/max(px,.02)+.5,0.,1.));
       #endif
       // Carriageways and their paint stay asphalt past the ground: the city's streets continue them
       // (orbit-city-streets.js). Pavements and verges still fade into the city plane.
