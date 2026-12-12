@@ -6,6 +6,8 @@ For a rendering or interaction bug, include the browser, view mode, camera or pl
 
 Find the source module and its verification steps in the [architecture guide](docs/architecture.md).
 
+The PKU-3D source voxels (`data/voxels`, ≈273 MB) are not in git. The live site never loads them; only the `tools/detail` rebuild scripts read them. Run `tools/fetch_voxels.sh` once before rebuilding PKU models.
+
 ## Submit a change
 
 1. Create a branch for your change.

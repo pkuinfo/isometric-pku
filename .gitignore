@@ -8,3 +8,6 @@ __pycache__/
 .env.*
 !.env.example
 .DS_Store
+
+# PKU-3D source voxels: build input only, fetched by tools/fetch_voxels.sh
+/data/voxels/
