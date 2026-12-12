@@ -4,6 +4,7 @@ import * as T from 'three';
 import {secondary,imageTexture} from './orbit-loading.js';
 import {environmentUniforms as u,daylightColours,createHeightOcclusion} from './orbit-shadow.js';
 import {qualityFlags,onQualityChange} from './orbit-quality.js';
+import {fadeClock} from './fade-clock.js';
 import {sunPosition,solarEvents,civilNow,clockText} from '../shared/solar-position.js';
 import {createAtmosphere} from './orbit-atmosphere.js';
 const smooth=T.MathUtils.smoothstep;
@@ -143,10 +144,9 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     const now=performance.now(),previous=renderer.getRenderTarget(),autoClear=renderer.autoClear;
     renderer.autoClear=false;
     for(let k=transitions.length-1;k>=0;k--){
-      // At most 50 ms of progress per frame (see orbit-scene.js fadeClock).
+      // At most 50 ms of progress per frame, done within ~1 s of wall time (fade-clock.js).
       const job=transitions[k];
-      job.elapsed=(job.elapsed||0)+(job.last===undefined?0:Math.min(50,Math.max(0,now-job.last)));job.last=now;
-      const level=Math.min(1,job.elapsed/SOFT_MS);
+      const level=Math.min(1,fadeClock(job,now,SOFT_MS)/SOFT_MS);
       swapMaterial.uniforms.source.value=job.staging.texture;swapMaterial.uniforms.level.value=level;
       renderer.setRenderTarget(job.into);renderer.render(swapScene,swapCamera);
       if(level>=1){job.staging.dispose();transitions.splice(k,1);}

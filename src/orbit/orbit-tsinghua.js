@@ -1,7 +1,7 @@
 import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
 import {fetchRetry} from './orbit-retry.js';
 import * as T from 'three';
-import {early,secondary,afterPaint} from './orbit-loading.js';
+import {early,secondary,afterPaint,fadesSettled} from './orbit-loading.js';
 import {tiledMesh} from './orbit-chunks.js';
 import {GROUND_COVER} from './orbit-warm.js';
 
@@ -50,7 +50,7 @@ export function createRegionalStreets(scene,terrain,request,refresh){
   };
   const guide=new T.Mesh(empty(),new T.MeshBasicMaterial({color:0xffebad,side:T.DoubleSide}));
   guide.visible=false;group.add(guide);scene.add(group,sports);
-  Promise.all([request,afterPaint()]).then(([data])=>build(data)).catch(error=>console.error('Regional streets',error));
+  Promise.all([request,afterPaint()]).then(fadesSettled).then(([data])=>build(data)).catch(error=>console.error('Regional streets',error));
   function build({packed,lines,directions}){
   const surfaceMaterial=new T.ShaderMaterial({uniforms:terrain.thematic,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,
     vertexShader:`attribute float roadType;varying float kind;varying vec3 p;void main(){kind=roadType;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,

@@ -8,12 +8,13 @@ import {facadeUniforms,facadeDefines,facadeVertexGLSL,facadeFragmentGLSL,entranc
 import {qualityFlags} from './orbit-quality.js';
 import {warm as attachWhenCompiled,OCCLUDERS} from './orbit-warm.js';
 import {fastBounds} from './geometry-bounds.js';
+import {fadeClock} from './fade-clock.js';
 import {REGISTRY as LANDMARKS} from './landmarks/index.js';
 
 // Crisp window outlines on the overview mesh (see the OVERVIEW block): every tier but low,
 // with or without the pinned `detail=lean` A/B switch.
 const crispFacades=()=>quality.tier!=='low';
-import {early,critical,imageTexture,refinements,standIn,upgrades} from './orbit-loading.js';
+import {early,critical,imageTexture,refinements,standIn,upgrades,fadeSource} from './orbit-loading.js';
 import {retry,fetchRetry,backoff} from './orbit-retry.js';
 
 // The atlases and their face layout (tools/detail/appearance_faces.py) change together: one
@@ -773,27 +774,21 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   const blends=new Map();
   // A fade changes only the fading models' own pixels: those boxes are redrawn, not the frame.
   const fadeBoxes=[];
-  // Fade progress: the frame time elapsed since its last step, at most 50 ms per frame. A frame
-  // delayed by a long task (a landmark build on settling) then still changes the dither by one
-  // step, not by a third of the fade at once. (Also never negative: a fade started after this
-  // frame's timestamp wrapped the Uint8 mask, one frame of the other mesh.)
-  function fadeClock(job,now){
-    job.elapsed=(job.elapsed||0)+(job.last===undefined?0:Math.min(50,Math.max(0,now-job.last)));
-    job.last=now;return job.elapsed;
-  }
+  // Fade progress: see fade-clock.js (≤ 50 ms per frame, done within ~1 s of wall time).
   function blendStep(now){
     fadeFrame=0;fadeBoxes.length=0;scene.updateMatrixWorld();
     for(const [i,b] of blends){
       fadeBoxes.push(boxes[i].clone().applyMatrix4(scene.matrixWorld));
       // Clamped below: the frame time can precede a fade started later in the same frame, and a
       // negative t wrapped the Uint8 mask (255 → a value near 0): one frame of the other mesh.
-      const t=Math.min(1,fadeClock(b,now)/(b.duration||200));
+      const t=Math.min(1,fadeClock(b,now,b.duration||200)/(b.duration||200));
       mask[i]=Math.round(b.from+(b.to-b.from)*t);
       if(t===1){blends.delete(i);if(!b.to && near.has(i))near.get(i).visible=false;b.done?.();}
     }
     visibility.needsUpdate=true;syncSolid();
     if(refresh.damage)refresh.damage(fadeBoxes);else refresh();
     if(blends.size)fadeFrame=requestAnimationFrame(blendStep);
+    fadeSource(blends,blends.size>0);   // big loading builds wait for the dissolve (orbit-loading.js)
   }
   // offscreen: the model lies wholly outside the viewport, so a fade would change no pixel on
   // screen: it switches at once (a 200 ms fade there was a full redraw every frame of a pan).
@@ -811,6 +806,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     }
     blends.set(i,{from:mask[i],to,start:performance.now(),duration:200});syncSolid();
     if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);
+    fadeSource(blends,true);
   }
   function syncParts(){
     syncSolid();
@@ -1106,7 +1102,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     // taken both ways at one camera show what a promotion would change (pixels the two differ).
     debugLevel(v){
       for(const [i,m] of near){mask[i]=v===null?(visibleNear.has(i)?255:0):v;m.visible=mask[i]>0 && !parts.showing(i);}
-      blends.clear();visibility.needsUpdate=true;syncSolid();refresh();
+      blends.clear();fadeSource(blends,false);visibility.needsUpdate=true;syncSolid();refresh();
     },
     streaming(){
       const ids=list=>[...list].map(i=>models[i].id);
@@ -1144,7 +1140,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           collapse(i,true);
           blends.set(i,{from:255,to:0,start:performance.now(),duration:dissolve,done:()=>{if(replaced.has(i)){remove(i);mask[i]=255;visibility.needsUpdate=true;syncSolid();}}});
         }else blends.set(i,{from:0,to:255,start:performance.now(),duration:dissolve,done:()=>{if(replaced.has(i)){collapse(i,true);syncSolid();}}});
-        syncSolid();if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);
+        syncSolid();if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);fadeSource(blends,true);
         refresh();reselect();return true;
       }
       if(on){
