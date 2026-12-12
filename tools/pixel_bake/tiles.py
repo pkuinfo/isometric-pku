@@ -6,7 +6,9 @@ The bake level's tiles are cropped from the frames; each lower level is the 2×2
 mosaic of the level above, so every level is a supersampled view of the same render. A tile is
 written only when it is listed in the published tile list (art/detail/tiles.js or
 art/tsinghua/pixel.js) and every frame under it has been rendered. Its alpha (the campus
-island's edge, where the city basemap shows through) is kept from the tile it replaces.
+island's edge, where the city basemap shows through) is kept from the tile it replaces; Tsinghua's
+is also opened wherever the current ground extent or the edge buildings reach, and its feathered
+edge is cut at the half-coverage contour (thu_island).
 --region limits the output to tiles of the bake level inside [tx0, tx1] × [ty0, ty1] (and their
 ancestors that the region fully covers).
 
@@ -94,6 +96,8 @@ def main():
             return x0 >= region[0] and x1 <= region[2] and y0 >= region[1] and y1 <= region[3]
         return x1 >= region[0] and x0 <= region[2] and y1 >= region[1] and y0 <= region[3]
 
+    island = thu_island() if a.campus == 'thu' else None
+
     def write(level, tx, ty, img):
         rgb = np.clip(np.rint(img), 0, 255).astype(np.uint8)
         old = folder / level_name(level) / f'{tx}_{ty}.webp'
@@ -103,6 +107,17 @@ def main():
             with Image.open(old) as o:
                 if o.mode in ('RGBA', 'LA') or 'transparency' in o.info:
                     alpha = o.convert('RGBA').getchannel('A')
+        if island is not None:
+            # Tsinghua's island grows with the ground and the edge buildings added since the tiles
+            # were first drawn. Its old edge was a wide feather (pale ground fading into the city
+            # basemap); the 3D view now draws city blocks and kerb trees there, which a feather
+            # would show as half-transparent ghosts. The edge is cut at the half-coverage contour
+            # instead (where the 3D view's campus ground meets the city), a few pixels soft, as
+            # PKU's island edge is.
+            ground, built = island(level, tx, ty)
+            old_alpha = np.asarray(alpha, np.float32) if alpha is not None else np.zeros((SIDE, SIDE), np.float32)
+            edge = np.clip((np.maximum(old_alpha, ground) - 117) * 12, 0, 255)
+            alpha = Image.fromarray(np.rint(np.maximum(edge, built)).astype(np.uint8))
         im = Image.fromarray(rgb)
         if alpha is not None and alpha.getextrema()[0] < 255:
             im = im.convert('RGBA')
@@ -143,6 +158,64 @@ def main():
     written, skipped, before, after = stats['written'], stats['skipped'], stats['before'], stats['after']
     print(f'{written} tiles written, {skipped} skipped (frames missing); '
           f'replaced tiles {before / 2**20:.2f} MiB -> {after / 2**20:.2f} MiB')
+
+
+def thu_island():
+    """(level, tx, ty) -> (ground, buildings) alpha of Tsinghua's island in that tile, from the current data.
+
+    Ground: art/tsinghua/geography.webp's alpha (the display extent, feathered into the city) at the
+    terrain point under each pixel, as tools/tsinghua/pixel.py drew it. Buildings: the edge models of
+    data/edge-buildings.json (outside that extent) as opaque prisms from their ground offset to their
+    roof, dilated by a pixel. Old tiles stay as they were where these add nothing."""
+    from PIL import ImageDraw
+    from scipy import ndimage as nd
+    scene = json.loads((ROOT / 'art/scene.js').read_text().split('=', 1)[1].strip().rstrip(';'))
+    ox, oy = scene['screenOrigin']
+    A = 3 / np.sqrt(2); B = A / 2; H = 3 * np.sqrt(.75)
+    info = json.loads((ROOT / 'art/tsinghua/geography.json').read_text())
+    W, N, E, S = info['bounds']; step = info['step']; pix = 1.5
+    survey = np.fromfile(ROOT / 'art/tsinghua/terrain.dat', '<i2').reshape(info['rows'], info['cols']) / 100
+    cover = np.asarray(Image.open(ROOT / 'art/tsinghua/geography.webp').getchannel('A'))
+
+    def height(x, z):
+        return nd.map_coordinates(survey, [(z - N) / step, (x - W) / step], order=1, mode='nearest')
+    catalog = {m['id']: m for m in json.loads((ROOT / 'art/tsinghua/catalog.json').read_text())['models']}
+    prisms = []
+    for b in json.loads((ROOT / 'data/edge-buildings.json').read_text())['buildings']:
+        m = catalog.get(b['id'])
+        if not m:
+            continue
+        ring = np.array(b['outline'], float)
+        x = (ring[:, 0] - 116.304) * 85403.82; z = -(ring[:, 1] - 39.992) * 111034.48
+        base = info['offsets'].get(b['id'], float(height(np.array([x.mean()]), np.array([z.mean()]))[0]))
+        top = base + m['bounds'][4]
+        u = ox + A * (x - z); v = oy + B * (x + z)
+        prisms.append((u, v - H * (base - 1), v - H * (top + 1)))
+
+    def alpha(level, tx, ty):
+        l, t = tx * SIDE / level, ty * SIDE / level
+        qx, qy = np.meshgrid((l + (np.arange(SIDE) + .5) / level - ox) / A, (t + (np.arange(SIDE) + .5) / level - oy) / B)
+        u = (qy + qx) / 2; v = (qy - qx) / 2
+        d = height(u, v) * H / (2 * B); u = u + d; v = v + d
+        ii = ((u - W) / pix).astype(int); jj = ((v - N) / pix).astype(int)
+        ground = cover[jj.clip(0, cover.shape[0] - 1), ii.clip(0, cover.shape[1] - 1)].copy()
+        ground[(u < W) | (u >= E) | (v < N) | (v >= S)] = 0
+        mask = Image.new('L', (SIDE, SIDE))
+        pen = ImageDraw.Draw(mask)
+        for pu, low, high in prisms:
+            px = (pu - l) * level
+            if px.max() < -2 or px.min() > SIDE + 2:
+                continue
+            lo, hi = (low - t) * level, (high - t) * level
+            if lo.max() < -2 or hi.min() > SIDE + 2:
+                continue
+            pen.polygon(list(zip(px, lo)), fill=255)
+            pen.polygon(list(zip(px, hi)), fill=255)
+            for i in range(len(px) - 1):
+                pen.polygon([(px[i], lo[i]), (px[i + 1], lo[i + 1]), (px[i + 1], hi[i + 1]), (px[i], hi[i])], fill=255)
+        built = nd.maximum_filter(np.asarray(mask), 3)
+        return ground.astype(np.float32), built.astype(np.float32)
+    return alpha
 
 
 def extras(campus):
