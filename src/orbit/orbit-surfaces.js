@@ -5,7 +5,7 @@ import {early,secondary,refinements,afterPaint,imageTexture,standIn,upgrades} fr
 import {qualityFlags} from './orbit-quality.js';
 import {tiledMesh} from './orbit-chunks.js';
 import {municipalStreets,campusStreets} from './orbit-road-network.js';
-import {markingStyles, crossingBars, arrowOutline} from './road-markings.js';
+import {markingStyles, crossingBars, straightCrossing, arrowOutline} from './road-markings.js';
 import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
 import {GROUND_COVER,BACKDROP} from './orbit-warm.js';
 
@@ -247,7 +247,7 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
     strip(roads,path,offset,style.width,style.color||paint,style.lift??.158,0,style.pattern);
   }
   function crossing(points,depth,axis){
-    for(const [ends,width] of crossingBars(profile(points,1),atDistance,depth,axis))
+    for(const [ends,width] of crossingBars(profile(straightCrossing(points,axis),1),atDistance,depth,axis))
       strip(roads,profile(ends,1),0,width,'#dedbcc',.162);
   }
   function surfacePolygon(points,color,lift){
@@ -305,8 +305,18 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
       }
     }
   }
+  // Direction of the avenue at a station: the divider line between rows 12 m either side, or, inside
+  // a junction opening (where the divider jogs round the side street), between the rows 20 m beyond
+  // both ends of the opening.
+  function avenueAxis(z){
+    const gap=avenue.openings.find(([a,b])=>z>=a && z<=b),[s0,s1]=gap?[gap[0]-20,gap[1]+20]:[z-12,z+12];
+    return [interpolated(section,s1)[2]-interpolated(section,s0)[2],s1-s0];
+  }
   for(const marking of avenue.markings){
-    if(marking.type==='crosswalk')crossing(marking.points,marking.depth,marking.axis);
+    if(marking.type==='crosswalk'){
+      const z=marking.points.reduce((sum,p)=>sum+p[1],0)/marking.points.length;
+      crossing(marking.points,marking.depth,avenueAxis(z));
+    }
     else if(marking.type==='arrow')surfacePolygon(arrowOutline(marking),paint,.16);
     else stroke(marking.type,profile(marking.points,1.4));
   }
@@ -349,9 +359,18 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
       return t>=low-6 && t<=high+6;
     });
   }
+  // An OSM crossing node within 5 m of a traced avenue crosswalk is that same crossing: drawn
+  // again with its own 3.3 m band it doubled the zebra beside the traced one (中关村北大街 at
+  // z −489, X4).
+  const avenueCrossings=avenue.markings.filter(m=>m.type==='crosswalk').map(m=>{
+    const z=m.points.reduce((sum,p)=>sum+p[1],0)/m.points.length;return straightCrossing(m.points,avenueAxis(z));});
+  const nearAvenueCrossing=(x,z)=>avenueCrossings.some(([a,b])=>{
+    const ex=b[0]-a[0],ez=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*ex+(z-a[1])*ez)/(ex*ex+ez*ez)));
+    return Math.hypot(a[0]+ex*t-x,a[1]+ez*t-z)<5;
+  });
   for(const {p,axis,width,marked} of data.crossings){
     const [x,z]=p,[dx,dz]=axis,nx=-dz,nz=dx;
-    if(inAvenue(x,z) || ownsCityCrossing(x,z) || marked==='location only' && onCityCarriageway(x,z))continue;
+    if(inAvenue(x,z) || nearAvenueCrossing(x,z) || ownsCityCrossing(x,z) || marked==='location only' && onCityCarriageway(x,z))continue;
     crossing([[x-nx*width/2,z-nz*width/2],[x+nx*width/2,z+nz*width/2]],3.3);
   }
   for(const item of data.imagePaint.filter(item=>!inAvenue(...item.points[0])))strip(roads,profile(item.points),0,item.width,item.color,.121);
