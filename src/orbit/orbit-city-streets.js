@@ -27,7 +27,7 @@ function parse(buffer){
     const points=[[x/4,z/4]];
     for(let i=1;i<n;i++){x+=view.getInt16(at,true);z+=view.getInt16(at+2,true);at+=4;points.push([x/4,z/4]);}
     const marks=new Uint8Array(buffer,at,n-1).slice();at+=n-1;
-    roads.push({points,cls,lanes,oneway:flags&1,layer:(flags>>1)&7,over:(flags>>4)&1,inner:(flags>>5)&1,half,marks});
+    roads.push({points,cls,lanes,oneway:flags&1,layer:(flags>>1)&7,over:(flags>>4)&1,inner:(flags>>5)&1,link:(flags>>6)&1,half,marks});
   }
   return roads;
 }
@@ -60,8 +60,13 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
       // toward the eye in depth only, which leaves the orthographic image where it is.
       // Higher road classes, then bridges (OSM layer) over the roads they cross: an overpass is drawn
       // at grade but whole, its carriageway and paint running on over the road beneath.
-      float cls=mod(meta.z,4.),layer=floor(mod(meta.z,32.)/4.);
-      v.z+=.35+.04*(2.-cls)+.15*layer;
+      // Slip roads (flag 64) rank just under tertiary roads whatever their class, and within a rank
+      // the wider carriageway wins (≤ 2.4 cm, under the 4 cm step). A ramp starts on the main road's
+      // centreline (OSM) and merges into the side road (tertiary) at grade: drawn over them, the
+      // ramp's asphalt hid their lane lines for ~40 m at every merge on 北四环 (reviewer V15). Under
+      // them it comes out at their edge line, as at the gore in an aerial photo.
+      float cls=mod(meta.z,4.),layer=floor(mod(meta.z,32.)/4.),rank=meta.z>=64.?1.5:cls;
+      v.z+=.35+.04*(2.-rank)+.15*layer+.002*min(hw,12.);
       gl_Position=projectionMatrix*v;
     }`,fragmentShader:`
     ${shadowGLSL}
@@ -82,7 +87,7 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
       float sd=all(greaterThanEqual(extentUV,vec2(0.))) && all(lessThanEqual(extentUV,vec2(1.)))?(texture2D(groundExtent,extentUV).r*255.-128.)*.25:-99.;
       // Overpasses drawn at grade, and streets the ground has no carriageway mesh for (双清路's south
       // section, 清华西路, 清华南路: city_streets.py), run on over the ground.
-      if(sd>0. && info.z<32.)discard;
+      if(sd>0. && mod(info.z,64.)<32.)discard;
       float u=lateral.x,hw=lateral.y,fu=fwidth(u),fs=fwidth(along);
       float px=max(length(dFdx(p.xz)),length(dFdy(p.xz)));
       float cover=band(u,2.*hw,fu);
@@ -95,7 +100,9 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
       // Paint: edge lines on every road with lanes to mark, lane lines and the centre line on major
       // and tertiary roads (Beijing urban marking: 6 m dashes on 9 m gaps, 15 cm lines).
       float lanes=info.x,oneway=info.y,cls=mod(info.z,4.);
-      if(mark>.5 && cls<1.5 && hw>2.6){
+      // One-lane one-way carriageways (slip roads) keep their edge lines: they meet the main road's
+      // edge line in the gore's V instead of fading into it as bare asphalt.
+      if(mark>.5 && cls<1.5 && (hw>2.6 || oneway>.5 && hw>1.8)){
         float white=0.,yellow=0.,inner=hw-.45;
         white=max(white,band(abs(u)-inner,.15,fu));
         if(oneway>.5){
@@ -187,7 +194,7 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
         const paint=k===1 || k===stations.length-1?0:marks[k-2];
         const base=position.length/3;
         for(const [x,z,yy,mx,mz,sd] of [stations[k-1],stations[k]])for(const side of [-1,1]){
-          position.push(x,yy,z);miter.push(mx,mz);road.push(r.half,side,sd,paint);meta.push(r.lanes,r.oneway,r.cls+4*r.layer+32*(r.over||r.inner));
+          position.push(x,yy,z);miter.push(mx,mz);road.push(r.half,side,sd,paint);meta.push(r.lanes,r.oneway,r.cls+4*r.layer+32*(r.over||r.inner)+64*r.link);
         }
         index.push(base,base+1,base+2,base+1,base+3,base+2);
       }
