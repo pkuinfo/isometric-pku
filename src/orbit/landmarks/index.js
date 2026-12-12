@@ -3,7 +3,6 @@ import {shadowGLSL,environmentUniforms} from '../orbit-shadow.js';
 import {qualityFlags,onQualityChange} from '../orbit-quality.js';
 import {warm,OCCLUDERS} from '../orbit-warm.js';
 import {fadeClock} from '../fade-clock.js';
-import {fadeSource} from '../orbit-loading.js';
 import {boxOf} from '../geometry-bounds.js';
 import {record,replay} from './recorder.js';
 import {settle as settleFootings} from './lib/settle.js';
@@ -757,7 +756,6 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     }
     refresh();
     if(fading.size)fadeFrame=requestAnimationFrame(fadeStep);
-    fadeSource(fading,fading.size>0);   // big loading builds wait for the dissolve (orbit-loading.js)
   }
   function crossFade(entry,to){
     // Already fading to it: let the fade run (cutting it short jumped to the end in one frame).
@@ -779,7 +777,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     // Nothing to fade: refresh only if the drawn look changed (re-entering the view as the same
     // far bake changes nothing, and a forced redraw there cost a full frame mid-pan).
     if(from===to || !ready || !visible){if(settle(entry) || cut)refresh();return;}
-    entry.fade={from,to,start:performance.now(),duration:FADE_MS};fading.add(entry);fadeSource(fading,true);
+    entry.fade={from,to,start:performance.now(),duration:FADE_MS};fading.add(entry);
     if(!fadeFrame)fadeFrame=requestAnimationFrame(fadeStep);
     // An incoming close-up build casts from the fade's start (one built ahead never re-rendered
     // the shadows when attached); the far batch casts all along.
@@ -809,7 +807,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     if(entry.spec.clip)entry.clipAfter=true;
     else{for(const id of entry.spec.replaces)arch.replace(id,true,duration);entry.hidden=true;}
     entry.shown=to;
-    entry.fade={from:null,to,start:performance.now(),duration,voxels};fading.add(entry);fadeSource(fading,true);
+    entry.fade={from:null,to,start:performance.now(),duration,voxels};fading.add(entry);
     if(!fadeFrame)fadeFrame=requestAnimationFrame(fadeStep);
     shadowsChanged();
     return true;
@@ -1028,10 +1026,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     queued=0;
     if(painting){
       // The painted landmark goes back through update(): it swaps in if it is still wanted.
-      // At rest a slice takes 40 ms even when the idle callback came by its timeout (no idle time
-      // left): on a loaded device every callback does, and 8 ms per ≥ 250 ms kept a landmark in
-      // view painting for 10–20 s after the camera stopped (O9).
-      const ms=busy()?8:idleDeadline?.didTimeout?40:idleDeadline?.timeRemaining?Math.min(40,Math.max(8,idleDeadline.timeRemaining())):8;
+      const ms=!busy() && idleDeadline?.timeRemaining?Math.min(40,Math.max(8,idleDeadline.timeRemaining())):8;
       if(paintSlice(ms)){if(last)update(...last);}
       if(!queued && (painting || queue.size || !aheadDone))queued=idle(runQueue);
       return;

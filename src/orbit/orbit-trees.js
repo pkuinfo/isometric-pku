@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {secondary,afterPaint,fadesSettled,imageTexture} from './orbit-loading.js';
+import {secondary,afterPaint,imageTexture} from './orbit-loading.js';
 import {retry,fetchRetry} from './orbit-retry.js';
 import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
 import {qualityFlags,onQualityChange} from './orbit-quality.js';
@@ -408,7 +408,7 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
   const loaded=secondary.then(()=>Promise.all([compressed('trees-species.bin.gz'),fetchRetry('art/3d/trees-species.json'),
     fetch('art/environment/tree-species.json').then(r=>r.ok?r.json():null).catch(()=>null),
     retry(()=>imageTexture('art/3d/tree-atlas.webp')),afterPaint()
-  ])).then(fadesSettled).then(([buffer,meta,assignment,atlas])=>{
+  ])).then(([buffer,meta,assignment,atlas])=>{
     atlas.flipY=false;atlas.anisotropy=4;atlas.generateMipmaps=true;atlas.minFilter=T.LinearMipmapLinearFilter;
     uniforms.treeAtlas.value=atlas;
     uniforms.treeBark.value=meta.barkCells.map(c=>new T.Vector4(...c));

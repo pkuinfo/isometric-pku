@@ -1,7 +1,7 @@
 import {bounds as cityBounds} from '../../art/environment/city-extent.json';
 import {retry,fetchRetry} from './orbit-retry.js';
 import * as T from 'three';
-import {early,secondary,refinements,afterPaint,fadesSettled,imageTexture,standIn,upgrades} from './orbit-loading.js';
+import {early,secondary,refinements,afterPaint,imageTexture,standIn,upgrades} from './orbit-loading.js';
 import {qualityFlags} from './orbit-quality.js';
 import {tiledMesh} from './orbit-chunks.js';
 import {municipalStreets,campusStreets} from './orbit-road-network.js';
@@ -84,7 +84,7 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   const tiled=[];let wide=false;
   const setWide=on=>{wide=on;for(const t of tiled)t.setWide(on);};
   const surface={data,roads,sports,outer,guide,detail,setWide};
-  Promise.all([heavy,afterPaint()]).then(fadesSettled).then(([assets])=>build(assets)).catch(error=>console.error('Campus surfaces',error));
+  Promise.all([heavy,afterPaint()]).then(([assets])=>build(assets)).catch(error=>console.error('Campus surfaces',error));
   function build({packed,deckBuffer,footbridges}){
   // across: per vertex, the vector from a painted line's centre to that vertex (sports lines only).
   function tri(group,a,b,c,color,kind=0,across=null){
