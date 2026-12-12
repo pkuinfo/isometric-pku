@@ -496,9 +496,25 @@ export async function loadGeography(folder='art/3d/'){
         float extentSD=(texture2D(groundExtent,mapUV).r*255.-128.)*.25;
         float built=clamp((extentSD+10.)/max(pixel,.02)+.5,0.,1.);
         survey=max(survey,built);detail=max(detail,built);
+        // Mapped park land outside the campus (圆明园 west of 中关村北大街) is out of ground-extent.png
+        // (tools/detail/ground_extent.py): there the campus ground stops at the extent's edge, which
+        // runs on the park's mapped boundary, instead of ramping ~50 m into the park with the survey's
+        // alpha and the 10 m margin (reviewer V11). The park ink beyond it (cityInk) cuts at the same
+        // half-coverage contour; the boundary wall is a 0.6 m grey line along the edge.
+        float parkShare=landSample(ground).r,wall=0.,parkAA=max(fwidth(parkShare)*.7,.04);
+        if(parkShare>.05){
+          float cut=smoothstep(.5-parkAA,.5+parkAA,parkShare)*clamp(-extentSD/max(pixel,.02)+.5,0.,1.);
+          survey*=1.-cut;detail*=1.-cut;
+          wall=step(.2,parkShare)*clamp((.3-abs(extentSD))/max(pixel,.02)+.5,0.,1.);
+          detail=max(detail,wall);
+        }
         #endif
         vec3 ink=mix(cityInk(city,ground,roads),campusInk(city,roads),survey);
         tint=mix(ink,tint,detail);
+        #ifdef REGIONAL
+        // Grey brick wall capped with dark tiles (圆明园's east wall, seen from above).
+        tint=mix(tint,vec3(.40,.40,.39),wall);
+        #endif
       }
       // Water known only from the evidence raster (hydro 4, no mapped water) is drawn on campus
       // ground only: off it, dark roofs and shadows the classifier took for water stood as flat

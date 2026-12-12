@@ -9,7 +9,11 @@ campus edge (art/3d/surfaces.json `streets`, both kerbs plus STREET_MARGIN), clo
 CLOSE_RADIUS gaps and with holes filled. Bays narrower than about 2 × BAY_RADIUS that remain along the edge
 (the plaza south of 圆明园 between the campuses, blocks with no mapped building east and west of 燕园)
 are closed as well, so the ground edge runs past them instead of leaving a white notch in the city;
-the edge blocks with mapped buildings are modelled (tools/tsinghua/edge_buildings.py). It is stored as a signed distance to that edge (metres × SCALE + 128, positive inside) on
+the edge blocks with mapped buildings are modelled (tools/tsinghua/edge_buildings.py). Mapped park
+and wood land (art/environment/city-land.webp R, the city plane's park ink) outside Tsinghua's campus
+boundary (art/tsinghua/campus.geojson, kind campus) and outside PKU's survey is then taken out again:
+the street margin and Tsinghua's survey ran the campus granite ~30 m into 圆明园 west of 中关村北大街,
+where the park wall stands on the park's mapped edge (reviewer V11). It is stored as a signed distance to that edge (metres × SCALE + 128, positive inside) on
 the Tsinghua terrain grid's bounds at STEP metres, so the shader's bilinear read gives a smooth
 curved edge at any zoom instead of cell stair-steps (orbit-geography.js `groundExtent`).
 
@@ -21,6 +25,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+from rasterio.features import rasterize
+from rasterio.transform import Affine
+from shapely.geometry import Polygon
 
 ROOT = Path(__file__).resolve().parents[2]
 STEP = 4.0            # stored cell, metres
@@ -31,6 +38,7 @@ CLOSE_RADIUS = 40.0
 BAY_RADIUS = 120.0    # closes white bays along the edge; 150 m would bridge to the north-east annex
 SMOOTH = 4.0          # gaussian sigma on the distance field, metres (rounds bbox corners)
 SCALE = 4.0           # stored units per metre (±32 m range)
+MAPPED_SHARE = .5     # park pieces with fewer classified survey cells than this leave the ground
 # Buildings drawn by landmarks rather than catalog models (local x0, z0, x1, z1 bounds): the
 # single-storey service blocks and toilet outside 圆明园南门 (OSM ways 171504586–90; the first four
 # are src/orbit/landmarks/thu/west-street.js), which otherwise stood on the white city plane.
@@ -47,6 +55,42 @@ def survey(folder, threshold, xs, zs):
     inside = (u[None, :] >= 0) & (u[None, :] < w) & (v[:, None] >= 0) & (v[:, None] < h)
     a = alpha[np.clip(v, 0, h - 1)[:, None], np.clip(u, 0, w - 1)[None, :]]
     return inside & (a >= threshold)
+
+
+def park_outside_campus(xs, zs, mask):
+    """Cells of mask on the city plane's park land (half-coverage contour) outside both campuses,
+    taken by connected piece: only pieces whose Tsinghua survey cells are mostly unclassified ground
+    (share of cells with any mapped class below MAPPED_SHARE). That is the strip the street margin and
+    the survey ran into the park; the residential greens north of the campus (荷清园, 双清苑) are
+    tagged parks too, but their lawns and paths are surveyed and stay campus ground."""
+    meta = json.loads((ROOT / 'art/environment/city-blocks.json').read_text())
+    w, n, _, _ = meta['region']
+    step = meta['step']
+    land = np.asarray(Image.open(ROOT / 'art/environment/city-land.webp').convert('RGB'))[..., 0] / 255
+    # Bilinear on the 4 m cells (the shader's B-spline contour runs within a metre of this one).
+    u = np.clip((xs - w) / step - .5, 0, land.shape[1] - 1.001)
+    v = np.clip((zs - n) / step - .5, 0, land.shape[0] - 1.001)
+    i, j = u.astype(int), v.astype(int)
+    fu, fv = (u - i)[None, :], (v - j)[:, None]
+    a = land[j[:, None], i[None, :]]
+    b = land[j[:, None], i[None, :] + 1]
+    c = land[j[:, None] + 1, i[None, :]]
+    d = land[j[:, None] + 1, i[None, :] + 1]
+    park = (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv >= .5
+    rings = [Polygon([((lon - 116.304) * 85403.82, (39.992 - lat) * 111034.48) for lon, lat in f['geometry']['coordinates'][0]])
+             for f in json.loads((ROOT / 'art/tsinghua/campus.geojson').read_text())['features'] if f['properties'].get('kind') == 'campus']
+    cell = xs[1] - xs[0]
+    campus = rasterize(rings, out_shape=park.shape, transform=Affine(cell, 0, xs[0] - cell / 2, 0, cell, zs[0] - cell / 2), dtype='uint8') > 0
+    pieces, count = ndimage.label(park & ~campus & ~survey('art/3d', 255, xs, zs) & mask)
+    geo = json.loads((ROOT / 'art/tsinghua/geography.json').read_text())
+    cover = np.asarray(Image.open(ROOT / 'art/tsinghua/geography.webp').convert('RGBA'))
+    west, north, east, south = geo['bounds']
+    h, w = cover.shape[:2]
+    u = np.clip(np.floor((xs - west) / (east - west) * w).astype(int), 0, w - 1)
+    v = np.clip(np.floor((zs - north) / (south - north) * h).astype(int), 0, h - 1)
+    mapped = (cover[v[:, None], u[None, :], :3] > 0).any(axis=2)
+    share = ndimage.mean(mapped, pieces, np.arange(1, count + 1))
+    return np.isin(pieces, 1 + np.flatnonzero(share < MAPPED_SHARE))
 
 
 def main():
@@ -81,6 +125,7 @@ def main():
     mask = ndimage.binary_fill_holes(mask)
     grown = ndimage.distance_transform_edt(~mask) * WORK <= BAY_RADIUS
     mask |= ndimage.distance_transform_edt(grown) * WORK > BAY_RADIUS
+    mask &= ~park_outside_campus(xs, zs, mask)
     sd = (ndimage.distance_transform_edt(mask) - ndimage.distance_transform_edt(~mask)) * WORK
     sd = ndimage.gaussian_filter(sd, SMOOTH / WORK)
     k = int(STEP / WORK)
