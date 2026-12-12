@@ -14,7 +14,7 @@ import {REGISTRY as LANDMARKS} from './landmarks/index.js';
 // Crisp window outlines on the overview mesh (see the OVERVIEW block): every tier but low,
 // with or without the pinned `detail=lean` A/B switch.
 const crispFacades=()=>quality.tier!=='low';
-import {early,critical,imageTexture,refinements,standIn,upgrades,fadeSource} from './orbit-loading.js';
+import {early,critical,imageTexture,refinements,standIn,upgrades} from './orbit-loading.js';
 import {retry,fetchRetry,backoff} from './orbit-retry.js';
 
 // The atlases and their face layout (tools/detail/appearance_faces.py) change together: one
@@ -788,7 +788,6 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     visibility.needsUpdate=true;syncSolid();
     if(refresh.damage)refresh.damage(fadeBoxes);else refresh();
     if(blends.size)fadeFrame=requestAnimationFrame(blendStep);
-    fadeSource(blends,blends.size>0);   // big loading builds wait for the dissolve (orbit-loading.js)
   }
   // offscreen: the model lies wholly outside the viewport, so a fade would change no pixel on
   // screen: it switches at once (a 200 ms fade there was a full redraw every frame of a pan).
@@ -806,7 +805,6 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     }
     blends.set(i,{from:mask[i],to,start:performance.now(),duration:200});syncSolid();
     if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);
-    fadeSource(blends,true);
   }
   function syncParts(){
     syncSolid();
@@ -1102,7 +1100,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     // taken both ways at one camera show what a promotion would change (pixels the two differ).
     debugLevel(v){
       for(const [i,m] of near){mask[i]=v===null?(visibleNear.has(i)?255:0):v;m.visible=mask[i]>0 && !parts.showing(i);}
-      blends.clear();fadeSource(blends,false);visibility.needsUpdate=true;syncSolid();refresh();
+      blends.clear();visibility.needsUpdate=true;syncSolid();refresh();
     },
     streaming(){
       const ids=list=>[...list].map(i=>models[i].id);
@@ -1140,7 +1138,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           collapse(i,true);
           blends.set(i,{from:255,to:0,start:performance.now(),duration:dissolve,done:()=>{if(replaced.has(i)){remove(i);mask[i]=255;visibility.needsUpdate=true;syncSolid();}}});
         }else blends.set(i,{from:0,to:255,start:performance.now(),duration:dissolve,done:()=>{if(replaced.has(i)){collapse(i,true);syncSolid();}}});
-        syncSolid();if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);fadeSource(blends,true);
+        syncSolid();if(!fadeFrame)fadeFrame=requestAnimationFrame(blendStep);
         refresh();reselect();return true;
       }
       if(on){
