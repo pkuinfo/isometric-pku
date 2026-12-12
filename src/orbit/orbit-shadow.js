@@ -306,8 +306,10 @@ vec3 asphaltDetail(vec3 base,vec2 p,float px){
   if(envTier<.5)return base*(1.+aggregate);
   // Stone and binder at 20 cm, ravelled and patched wear at 0.8 m.
   aggregate+=detailOctave(p+4.,5.,px)*.08+detailOctave(p.yx+1.3,1.3,px)*.09;
-  float patches=(softNoise(p*.21)-.5)*.10+(grainNoise(floor(p*.047))-.5)*.05;
-  return base*(1.+aggregate+patches*broad);
+  // No broad tone field: a ±5 % value noise at ~5 m plus ±2.5 % world-aligned 21 m squares drew
+  // soft dark clouds over every carriageway, car park and plaza, and hard 21 m steps where ribbons
+  // overlap (reviewer W8 at 成府路 / 中关村东路, V15 seams on 北四环). Aerial photos show even asphalt.
+  return base*(1.+aggregate);
 }
 vec3 slabDetail(vec3 base,vec2 p,vec2 size,float joint,float px,float bond){
   // Map swatches are paler than granite and brick paving in sun (#9C9A94, #747373).

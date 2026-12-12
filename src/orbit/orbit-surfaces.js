@@ -153,9 +153,9 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
       vec3 city=citySample(p);
       float inCampus=smoothstep(.05,.98,city.g);
       #ifdef GROUND_EXTENT
-      // Same ramp as the terrain's own edge (orbit-geography.js, built): the last 10 m outside.
+      // Same edge as the terrain's own (orbit-geography.js, built): crisp, 10 m outside.
       vec2 extentUV=(p.xz-extentBounds.xy)/extentBounds.zw;
-      inCampus=min(inCampus,smoothstep(-10.,0.,(texture2D(groundExtent,extentUV).r*255.-128.)*.25));
+      inCampus=min(inCampus,clamp(((texture2D(groundExtent,extentUV).r*255.-128.)*.25+10.)/max(px,.02)+.5,0.,1.));
       #endif
       // Carriageways and their paint stay asphalt past the ground: the city's streets continue them
       // (orbit-city-streets.js). Pavements and verges still fade into the city plane.
