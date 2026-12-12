@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 // Project all indexed locations but create DOM elements only for the labels that fit.
-export function makeLabels(places,models,featured,terrain,onSelect,host,surface){
+export function makeLabels(places,models,featured,terrain,onSelect,host,surface,chrome=[]){
   const world=window.CAMPUS,labels=[],position=new T.Vector3();
   // A drag that starts on a label must still move the map: hand the press to the canvas (the
   // camera controls capture the pointer from there) and treat a press that barely moved as a tap.
@@ -80,7 +80,28 @@ export function makeLabels(places,models,featured,terrain,onSelect,host,surface)
     .map(a=>({...a,weight:a.id in FAMOUS?-1:/[柏松槐柳杨榆]$|银杏|古树/.test(a.name)?.8:MINOR_WEIGHT[a.district]}));
   const elevations=terrain.info.labels.map(([x,z,n])=>({pt:new T.Vector3(x,n-terrain.info.datum+.12,z),n,name:n+' m'}));
   const measurements=terrain.info.laser.map(([x,z,n,year,file,beam,role])=>({pt:new T.Vector3(x,terrain.height(x,z)+.3,z),name:n.toFixed(2)+' m · '+year,title:file+' · '+beam+' · '+role}));
+  // Measured label boxes [width, height] (px) by look and text; see draw() below.
+  const sizes=new Map(),EDGE=4;
+  // The map chrome floating over the view (brand and view-switch pills, compass, search bar,
+  // place card): a label under it is cut as surely as one off the edge (W16: 文西楼 ran under the
+  // phone's compass). Their boxes in view pixels, re-read at most every 300 ms.
+  let chromeBoxes=[],chromeRead=0;
+  function readChrome(view){
+    const now=performance.now();if(now-chromeRead<300)return;chromeRead=now;
+    const v=view.getBoundingClientRect();chromeBoxes=[];
+    for(const el of chrome){
+      const r=el.getBoundingClientRect();
+      if(r.width && r.height && !el.closest('[hidden]'))chromeBoxes.push([r.left-v.left,r.top-v.top,r.right-v.left,r.bottom-v.top]);
+    }
+  }
+  // A label of box bw × bh anchored bottom-centre at (x, y) lies wholly on screen and off the chrome.
+  function fits(x,y,bw,bh,w,h){
+    const l=x-bw/2-EDGE,r=x+bw/2+EDGE,t=y-bh-2,b=y+2;
+    if(l<0 || r>w || t<0)return false;
+    return !chromeBoxes.some(([cl,ct,cr,cb])=>l<cr && r>cl && t<cb && b>ct);
+  }
   function render(camera,view,span,selected,opts){
+    readChrome(view);
     const w=view.clientWidth,h=view.clientHeight,quiet=opts.density==='major',used=[],drawn=new Set(),shownIds=new Set();let count=0;const phone=w<600;
     // Major names keep some air between them; a phone is too narrow for a desktop's spacing.
     const gapX=w<600?12:28,gapY=w<600?42:55;
@@ -95,7 +116,13 @@ export function makeLabels(places,models,featured,terrain,onSelect,host,surface)
       // Names are halo text (no pill) except the selected one, so they claim little more than their glyphs.
       const glyph=minorStyle?(phone?10:12):style==='name'?(phone?10.5:13):style==='zone'?12:6.5,pad=style==='name'?(force?18:6):16;
       const x=(position.x+1)*w/2,y=force?Math.max(40,(1-position.y)*h/2):(1-position.y)*h/2,half=(a.name.length*glyph+pad)/2;
-      if(x<half || x>w-half || y<23 || y>h-8)return;
+      // Keep the whole label on screen (W16: a phone cut 「"燕宫太液"石刻」 and
+      // 「文西楼（新闻与传播学院）」 at its edges): the edge test uses the label's measured box
+      // (cached per text and look; the glyph estimate above runs short of the 12 px CJK names),
+      // with EDGE px for the halo. A label that does not fit whole is not drawn.
+      const appearance=style==='name'?'marker'+(a.id===selected?' selected':minorStyle?' minor':''):'height-label '+style;
+      const key=appearance+(innerWidth>730?'|w|':'|n|')+a.name,box=sizes.get(key),edge=box?box[0]/2+EDGE:half;
+      if(x<edge || x>w-edge || y<(box?box[1]+2:23) || y<23 || y>h-8 || (box && !fits(x,y,box[0],box[1],w,h)))return;
       if(!force && quiet && style==='name' && (y<Math.min(80,h*.16) || y>h-Math.min(95,h*.12)))return;
       const gx=minorStyle?6:quiet?gapX:4,gy=minorStyle?26:quiet?gapY:25;
       if(!force && (drawn.has(a.name) || twins.get(a.id)?.some(id=>shownIds.has(id)) || used.some(([cx,cy,hw])=>Math.abs(cx-x)<hw+half+gx && Math.abs(cy-y)<gy)))return;
@@ -109,9 +136,17 @@ export function makeLabels(places,models,featured,terrain,onSelect,host,surface)
       }
       count++;
       if(b.hidden)b.hidden=false;
-      const appearance=style==='name'?'marker'+(a.id===selected?' selected':minorStyle?' minor':''):'height-label '+style;
       if(b.className!==appearance)b.className=appearance;
       if(b.textContent!==a.name)b.textContent=a.name;
+      // First time this text is drawn in this look: measure it (one layout), then hold it to the
+      // same test as the cached ones below.
+      if(!box){
+        const m=[b.offsetWidth,b.offsetHeight];
+        if(m[0]>0){
+          sizes.set(key,m);
+          if(!fits(x,y,m[0],m[1],w,h)){b.hidden=true;count--;return;}
+        }
+      }
       const title=a.title||a.name,id=a.id||'',tab=style==='name'?0:-1;
       if(b.title!==title)b.title=title;
       if(b.dataset.id!==id)b.dataset.id=id;
