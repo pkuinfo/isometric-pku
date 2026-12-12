@@ -92,7 +92,9 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   const palette=loader.load('art/3d/materials-preview.webp',refresh);
   palette.anisotropy=atlasAnisotropy();
   // R: wall finish class, G: evening room occupancy (eveningOccupancy) for the night windows.
-  const finishes=new T.DataTexture(Uint8Array.from(models.flatMap(m=>[wallFinish[m.id]||0,Math.round(255*eveningOccupancy(nameOf(m.id)))])),models.length,1,T.RGFormat);
+  // R: masonry finish, G: evening occupancy, B: luminance of the dominant wall colour (catalog
+  // wallLum, tools/detail/building_tones.mjs), one value per building for near and far alike.
+  const finishes=new T.DataTexture(Uint8Array.from(models.flatMap(m=>[wallFinish[m.id]||0,Math.round(255*eveningOccupancy(nameOf(m.id))),Math.round(255*(m.wallLum??.5)),255])),models.length,1,T.RGBAFormat);
   finishes.needsUpdate=true;
   // Measured wall colour per model (catalog `tone` = target colour / luminance of the voxel wall,
   // tools/detail/building_tones.mjs from data/building-tones.json; 128 = ×1, alpha 0 = none). Near and far
@@ -183,7 +185,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     return new T.ShaderMaterial({side:T.DoubleSide, uniforms:common, defines,
       vertexShader:`
         attribute vec4 tint; attribute float owner;
-        uniform sampler2D visibility,finishes,boxTexture,tones; varying float nearWeight; uniform float count; varying float finish,aboveBase,occupancy;
+        uniform sampler2D visibility,finishes,boxTexture,tones; varying float nearWeight; uniform float count; varying float finish,aboveBase,occupancy,wallLum;
         varying vec4 wallTone,roofTone;
         #ifdef OVERVIEW
         varying vec3 localBox,boxSize;varying float roofSw,landmarked;
@@ -200,8 +202,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           facadeFetch(owner,count);
           #endif
           nearWeight=texture2D(visibility,vec2((owner+.5)/count,.5)).r;
-          vec2 finishRow=texture2D(finishes,vec2((owner+.5)/count,.5)).rg;
-          finish=finishRow.r*255.;occupancy=finishRow.g;
+          vec3 finishRow=texture2D(finishes,vec2((owner+.5)/count,.5)).rgb;
+          finish=finishRow.r*255.;occupancy=finishRow.g;wallLum=finishRow.b;
           wallTone=texture2D(tones,vec2((owner+.5)/count,1./6.))*vec4(vec3(255./128.),1.);
           roofTone=texture2D(tones,vec2((owner+.5)/count,.5))*vec4(vec3(255./128.),1.);
           #ifdef OVERVIEW
@@ -245,7 +247,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
         #ifdef FACADES
         ${facadeFragmentGLSL}
         #endif
-        varying vec3 world; varying vec4 paint;varying float finish,aboveBase,occupancy; uniform sampler2D districtTex,masonry;uniform float masonryReady;
+        varying vec3 world; varying vec4 paint;varying float finish,aboveBase,occupancy,wallLum; uniform sampler2D districtTex,masonry;uniform float masonryReady;
         varying float nearWeight,vOwner;varying vec4 wallTone,roofTone;
         uniform vec3 clipLo[8],clipHi[8];uniform float clipOwner[8];uniform int clipCount;
         #ifdef OVERVIEW
@@ -503,6 +505,18 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           outColor=facadeGlass(outColor,world,n,fac,envSky,envBeam,envSun,envDark,envPhysical);
           if(fac.lit>=0.)glass=0.;
           #endif
+          // Panes of pale walls in shade: the sky sheen lifts the glass to about the wall's own
+          // shaded tone, so from far out (220–600 m, where a pane is 1–3 px and the overview's
+          // filtered pane coverage carries it) the window rows faded into the wall. Glass there is
+          // darkened in proportion to its coverage: the near model's sharp panes and the overview's
+          // filtered texels get the same mean, and the weight depends only on the building (its
+          // wall luminance), the face's sun angle and the span (ramping in from 40 m), never on
+          // which model draws it, so the near/far swap shows no jump. Sunlit and dark walls keep
+          // their windows as they were.
+          if(abs(n.y)<.5 && glass>0.){
+            float paneDim=.5*smoothstep(.38,.55,wallLum)*(1.-smoothstep(-.05,.3,dot(n,envSun)))*smoothstep(40.,220.,envSpan)*(1.-envDark);
+            outColor*=1.-paneDim*glass;
+          }
           // Night windows: rooms lit on a hash at the building's evening occupancy (dorms bright,
           // offices sparse). Farther out a pane is under a pixel and the atlas mask averages to
           // little or nothing, so walls take the mean pane share above the ground floor and the
