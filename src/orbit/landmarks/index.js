@@ -2,6 +2,7 @@ import * as T from 'three';
 import {shadowGLSL,environmentUniforms} from '../orbit-shadow.js';
 import {qualityFlags,onQualityChange} from '../orbit-quality.js';
 import {warm,OCCLUDERS} from '../orbit-warm.js';
+import {fadeClock} from '../fade-clock.js';
 import {boxOf} from '../geometry-bounds.js';
 import {record,replay} from './recorder.js';
 import {settle as settleFootings} from './lib/settle.js';
@@ -728,10 +729,9 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   function fadeStep(now){
     fadeFrame=0;
     for(const entry of fading){
-      // Progress by frame time, at most 50 ms per frame (see orbit-scene.js fadeClock).
+      // Progress by frame time, at most 50 ms per frame, but done within ~1 s of wall time (fade-clock.js).
       const job=entry.fade;
-      job.elapsed=(job.elapsed||0)+(job.last===undefined?0:Math.min(50,Math.max(0,now-job.last)));job.last=now;
-      const t=Math.min(1,job.elapsed/job.duration);
+      const t=Math.min(1,fadeClock(job,now,job.duration)/job.duration);
       // A voxel fade ends with the replaced models collapsed (they cast until then): reshadow.
       // A close-up build that faded out stops casting too (the far batch casts all along).
       if(t>=1){settle(entry);if(entry.clipAfter){entry.clipAfter=false;replaceVoxels(entry);}if(job.voxels || job.from!=='far' && job.from!==null)shadowsChanged();continue;}

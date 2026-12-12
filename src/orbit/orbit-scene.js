@@ -8,6 +8,7 @@ import {facadeUniforms,facadeDefines,facadeVertexGLSL,facadeFragmentGLSL,entranc
 import {qualityFlags} from './orbit-quality.js';
 import {warm as attachWhenCompiled,OCCLUDERS} from './orbit-warm.js';
 import {fastBounds} from './geometry-bounds.js';
+import {fadeClock} from './fade-clock.js';
 import {REGISTRY as LANDMARKS} from './landmarks/index.js';
 
 // Crisp window outlines on the overview mesh (see the OVERVIEW block): every tier but low,
@@ -773,21 +774,14 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
   const blends=new Map();
   // A fade changes only the fading models' own pixels: those boxes are redrawn, not the frame.
   const fadeBoxes=[];
-  // Fade progress: the frame time elapsed since its last step, at most 50 ms per frame. A frame
-  // delayed by a long task (a landmark build on settling) then still changes the dither by one
-  // step, not by a third of the fade at once. (Also never negative: a fade started after this
-  // frame's timestamp wrapped the Uint8 mask, one frame of the other mesh.)
-  function fadeClock(job,now){
-    job.elapsed=(job.elapsed||0)+(job.last===undefined?0:Math.min(50,Math.max(0,now-job.last)));
-    job.last=now;return job.elapsed;
-  }
+  // Fade progress: see fade-clock.js (≤ 50 ms per frame, done within ~1 s of wall time).
   function blendStep(now){
     fadeFrame=0;fadeBoxes.length=0;scene.updateMatrixWorld();
     for(const [i,b] of blends){
       fadeBoxes.push(boxes[i].clone().applyMatrix4(scene.matrixWorld));
       // Clamped below: the frame time can precede a fade started later in the same frame, and a
       // negative t wrapped the Uint8 mask (255 → a value near 0): one frame of the other mesh.
-      const t=Math.min(1,fadeClock(b,now)/(b.duration||200));
+      const t=Math.min(1,fadeClock(b,now,b.duration||200)/(b.duration||200));
       mask[i]=Math.round(b.from+(b.to-b.from)*t);
       if(t===1){blends.delete(i);if(!b.to && near.has(i))near.get(i).visible=false;b.done?.();}
     }
