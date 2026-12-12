@@ -1,0 +1,1 @@
+{"region": [-2700, -4200, 4400, 2400], "step": 4, "blocks": 4384, "elevated": 149, "droppedOnRoad": 6, "clippedOffRoad": 376, "footwayKiosks": 18, "heights": {"cnbh": 4140, "osm": 2, "neighbour": 87, "type": 122, "default": 33}, "trees": {"osm": 192, "row": 517, "kerb": 8525, "park": 24231}, "parkPaths": 1530, "plazas": 136}
