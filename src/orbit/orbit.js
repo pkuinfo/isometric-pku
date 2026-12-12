@@ -224,7 +224,7 @@ function unavailable(reason){
     quality.tier==='low'?new Set(environmentData.streetTrees||[]):new Set(),environmentData.hedges||[]);
   const env=createEnvironment(scene,renderer,trees,environmentData,terrain.height,refresh,()=>{clearTimeout(hashTimer);hashTimer=setTimeout(save,180);},el,active);
   const layerState={density:'major',laser:false,contours:false,interval:1,coordinates:false,top:id=>landmarks?.top(id)};
-  const pins=makeLabels(places,byId,featured,terrain,focus,el('pins'),canvas);
+  const pins=makeLabels(places,byId,featured,terrain,focus,el('pins'),canvas,[...root.querySelectorAll('.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card')]);
   const span=()=>200/camera.zoom;
   const waterPass=createWaterPass(renderer,waterTiles,refresh);
   const context=contextGuard({
