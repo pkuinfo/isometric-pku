@@ -123,13 +123,15 @@ uniform float envSpan;
 // longer inked from the soft road raster (a pale ghost that dissolved away from the campus): they
 // are drawn as asphalt from their centrelines (orbit-city-streets.js), so the plane is plain.
 // Off the campus ground the city is simplified, not erased (tools/detail/city_blocks.py): its
-// ground is a calm neutral pavement grey a little lighter than the campus granite, parks and wood
+// ground is a calm neutral pavement grey, lit to the campus granite's tone (it was 12 % lighter in
+// ink, ≈ 10 % lit, and stepped visibly where the ground's edge crosses a paved verge: reviewer U8
+// at 四通桥's north approach; the plane's flat sceneLight lacks the granite's fill), parks and wood
 // a muted grey-green, water a grey blue, and the buildings stand as plain masses on it
 // (orbit-city-blocks.js). city-land.webp (4 m, read with the same B-spline as the city map, so its
 // edges are smooth curves at any zoom) holds park land (r), water (g) and the region's soft outer
 // edge (b); a kilometre past the campuses the plane fades back to the old pale ink. Same ink at
 // every zoom: nothing may change colour with the view span.
-const vec3 CITY_PALE=vec3(.90,.90,.885),CITY_GROUND=vec3(.535,.53,.515),CITY_PARK=vec3(.47,.52,.43),CITY_WATER=vec3(.50,.58,.61);
+const vec3 CITY_PALE=vec3(.90,.90,.885),CITY_GROUND=vec3(.484,.479,.466),CITY_PARK=vec3(.47,.52,.43),CITY_WATER=vec3(.50,.58,.61);
 vec3 landSample(vec3 p){
   vec2 uv=(p.xz-vec2(${landRegion[0]}.0,${landRegion[1]}.0))/vec2(${landRegion[2]-landRegion[0]}.0,${landRegion[3]-landRegion[1]}.0);
   if(any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.))))return vec3(0.);

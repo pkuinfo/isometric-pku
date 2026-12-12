@@ -18,7 +18,8 @@ art/environment/city-streets.bin.gz, a list of polylines
 
 class 0 major (motorway, trunk, primary, secondary and their links), 1 tertiary, 2 minor
 (unclassified, residential, living_street). flags bit 0 oneway, bits 1–3 draw layer (bridge/layer),
-bit 4 overpass drawn at grade (see at_grade()), bit 5 drawn across the campus ground.
+bit 4 overpass drawn at grade (see at_grade()), bit 5 drawn across the campus ground, bit 6 slip road
+(highway=*_link: drawn under the carriageways of its layer, whatever its class).
 
 Overpasses: the city's road bridges over another carriageway (中关村大街 over 北四环 at 四通桥, the
 G7 over 信息路) are drawn at grade, whole, over the road they cross (the higher layer wins the depth
@@ -53,6 +54,7 @@ from affine import Affine
 ROOT = Path(__file__).resolve().parents[2]
 BOUNDS = (-7500, -7650, 8700, 5850)
 INSIDE = 9.0        # metres the city ribbon runs under the campus ground's edge
+MERGE = 30.0        # degrees: ways meeting a road within this angle merge into it (no junction)
 DRAWN = 2           # metres a campus carriageway is widened when cutting city ribbons at it
 CLASS = {'motorway': 0, 'trunk': 0, 'primary': 0, 'secondary': 0, 'tertiary': 1,
          'unclassified': 2, 'residential': 2, 'living_street': 2}
@@ -193,7 +195,7 @@ def chains(coords, raw):
             continue
         if t.get('oneway') == '-1':
             refs = refs[::-1]
-        items.append([attributes(t, hw, link) + (ident in over,), refs])
+        items.append([attributes(t, hw, link) + (ident in over, link), refs])
     use = defaultdict(int)
     for _, refs in items:
         for r in set(refs):
@@ -294,8 +296,28 @@ def build(cache):
         for r in refs:
             widest[r] = max(widest[r], attrs[4])
     measured = corridors()
+    # Undirected tangents of every polyline at each of its nodes: where all the other ways at a node
+    # run within MERGE of this one (a slip road merging or diverging, a way split where the lane
+    # count changes), the node is no junction for this road. Cut there, the main carriageway lost
+    # every line (edge and lane paint) for its half width + 4 m each side of the ramp's node, ~25 m
+    # of blank asphalt on 北四环 at each merge (reviewer V15); aerial photos show the main road's
+    # lane lines running on up to the gore.
+    tangents = defaultdict(list)
+    for k, (_, refs) in enumerate(items):
+        for i, r in enumerate(refs):
+            a, b = coords[refs[max(0, i - 1)]], coords[refs[min(len(refs) - 1, i + 1)]]
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            l = float(np.hypot(dx, dz)) or 1.0
+            tangents[r].append((k, dx / l, dz / l))
+
+    def merging(k, r):
+        mine = [(x, z) for j, x, z in tangents[r] if j == k]
+        if not mine:
+            return False
+        tx, tz = mine[0]
+        return all(abs(tx * x + tz * z) > np.cos(np.radians(MERGE)) for j, x, z in tangents[r] if j != k)
     out, total, segs = [], 0, 0
-    for (cls, lanes, oneway, layer, hwid, over), refs in items:
+    for item, ((cls, lanes, oneway, layer, hwid, over, link), refs) in enumerate(items):
         pts = [coords[r] for r in refs]
         # Junction stretches: no lane markings within the crossing road's half width + 2 m.
         line = LineString(pts)
@@ -306,7 +328,7 @@ def build(cache):
         for a, b in zip(pts, pts[1:]):
             acc.append(acc[-1] + float(np.hypot(b[0] - a[0], b[1] - a[1])))
         for k, r in enumerate(refs):
-            if r in coords and use[r] > 1:
+            if r in coords and use[r] > 1 and not merging(item, r):
                 cuts.append((acc[min(k, len(acc) - 1)], widest[r] + 4.0))
         piece = line.intersection(world)
         if not over:
@@ -343,7 +365,7 @@ def build(cache):
                 continue
             # Flag 32: the ribbon crosses the campus ground (drawn there, not cut at its edge).
             inner = 32 if not over and part.intersects(onground) and part.intersection(onground).length > 1 else 0
-            out.append((cls, lanes, (1 if oneway else 0) | (layer << 1) | (16 if over else 0) | inner, hwid, q, flags))
+            out.append((cls, lanes, (1 if oneway else 0) | (layer << 1) | (16 if over else 0) | inner | (64 if link else 0), hwid, q, flags))
             total += part.length
             segs += len(q) - 1
     out += deck_fill(items, coords)
