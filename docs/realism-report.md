@@ -80,7 +80,8 @@ shots, and an item is closed only when its test passes on the live site.
 - **W7:** 蓝旗营 is one block, because the tower outlines aren't in any source.
 - **W11:** an intermittent dot pattern that was never reproduced.
 - **W12:** a stray line at the 清华西门 junction.
-- **For the user to decide:** whole buildings drawn from type estimates (45楼, 28楼, 动振小楼, 西阶梯教室).
+- **Buildings once drawn from type estimates:** 28 / 29 / 30 / 32楼, 动振小楼 and 西阶梯教室 are rebuilt from plans, photos and the aerial; 45 / 45甲 / 45乙 follow their plans, but no photo names a 45 block, so their wall finish is still the quarter's type.
+- **O7:** four Tsinghua estates (西楼, 一区, 清华大学公寓, 双清苑) have no photo source and stay on an estimated wall tone.
 
 ## Repository
 `data/voxels` (the PKU-3D source voxels, read only by the build tools) moved out of git into the

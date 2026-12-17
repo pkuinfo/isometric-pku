@@ -1,14 +1,21 @@
-// 45楼 / 45甲 / 45乙 student dorm slabs — a TYPE-BASED ESTIMATE. The photos $S/refs/pku-daily/d45/01–05
-// (Sina "实拍北大学生宿舍楼", building not named) show the slab type of this dorm family: white
-// render, an open balcony for every room on the long fronts (white slab edges, solid white parapets,
-// white cross walls between rooms), grey brick behind the balconies with white-framed windows and
-// balcony doors, ground-floor windows behind white security grilles, a thin flat cornice and
-// grey-brick stair cores at the entrances (05). Plans (d45/06–08, dorm.pku.edu.cn) give each block's
-// shape: a long double-loaded bar with a short wing at the west end (north for 45 / 45甲, south for
-// 45乙) and entrances at the stair cores. Footprints, the 2.3° skew, heights (19.3–19.9 m) and the
-// stair-core positions come from the voxel models; storey height (3.0 m), room bay (3.6 m),
-// balcony depth (1.3 m), the wings' plain fronts and the low shelter south of 45楼 (blue-grey roof in
-// the voxel model) are estimates.
+// 45楼 / 45甲 / 45乙 student dorm slabs.
+// Sources (SOURCES.md, U10):
+// - Plans: dorm.pku.edu.cn 各公寓楼平面图 (45楼 1–6层, 45甲 / 45乙 首层 and 标层, 2018). Each block is a
+//   long double-loaded bar with a short wing at its west end (north for 45 / 45甲, south for 45乙);
+//   every room on both long fronts has its own balcony. 45楼 has two stair towers standing out of
+//   the north front and two door halls with steps on the south front, plus a low hall in the
+//   south-west corner; 45甲 has its hall on the north front and two stair exits on the south; 45乙
+//   has its hall on the south front. In 45甲 / 45乙 the stairs are inside the bar (no towers).
+// - Aerial (Esri World Imagery 2026-01-11): flat grey roofs with pale parapets on all three, the
+//   two stair towers on 45楼's north edge, a long low pale-roofed shelter south of 45楼 and a blue
+//   sheet-roofed shed (49 × 14 m) in the court between 45乙 and 45甲.
+// - Heights: official floors 1–6 for each block; 45乙 19.9 m (工程处 2019 report); data/model-reference.json.
+// - Look: the balcony-slab type of this dorm quarter (white slab edges, solid white parapets and
+//   cross walls, grey brick behind, white-framed windows, white grilles at the ground floor) is
+//   photographed on the 28楼 court (Sina 实拍北大学生宿舍楼; see dorms28.js); no photo names a 45 block,
+//   so the wall finish here is that type and not a per-building record.
+// Estimates: storey height 3.0 m, room bay 3.6 m, balcony depth 1.3 m, the wings' plain fronts,
+// the height of the shelter and the shed (about 2.5–3 m).
 import {atlas} from '../lib/paint.js';
 import {box,pose} from '../lib/geometry.js';
 import {tiles} from '../lib/facade.js';
@@ -18,11 +25,11 @@ import {bikeRow} from '../lib/forecourt.js';
 
 const ANG=.04,PL=.6,FL=3.0,LEVELS=6,BAY=3.6,DEEP=1.3,WHITE='#ecebe6';
 // Per block: main bar {x,z,L,D} (centre, length along the bar, depth incl. balconies), wing, height,
-// stair cores [offset along the bar, side ±1].
+// stair towers [offset along the bar, side ±1 (+1 = south)], doors [offset, side] (plans).
 const BLOCKS=[
-  {id:'45',H:19.4,bar:[-349,468.2,64,13.8],wing:[-388.2,464.3,13.6,25.3],cores:[[-17,1],[17,1]],shelter:[-351,487.3,57,8.4]},
-  {id:'45甲',H:19.3,bar:[-358,428.8,72,16],wing:[-386.5,414.6,17,15],cores:[[-11,-1],[17,-1]]},
-  {id:'45乙',H:19.9,bar:[-357.7,386.9,75.5,18.8],wing:[-386.7,401.4,17.5,12.3],cores:[[-4,1],[16,-1]]},
+  {id:'45',seed:23,H:19.4,bar:[-349,468.2,64,13.8],wing:[-388.2,464.3,13.6,25.3],cores:[[-21,-1],[21,-1]],doors:[[-21,1],[21,1]],shelter:[-351,487.3,57,8.4]},
+  {id:'45甲',seed:29,H:19.3,bar:[-358,428.8,72,16],wing:[-386.5,414.6,17,15],cores:[],doors:[[-17.3,-1],[-19.4,1],[12.6,1]]},
+  {id:'45乙',seed:36,H:19.9,bar:[-357.7,386.9,75.5,18.8],wing:[-386.7,401.4,17.5,12.3],cores:[],doors:[[-12,1]],shed:[-345,404,49,13.7]},
 ];
 
 export default {
@@ -79,23 +86,29 @@ export default {
         w.push(tiles(g0,g1,0,top,Math.max(1,Math.round(D/BAY)),LEVELS,(c,r)=>uvPlain[(c+r)%3?0:1]));
       }
       decks.push(lift(deck([[-L/2,D/2],[L/2,D/2],[L/2,-D/2],[-L/2,-D/2]],top),bx,bz));
-      for(const q of gear([[-L/2,D/2],[L/2,D/2],[L/2,-D/2],[-L/2,-D/2]],top,{detail,seed:b.cores[0][0]+40,heads:0,tank:false,drains:false,rows:detail>1?2:1}))p.push(q);
+      for(const q of gear([[-L/2,D/2],[L/2,D/2],[L/2,-D/2],[-L/2,-D/2]],top,{detail,seed:b.seed,heads:0,tank:false,drains:false,rows:detail>1?2:1}))p.push(q);
       p.push(band([[-L/2-.25,D/2+.25],[L/2+.25,D/2+.25],[L/2+.25,-D/2-.25],[-L/2-.25,-D/2-.25]],top-.1,H,WHITE));
       p.push(plate([[-L/2-.25,D/2+.25],[L/2+.25,D/2+.25],[L/2+.25,-D/2-.25],[-L/2-.25,-D/2-.25]],H,'#d6d5d0',[[[-L/2+.2,D/2-.2],[L/2-.2,D/2-.2],[L/2-.2,-D/2+.2],[-L/2+.2,-D/2+.2]]]));   // parapet top (white: photo)
-      // Grey-brick stair cores with the entrance at their foot; bikes parked along the wall on
-      // both sides of every door (refs/critique6/pku_d45_lane_ref.jpg; world coordinates).
+      // Stair towers standing out of the front (45楼, north: plan and aerial), in the type's grey brick.
+      // Bikes are parked along the wall on both sides of every door (world coordinates).
       const world=(lx,lz)=>[bx+lx*Math.cos(ANG)+lz*Math.sin(ANG),bz-lx*Math.sin(ANG)+lz*Math.cos(ANG)];
       for(const [x,s] of b.cores){
+        const z0=s*D/2,z1=s*(D/2+2.2),cw=3.6;
+        const fr=s>0?[[x-cw/2,z1],[x+cw/2,z1]]:[[x+cw/2,z1],[x-cw/2,z1]];
+        w.push(tiles(fr[0],fr[1],0,top+1,1,LEVELS+1,uvCore));
+        for(const sx of [-1,1]){const zs=sx>0?[Math.max(z0,z1),Math.min(z0,z1)]:[Math.min(z0,z1),Math.max(z0,z1)];w.push(tiles([x+sx*cw/2,zs[0]],[x+sx*cw/2,zs[1]],0,top+1,1,LEVELS+1,uvCore));}
+        p.push(box(cw+.3,.3,2.5,'#d6d5d0',x,top+1,s*(D/2+1.1)));
+      }
+      // Doors on the long fronts (plans): a door bay under a dark canopy, two steps.
+      for(const [x,s] of b.doors){
+        const z=s*(D/2+.06);
         if(detail>0){
           const n=[Math.sin(ANG)*s,Math.cos(ANG)*s];   // outward normal of this face (world)
           for(const d of [-1,1])bikeRow(bikes,ctx,world(x+d*3,s*(D/2+1.2)),world(x+d*13,s*(D/2+1.2)),[-n[0],-n[1]],detail,d>0?10:11);
         }
-        const z0=s*D/2,z1=s*(D/2+2.2),cw=3.6;
-        const fr=s>0?[[x-cw/2,z1],[x+cw/2,z1]]:[[x+cw/2,z1],[x-cw/2,z1]];
-        w.push(tiles(fr[0],fr[1],0,top+1,1,LEVELS+1,(c,r)=>r===0?uvDoor:uvCore));
-        for(const sx of [-1,1]){const zs=sx>0?[Math.max(z0,z1),Math.min(z0,z1)]:[Math.min(z0,z1),Math.max(z0,z1)];w.push(tiles([x+sx*cw/2,zs[0]],[x+sx*cw/2,zs[1]],0,top+1,1,LEVELS+1,uvCore));}
-        p.push(box(cw+.3,.3,2.5,'#d6d5d0',x,top+1,s*(D/2+1.1)));
-        p.push(box(cw+.8,.25,1.6,'#3a3836',x,PL+FL-.4,s*(D/2+3)));
+        w.push(tiles([x-s*1.8,z],[x+s*1.8,z],0,PL+FL,1,1,uvDoor));
+        p.push(box(4.4,.25,1.8,'#3a3836',x,PL+FL-.4,s*(D/2+.9)));
+        for(let i=0;i<2;i++)p.push(box(4.4,PL*(2-i)/2,.4,'#a9a69f',x,0,s*(D/2+.25+i*.4)));
       }
       for(const q of w)walls.push(lift(q,bx,bz));
       for(const q of p)plain.push(lift(q,bx,bz));
@@ -110,6 +123,12 @@ export default {
         wp.push(band(pts.map(([x,z])=>[x*(1+.5/wl),z*(1+.5/wd)]),top-.1,H,WHITE));
         for(const q of ww)walls.push(lift(q,wx,wz));
         for(const q of wp)plain.push(lift(q,wx,wz));
+      }
+      if(b.shed && detail>0){      // blue sheet-roofed shed in the court (aerial): two low slopes on posts
+        const [sx,sz,sl,sd]=b.shed;
+        for(const k of [-1,1])plain.push(lift(box(sl,.12,sd/2,'#2f6aa8',0,2.7,k*sd/4),sx,sz));
+        plain.push(lift(box(sl,.18,.5,'#3b78b6',0,2.76,0),sx,sz));
+        for(let i=0;i<=8;i++)for(const k of [-1,1])plain.push(lift(box(.12,2.7,.12,'#5b5f62',-sl/2+.2+i*(sl-.4)/8,0,k*(sd/2-.3)),sx,sz));
       }
       if(b.shelter && detail>0){   // low bicycle shelter (voxel: 2–3 m, blue-grey roof)
         const [sx,sz,sl,sd]=b.shelter;
