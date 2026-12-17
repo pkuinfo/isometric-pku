@@ -8,6 +8,12 @@ Find the source module and its verification steps in the [architecture guide](do
 
 The PKU-3D source voxels (`data/voxels`, ≈273 MB) are not in git. The live site never loads them; only the `tools/detail` rebuild scripts read them. Run `tools/fetch_voxels.sh` once before rebuilding PKU models.
 
+The isometric pixel map's tiles (`art/detail/tiles-landmarks/`, `art/tsinghua/pixel/` and the downloadable `art/yanyuan.png`, ≈113 MB) are not in git either; they are baked from the 3D view (`tools/pixel_bake`, see the architecture guide). Run `tools/pixel_tiles.sh fetch` once to use 等距模式 from a local checkout. After a re-bake:
+
+1. `tools/pixel_tiles.sh pack` writes `.cache/pixel-tiles/pixel-tiles.tar` and its `.sha256`. Upload both to a new release tag, and set `tag` in `tools/pixel_tiles.sh` to it.
+2. Bump `?v=` in `src/pixel/detail.js`, `src/pixel/pixel-region.js` and `src/ui/pixel-view.jsx`, then rebuild.
+3. Once the server has pulled that commit, `tools/deploy_pixel_tiles.sh --dry-run` shows what would be copied to `rainyun:/srv/isometric-pku`; run it without `--dry-run` to copy. The server's update job keeps ignored files, so the tiles stay put.
+
 ## Submit a change
 
 1. Create a branch for your change.

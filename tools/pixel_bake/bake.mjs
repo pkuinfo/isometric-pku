@@ -79,19 +79,32 @@ await page.addInitScript(() => {
 });
 const [x0, z0] = ground((missing[0][0] + .5) * W / level, (missing[0][1] + .5) * W / level);
 const extent = W / (3 * level);
-await page.goto(`${base}index.html?pixel=1&bake=1#${environment}&quality=high&detail=full&at=${x0.toFixed(2)},0,${z0.toFixed(2)}&orbit=45,30,${extent}`, {timeout: 120000});
+await page.goto(`${base}index.html?pixel=1&bake=1#${environment}&quality=high&detail=full&debug=1&at=${x0.toFixed(2)},0,${z0.toFixed(2)}&orbit=45,30,${extent}`, {timeout: 120000});
 // Only the map: no header, labels, sky wash or credits; the view fills the frame exactly.
 await page.addStyleTag({content: `.view-root #view{position:fixed!important;inset:0!important;width:${W}px!important;height:${W}px!important}
   body *{visibility:hidden!important} #orbit-canvas{visibility:visible!important}`});
 await page.waitForFunction(() => window.__bake?.ready(), null, {timeout: 180000, polling: 500});
 
+// Still building: a landmark in view that is queued, painting, cross-fading or not shown yet, or
+// catalog models still streaming in. Landmark builds and painting run in idle slices that draw
+// nothing until they swap in, so a quiet canvas alone let frames capture the voxel stand-ins
+// (化学北楼 and 华表 were missing from the first 2026-12-17 bake).
+const building = () => page.evaluate(() => {
+  const iso = window.__iso;
+  if (!iso) return false;
+  if (iso.landmarks.state().some(e => e.queued || e.painting || e.fade || e.shown === null || e.shown !== e.target)) return true;
+  return [iso.architecture, iso.thuArchitecture].some(a => {
+    const s = a?.streaming?.();
+    return s && (s.pending.length > 0 || s.atlas !== 'full');
+  });
+});
 async function settle(quiet = 1500, limit = 90000) {
   const start = Date.now();
   let drawn = await page.evaluate(() => window.__drawn), quietSince = Date.now();
   while (Date.now() - start < limit) {
     await page.waitForTimeout(250);
     const now = await page.evaluate(() => window.__drawn);
-    if (now !== drawn || inflight > 0) { drawn = now; quietSince = Date.now(); }
+    if (now !== drawn || inflight > 0 || await building()) { drawn = now; quietSince = Date.now(); }
     if (Date.now() - Math.max(quietSince, lastActivity) >= quiet) return true;
   }
   return false;

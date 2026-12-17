@@ -25,7 +25,7 @@ export function createCloseMap(root,onFirstPaint){
   }
   preview.onload = figure.onload = schedule;
   preview.onerror = () => {onFirstPaint?.(false);};
-  preview.src = 'art/detail/preview.webp?v=bake1';
+  preview.src = 'art/detail/preview.webp?v=bake3';
   figure.src = 'art/detail/sprites/prop-person.webp';
 
   function pump() {
@@ -37,7 +37,7 @@ export function createCloseMap(root,onFirstPaint){
       active++;
       const img = new Image();
       img.decoding = 'async';
-      img.src = 'art/detail/'+(window.PKU_TILESET || 'tiles')+'/'+level+'/'+x+'_'+y+'.webp?v=bake1';
+      img.src = 'art/detail/'+(window.PKU_TILESET || 'tiles')+'/'+level+'/'+x+'_'+y+'.webp?v=bake3';
       img.decode().then(() => {
         retries.delete(key);
         cache.set(key,img);

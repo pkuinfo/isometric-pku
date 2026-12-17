@@ -36,7 +36,11 @@ python tools/pixel_bake/tiles.py thu && python tools/pixel_bake/tiles.py thu --e
 
 成本（2026-12-11，GTX 750 Ti、机器同时跑其他任务）：北大 288 幅、清华 768 幅（较粗各级要求完整覆盖，所以远多于第 1 级的 278 块）；每幅 7–20 秒，浏览器内存峰值约 1.9 GB（`--limit 40` 下不再增长），PNG 画幅约 1.3–2.3 MB 一幅。北大全量约 1 小时，清华约 2–4 小时；切瓦片（WebP method 6）北大约 40 分钟。清华的岛屿透明度不再原样沿用：`tiles.py` 用当前 `geography.webp` 的覆盖度与 `data/edge-buildings.json` 的边缘楼栋（不透明棱柱）把它扩大，并把原先很宽的羽化边缘切在半覆盖等值线上（三维视图中校园地面与城市相接处），否则三维城市图层的楼块和行道树会在羽化带里变成半透明的虚影。城市图层本身不进入等距图：岛外仍是 `art/environment/city-pixel.webp` 道路底图。
 
-画幅缓存在 `.cache/pixel-bake/`，中断后再运行会跳过已有画幅；`--region tx0,ty0,tx1,ty1` 只烘焙烘焙级瓦片坐标内的区域。每个浏览器进程渲染 `--limit` 幅后退出，以免缓存的模型占满内存。`--extras` 用新瓦片重建可下载的 `art/yanyuan.png`、加载时的底图 `art/detail/preview.webp`、`art/overview.png` 和清华导航缩略图。更新瓦片后修改 `src/pixel/detail.js` 与 `src/pixel/pixel-region.js` 中的 `?v=` 版本号。
+每幅截图前，`bake.mjs` 除了等画布静止、请求清空，还要等（经 `debug=1` 的 `window.__iso`）画面内的地标都已建好、上色、淡入完毕，并且两校的近景模型不再加载：地标在空闲切片里构建和上色，期间不重绘，只等画布静止会截到体素替身（2026-12-17 第一次重烘时化学北楼和华表因此缺失）。加了这道等待后（2026-12-17，同一块 GTX 750 Ti），北大每幅 5–16 秒，共约 50 分钟。
+
+画幅缓存在 `.cache/pixel-bake/`，中断后再运行会跳过已有画幅；`--region tx0,ty0,tx1,ty1` 只烘焙烘焙级瓦片坐标内的区域。每个浏览器进程渲染 `--limit` 幅后退出，以免缓存的模型占满内存。`--extras` 用新瓦片重建可下载的 `art/yanyuan.png`、加载时的底图 `art/detail/preview.webp`、`art/overview.png` 和清华导航缩略图。更新瓦片后修改 `src/pixel/detail.js`、`src/pixel/pixel-region.js` 与 `src/ui/pixel-view.jsx` 中的 `?v=` 版本号。
+
+瓦片目录 `art/detail/tiles-landmarks/`、`art/tsinghua/pixel/` 与 `art/yanyuan.png` 不进 git，放在发布附件里：`tools/pixel_tiles.sh fetch` 下载并校验 sha256，`tools/pixel_tiles.sh pack` 打包新烘焙的结果（再上传为新的发布标签，并改脚本里的 `tag`）。`tiles.py` 沿用旧瓦片的岛屿透明度、`--extras` 在旧 `yanyuan.png` 上覆盖，所以重新切瓦片前要先 fetch。线上站点 `/srv/isometric-pku` 的更新任务用 `git clean -fd`（不带 `-x`），被忽略的瓦片不会被删；服务器拉到停止跟踪瓦片的提交后，运行 `tools/deploy_pixel_tiles.sh`（先加 `--dry-run` 查看）用 rsync 把瓦片同步上去。
 
 ## 构建与发布
 

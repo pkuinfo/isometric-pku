@@ -50,7 +50,7 @@ export function PixelView() {
           </button>
         </CameraTools>
         <button id="mini" title="点击概览定位" aria-label="校园概览，点击地图上的位置可移动视野">
-          <img src="art/tsinghua/overview.webp?v=bake1" alt="" draggable="false" />
+          <img src="art/tsinghua/overview.webp?v=bake3" alt="" draggable="false" />
           <i></i>
         </button>
       </main>
@@ -103,7 +103,7 @@ export function PixelView() {
             </a>
           </li>
           <li>
-            <a href="art/yanyuan.png?v=bake1" download>
+            <a href="art/yanyuan.png?v=bake3" download>
               保存完整像素地图（PNG）
             </a>
           </li>
