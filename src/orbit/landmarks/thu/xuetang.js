@@ -11,12 +11,22 @@ import {STONE,GRANITE,column,window_,balustrade,hipRoof,box,lathe,part,pose,pris
 // dormers (two per long slope in the aerial), the mansards get the same tile relief; the brick is
 // the bluer 青砖 of the photos, dark enough (round 22, Tsinghua_Xuetang.jpg ≈ #5f646a in shade)
 // that the white string courses, surrounds and the frontispiece stand out as they do on site; the big 国槐 before the south-west pavilion come from
-// data/photo-trees.json. 动振小楼 (way/1337329588), the four-storey block inside the U that opened
-// as a cream slab, is built here as a grey-brick annex with dark punched windows, a white parapet
-// and the glazed roof lantern the aerial shows — no photo of it was found: facade is an estimate.
+// data/photo-trees.json.
+// 动振小楼 (way/1337329588), the annex inside the U, follows its renovation as 张剑辉楼 (关肇邺 / THAD,
+// opened 2025-09-29: rendering, finished photo and opening-day photos of the north front on
+// thad.com.cn/front/page/news_info?id=561, via Bing image search 2026-12-17) and the Esri
+// aerial 2026-01-11: a grey masonry entrance block (about three storeys) with a two-storey recessed
+// portico on the north front (white one-storey porch on columns inside it), a white banded cornice
+// and a red-tile crown round a glazed skylight grid (the grid is plain in the aerial); east of it a
+// lower two-storey flat-roofed wing with tall window strips on the north front. The red-roofed
+// gabled house west of it is 同方部 (its own model). Heights are read from the photo against 清华学堂's
+// 8.6 m eave (block ≈ 12 m + crown, wing ≈ 9 m; the CNBH 15.2 m is the crown top). Not drawn
+// (not visible in any source): the south and east fronts' openings.
 const GREY=0x6a6d70,TILE='#9c4e40',RIDGE=0x6b3328,WHITE=0xece8dd,FRAME=0x3a2a22,PANE=0x30363a;
-// 动振小楼 footprint, world metres (art/tsinghua/campus.geojson), 15.2 m to the parapet (CNBH).
-const DZ=[[1326.4,-1050.9],[1326.2,-1052.9],[1307.9,-1051.0],[1310.1,-1029.3],[1327.6,-1031.0],[1328.7,-1033.7],[1347.1,-1035.1],[1344.6,-1052.7]];
+// 动振小楼 footprint, world metres (art/tsinghua/campus.geojson), split at the step in the plan.
+// West (entrance) block and east wing; CW / CE: their centres.
+const DZW=[[1326.2,-1052.9],[1307.9,-1051.0],[1310.1,-1029.3],[1327.6,-1031.0]],DZE=[[1344.6,-1052.7],[1326.4,-1050.9],[1328.7,-1033.7],[1347.1,-1035.1]];
+const CW=[1318.0,-1041.1],CE=[1336.7,-1043.1];
 const ROT=4.9*Math.PI/180;
 // Footprint (art/tsinghua/source.osm.gz) in the local frame: x along the south bar, +z south,
 // counter-clockwise seen from above. Edge 0 = south-west chamfer, edge 2 = south-east chamfer.
@@ -124,27 +134,49 @@ export default {
     tiles.wrapS=tiles.wrapT=T.RepeatWrapping;
     const roofMesh=ctx.merge(roofs,ctx.material({map:tiles,snow:1,flat:true}));planarUV(roofMesh.geometry,4);
     group.add(roofMesh);
-    // 动振小楼 in the world frame: grey-brick walls, four floors of dark punched windows at 3.6 m
-    // bays, a white parapet, pale membrane roof and the 9 × 9 m glazed lantern (aerial); estimate.
-    const dz=new T.Group(),dzBrick=[],dzPlain=[],dzGround=ctx.ground(1327.5,-1041),DZH=14.6;
-    dzBrick.push(prism(DZ,DZH-plinth,detail?0xffffff:GREY,0,dzGround+plinth,0));
-    dzPlain.push(prism(DZ,plinth,GRANITE,0,dzGround,0),prism(DZ,.6,WHITE,0,dzGround+DZH,0),prism(DZ.map(([x,z])=>[x*.9996+1327.5*.0004,z*.9996-1041*.0004]),.12,0x6f6d68,0,dzGround+DZH+.6,0));
-    dzPlain.push(box(17,.14,17.5,0xb3b0a6,1337.5,dzGround+DZH+.72,-1043.6));   // pale membrane over the east part (aerial)
-    dzPlain.push(box(9,2.2,9,0x435a66,1318.5,dzGround+DZH+.7,-1041),box(9.4,.25,9.4,WHITE,1318.5,dzGround+DZH+2.9,-1041));
-    if(detail>0)for(let i=0;i<DZ.length;i++){
-      const a=DZ[i],b=DZ[(i+1)%DZ.length],dx=b[0]-a[0],dzz=b[1]-a[1],len=Math.hypot(dx,dzz);if(len<6)continue;
-      const nx=-dzz/len,nz=dx/len,ry=Math.atan2(nx,nz),n=Math.floor(len/3.6);
-      for(let k=0;k<n;k++){const t=(k+.5)/n,px=a[0]+dx*t,pz=a[1]+dzz*t;
-        for(let f=0;f<4;f++){const y=dzGround+plinth+.9+f*3.4;dzPlain.push(box(1.5,1.7,.06,PANE,px+nx*.02,y,pz+nz*.02,ry),box(1.7,.12,.16,WHITE,px+nx*.06,y-.12,pz+nz*.06,ry));}}
+    // 动振小楼 in the world frame, as renovated (THAD rendering and photo, Esri aerial; see header):
+    // the taller entrance block on the west with its two-storey recessed portico to the north, a
+    // white cornice band and a red-tile crown round a glazed skylight; the two-storey flat-roofed
+    // wing on the east with the rendering's tall window strips on its north front.
+    const dz=new T.Group(),dzBrick=[],dzPlain=[],dzRoof=[],dzGround=ctx.ground(1327.5,-1041);
+    const RY=.103,HW=12.2,HE=8.8,ux=[Math.cos(RY),-Math.sin(RY)],uz=[Math.sin(RY),Math.cos(RY)];   // block axes (east, south)
+    const at=(c,e,s)=>[c[0]+ux[0]*e+uz[0]*s,c[1]+ux[1]*e+uz[1]*s];
+    const tone=detail?0xffffff:GREY;
+    dzBrick.push(prism(DZW,HW-plinth,tone,0,dzGround+plinth,0),prism(DZE,HE-plinth,tone,0,dzGround+plinth,0));
+    dzPlain.push(prism(DZW,plinth,GRANITE,0,dzGround,0),prism(DZE,plinth,GRANITE,0,dzGround,0));
+    dzPlain.push(prism(DZW.map(([x,z])=>[x+(x-CW[0])*.02,z+(z-CW[1])*.02]),.9,WHITE,0,dzGround+HW,0));            // cornice band (photo)
+    dzPlain.push(prism(DZE.map(([x,z])=>[x+(x-CE[0])*.012,z+(z-CE[1])*.012]),.35,WHITE,0,dzGround+HE,0));          // coping
+    dzPlain.push(prism(DZE.map(([x,z])=>[x+(CE[0]-x)*.04,z+(CE[1]-z)*.04]),.1,0xb3b0a6,0,dzGround+HE+.3,0));        // pale flat roof (aerial)
+    dzPlain.push(prism(DZW.map(([x,z])=>[x+(CW[0]-x)*.05,z+(CW[1]-z)*.05]),.1,0x9a9892,0,dzGround+HW+.85,0));
+    {
+      // Crown: red tile slopes (truncated hip, 13 × 14.5 m) round the 8.5 × 10 m skylight grid.
+      const k=Math.SQRT2,w=13,d=14.5,y=dzGround+HW+.9;
+      const crown=lathe([[w/2*k,0],[(w/2-2.2)*k,2.3]],0xffffff,0,0,0,4);
+      crown.matrix=pose(CW[0],y,CW[1],RY).multiply(new T.Matrix4().makeScale(1,1,d/w)).multiply(new T.Matrix4().makeRotationY(Math.PI/4));dzRoof.push(crown);
+      dzPlain.push(box(w-4.2,.25,(w-4.2)*d/w,WHITE,CW[0],y+2.25,CW[1],RY),box(w-5,.12,(w-5)*d/w,0x3d4c57,CW[0],y+2.5,CW[1],RY));
+      if(detail>0){for(let i=-1;i<=1;i++)dzPlain.push(box(.16,.14,(w-5)*d/w,WHITE,...at(CW,i*2.1,0).slice(0,1),y+2.56,at(CW,i*2.1,0)[1],RY));
+        for(let i=-1;i<=1;i++)dzPlain.push(box(w-5,.14,.16,WHITE,at(CW,0,i*2.6)[0],y+2.56,at(CW,0,i*2.6)[1],RY));}
+      // North portico: a recess 7.2 m wide and 8.6 m high, a white one-storey porch on four columns
+      // with a balustraded deck inside it, steps down to the road.
+      const nf=-10.85,[rx,rz]=at(CW,0,nf);   // on the north face
+      dzPlain.push(box(7.2,8.6,.5,0x33383d,rx,dzGround+plinth,rz,RY));
+      const [qx,qz]=at(CW,0,nf-.9);
+      dzPlain.push(box(6.4,.35,2.0,WHITE,qx,dzGround+plinth+3.3,qz,RY));
+      for(const e of [-2.7,-.9,.9,2.7]){const [px,pz]=at(CW,e,nf-1.6);dzPlain.push(box(.3,3.3,.3,WHITE,px,dzGround+plinth,pz,RY));}
+      const [bx,bz]=at(CW,0,nf-1.8);dzPlain.push(box(6.4,.8,.1,WHITE,bx,dzGround+plinth+3.65,bz,RY));
+      for(let i=0;i<4;i++){const [sx,sz]=at(CW,0,nf-2.6-i*.4);dzPlain.push(box(9,plinth*(4-i)/4,.4,GRANITE,sx,dzGround,sz,RY));}
+      // East wing, north front: five tall window strips (rendering).
+      if(detail>0)for(let i=0;i<5;i++){const [wx,wz]=at(CE,-7.2+i*3.6,-8.88);dzPlain.push(box(1.3,5.8,.08,PANE,wx,dzGround+plinth+1.0,wz,RY));}
     }
     const root=new T.Group();root.add(group,dz);
-    if(!detail){group.add(ctx.merge(stone.concat(brick),ctx.material({})));dz.add(ctx.merge(dzPlain.concat(dzBrick),ctx.material({})));}
+    if(!detail){group.add(ctx.merge(stone.concat(brick),ctx.material({})));dz.add(ctx.merge(dzPlain.concat(dzBrick,dzRoof.map(p=>({...p,color:0x9c4e40}))),ctx.material({})));}
     else{
       group.add(ctx.merge(stone,ctx.material({})));
       const map=masonryTexture(ctx,{size:detail>1?512:256,pitch:1.2,brick:[.3,.09],mortar:'#8a8c8c',colors:['#63676d','#5c6066','#6a6e74','#575b61']});
       const brickMesh=ctx.merge(brick,ctx.material({map}));planarUV(brickMesh.geometry,1.2);group.add(brickMesh);
       group.add(ctx.merge(signs,ctx.material({map:plaqueTexture(ctx,{text:'清華學堂',w:512,h:128,seals:true})})));
       const dzMesh=ctx.merge(dzBrick,ctx.material({map}));planarUV(dzMesh.geometry,1.2);dz.add(dzMesh,ctx.merge(dzPlain,ctx.material({})));
+      const dzTiles=ctx.merge(dzRoof,ctx.material({map:tiles,snow:1,flat:true}));planarUV(dzTiles.geometry,4);dz.add(dzTiles);
     }
     group.position.set(cx,anchor.ground,cz);
     group.rotation.y=ROT;

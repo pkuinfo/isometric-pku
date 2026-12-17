@@ -48,7 +48,8 @@ export default {
       b.plain.push(part(ge,0x6c6862));
     }
     b.plain.push({...cylinder(.62,.62,.12,0x8a3b2c,0,0,0,detail>1?16:8),matrix:new T3.Matrix4().makeTranslation(0,8.55,14.0).multiply(new T3.Matrix4().makeRotationX(Math.PI/2))});
-    const r=gableRoof({w:28.6,d:15.8,rise:ridge-H,color:0x6a6966,thick:.25,overhang:.75});
+    // Red clay tile, as 清华学堂 beside it (Esri World Imagery 2026-01-11; THAD's 2025 photo of 张剑辉楼, where 同方部 stands on the right).
+    const r=gableRoof({w:28.6,d:15.8,rise:ridge-H,color:0x9c4e40,thick:.25,overhang:.75});
     r.matrix=pose(0,H,0,Math.PI/2);b.plain.push(r);
     // Red-brown barge boards along both rakes of the west (entrance) gable.
     const drop=.75*(ridge-H)/7.9;
