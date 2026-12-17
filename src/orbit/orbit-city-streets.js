@@ -126,7 +126,7 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
       vec3 up=vec3(0.,1.,0.);
       vec3 lit=surfaceLight(colour,p,up,.42,.82,1.,.90,.02);
       // Sodium-white street light at night (the city plane's own former road glow).
-      if(envDark>.01 && envPhysical>.5)lit+=envDark*vec3(.30,.21,.12)*(cls<.5?1.:cls<1.5?.75:.5)*(.55+.45*smoothstep(400.,1600.,envSpan));
+      if(envDark>.01 && envPhysical>.5)lit+=envDark*vec3(.17,.115,.06)*(cls<.5?1.:cls<1.5?.75:.5)*(.55+.45*smoothstep(400.,1600.,envSpan));
       vec3 c=citySample(p);
       vec3 plane=envPhysical>.5?cityGround(c,p,up,false):vec3(.90,.90,.885);
       vec3 colourOut=mix(envHaze,mix(plane,lit,cover),c.b);

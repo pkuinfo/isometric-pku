@@ -438,6 +438,17 @@ vec3 shoulder(vec3 c){
   float m=max(c.r,max(c.g,c.b));
   return m>.86?c*((.86+(m-.86)/(1.+(m-.86)*5.))/m):c;
 }
+// Night balance (n1). The skylight is a long exposure now (orbit-environment.js NIGHT_SKY), so
+// the artificial light is an accent on a readable ground, not the only thing on a black one:
+// a lamp pool adds at most ≈ .45 to the red channel (it was ≈ 1.4 in the overview, a white
+// blob), with a small lift in wide views where the mipmapped map averages each pool away.
+// NIGHT_MOON: how much the up- and moonward-facing surfaces gain over those turned away, the
+// only modelling the night has (no shadow map without the sun).
+#define NIGHT_MOON .42
+vec3 lampLight(float light){
+  float spread=1.+.3*smoothstep(250.,1200.,envSpan);
+  return vec3(.30,.20,.09)*light*spread+vec3(.15,.12,.07)*light*light;
+}
 // Aerial perspective: distance and weather haze toward the haze colour, plus (golden hour
 // only, envGlow > 0) warm light scattered toward the viewer on the side of the low sun.
 vec3 airLight(vec3 color,vec3 p){
@@ -479,12 +490,11 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
   vec3 illumination=envSky*(.80+.20*slope)+warmSky(normal)+envBeam*sun*(sun>0.?lightAt(p+shadowLift(normal)):1.);
   illumination+=envSky*envWeather.y*wet*smoothstep(.55,1.,slope)*.16;
   float skyFace=.5+.5*dot(normal,vec3(-.56,.65,.51));
-  illumination+=envSky*(skyFace-.45)*(.10*envWeather.x+.28*envDark);
+  illumination+=envSky*(skyFace-.45)*(.10*envWeather.x+NIGHT_MOON*envDark);
   vec3 color=ink*illumination+envDark*(.22+.78*skyFace)*vec3(.074,.093,.122);
   color+=vec3(.042,.055,.066)*envWeather.y*wet*(.25+.75*slope);
   if(envDark>.01 && pools>0.){
-    float light=lampPool(p),spread=1.+1.3*smoothstep(250.,1200.,envSpan);
-    color+=(vec3(.44,.29,.14)*light*spread+vec3(.39,.34,.22)*light*light)*envDark*pools*(.72+.28*wet);
+    color+=lampLight(lampPool(p))*envDark*pools*(.72+.28*wet);
   }
   color=shoulder(color);
   return airLight(color,p);
@@ -552,7 +562,7 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
     illumination+=envBeam*.28*horizon*max(0.,dot(normalize(normal.xz+vec2(1e-4)),towards))*(1.-abs(normal.y))*ao;
   }
   float skyFace=.5+.5*dot(normal,vec3(-.56,.65,.51));
-  illumination+=envSky*(skyFace-.45)*(.10*envWeather.x+.28*envDark);
+  illumination+=envSky*(skyFace-.45)*(.10*envWeather.x+NIGHT_MOON*envDark);
   vec3 color=ink*illumination+envDark*(.22+.78*skyFace)*ao*vec3(.074,.093,.122);
   float gloss=1.-rough;
   // The low tier keeps the diffuse terms only.
@@ -592,8 +602,7 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   if(envDark>.01 && pools>0.){
     // The lamp map is mipmapped: from the overview a 3–5 m pool averages into a pixel and its
     // peak falls away; the eye still sees each lamp's glow there, so wide views lift it.
-    float light=lampPool(p),spread=1.+1.3*smoothstep(250.,1200.,envSpan);
-    vec3 artificial=vec3(.44,.29,.14)*light*spread+vec3(.39,.34,.22)*light*light;
+    vec3 artificial=lampLight(lampPool(p));
     // Wet ground throws the lamp light back as a streak toward the viewer.
     artificial*=1.+film*1.2;
     color+=artificial*envDark*pools*(.72+.28*wet);

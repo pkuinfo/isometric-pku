@@ -10,6 +10,8 @@ import {sunPosition,solarEvents,civilNow,clockText} from '../shared/solar-positi
 import {createAtmosphere} from './orbit-atmosphere.js';
 const smooth=T.MathUtils.smoothstep;
 import {weatherTypes,observedWeather} from '../shared/weather.js';
+// Night skylight and ground bounce against the model's −9° sky (see apply()).
+const NIGHT_SKY=[.96,.97,1.04],NIGHT_GROUND=[.90,.90,.92];
 const presets={spring:'04-10',summer:'06-21',autumn:'10-25',winter:'12-22'};
 const direction=new T.Vector3();
 function validDate(value){
@@ -72,7 +74,7 @@ export function goldenHour(light,{alt,cloud,rain,snow,haze}){
   // cobalt of the blue hour, dimmer still.
   // Around sunset itself the exposure opens as the beam fades and the bright western sky adds
   // a lavender-warm fill; the cobalt takes over once the sun is ≈ 2° down.
-  const sky=lerp3(lerp3([.32,.42,.64],[.44,.46,.55],smooth(alt,-2.5,.5)),[.36,.41,.52],smooth(alt,1,6));
+  const sky=lerp3(lerp3([.38,.46,.64],[.44,.46,.55],smooth(alt,-2.5,.5)),[.36,.41,.52],smooth(alt,1,6));
   const ground=sky.map((c,i)=>c*[.66,.63,.55][i]+beam[i]*.20*[1,.93,.80][i]);
   return {beam:lerp3(light.beam,beam,w),sky:lerp3(light.sky,sky,w),ground:lerp3(light.ground,ground,w)};
 }
@@ -176,8 +178,8 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   const points=new T.BufferGeometry();
   points.setAttribute('position',new T.Float32BufferAttribute(metadata.lamps.flatMap(([x,z])=>[x,height(x,z)+5.2,z]),3));
   const beacons=new T.Points(points,new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,
-    vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=clamp(2.5+projectionMatrix[1][1]*220.,2.5,9.);}',
-    fragmentShader:'uniform float envDark,envSpan;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;float core=1.-smoothstep(.035,.21,d);float glow=1.-smoothstep(.1,.5,d);gl_FragColor=vec4(mix(vec3(1.,.72,.44),vec3(1.,.94,.79),core),envDark*(1.-.72*smoothstep(350.,1800.,envSpan))*(.70*core+.26*glow));}'}));
+    vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=clamp(2.+projectionMatrix[1][1]*200.,2.,8.);}',
+    fragmentShader:'uniform float envDark,envSpan;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;float core=1.-smoothstep(.035,.21,d);float glow=1.-smoothstep(.1,.5,d);gl_FragColor=vec4(mix(vec3(1.,.70,.42),vec3(1.,.88,.68),core),envDark*(.60-.545*smoothstep(300.,1500.,envSpan))*(.70*core+.26*glow));}'}));
   scene.add(beacons);
   // The city's arterial lamps (tools/detail/city_blocks.py city_lamps; their pools are in the same
   // lamp map): the same beacons, downloaded with the lamp map at dusk.
@@ -231,13 +233,15 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     // Window lights come on around sunset, street lamps through civil twilight (≈ −3°);
     // both are at full strength by nautical twilight.
     u.envDark.value=1-smooth(alt,-6,-.5);if(u.envDark.value>.01)lamps();
-    // Night exposure: the model's sky below −7° is a moonlit grey-blue (luma ≈ .39) that left the
-    // overview a flat navy mosaic with no room for the lights (critique 7 #9). Full night holds
-    // ≈ 62 % of it, a little cooler, so lit windows, lamp pools and floodlit landmarks carry the
-    // scene while lawns, paving and roofs keep their tonal order.
+    // Night exposure: a long-exposure night photograph, not the naked eye. The model's sky below
+    // −7° is a moonlit grey-blue (luma ≈ .39); r64 held 62 % of it so the lights carried the
+    // scene, which left the ground near black (display ≈ 45/255) under lamps that then read as
+    // glare. Full night now keeps the whole skylight, a little less blue (moon and city glow
+    // off the haze are close to neutral), so brick, lawn, paving, water and roofs stay apart,
+    // and the artificial lights sit on top as soft warm accents (orbit-shadow.js, NIGHT_*).
     const nightDim=1-smooth(alt,-9,-2);
     if(nightDim>0){
-      for(const [key,k] of [['envSky',[.60,.62,.66]],['envGround',[.58,.58,.60]]])
+      for(const [key,k] of [['envSky',NIGHT_SKY],['envGround',NIGHT_GROUND]])
         u[key].value.set(...u[key].value.toArray().map((c,i)=>c*(1-(1-k[i])*nightDim)));
     }
     atmosphere.update(weather,twilight,alt,physical);

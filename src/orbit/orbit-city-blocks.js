@@ -72,7 +72,7 @@ export function createCityBlocks(scene,height,request,refresh){
           float footprint=max(length(dFdx(world)),length(dFdy(world)));
           float distant=smoothstep(180.,850.,envSpan),blur=1.-smoothstep(1.5,3.,3.2/max(footprint,1e-3));
           float paneShare=max(share*(1.-blur)+.22*blur,distant*.34)*floors;
-          lit+=.85*paneShare*envDark*mix(occupied,occupancy,blur)*(1.+2.3*distant)*windowLight;
+          lit+=.85*paneShare*envDark*mix(occupied,occupancy,blur)*(1.+1.2*distant)*windowLight;
         }
         lit=mix(cityGround(vec3(0.),world,vec3(0.,1.,0.),false),lit,land.b);
       }
