@@ -10,7 +10,11 @@
     "relation/14962080"
    ],
    "name": "理科楼群屋面",
-   "roofSample": [82, 81, 72],
+   "roofSample": [
+    82,
+    81,
+    72
+   ],
    "evidence": "photo+imagery",
    "note": "Roof only (no `from`/`wall`: the walls keep their voxel colour). Near, these buildings are the pku/like.js landmarks, whose roof is the neutral dark grey #48494b (reviewer W15: the voxel and landmark roofs rendered mauve-brown; photos show dark grey tile: Bing image search 北京大学理科一号楼, overcast $S/refs/places7/like/lk_yifu_nipic.jpg (117,113,119)/1.4; the Esri 2026-01 slopes white-balance to a neutral grey). roofSample is that colour put through the roof rule below (÷ scale × balance), so the far voxel roofs match the near ones at every zoom."
   },
@@ -211,7 +215,11 @@
     "bcb4a2"
    ],
    "wall": "7f695c",
-   "roofSample": [125, 120, 98],
+   "roofSample": [
+    125,
+    120,
+    98
+   ],
    "evidence": "photo",
    "note": "胜因院 public photos (Tsinghua news 林徽因设计的清华胜因院小楼 and travel-guide photos, via Bing image search 2026-12-10): red-brown brick cottages with grey pitched roofs; sunlit brick (179,147,129) /1.4. 新林院 8号 (梁思成、林徽因故居) photos show the same pink-red brick"
   },
@@ -267,33 +275,158 @@
   },
   {
    "pack": "thu",
+   "ids": [
+    "way/226669472",
+    "way/1059885283"
+   ],
+   "name": "高1楼、高2楼",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "969693",
+   "evidence": "photo",
+   "note": "Commons File:清華大學高1樓高2樓.jpg (Wikimedia Commons, 葉又嘉, CC BY-SA 4.0, 2021-05-01): two pale grey-white panel towers; only the shaded faces show, sky-lit (152,163,181) neutralised to its luminance 161, × 0.93 (shade → albedo: sunlit ≈ 1.3 × shade in the 西王庄 samples, ÷ 1.4). Value approximate"
+  },
+  {
+   "pack": "thu",
+   "district": "way/1348056237",
+   "name": "清华大学西南社区（西南1–20楼）",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "695b53",
+   "evidence": "photo",
+   "note": "Commons File:清華大學西南小區15樓.jpg (Wikimedia Commons, 葉又嘉, CC BY-SA 4.0, 2021-05-02): red-brown brick slab with new glass lift towers; obliquely lit brick median (147,127,116) ÷ 1.4. (Baidu Baike 清华西南小区 shows a generic grey tower photo, not used.)"
+  },
+  {
+   "pack": "thu",
+   "district": "way/993288494",
+   "name": "东楼社区",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "978e7c",
+   "evidence": "photo",
+   "note": "Commons File:清華大學東樓.jpg (Wikimedia Commons, 葉又嘉, CC BY-SA 4.0, 2021-05-01): six-storey slabs in beige render panels, a little red brick at the base; gable in low evening sun (246,221,170), de-warmed to the hue of the 普吉院 sample at luminance 205, ÷ 1.4"
+  },
+  {
+   "pack": "thu",
+   "district": "way/1348056239",
+   "name": "南楼社区",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "9f917c",
+   "evidence": "photo",
+   "note": "Commons File:清華大學南樓南七樓.jpg (Wikimedia Commons, 葉又嘉, CC BY-SA 4.0, 2021-05-02): pale pink-beige brick slabs with glass lift towers; sunlit brick (223,203,173) ÷ 1.4"
+  },
+  {
+   "pack": "thu",
+   "district": "way/1382339979",
+   "name": "中楼社区（中1–6楼）",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "6f6d68",
+   "evidence": "photo",
+   "note": "Commons File:清華大學中樓.jpg (Wikimedia Commons, 葉又嘉, CC BY-SA 4.0, 2021-05-02; 中7楼): grey pebble-dash slab with a dark brown ribbed band on the top two floors. The photo is backlit (render (73,72,68), band (55,54,56)), so the hue is sourced and the value is approximate (taken between the two, as a mid grey)"
+  },
+  {
+   "pack": "thu",
+   "district": "way/409368388",
+   "name": "普吉院",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "9a927f",
+   "evidence": "photo",
+   "note": "Commons File:普吉院.jpg (Wikimedia Commons, 葉又嘉, CC BY-SA 4.0, 2021-03-31, 清華大學教職工老宿舍 普吉院): six-storey slab in cream render (216,204,178) ÷ 1.4; a brown-brick slab stands next to it (not separable per building, the cream one is the subject)"
+  },
+  {
+   "pack": "thu",
+   "district": "way/915704784",
+   "name": "西院",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "696761",
+   "evidence": "photo",
+   "note": "Commons File:楊武之故居（清華大學西院11號）.jpg and File:吳晗故居（清華大學西院12號）.jpg (Wikimedia Commons, 葉又嘉, CC BY-SA 4.0, 2021-02-18): one-storey courtyard houses of grey brick painted grey; sunlit gable (147,144,136) ÷ 1.4, shaded wall (65,68,73) agrees"
+  },
+  {
+   "pack": "thu",
+   "district": "way/1059596760",
+   "name": "照澜院",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "62615d",
+   "evidence": "photo",
+   "note": "Commons File:照瀾院16號門口清華印象.jpg (Wikimedia Commons, 葉又嘉, CC BY-SA 4.0, 2021-11-30) and 北京市历史建筑 sheets for 照澜院 1、3、11、15号 (peking.bjd.com.cn/content/s696deabce4b0687a288ff5fe.html: 青砖清水墙): grey-brick houses and courtyards; brick in flat light (102,102,98) × 0.93"
+  },
+  {
+   "pack": "thu",
+   "district": "way/1378015874",
+   "name": "照澜园服务区（邮局）",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "7c7b7b",
+   "evidence": "photo",
+   "note": "Commons File:清華大學照瀾院.jpg (Wikimedia Commons, 葉又嘉, CC BY-SA 4.0, 2021-02-17): the post office / bank block, pale grey stone-look panels; softly lit (130,131,139) neutralised, × 0.93"
+  },
+  {
+   "pack": "thu",
+   "district": "way/409376794",
+   "name": "十四所",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "6c513d",
+   "evidence": "photo",
+   "note": "Commons File:清華大學十四所.jpg (Wikimedia Commons, 葉又嘉, CC BY-SA 4.0, 2021-05-02): red-brick houses under red tile roofs behind a brick wall; brick in open shade (116,87,66) × 0.93"
+  },
+  {
+   "pack": "thu",
+   "district": "way/226671070",
+   "name": "专家公寓",
+   "from": [
+    "b2aa9a",
+    "bcb4a2"
+   ],
+   "wall": "a9a8a2",
+   "evidence": "photo",
+   "note": "THAD project note 清华大学专家公寓 (sohu.com/a/154078919_654296: 大面积灰白色弹涂墙面与局部深灰色面砖) and Commons File:楊振寧清華住所.jpg (Wikimedia Commons, 葉又嘉, CC BY-SA 4.0, 2021-02-17): grey-white render boxes with dark grey tile and timber louvres; sunlit render (248,246,236) ÷ 1.4, lowered 5 % for the tile"
+  },
+  {
+   "pack": "thu",
    "districts": [
-    "way/226671070",
     "way/226684173",
     "way/358643556",
-    "way/409368388",
-    "way/409376794",
-    "way/915704784",
-    "way/993288494",
-    "way/1059596760",
-    "way/1348056237",
-    "way/1348056239",
     "way/1348056240",
     "way/1348056241",
     "way/1348056242",
     "way/1369115173",
-    "way/1378009825",
-    "way/1378015874",
-    "way/1382339979"
+    "way/1378009825"
    ],
-   "name": "清华周边住区（西南、西楼、东楼、南楼、西院、一区、普吉院、双清苑等）",
+   "name": "清华周边住区（无照片：西楼、一区、清华大学公寓、双清苑）",
    "from": [
     "b2aa9a",
     "bcb4a2"
    ],
    "wall": "908d89",
    "evidence": "estimate",
-   "note": "tools/tsinghua/typology.py housing (178,170,154) and nothing-known fallback (188,180,162) placeholders rendered as pale yellow cream; no per-estate facade photos found, so the photographed 中关园 palette across the street (same era, same slab type) is used"
+   "note": "tools/tsinghua/typology.py housing (178,170,154) and nothing-known fallback (188,180,162) placeholders; no evidence found for these estates, so the photographed 中关园 palette across the street (same era, same slab type) stays. Searched 2026-12-17: Wikimedia Commons (Category:Buildings in Tsinghua University and file search 清華大學 西樓 / 一區 / 公寓 / 小區), Bing image search (清华大学 西楼 小区 西8楼, 清华西楼 小区 二手房 外观, 清华一区 小区 二手房, 清华大学 一区 住宅 教工, 清华 双清苑 小区, 清华大学公寓), Baidu Baike (清华西楼, 清华大学西楼小区, 清华一区, 清华大学一区, 清华大学公寓, 双清苑: no entry), tsinghua.edu.cn 校园景观换新颜 (no housing photos); ke.com / lianjia need a login and fang.com's estate search returned no Tsinghua estate. 荷清苑教师住宅区 and 青年公寓 are in the list but none of their buildings carries a placeholder colour (already red brick / cream in the model; Commons File:清華大學荷清苑小區.jpg and File:清華大學青年公寓21宿舍.jpg agree)"
   },
   {
    "pack": "thu",
