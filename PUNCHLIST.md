@@ -169,7 +169,7 @@ Before/after close-ups: `r103/u10_ba_*.jpg`.
 | thu/wen-pavilion, moonlight-pavilion | open side / exact spot | plausible, kept | pavilions photographed; orientation estimated |
 | thu/west-fuel | two pump islands, four dispensers | plausible, kept | standard layout, no brand drawn |
 | pku/dorms45 | 45 / 45甲 / 45乙 | **flag: type estimate** | photos are unnamed Sina dorm shots; the plans and Esri (`r103/u10_d45.jpg`) confirm the flat-roofed slabs and wings, not the facades |
-| pku/dorms28 | 28 / 29 / 30 / 32楼 | **flag: one design ×4** | six storeys from the official room list; the facade type comes from a three-storey south dorm photo; Esri (`r103/u10_dorm28_d45_sat.jpg`) shows paler grey hip roofs than the render |
+| pku/dorms28 | 28 / 29 / 30 / 32楼 | **rebuilt from sources (r113)** | official plans of each block (dorm.pku.edu.cn 各公寓楼平面图: shapes, halls, exits, floors 1–6), the Sina court photo that matches 28楼's court plan (grey-brown brick, white balcony frames, white grilles on the low floors, tiled door hood, white cornice) and Esri 2026-01-11 (a pale grey hip with a white eave band per wing; 32楼's roof was drawn over its court and is now a bar and two stubs). Removed as unsourced for these blocks: the 1950s 青砖 type with red frames, the red-column porch, ivy, notice board, number plate, drying racks, bench. Left as estimates: bay pitch, storey height, roof rise, which fronts besides the photographed court carry balconies (from the plans' room sides). `f1/rv/{base,after}_hq/b_dorm28_{e,s,close}_d.jpg`, `b_dorm32_n_d.jpg` |
 | thu/xuetang | 动振小楼 annex | **flag: no photo** | massing from the aerial; facade estimated |
 | thu/west-lecture | 西阶梯教室 | **flag: no photo** | "estimated throughout" (lawn family style) |
 
