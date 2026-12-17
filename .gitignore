@@ -11,3 +11,9 @@ __pycache__/
 
 # PKU-3D source voxels: build input only, fetched by tools/fetch_voxels.sh
 /data/voxels/
+
+# Pixel-map tiles baked from the 3D view (tools/pixel_bake): served from the release asset fetched
+# by tools/pixel_tiles.sh, rsynced to the server by tools/deploy_pixel_tiles.sh
+/art/detail/tiles-landmarks/
+/art/tsinghua/pixel/
+/art/yanyuan.png
