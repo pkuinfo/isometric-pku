@@ -31,8 +31,8 @@
   "source": "art/environment/city-preview.webp"
  },
  "art/tsinghua/geography-first.webp": {
-  "revision": "bee6e7e158998b73",
-  "sha": "70f83fba4e348ffc",
+  "revision": "ab573e79ba56f412",
+  "sha": "bb3e98119291ddaf",
   "source": "art/tsinghua/geography.webp",
   "stride": 4
  },
