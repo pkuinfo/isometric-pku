@@ -26,7 +26,7 @@ for p in art/detail/tiles-landmarks art/tsinghua/pixel art/yanyuan.png; do
 done
 
 echo "server checkout: $(ssh "$host" "git -C $dest log -1 --oneline")"
-if [ -z "$force" ] && ! ssh "$host" "cd $dest && git check-ignore -q art/yanyuan.png art/detail/tiles-landmarks/1/0_0.webp art/tsinghua/pixel/1/0_0.webp"; then
+if [ -z "$force" ] && ! ssh "$host" "cd $dest && git check-ignore -q art/detail/tiles-landmarks/1/0_0.webp && git check-ignore -q art/tsinghua/pixel/1/0_0.webp && git check-ignore -q art/yanyuan.png"; then
   echo "the server's checkout still tracks the tiles; wait for its update timer to pull the commit that ignores them" >&2
   exit 1
 fi
