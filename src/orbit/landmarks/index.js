@@ -876,9 +876,14 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
         const scale=Math.min(1,size/Math.max(w,h));
         const canvas=document.createElement('canvas');
         canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
-        // A bake only reads its textures back (textureAverager): paint those on the CPU. Reading
-        // a GPU-rastered canvas waits for the GPU (40–80 ms per texture while the map renders).
-        const c=canvas.getContext('2d',bake?{willReadFrequently:true}:undefined);c.scale(scale,scale);
+        // Painted on the CPU (willReadFrequently keeps the canvas unaccelerated). A bake reads its
+        // textures back (textureAverager), and reading a GPU-rastered canvas waits for the GPU
+        // (40–80 ms per texture while the map renders). Every other canvas too: a GPU canvas
+        // rasterised the slices' recorded ops in one flush in the GPU process (brick courses,
+        // windows, lettering: 100–160 ms per facade on a GTX 750 Ti), which held back the map's
+        // frames mid-pan; on the CPU they are drawn inside the ~8 ms slices that replay them, and
+        // the finished canvas is uploaded once like an image. The drawing calls are the same.
+        const c=canvas.getContext('2d',{willReadFrequently:true});c.scale(scale,scale);
         // Painting is deferred: the build queue runs it in idle slices after build() returns (see
         // paintSlice). `draw` may be a list of steps painted in order (lib/paint.js atlas cells).
         // Each step is recorded first and its calls replayed over several slices (recorder.js).
