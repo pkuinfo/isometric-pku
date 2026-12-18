@@ -342,7 +342,7 @@ function unavailable(reason){
     const frame=frames.capture(camera,projection=>{
       terrain.set('waterMask',true);environmentUniforms.envHeightMask.value=1;
       try{drawScene(projection);}finally{terrain.set('waterMask',false);environmentUniforms.envHeightMask.value=0;}
-    },1,flags.msaa,waveStrength>0?waterPass.reach(camera):0);
+    },1,flags.msaa,waveStrength>0?waterPass.reach(camera):0,!baking && quality.tier!=='low');
     const now=performance.now();lastRenderAt=now;
     waterPass.present(camera,frame,waveStrength);
     layerState.center=controls.target;pins.render(camera,view,span(),selected,layerState);
@@ -368,7 +368,7 @@ function unavailable(reason){
     canvas.dataset.azimuth=heading.toFixed(2);canvas.dataset.pitch=pitch.toFixed(2);
     canvas.dataset.span=span().toFixed(2);
   }
-  let manipulating=false,settleTimer;
+  let manipulating=false,settleTimer,releaseTimer=0;
   function scheduleDetails(){
     if(!ready||!initialized||!active()||detailTimer)return;
     detailTimer=setTimeout(()=>{
@@ -973,7 +973,7 @@ function unavailable(reason){
       else setDragMode(el('rotate-mode').getAttribute('aria-pressed')==='true');
       el('north').disabled=pixelStyle;
       if(pixelStyle)document.title='云上校园 · 等距模式';
-      env.resume();measure();resize();
+      clearTimeout(releaseTimer);env.resume();measure();resize();
       if(!initialized){setView(new T.Vector3(),40,34,320);initialized=true;linked=true;}
       if(linked)restore();
       placed();
@@ -981,7 +981,10 @@ function unavailable(reason){
       save();scheduleDetails();refresh();
     },
     suspend(){
-      touchCamera.cancel();env.suspend();frames.release();waterPass.release();clearTimeout(settleTimer);manipulating=false;root.classList.remove('manipulating');landmarks?.motion(false);env.motion(false);
+      // The capture is freed only if the view stays hidden: a hash navigation (a place link, Back)
+      // suspends and resumes at once, and reallocating the MSAA capture then cost its first frame
+      // 100–300 ms on a GPU short of memory.
+      touchCamera.cancel();env.suspend();clearTimeout(releaseTimer);releaseTimer=setTimeout(()=>frames.release(),10000);waterPass.release();clearTimeout(settleTimer);manipulating=false;root.classList.remove('manipulating');landmarks?.motion(false);env.motion(false);
       clearTimeout(hashTimer);clearTimeout(detailTimer);detailTimer=0;
       cancelAnimationFrame(dirty);dirty=0;panel(false);
       if(el('env-button').getAttribute('aria-expanded')==='true')el('env-button').click();

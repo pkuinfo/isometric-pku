@@ -66,7 +66,8 @@ export function gestureFrame(renderer) {
     // mirror marches screen-up, a fixed world height whatever the zoom), 0 for none. The capture
     // then carries a taller gutter on top and draws as many of its rows as that height needs, so
     // a tree on the far bank mirrors the same at 60 m as at 150 m span.
-    capture(camera, draw, scale = 1, samples = 4, above = 0) {
+    // reserve: keep the mirror's extra gutter allocated even while the water pass is off (see below).
+    capture(camera, draw, scale = 1, samples = 4, above = 0, reserve = false) {
       camera.updateMatrixWorld();
       renderer.getDrawingBufferSize(size);
       if (scale < 1) size.set(Math.max(1, Math.round(size.x*scale)), Math.max(1, Math.round(size.y*scale)));
@@ -83,8 +84,11 @@ export function gestureFrame(renderer) {
       const gy = Math.ceil(size.y*(1/margin-1)/2);
       // Rows the mirror needs above the viewport (capped at the extra gutter; the water pass fades
       // what reaches past it). The extra gutter's size is fixed per viewport, so a zoom never
-      // reallocates the target, only redraws more or fewer of its rows.
-      const extra = above ? Math.ceil(size.y*.75) : 0;
+      // reallocates the target, only redraws more or fewer of its rows. It stays allocated while
+      // the ripples are off (reserve): switching it with the water (span 850 m, water leaving the
+      // view) resized the MSAA capture, and on a GPU with little free memory that reallocation
+      // plus its first clear stalled the GPU process for 150–350 ms mid-zoom or mid-pan.
+      const extra = above || reserve ? Math.ceil(size.y*.75) : 0;
       const metresPerPixel = (camera.top - camera.bottom)/camera.zoom/size.y;
       const need = above ? Math.min(gy + extra, Math.max(gy, Math.ceil(above/metresPerPixel))) : 0;
       const width = size.x + 2*Math.ceil(size.x*(1/margin-1)/2),
@@ -145,7 +149,8 @@ export function gestureFrame(renderer) {
         const partial = streak && changed;
         // Never more rows on top than the mirror needs (the extra gutter is for the closest zoom).
         // Another gutter's worth on top lets a pan toward the far bank reuse the capture too.
-        const top = above ? Math.min(height, 2*gy + size.y + need) : height;
+        // Without the mirror, the reserved rows stay undrawn (the view's own gutter ends below them).
+        const top = above ? Math.min(height, 2*gy + size.y + need) : height - extra;
         if (partial) drawnRect.splice(0, 4, Math.max(0, gx - (above ? pad : 0)), gy, Math.min(width, gx + size.x + (above ? pad : 0)), above ? top : gy + size.y);
         else drawnRect.splice(0, 4, 0, 0, width, top);
         const previous = renderer.getRenderTarget();

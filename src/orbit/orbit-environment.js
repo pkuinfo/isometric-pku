@@ -132,12 +132,42 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
       const float bayer[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
       void main(){ivec2 at=ivec2(gl_FragCoord.xy);if((bayer[(at.y&3)*4+(at.x&3)]+.5)/16.>level)discard;gl_FragColor=texelFetch(source,at,0);}`});
   swapScene.add(new T.Mesh(new T.PlaneGeometry(2,2),swapMaterial));swapScene.children[0].frustumCulled=false;
+  // Staging targets are kept for reuse, not disposed after each transition: a new 2048² colour +
+  // depth target and its first clear stalled the GPU process for 100–350 ms on a GPU with little
+  // free memory (a 2 GB GTX 750 Ti with both campuses loaded), several times per zoom or pan.
+  // One per map that can dither (region, near window, and the height map on the high tier); they
+  // are made in idle time a few seconds after the first shadow pass (warmStaging), so no
+  // transition allocates one.
+  const spareStaging=[];let stagingWarm=false,spareTimer=0;
+  const newStaging=(w,h)=>new T.WebGLRenderTarget(w,h,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false});
+  function takeStaging(w,h){
+    const k=spareStaging.findIndex(t=>t.width===w && t.height===h);
+    return k>=0?spareStaging.splice(k,1)[0]:newStaging(w,h);
+  }
+  function releaseStaging(t){
+    spareStaging.push(t);
+    while(spareStaging.length>3)spareStaging.shift().dispose();
+  }
+  // Allocate and clear the spare staging targets ahead of time (the first clear is the slow part).
+  function warmStaging(){
+    if(!stagingWarm || renderer.getContext().isContextLost())return;
+    const sizes=[target.width,nearSize(),qualityFlags().ambientOcclusion?1024:0].filter(Boolean);
+    const previous=renderer.getRenderTarget();
+    for(const size of sizes){
+      if(spareStaging.filter(t=>t.width===size).length+transitions.filter(j=>j.staging.width===size).length>=sizes.filter(x=>x===size).length)continue;
+      const t=newStaging(size,size);renderer.setRenderTarget(t);renderer.clear();releaseStaging(t);
+    }
+    renderer.setRenderTarget(previous);
+    // Send the work now: unflushed, it waited in the command buffer for the next frame (the start
+    // of the next gesture) and stalled that frame instead of this idle moment.
+    renderer.getContext().flush();
+  }
   // Renders a map: straight into its target, or (soft) into a staging copy that dithers in.
   function stage(into,draw){
-    if(!soft){for(let k=transitions.length-1;k>=0;k--)if(transitions[k].into===into){transitions[k].staging.dispose();transitions.splice(k,1);}draw(into);return;}
+    if(!soft){for(let k=transitions.length-1;k>=0;k--)if(transitions[k].into===into){releaseStaging(transitions[k].staging);transitions.splice(k,1);}draw(into);return;}
     let job=transitions.find(j=>j.into===into);
     if(!job){
-      job={into,staging:new T.WebGLRenderTarget(into.width,into.height,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})};
+      job={into,staging:takeStaging(into.width,into.height)};
       transitions.push(job);
     }
     job.elapsed=0;job.last=undefined;draw(job.staging);
@@ -152,7 +182,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
       const level=Math.min(1,fadeClock(job,now,SOFT_MS)/SOFT_MS);
       swapMaterial.uniforms.source.value=job.staging.texture;swapMaterial.uniforms.level.value=level;
       renderer.setRenderTarget(job.into);renderer.render(swapScene,swapCamera);
-      if(level>=1){job.staging.dispose();transitions.splice(k,1);}
+      if(level>=1){releaseStaging(job.staging);transitions.splice(k,1);}
     }
     renderer.setRenderTarget(previous);renderer.autoClear=autoClear;
     if(transitions.length && !softFrame)softFrame=requestAnimationFrame(()=>{softFrame=0;refresh();});
@@ -164,6 +194,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     const near=nearSize();
     if(nearTarget && nearTarget.width!==near){nearTarget.dispose();nearTarget=null;nearKey='';u.envNearInfo.value.z=0;u.envShadowNear.value=noShadow;refresh();}
     const size=shadowSize();
+    stagingWarm=false;
     if(size===target.width)return;
     target.setSize(size,size);u.envMapSize.value=size;dirty=true;refresh();
   });
@@ -318,6 +349,10 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     if(active)renderNear();else{u.envNearInfo.value.z=0;}
     soft=false;
     stepTransitions();
+    if(!stagingWarm && active){
+      stagingWarm=true;
+      setTimeout(()=>(globalThis.requestIdleCallback||setTimeout)(warmStaging,{timeout:3000}),4000);
+    }
   }
   // Depth pass shared by both maps. Trees cast through their own alpha-tested pass; the opaque
   // override would turn every leaf card (and every hidden winter card) into a solid square.
@@ -447,7 +482,10 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   const tick=()=>{if(!active()||document.hidden)return;followWeather();if(!live)return;const t=civilNow();if(t.date!==date||t.minutes!==minutes){({date,minutes}=t);apply();}};
   setInterval(tick,10000);document.addEventListener('visibilitychange',tick);
   apply();
-  return {renderShadow, suspend(){atmosphere.suspend();clearTimeout(blendTimer);blend=null;},resume(){atmosphere.resume();}, invalidate(){dirty=true;lastBright=-1;apply();},
+  return {renderShadow, suspend(){atmosphere.suspend();
+    // A hash navigation suspends and resumes at once: the spare staging targets go only when the
+    // 3D view stays hidden (等距模式), or every place link would allocate them again.
+    clearTimeout(spareTimer);spareTimer=setTimeout(()=>{stagingWarm=false;for(const t of spareStaging.splice(0))t.dispose();},10000);clearTimeout(blendTimer);blend=null;},resume(){clearTimeout(spareTimer);atmosphere.resume();}, invalidate(){dirty=true;lastBright=-1;apply();},
     // Casters changed with the camera at rest (landmarks): re-render, dithering the change in.
     recast(){recastPending=true;lastBright=-1;apply();},
     // Camera manipulation in progress (orbit.js): caster changes then re-render outright.
