@@ -27,7 +27,7 @@ export function createRegionMap(root,onFirstPaint){
       for(let j=Math.floor(-dy/zoom/side);j<Math.ceil((h-dy)/zoom/side);j++)
         for(let i=Math.floor(-dx/zoom/side);i<Math.ceil((w-dx)/zoom/side);i++){
           const index=i+'_'+j;if(!available.get(l).has(index))continue;
-          const url='art/tsinghua/pixel/'+l+'/'+index+'.webp?v=bake3',img=cache.get(url);
+          const url='art/tsinghua/pixel/'+l+'/'+index+'.webp?v=bake4',img=cache.get(url);
           const x=Math.round((dx+i*side*zoom)*dpr),y=Math.round((dy+j*side*zoom)*dpr);
           if(img){
             cache.delete(url);cache.set(url,img);

@@ -50,7 +50,7 @@ export function PixelView() {
           </button>
         </CameraTools>
         <button id="mini" title="点击概览定位" aria-label="校园概览，点击地图上的位置可移动视野">
-          <img src="art/tsinghua/overview.webp?v=bake3" alt="" draggable="false" />
+          <img src="art/tsinghua/overview.webp?v=bake4" alt="" draggable="false" />
           <i></i>
         </button>
       </main>

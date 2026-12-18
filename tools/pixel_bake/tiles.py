@@ -7,8 +7,10 @@ mosaic of the level above, so every level is a supersampled view of the same ren
 written only when it is listed in the published tile list (art/detail/tiles.js or
 art/tsinghua/pixel.js) and every frame under it has been rendered. Its alpha (the campus
 island's edge, where the city basemap shows through) is kept from the tile it replaces; Tsinghua's
-is also opened wherever the current ground extent or the edge buildings reach, and its feathered
-edge is cut at the half-coverage contour (thu_island).
+is rebuilt from the current ground extent and edge buildings as one mask over the whole map
+(thu_mask): cut at the half-coverage contour, with notches and gaps narrower than ~80 m (also
+those against PKU's island) closed, then softened by a pixel, so no tile shows a half-transparent
+band and tile borders agree.
 --region limits the output to tiles of the bake level inside [tx0, tx1] × [ty0, ty1] (and their
 ancestors that the region fully covers).
 
@@ -96,7 +98,7 @@ def main():
             return x0 >= region[0] and x1 <= region[2] and y0 >= region[1] and y1 <= region[3]
         return x1 >= region[0] and x0 <= region[2] and y1 >= region[1] and y0 <= region[3]
 
-    island = thu_island() if a.campus == 'thu' else None
+    mask = thu_mask(lists, folder) if a.campus == 'thu' else None
 
     def write(level, tx, ty, img):
         rgb = np.clip(np.rint(img), 0, 255).astype(np.uint8)
@@ -107,17 +109,8 @@ def main():
             with Image.open(old) as o:
                 if o.mode in ('RGBA', 'LA') or 'transparency' in o.info:
                     alpha = o.convert('RGBA').getchannel('A')
-        if island is not None:
-            # Tsinghua's island grows with the ground and the edge buildings added since the tiles
-            # were first drawn. Its old edge was a wide feather (pale ground fading into the city
-            # basemap); the 3D view now draws city blocks and kerb trees there, which a feather
-            # would show as half-transparent ghosts. The edge is cut at the half-coverage contour
-            # instead (where the 3D view's campus ground meets the city), a few pixels soft, as
-            # PKU's island edge is.
-            ground, built = island(level, tx, ty)
-            old_alpha = np.asarray(alpha, np.float32) if alpha is not None else np.zeros((SIDE, SIDE), np.float32)
-            edge = np.clip((np.maximum(old_alpha, ground) - 117) * 12, 0, 255)
-            alpha = Image.fromarray(np.rint(np.maximum(edge, built)).astype(np.uint8))
+        if mask is not None:
+            alpha = Image.fromarray(mask(level, tx, ty))
         im = Image.fromarray(rgb)
         if alpha is not None and alpha.getextrema()[0] < 255:
             im = im.convert('RGBA')
@@ -158,6 +151,79 @@ def main():
     written, skipped, before, after = stats['written'], stats['skipped'], stats['before'], stats['after']
     print(f'{written} tiles written, {skipped} skipped (frames missing); '
           f'replaced tiles {before / 2**20:.2f} MiB -> {after / 2**20:.2f} MiB')
+
+
+def thu_mask(lists, folder):
+    """(level, tx, ty) -> uint8 alpha of a Tsinghua tile, cut from one mask over the whole map.
+
+    The 3D frames hold the full scene (campus, city blocks, kerb trees), so wherever the island's
+    alpha is partial a city block shows as a half-transparent ghost over the basemap. The mask is
+    therefore binary at level 1 (Tsinghua's finest): the old tile's alpha or the ground extent at
+    half coverage, or an edge building (thu_island). Its notches and the gaps between it and PKU's
+    island (drawn above it) narrower than CLOSE metres are closed and small enclosed holes filled,
+    at a quarter of level 1; then each tile's alpha is the mask blurred by a pixel (box-filtered
+    for the coarser levels), read across tile borders so neighbours agree."""
+    from scipy import ndimage as nd
+    island = thu_island()
+    span = {}
+    for level, tiles in lists.items():
+        k = int(round(1 / level))
+        for tx, ty in tiles:
+            for j in range(ty * k, ty * k + k):
+                for i in range(tx * k, tx * k + k):
+                    span[(i, j)] = True
+    x0 = min(i for i, _ in span); y0 = min(j for _, j in span)
+    x1 = max(i for i, _ in span); y1 = max(j for _, j in span)
+    M = np.zeros(((y1 - y0 + 1) * SIDE, (x1 - x0 + 1) * SIDE), bool)
+    built = np.zeros_like(M)
+    pku = np.zeros_like(M)
+    pku_lists, pku_folder = tile_lists('pku')
+    for tx, ty in span:
+        old = folder / '1' / f'{tx}_{ty}.webp'
+        a = np.zeros((SIDE, SIDE), np.float32)
+        if old.exists():
+            with Image.open(old) as o:
+                a = np.asarray(o.convert('RGBA').getchannel('A'), np.float32)
+        ground, b = island(1.0, tx, ty)
+        Y, X = (ty - y0) * SIDE, (tx - x0) * SIDE
+        M[Y:Y + SIDE, X:X + SIDE] = (np.maximum(a, ground) >= 128) | (b >= 128)
+        built[Y:Y + SIDE, X:X + SIDE] = b >= 128
+        p = pku_folder / '1' / f'{tx}_{ty}.webp'
+        if (tx, ty) in pku_lists.get(1.0, ()) and p.exists():
+            with Image.open(p) as o:
+                pku[Y:Y + SIDE, X:X + SIDE] = np.asarray(o.convert('RGBA').getchannel('A')) >= 128
+    f = 4
+    H, W = M.shape
+    low = (M | pku).reshape(H // f, f, W // f, f).mean(axis=(1, 3)) >= .5
+    r = int(round(CLOSE * 2.1 / f / 2))          # level 1 draws ~2.1 px per metre
+    disk = np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r
+    closed = nd.binary_closing(np.pad(low, r), disk)[r:-r, r:-r]
+    holes, n = nd.label(~closed)
+    if n:
+        size = nd.sum(np.ones(holes.shape), holes, range(1, n + 1))
+        edge = set(np.unique(np.concatenate([holes[0], holes[-1], holes[:, 0], holes[:, -1]])))
+        small = [i + 1 for i in range(n) if size[i] < HOLE / f ** 2 and i + 1 not in edge]
+        closed |= np.isin(holes, small)
+    add = nd.binary_dilation(closed & ~low) & closed
+    M |= nd.zoom(add.astype(np.float32), f, order=1) > .5
+    del pku, low, closed, holes, add
+
+    def alpha(level, tx, ty):
+        k = int(round(1 / level))
+        Y, X = (ty * k - y0) * SIDE, (tx * k - x0) * SIDE
+        pad = 4
+        y_0, x_0 = max(Y - pad, 0), max(X - pad, 0)
+        crop = M[y_0:Y + k * SIDE + pad, x_0:X + k * SIDE + pad].astype(np.float32)
+        soft = nd.gaussian_filter(crop, 1.0)[Y - y_0:Y - y_0 + k * SIDE, X - x_0:X - x_0 + k * SIDE]
+        soft = np.maximum(soft, built[Y:Y + k * SIDE, X:X + k * SIDE])
+        if k > 1:
+            soft = soft.reshape(SIDE, k, SIDE, k).mean(axis=(1, 3))
+        return np.rint(soft * 255).astype(np.uint8)
+    return alpha
+
+
+CLOSE = 80      # metres: notches and gaps of the Tsinghua island narrower than this are closed
+HOLE = 80000    # level-1 px: enclosed holes smaller than this are filled
 
 
 def thu_island():
