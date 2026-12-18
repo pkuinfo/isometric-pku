@@ -18,11 +18,13 @@ export default {
     group.rotation.y=Math.PI/2;   // local +z = east
     const A=atlas(ctx,512);
     const uvBrick=A.add('brick',300,300,brick('#80838a',14));
-    // White marble plaque in a thin grey border, "北京大学" stacked in dark maroon brush script
-    // (east_gate_pylon.jpg: the calligraphy reads red-brown, not black).
+    // White marble plaque in a thin grey border, "北京大学" stacked in black brush script. Reviewer
+    // round 4 (Y7): four photos show black characters on the white stone (Baidu Baike 北京大学东门,
+    // jjgcb.pku.edu.cn/sylm/zbyd/142333.htm, cpc.pku.edu.cn); the maroon read off east_gate_pylon.jpg
+    // was that photo's warm cast.
     const uvPlaque=A.add('plaque',72,330,(c,w,h)=>{
       c.fillStyle='#9a9b98';c.fillRect(0,0,w,h);c.fillStyle='#f1efe9';c.fillRect(3,3,w-6,h-6);
-      c.fillStyle='#6e2a24';c.textAlign='center';c.textBaseline='middle';
+      c.fillStyle='#1b1a19';c.textAlign='center';c.textBaseline='middle';
       c.font='bold 54px "KaiTi","STKaiti","AR PL UKai CN","Noto Serif CJK SC",serif';
       [...'北京大学'].forEach((ch,i)=>c.fillText(ch,w/2,h*(.14+i*.24)));
     });

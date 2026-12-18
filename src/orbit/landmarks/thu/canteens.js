@@ -11,8 +11,8 @@ import {deck,gear,roofMaterial} from '../lib/roof.js';
 // estimates. Each module below shares the helpers here.
 
 // 紫荆园 (5 floors incl. basement, 11 671 m², NE campus in the 紫荆 dorm area): white building whose
-// south front is a sweeping curve of continuous glass ribbon windows between white spandrels, a
-// taller grey stair/lift tower, and a projecting glazed entrance block on the curve.
+// south front is a sweeping curve of continuous glass ribbon windows between white spandrels, with
+// the taller entrance tower in the middle of the curve (see below).
 export const zijingyuan={
   id:'thu-zijingyuan',campus:'thu',replaces:['way/79696970'],
   build(ctx){
@@ -27,14 +27,48 @@ export const zijingyuan={
     wall.push(walls(P,0,H,{bay:3,storey:4,v0:.4}));
     plain.push(...coping(P,H,.6,0xeeece6,.2));
     const decks=[deck(P,H)];
-    plain.push(...gear(P,H,{detail,seed:4,solar:true,heads:1,avoid:[[-30,0,-20,12],[-16,-16,10,-12]]}));
-    // Entrance block on the curve: glazed two-storey lobby under a white frame.
-    plain.push(box(19,8.4,6.8,0xeeece6,2.8,0,21.8),box(17,7.6,.2,0x5f7a88,2.8,.2,25.25),box(21,.5,8,0xeeece6,2.8,8.4,22));
-    if(detail>0)for(let x=-5.2;x<=10.8;x+=2)plain.push(box(.08,7.6,.1,0xd8dbdc,x,.2,25.38));
-    // No name sign (U10): its placement and size were guesses — neither the official thumbnail nor
-    // the public photos found show lettering on this entrance frame.
-    // Grey tower rising above the roof at the west end of the curve.
-    plain.push(box(7,H+4.5,7,0x9ea3a6,-25,0,6,Math.PI/5),box(7.4,.4,7.4,0xe6e6e2,-25,H+4.5,6,Math.PI/5));
+    plain.push(...gear(P,H,{detail,seed:4,solar:true,heads:1,avoid:[[-30,0,-20,12],[-16,-16,10,-12],[-7,11,13,26]]}));
+    // Entrance tower (reviewer round 4, Y5). Photo: zhihu 479775888 (THAD's own picture of the south
+    // front). In the middle of the curve stands a tower taller than the wings: two pale stone piers,
+    // one window per floor, either side of a glazed strip crossed by white floor bands with a white
+    // disc at its head; a dark two-storey glazed entrance at its foot under 紫荆园 in gold letters;
+    // the piers run on above the strip as two square heads (their tops are cut off by the photo:
+    // drawn 3 m, the part that shows). The Esri aerial has the block on the curve's axis, ≈ 19 m
+    // wide, standing a few metres proud of the arc: the place and width of the low white lobby box
+    // drawn here before. Height 22.5 m: the tower's cornice stands ≈ 1.3–1.4 × the wings' roof line
+    // in the photo (16.4 m here), ± 1.5 m. The grey tower at the west end of the curve is gone: the
+    // aerial shows a flat roof there and the photo no tower on either wing.
+    {
+      const TW=19,TH=22.5,TX=3.2,ZF=25.2,ZB=12,PW=5.5,HEAD=3,STONE=0xa9a59c;
+      plain.push(box(TW,TH,ZF-ZB,STONE,TX,0,(ZF+ZB)/2),box(TW+.3,.35,ZF-ZB+.3,0xb6b2a9,TX,TH,(ZF+ZB)/2));
+      for(const s of [-1,1])plain.push(box(PW,HEAD,PW,STONE,TX+s*(TW-PW)/2,TH+.35,ZF-PW/2),box(PW+.25,.3,PW+.25,0xb6b2a9,TX+s*(TW-PW)/2,TH+.35+HEAD,ZF-PW/2));
+      plain.push(box(13,.3,4.4,0xb9b6ae,TX,0,ZF+2.2),box(14.2,.15,5.0,0xb0ada5,TX,0,ZF+2.5));   // entrance platform, two risers
+      const px=detail>1?36:detail?22:10;
+      const front=ctx.canvas(Math.round(TW*px),Math.round(TH*px),(c,w,h)=>{
+        c.scale(w/TW,h/TH);
+        c.fillStyle='#a9a59c';c.fillRect(0,0,TW,TH);
+        c.fillStyle='rgba(0,0,0,.05)';for(let y=0;y<TH;y+=.6)c.fillRect(0,y,TW,.03);
+        const G0=PW,GW=TW-2*PW,rows=9,st=(TH-1.2)/rows;
+        // Pier windows, one per floor (dark frames, violet-grey glass).
+        for(const x of [PW/2,TW-PW/2])for(let k=0;k<rows;k++)glass(c,x-.85,1.1+k*st+.2,1.7,st*.6,{cols:2,rows:2,frame:'#33363b',bar:.07,color:'rgba(70,74,104,.75)'});
+        // Glazed strip: blue glass, a white band at every floor, a white centre mullion, the disc.
+        const gr=c.createLinearGradient(0,6.4,0,TH);gr.addColorStop(0,'#3f7fa6');gr.addColorStop(1,'#56a2cc');c.fillStyle=gr;c.fillRect(G0,6.4,GW,TH-6.9);
+        c.fillStyle='#f0eee8';
+        for(let k=3;k<rows;k++)c.fillRect(G0-.15,1.1+k*st-.28,GW+.3,.5);
+        c.fillRect(G0+GW/2-.12,6.4,.24,TH-6.9);c.fillRect(G0-.15,TH-.6,GW+.3,.6);
+        c.beginPath();c.arc(G0+GW/2,TH-2.55,1.25,0,7);c.fill();
+        // Entrance: dark glazing two storeys high with slim mullions and a transom.
+        c.fillStyle='#1d2a33';c.fillRect(G0-.6,0,GW+1.2,6.4);
+        c.fillStyle='rgba(120,160,180,.25)';c.fillRect(G0-.6,3.3,GW+1.2,3.1);
+        c.fillStyle='#3a4046';for(let x=G0-.6;x<=G0+GW+.61;x+=(GW+1.2)/8)c.fillRect(x-.04,0,.08,6.4);c.fillRect(G0-.6,3.2,GW+1.2,.14);
+        // 紫荆园 in gold over the door.
+        c.save();c.translate(G0+GW/2,7.35);c.scale(.01,-.01);c.fillStyle='#d9a437';c.textAlign='center';c.textBaseline='middle';
+        c.font='bold 135px "Noto Sans CJK SC","Noto Sans SC",sans-serif';
+        [...'紫荆园'].forEach((ch,i)=>c.fillText(ch,(i-1)*175,0));c.restore();
+      });
+      const pg=new T.PlaneGeometry(TW,TH);pg.translate(TX,TH/2,ZF+.05);
+      g.add(ctx.merge([{geometry:pg,color:0xffffff}],ctx.material({map:front,flat:true,snow:.2,glow:.8})));
+    }
     // Rooftop vents (2 m boxes) on every level: level 2 alone had them, so they popped in at
     // 201 → 161 m (critique c59 #7).
     for(let i=0;i<6;i++)plain.push(box(2.2,1.0,1.4,0xb9bcbc,-12+i*4,H,-14));

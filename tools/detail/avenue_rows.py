@@ -110,6 +110,14 @@ def main():
     # the arch are left out; the rng draw is still spent so every other tree keeps its size.
     gx0, gz0, gx1, gz1 = local(next(f for f in read('art/tsinghua/campus.geojson')['features'] if f['id'] == 'way/993282841')).bounds
     ermen_axis = Polygon([(gx0 - 3, gz1), (gx1 + 3, gz1), (gx1 + 3, gz1 + 28), (gx0 - 3, gz1 + 28)])
+    # 主楼 forecourt (reviewer Y1): 清华路 crosses the paved plaza in front of 主楼 with no kerb and
+    # no trees. Esri World Imagery (2026-01) shows open paving from the steps to the half-round
+    # lawn, tree clumps only at the plaza's north-west and north-east corners (the campus canopy
+    # trees there stay), and open asphalt at the two side junctions; photos from the south
+    # (redocn 11251385, nipic 37333599, Baidu Baike 清华大学主楼) show the lawn running up to the
+    # paving. Both rows are left out between the side roads (x 1846–1981, the row's own line
+    # z −882…−858); the rng draw is still spent so every other tree keeps its size.
+    main_forecourt = Polygon([(1846, -882), (1981, -882), (1981, -858), (1846, -858)])
     def qinghua_lu(k, x, z):
         if abs(x - ermen.x) < 170: return GINKGO
         return POPLAR if x < ermen.x else PLANE
@@ -150,6 +158,7 @@ def main():
             return False
         h = height(base, x, z, sp)
         if ermen_axis.covers(Point(x, z)): basis['二校门轴线留空（World Imagery）'] += 1; return False
+        if main_forecourt.covers(Point(x, z)): basis['主楼前广场留空（World Imagery）'] += 1; return False
         trees.append([TEMPLATE.get(sp, 'deciduous-street-0'), round(x, 2), round(z, 2), round(h / H0, 3)])
         species.append(sp); paint.append(lime); basis[why] += 1; placed.append((x, z))
         return True
@@ -181,6 +190,7 @@ def main():
                     # ribbon framed in the arch, critique 8 #8).
                     for g in gates:
                         if g.distance(strip) < 12: strip = strip.difference(g.buffer(12, quad_segs=2))
+                    strip = strip.difference(main_forecourt)   # 主楼's plaza: no kerb, so no kerb hedge either
                     for part in ([strip] if strip.geom_type == 'LineString' else list(getattr(strip, 'geoms', []))):
                         if part.geom_type == 'LineString' and part.length >= 4 and campus.covers(part.centroid):
                             hedges.append(np.round(np.array(part.simplify(.3).coords), 2).tolist())
