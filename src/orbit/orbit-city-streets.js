@@ -124,10 +124,12 @@ export function createCityStreets(group,height,grid,regional,request,refresh){
         colour=mix(colour,vec3(.83,.83,.80),white);
       }
       vec3 up=vec3(0.,1.,0.);
-      vec3 lit=surfaceLight(colour,p,up,.42,.82,1.,.90,.02);
+      vec3 c=citySample(p);
+      // Lamp pools at full strength beside the campus, .55 of it out in the city: a modest line of
+      // street light along the road, not a string of glowing blobs.
+      vec3 lit=surfaceLight(colour,p,up,.42,.82,mix(.55,1.,smoothstep(.05,.98,c.g)),.90,.02);
       // Sodium-white street light at night (the city plane's own former road glow).
       if(envDark>.01 && envPhysical>.5)lit+=envDark*vec3(.17,.115,.06)*(cls<.5?1.:cls<1.5?.75:.5)*(.55+.45*smoothstep(400.,1600.,envSpan));
-      vec3 c=citySample(p);
       vec3 plane=envPhysical>.5?cityGround(c,p,up,false):vec3(.90,.90,.885);
       vec3 colourOut=mix(envHaze,mix(plane,lit,cover),c.b);
       gl_FragColor=vec4(colourOut,waterMask?.97:1.);

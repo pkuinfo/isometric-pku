@@ -22,6 +22,8 @@
 
 浏览器按页面地址解析地图请求。几何解码工作线程 `orbit-worker.js` 放在站点根目录，因为它按自身地址解析 `art/` 下的网格文件。CSS 中的图片路径则相对于 `styles/`。在这两处移动文件时，应同时检查 HTTP 子目录部署和本地文件模式。
 
+三维视图只画两所校园。校园范围由 `tools/detail/campus_extent.py` 规定：北京大学为 PKU-3D 地图覆盖范围（`data/campus.geojson` 的 `boundary`），清华大学为已制图的校园范围（`art/tsinghua/campus.geojson` 的 `extent`）；轮廓在范围内不足一半的目录模型标为 `outside`，`orbit.js` 不加载也不显示。校园地面（`tools/detail/ground_extent.py` → `art/tsinghua/ground-extent.png`）以外没有建筑、树木和园路，只有道路（`orbit-city-streets.js`，任何距离都不变淡）：地面的墨色在 `orbit-shadow.js` 的 `landInk` 中随 `art/environment/city-land.webp` 蓝色通道（到校园地面边缘距离的平滑函数，约 420 米降到 0）从校园边的灰铺装淡入浅底色，公园随之淡出，水面保留浅色轮廓；夜间校园外只有道路自身的路灯色调和主干路灯点，灯光光斑随同一通道淡出。`tests/city-layer.test.mjs` 核对这些约定。
+
 ## 等距瓦片烘焙
 
 等距模式的瓦片由三维视图渲染：`index.html?pixel=1&bake=1` 把三维引擎锁定在等距图的投影上（方位 45°、俯角 30°、正交、每米 3 个地图像素），并让画面内的所有近景模型与树冠都取全细节、水面静止，相邻画幅才能无缝拼接。`tools/pixel_bake/bake.mjs` 用无头 Chromium 在真实 GPU 上逐幅截取 2048 像素见方的画面（北大在第 8 级，即每米 24 像素；清华在第 4 级），`tools/pixel_bake/tiles.py` 再切成 512 像素的 WebP 瓦片：烘焙级直接裁切，其余各级是上一级 2×2 的盒式缩小，因此各级都是同一次渲染的超采样。只写已发布清单（`art/detail/tiles.js`、`art/tsinghua/pixel.js`）中的瓦片，校园岛边缘的透明度沿用被替换的瓦片，城市底图仍从边缘透出。光照固定为 2026 年 9 月 23 日上午 10 点晴天。

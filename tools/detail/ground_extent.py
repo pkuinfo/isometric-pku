@@ -6,16 +6,24 @@ cover alpha is still ramping out), and a short blend there left white voids betw
 This mask says where ground belongs: the full-alpha survey of both campuses, plus every modelled
 building (catalog bounds) grown by BUILDING_MARGIN and the modelled municipal streets along the
 campus edge (art/3d/surfaces.json `streets`, both kerbs plus STREET_MARGIN), closed over
-CLOSE_RADIUS gaps and with holes filled. Bays narrower than about 2 × BAY_RADIUS that remain along the edge
-(the plaza south of 圆明园 between the campuses, blocks with no mapped building east and west of 燕园)
-are closed as well, so the ground edge runs past them instead of leaving a white notch in the city;
-the edge blocks with mapped buildings are modelled (tools/tsinghua/edge_buildings.py). Mapped park
+CLOSE_RADIUS gaps and with holes filled. Wider bays along the edge stay open (BAY_RADIUS 0; they were
+closed over 120 m while the city plane was white): the city ground beside the campus has the campus
+paving's tone, so a bay reads as ground without being claimed as campus;
+the edge-fill blocks once modelled there (tools/tsinghua/edge_buildings.py) are city, not campus
+(catalog `outside`, tools/detail/campus_extent.py), and neither they nor the landmark street blocks
+outside the campuses stand on the map or widen this ground. Mapped park
 and wood land (art/environment/city-land.webp R, the city plane's park ink) outside Tsinghua's campus
 boundary (art/tsinghua/campus.geojson, kind campus) and outside PKU's survey is then taken out again:
 the street margin and Tsinghua's survey ran the campus granite ~30 m into 圆明园 west of 中关村北大街,
 where the park wall stands on the park's mapped edge (reviewer V11). It is stored as a signed distance to that edge (metres × SCALE + 128, positive inside) on
 the Tsinghua terrain grid's bounds at STEP metres, so the shader's bilinear read gives a smooth
 curved edge at any zoom instead of cell stair-steps (orbit-geography.js `groundExtent`).
+
+The city around the campuses recedes from that edge: art/environment/city-land.webp's blue channel
+(R park land and G water stay as tools/detail/city_blocks.py wrote them) holds how present the
+city ground is, 1 on the campus ground's edge falling smoothly to 0 at FADE metres out, where the
+plane is the plain pale ink (orbit-shadow.js `cityInk`). Roads are drawn over it at full strength
+at any distance (orbit-city-streets.js).
 
 Usage: python3 tools/detail/ground_extent.py
 """
@@ -35,14 +43,12 @@ WORK = 2.0            # working cell, metres
 BUILDING_MARGIN = 14.0
 STREET_MARGIN = 12.0
 CLOSE_RADIUS = 40.0
-BAY_RADIUS = 120.0    # closes white bays along the edge; 150 m would bridge to the north-east annex
+BAY_RADIUS = 0.0      # > 0 closes bays along the edge (120 m until the city layer was withdrawn)
 SMOOTH = 4.0          # gaussian sigma on the distance field, metres (rounds bbox corners)
 SCALE = 4.0           # stored units per metre (±32 m range)
 MAPPED_SHARE = .5     # park pieces with fewer classified survey cells than this leave the ground
-# Buildings drawn by landmarks rather than catalog models (local x0, z0, x1, z1 bounds): the
-# single-storey service blocks and toilet outside 圆明园南门 (OSM ways 171504586–90; the first four
-# are src/orbit/landmarks/thu/west-street.js), which otherwise stood on the white city plane.
-LANDMARK_BUILT = [(290.6, -839.6, 409.2, -768.0)]
+FADE = 420.0          # the city ground's presence falls to nothing this far from the campus ground
+FADE_SMOOTH = 36.0    # gaussian sigma on that distance, metres (no crease along the medial lines)
 
 
 def survey(folder, threshold, xs, zs):
@@ -102,14 +108,12 @@ def main():
     built = np.zeros_like(mask)
     for folder in ('art/3d', 'art/tsinghua'):
         for model in json.loads((ROOT / folder / 'catalog.json').read_text())['models']:
+            if model.get('outside'):
+                continue
             x0, _, z0, x1, _, z1 = model['bounds']
             i0, i1 = np.searchsorted(xs, [x0, x1])
             j0, j1 = np.searchsorted(zs, [z0, z1])
             built[j0:max(j1, j0 + 1), i0:max(i1, i0 + 1)] = True
-    for x0, z0, x1, z1 in LANDMARK_BUILT:
-        i0, i1 = np.searchsorted(xs, [x0, x1])
-        j0, j1 = np.searchsorted(zs, [z0, z1])
-        built[j0:j1, i0:i1] = True
     mask |= ndimage.distance_transform_edt(~built) * WORK <= BUILDING_MARGIN
     for street in json.loads((ROOT / 'art/3d/surfaces.json').read_text())['streets']:
         line = np.zeros_like(mask)
@@ -123,8 +127,9 @@ def main():
     grown = ndimage.distance_transform_edt(~mask) * WORK <= CLOSE_RADIUS
     mask = ndimage.distance_transform_edt(grown) * WORK > CLOSE_RADIUS
     mask = ndimage.binary_fill_holes(mask)
-    grown = ndimage.distance_transform_edt(~mask) * WORK <= BAY_RADIUS
-    mask |= ndimage.distance_transform_edt(grown) * WORK > BAY_RADIUS
+    if BAY_RADIUS:
+        grown = ndimage.distance_transform_edt(~mask) * WORK <= BAY_RADIUS
+        mask |= ndimage.distance_transform_edt(grown) * WORK > BAY_RADIUS
     mask &= ~park_outside_campus(xs, zs, mask)
     sd = (ndimage.distance_transform_edt(mask) - ndimage.distance_transform_edt(~mask)) * WORK
     sd = ndimage.gaussian_filter(sd, SMOOTH / WORK)
@@ -133,6 +138,31 @@ def main():
     out = np.clip(np.round(128 + sd * SCALE), 0, 255).astype(np.uint8)
     Image.fromarray(out, 'L').save(ROOT / 'art/tsinghua/ground-extent.png', optimize=True)
     print('ground-extent.png', out.shape, f'{(out >= 128).mean():.3f} inside')
+    city_fade(xs, zs, mask)
+
+
+def city_fade(xs, zs, mask):
+    """Blue channel of city-land.webp: the city ground's presence by distance from the campus ground."""
+    meta = json.loads((ROOT / 'art/environment/city-blocks.json').read_text())
+    w, n, e, s = meta['region']
+    step = meta['step']
+    path = ROOT / 'art/environment/city-land.webp'
+    land = np.asarray(Image.open(path).convert('RGB')).copy()
+    h, wd = land.shape[:2]
+    # The campus ground on the land raster's cells (cell centres; outside the working grid: none).
+    cx = w + (np.arange(wd) + .5) * step
+    cz = n + (np.arange(h) + .5) * step
+    i = np.round((cx - xs[0]) / WORK).astype(int)
+    j = np.round((cz - zs[0]) / WORK).astype(int)
+    ok = ((i >= 0) & (i < len(xs)))[None, :] & ((j >= 0) & (j < len(zs)))[:, None]
+    ground = ok & mask[np.clip(j, 0, len(zs) - 1)[:, None], np.clip(i, 0, len(xs) - 1)[None, :]]
+    d = ndimage.gaussian_filter(ndimage.distance_transform_edt(~ground) * step, FADE_SMOOTH / step)
+    t = np.clip(d / FADE, 0, 1)
+    # Smootherstep: level at both ends, so neither the campus edge nor the far end shows a line.
+    presence = 1 - t * t * t * (t * (t * 6 - 15) + 10)
+    land[..., 2] = np.round(255 * presence).astype(np.uint8)
+    Image.fromarray(land).save(path, lossless=True, method=6, exact=True)
+    print('city-land.webp B', f'{(presence > 0).mean():.3f} of the region has city ground')
 
 
 if __name__ == '__main__':

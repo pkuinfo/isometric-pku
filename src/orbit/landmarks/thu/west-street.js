@@ -14,12 +14,9 @@ import {box} from '../lib/geometry.js';
 import {bikeRow} from '../lib/forecourt.js';
 import {trafficLight,railing,busShelter,streetLamp,pavement,blockTexture,cityBlock} from '../lib/street.js';
 
-const BLOCKS=[
-  {pts:[[361.3,-780.8],[357.2,-803.3],[405.0,-812.1],[409.2,-789.6]],levels:1},
-  {pts:[[319.7,-810.9],[317.3,-825.3],[342.0,-829.4],[344.4,-815.0]],levels:1},
-  {pts:[[310.5,-774.3],[305.5,-801.7],[354.4,-810.5],[359.4,-783.0]],levels:2},
-  {pts:[[348.0,-815.7],[345.4,-830.2],[398.2,-839.6],[400.9,-825.2]],levels:1},
-];
+// The service blocks outside 圆明园南门 (OSM ways 171504586–89) stand outside the campus and are not
+// drawn: the map shows the campuses only (tools/detail/campus_extent.py).
+const BLOCKS=[];
 
 export default {
   id:'thu-west-street',campus:'thu',replaces:[],
@@ -27,7 +24,7 @@ export default {
     const {THREE:T,detail}=ctx;
     const group=new T.Group(),plain=[],wall=[];
     for(const b of BLOCKS){const r=cityBlock(ctx,b.pts,{levels:b.levels,storey:3.4,style:'office',roof:0x5c5a56,parapet:0xa8a49c});wall.push(...r.wall);plain.push(...r.plain);}
-    group.add(ctx.merge(wall,ctx.material({map:blockTexture(ctx,'office',detail),flat:true,snow:.4,glow:.6,fill:.5})));
+    if(wall.length)group.add(ctx.merge(wall,ctx.material({map:blockTexture(ctx,'office',detail),flat:true,snow:.4,glow:.6,fill:.5})));
     // Centre railing between the carriageways (x ≈ 432), broken at the junction and the gate.
     railing(plain,ctx,[432,-700],[432,-722],detail);
     railing(plain,ctx,[432,-748],[432,-800],detail);
