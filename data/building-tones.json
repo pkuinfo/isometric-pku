@@ -3,6 +3,26 @@
  "rules": [
   {
    "ids": [
+    "way/446944417"
+   ],
+   "name": "燕南食堂",
+   "wall": "686b6e",
+   "evidence": "photo",
+   "note": "Reviewer round 4 (Y9). Photo after the 2023 reopening (ameblo.jp/yorinoto/entry-12831528882, 2023-12): dark grey brick walls with pale grey pilasters and window surrounds; the voxel model's pale green-cream render is the PKU-3D placeholder. The east front is in open shade under a blue sky in the photo: brick (104,116,126) beside pale cladding (185,185,181), i.e. brick ≈ 0.57 × the cladding; taken as a neutral grey brick, albedo (104,107,110). No `from`: the rule names the one model."
+  },
+  {
+   "pack": "thu",
+   "ids": [
+    "way/226671389",
+    "way/226671400"
+   ],
+   "name": "校史馆、蒙民伟音乐厅",
+   "wall": "97523d",
+   "evidence": "photo",
+   "note": "Reviewer round 4 (Y3). The L-shaped wing north-west of 新清华学堂 is clad in the same orange-red terracotta as the drum (tuchong 23078483, bjd.com.cn, rsta.tsinghua.edu.cn, tsinghua.edu.cn/info/1181/94400.htm): the target is the drum's own paint, thu/new-xuetang.js BRICK #97523d, so wing and drum read as one group. No `from`: the rule names the two models."
+  },
+  {
+   "ids": [
     "relation/13059307",
     "relation/14962081",
     "relation/11975585",

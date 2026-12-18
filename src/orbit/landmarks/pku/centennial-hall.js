@@ -90,6 +90,31 @@ export default {
     plain.push(box(L,2.6,.2,STONE,0,11.6,zf-.1));                                   // fascia underside depth
     plain.push(box(L,.6,zf-zg,STONE,0,11.6,(zf+zg)/2));
     plain.push(box(L,.55,zf-zg+.3,PIER,0,5.9,(zf+zg)/2));                           // first-floor slab edge
+    // Glass roof over the lobby (reviewer round 4, Y11): a lean-to skylight runs along the front
+    // behind the fascia. Esri World Imagery (2026-01): a white-framed glazed strip 47.6 m long and
+    // ≈ 4.2 m deep on the front's axis, two panes deep, about 38 panes long. Baidu Baike 北京大学
+    // 百周年纪念讲堂 (the view from above the plaza): the same strip, centred under the octagonal
+    // window, rising from the fascia toward the hall, blue with the sky. Its rise (1.1 m) is read off
+    // that photo (± 0.3 m); the position across the roof is the fascia line (the aerial leans).
+    {
+      const uvSky=A.add('skylight',32,64,(c,w,h)=>{
+        c.fillStyle='#e6e9e8';c.fillRect(0,0,w,h);
+        for(const y of [3,h/2+2]){const g=c.createLinearGradient(0,y,0,y+h/2-5);g.addColorStop(0,'#86a9c2');g.addColorStop(1,'#a9c6d8');c.fillStyle=g;c.fillRect(2,y,w-4,h/2-5);}
+      });
+      const GL=47.6,n=detail?38:19,z0=zf-.5,z1=z0-4.2,y0=14.3,y1=15.4;
+      for(let i=0;i<n;i++){
+        const x0=-GL/2+GL*i/n,x1=x0+GL/n,g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute([x0,y0,z0,x1,y0,z0,x1,y1,z1,x0,y0,z0,x1,y1,z1,x0,y1,z1],3));
+        g.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,0,1],2));g.computeVertexNormals();
+        walls.push({geometry:g,color:'#ffffff',uv:uvSky});
+      }
+      plain.push(box(GL+.4,y1-14.2+.1,.25,STONE,0,14.2,z1-.12),box(GL+.4,.12,.3,PIER,0,y0-.1,z0+.1));
+      for(const s of [-1,1]){   // stone cheeks closing the ends
+        const x=s*GL/2,g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(s>0?[x,14.2,z0,x,14.2,z1,x,y1,z1]:[x,14.2,z0,x,y1,z1,x,14.2,z1],3));g.computeVertexNormals();
+        plain.push({geometry:g,color:STONE});
+      }
+    }
     // Round 81 (front photo from the plaza axis): 14 pairs of piers, 13 bays — a wider entrance bay
     // on the axis under the relief, six ≈ 4.4 m bays each side — not 9 pairs at 7.5 m.
     const bay=L/13.6,mid=bay*.8;

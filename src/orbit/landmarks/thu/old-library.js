@@ -72,30 +72,119 @@ export default {
     wing(0.5,-22,32,-6,3.2);
     wing(35,-7,75.5,43,4.6);                            // 1919 Murphy east wing
     wing(31,26,51,65,3.4);
-    wing(25,-6,36,9,2.4);
-    // Entrance (2018年清華老館正門.jpg, Old_library_of_Tsinghua_University.jpg): the 1931 entrance
-    // tower stands on the chamfered corner where the 杨廷宝 block meets Murphy's east wing, facing
-    // south-west — the plan's 45° edge (20.2,-6.5)–(35.2,9.0). Granite stair between cheek walls up
-    // to a landing with two globe lamp standards, dark double door. (It was on the north face of the
-    // block, in the yard, before: wrong side.) Stair as one straight flight: the real one splits
-    // into side flights (estimate).
+    // Entrance pavilion (reviewer round 4, Y2). Where 杨廷宝's 1931 block meets Murphy's east wing a
+    // square three-storey pavilion stands turned 45°, facing south-west: the plan's own rotated
+    // square, OUTER (20.2,-6.5)–(35.2,9.0)–(48.5,-6.9)–(32.1,-23.2), ≈ 21 m a side, which the Esri
+    // aerial shows under its own pyramid roof (roof square ≈ 21.7 m). It was roofed as part of the
+    // wings before, at their eave, with the wings' window bays running across it.
+    // Photos: lib.tsinghua.edu.cn/gk/gsfm/lg.htm (day and night views of the front), nipic 28338809,
+    // tsinghua.edu.cn/info/1183/108971.htm (close-up of the arches and the 圖書館 panel). They show:
+    // a recessed three-bay brick front between two projecting corner piers that stop under the
+    // eave with a stone coping; ground floor: the door between two stone-framed windows; a stone
+    // band with three panels, the middle one lettered 圖書館 (left to right); three tall arched
+    // steel sashes between brick pilasters with carved stone capitals; three small windows above;
+    // a deep flat eave on brackets with a red-brown fascia. The granite stair is a landing in front
+    // of the door with a flight down to either side along the front, behind a parapet wall whose
+    // top slopes down both ways; two globe lamp standards stand on the landing.
+    // Sizes: front plane from the plan, side 20 m (the aerial's roof square less the eaves); the eave at 15.5 m (the wings' 12.5 m eave
+    // is ≈ 0.7–0.8 of it in the photos), pier height, the bay widths and the 1.9 m landing are read
+    // off the photos with bicycles and the door as scale (± 10 %). The pavilion's side and rear
+    // walls above the wing roofs are plain brick: no photo shows them.
     const door=new T.Group();
-    door.position.set(27.7,0,1.25);door.rotation.y=3*Math.PI/4;   // local +z = into the building (north-east)
-    const dp=[];
-    dp.push(...steps({w:7,n:9,rise:.16,tread:.33,x:0,z:-2.2,cheeks:true}));
-    dp.push(box(8,1.44,2.2,GRANITE,0,0,-1.1));
-    // Two lamp standards on the stair cheeks (thu_library_ref.jpg): a granite pedestal on the
-    // cheek wall, a dark post and a cluster of five globes (critique 11 #7).
-    for(const s of [-1,1]){
-      dp.push(box(.9,1.5,.9,GRANITE,s*3.6,1.44,-2.0),box(1.1,.18,1.1,GRANITE,s*3.6,2.94,-2.0));
-      dp.push(...lampPost({x:s*3.6,y:3.1,z:-2.0,h:2.6,detail}));
-      if(detail>0)for(const [dx,dz] of [[.42,0],[-.42,0],[0,.42],[0,-.42]])dp.push(sphere(.2,0xf2efe6,s*3.6+dx,5.2,-2.0+dz,6,5));
+    door.position.set(27.7,0,1.25);door.rotation.y=3*Math.PI/4;   // local +z = into the building (north-east), +x = north-west
+    const dp=[],proofs=[];
+    const PS=20,PE=15.5,POH=1.0,LH=1.9,BAY=11.6,PIER=(PS-BAY)/2,PH=13.2,BRICK_FLAT=0xa05f4b;
+    // Walls above the wings' eave, the flat eave and the pyramid roof.
+    dp.push(box(PS,PE-eave+.4,PS,BRICK_FLAT,0,eave-.4,PS/2));
+    dp.push(box(PS+2*POH,.3,PS+2*POH,SOFFIT,0,PE,PS/2));
+    for(const [w,d,x,z] of [[PS+2*POH+.1,.14,0,-POH],[PS+2*POH+.1,.14,0,PS+POH],[.14,PS+2*POH+.1,-PS/2-POH,PS/2],[.14,PS+2*POH+.1,PS/2+POH,PS/2]])
+      dp.push(box(w,.42,d,0x6e3a2c,x,PE-.06,z));
+    if(detail>0)for(let t=-PS/2-POH+.9;t<PS/2+POH;t+=1.7){
+      dp.push(box(.2,.36,POH+.5,FASCIA,t,PE-.36,-POH/2+.25),box(.2,.36,POH+.5,FASCIA,t,PE-.36,PS+POH/2-.25));
+      dp.push(box(POH+.5,.36,.2,FASCIA,-PS/2-POH/2+.25,PE-.36,PS/2+t),box(POH+.5,.36,.2,FASCIA,PS/2+POH/2-.25,PE-.36,PS/2+t));
     }
-    // Doorway (thu_library_ref.jpg): dark double doors with a glazed transom in a pale stone
-    // surround, set in the ivy.
-    dp.push(box(3.6,4.9,.16,TRIM,0,1.44,-.06),box(2.6,3.3,.2,0x2e2620,0,1.44,-.1),box(2.6,.9,.2,0x56646a,0,4.84,-.1));
-    dp.push(box(2.6,.12,.24,TRIM,0,4.74,-.12),box(.08,3.3,.24,0x4a3e34,0,1.44,-.12));
+    {
+      const h=PS/2+POH,y0=PE+.3,y1=PE+3.5,c=[[-h,PS/2-h],[h,PS/2-h],[h,PS/2+h],[-h,PS/2+h]],pos=[];
+      for(let i=0;i<4;i++){const a=c[i],b=c[(i+1)%4];pos.push(a[0],y0,a[1],0,y1,PS/2,b[0],y0,b[1]);}
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();
+      proofs.push({geometry:g,color:0xffffff});
+    }
+    // Corner piers with their coping, the landing, the two side flights and the parapet wall.
+    for(const s of [-1,1]){
+      const x=s*(BAY/2+PIER/2);
+      dp.push(box(PIER,PH,1.4,BRICK_FLAT,x,0,-.3),box(PIER+.25,.4,1.65,TRIM,x,PH,-.3),box(PIER+.02,plinth,1.42,GRANITE,x,0,-.3));
+      const n=11,rise=LH/n,tread=.38;
+      for(let i=0;i<n-1;i++)dp.push(box(tread,LH-(i+1)*rise,2.7,GRANITE,s*(3.5+tread*(i+.5)),0,-2.65));
+      dp.push(box(.9,.9,.9,GRANITE,s*2.9,LH,-3.75),box(1.05,.16,1.05,GRANITE,s*2.9,LH+.9,-3.75));
+      dp.push(...lampPost({x:s*2.9,y:LH+1.06,z:-3.75,h:2.4,detail}));
+      if(detail>0)for(const [dx,dz] of [[.42,0],[-.42,0],[0,.42],[0,-.42]])dp.push(sphere(.2,0xf2efe6,s*2.9+dx,LH+3.0,-3.75+dz,6,5));
+    }
+    dp.push(box(BAY,LH,1.05,GRANITE,0,0,-.5),box(7,LH,3.3,GRANITE,0,0,-2.65));
+    {
+      const sh=new T.Shape([[-7.9,0],[7.9,0],[7.9,.55],[3.5,LH+.45],[-3.5,LH+.45],[-7.9,.55]].map(([x,y])=>new T.Vector2(x,y)));
+      const g=new T.ExtrudeGeometry(sh,{depth:.4,bevelEnabled:false});g.translate(0,0,-4.7);
+      dp.push({geometry:g,color:GRANITE});
+    }
+    // Doorway: dark double doors with a glazed transom in the stone surround (painted on the front).
+    dp.push(box(2.3,2.9,.2,0x2e2620,0,LH,-.12),box(2.3,.75,.2,0x56646a,0,LH+2.95,-.12));
+    dp.push(box(2.3,.1,.24,TRIM,0,LH+2.88,-.14),box(.08,2.9,.24,0x4a3e34,0,LH,-.14));
     door.add(ctx.merge(dp,ctx.material({snow:.8,flat:true})));
+    // Painted fronts. Canvas in metres, y up (flipY=false: row 0 = ground), so text is drawn flipped.
+    const bricks=(c,W,H,seed)=>{
+      c.fillStyle=MORTAR;c.fillRect(0,0,W,H);
+      let s=seed;const r=()=>(s=(s*16807)%2147483647)/2147483647;const ch=.15,cw=.525;
+      for(let j=0;j*ch<H;j++)for(let i=-1;i*cw<W;i++){c.fillStyle=BRICKS[(r()*BRICKS.length)|0];c.fillRect(i*cw+(j%2)*cw/2+.02,j*ch+.015,cw-.04,ch-.03);}
+    };
+    const sash=(c,x,y,w,h,cols,rows,arch)=>{
+      const FR='#3b3632',b=.07;
+      c.fillStyle=FR;c.fillRect(x,y,w,h);
+      const gr=c.createLinearGradient(0,y,0,y+h+(arch?w/2:0));gr.addColorStop(0,'#3f4b51');gr.addColorStop(1,'#8996a0');
+      c.fillStyle=gr;c.fillRect(x+b,y+b,w-2*b,h-(arch?b:2*b));
+      if(arch){c.fillStyle=FR;c.beginPath();c.arc(x+w/2,y+h,w/2,0,Math.PI);c.fill();c.fillStyle=gr;c.beginPath();c.arc(x+w/2,y+h,w/2-b,0,Math.PI);c.fill();}
+      c.fillStyle=FR;
+      for(let i=1;i<cols;i++)c.fillRect(x+w*i/cols-.025,y,.05,h+(arch?Math.sqrt(Math.max(0,(w/2)**2-(w*i/cols-w/2)**2)):0));
+      for(let j=1;j<rows;j++)c.fillRect(x,y+h*j/rows-.025,w,.05);
+      if(arch)c.fillRect(x,y+h-.03,w,.06);
+    };
+    const PX=detail>1?40:detail?26:12;
+    const front=ctx.canvas(Math.round(BAY*PX),Math.round(PE*PX),(c,w,h)=>{
+      c.scale(w/BAY,h/PE);
+      bricks(c,BAY,PE,23);
+      const bw=BAY/3,STONE='#bdb3a5';
+      c.fillStyle='#8a8880';c.fillRect(0,0,BAY,plinth);
+      for(let k=0;k<3;k++){
+        const cx=bw*(k+.5);
+        // Stone band with its sunk panel between the ground floor and the arches.
+        c.fillStyle=STONE;c.fillRect(cx-1.55,5.5,3.1,2.5);c.fillStyle='rgba(0,0,0,.10)';c.fillRect(cx-1.25,5.95,2.5,1.5);
+        c.fillStyle='rgba(255,255,255,.10)';c.fillRect(cx-1.25,5.95,2.5,.06);
+        // Brick arch ring and the arched sash.
+        c.fillStyle='#8a4c3b';c.beginPath();c.arc(cx,10.15,1.72,0,Math.PI);c.fill();
+        c.fillStyle='#b0705a';c.beginPath();c.arc(cx,10.15,1.6,0,Math.PI);c.fill();
+        sash(c,cx-1.3,8.05,2.6,2.1,4,2,true);
+        c.fillStyle=STONE;c.fillRect(cx-1.5,7.95,3.0,.14);
+        // Third-floor window with a stone sill.
+        sash(c,cx-.75,12.4,1.5,2.0,3,4,false);c.fillStyle=STONE;c.fillRect(cx-.9,12.28,1.8,.12);
+        if(k!==1){c.fillStyle=STONE;c.fillRect(cx-1.55,LH+.5,3.1,3.1);sash(c,cx-1.25,LH+.75,2.5,2.6,4,3,false);}
+      }
+      // Door surround (the leaves are geometry) and the pilasters with their stone capitals.
+      c.fillStyle=STONE;c.fillRect(bw*1.5-1.55,LH,3.1,3.6);c.fillStyle='#2a2420';c.fillRect(bw*1.5-1.15,LH,2.3,3.7);
+      for(const x of [bw,2*bw]){c.fillStyle='rgba(60,25,15,.12)';c.fillRect(x-.47,plinth,.06,6.8);c.fillRect(x+.41,plinth,.06,6.8);
+        c.fillStyle=STONE;c.fillRect(x-.52,8.0,1.04,.75);c.fillStyle='rgba(0,0,0,.14)';c.fillRect(x-.52,8.0,1.04,.1);c.fillRect(x-.3,8.2,.6,.4);}
+      c.fillStyle=STONE;c.fillRect(0,11.85,BAY,.16);
+      c.fillStyle='rgba(0,0,0,.22)';c.fillRect(0,PE-.9,BAY,.9);                    // eave shadow
+      // 圖書館, left to right, on the middle panel (bronze characters on the stone).
+      c.save();c.translate(bw*1.5,6.7);c.scale(.01,-.01);c.fillStyle='#5a5046';c.textAlign='center';c.textBaseline='middle';
+      c.font='bold 78px "Noto Serif CJK SC","Noto Serif CJK TC","AR PL UKai CN",serif';
+      [...'圖書館'].forEach((ch,i)=>c.fillText(ch,(i-1)*82,0));c.restore();
+    });
+    const pier=ctx.canvas(Math.round(PIER*PX),Math.round(PH*PX),(c,w,h)=>{
+      c.scale(w/PIER,h/PH);
+      bricks(c,PIER,PH,31);c.fillStyle='#8a8880';c.fillRect(0,0,PIER,plinth);
+      for(const y of [2.6,6.5,10.2]){sash(c,PIER/2-.8,y,1.6,2.1,3,4,false);c.fillStyle='#bdb3a5';c.fillRect(PIER/2-.95,y-.12,1.9,.12);}
+    });
+    const face=(w,h,x,z)=>{const g=new T.PlaneGeometry(w,h);g.rotateY(Math.PI);g.translate(x,h/2,z);return {geometry:g,color:0xffffff};};
+    door.add(ctx.merge([face(BAY,PE,0,-.06)],ctx.material({map:front,snow:.3,flat:true})));
+    door.add(ctx.merge([face(PIER,PH,BAY/2+PIER/2,-1.02),face(PIER,PH,-BAY/2-PIER/2,-1.02)],ctx.material({map:pier,snow:.3,flat:true})));
     group.add(door);
     // Facade tile 4.2 m × 11.3 m: a rectangular ground-floor window under a tall arched steel sash.
     const map=ctx.canvas(128,detail?352:176,(c,w,h)=>{
@@ -181,7 +270,10 @@ export default {
       const inside=(x,z)=>{let hit=false;for(let i=0,j=OUTER.length-1;i<OUTER.length;j=i++){const [xi,zi]=OUTER[i],[xj,zj]=OUTER[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)hit=!hit;}return hit;};
       const sheets=[];
       // South faces of the 1919 east wing and the south-east wing carry the ivy as well (critique 10 #13).
-      for(const [a,b,y0,y1,doorway] of [[[20.2,-6.5],[35.2,9.0],plinth,eave-.4,true],[[35.2,9.0],[35.0,26.1],plinth,eave-.4,false],
+      // The pavilion's recessed front is left clear so its arches, name panel and door show (the
+      // photos have the ivy thickest on the south-east pier and the wing beside it): the old sheet
+      // across the whole chamfer is gone, the pier gets its own below.
+      for(const [a,b,y0,y1,doorway] of [[[35.2,9.0],[35.0,26.1],plinth,eave-.4,false],
         [[50.9,42.9],[75.6,43.3],plinth,eave-.6,false],[[35.6,65.0],[50.8,65.1],plinth,eave-.6,false]]){
         const len=Math.hypot(b[0]-a[0],b[1]-a[1]);let nx=-(b[1]-a[1])/len,nz=(b[0]-a[0])/len;
         const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(inside(mx+nx,mz+nz)){nx=-nx;nz=-nz;}
@@ -191,7 +283,10 @@ export default {
         g.translate(mx+nx*.12,(y0+y1)/2,mz+nz*.12);
         sheets.push({geometry:g,color:0xffffff});
       }
-      group.add(ctx.merge(sheets,ctx.material({map:leaves,alphaTest:.5,vine:true,side:T.DoubleSide,snow:.3})));
+      const vine=ctx.material({map:leaves,alphaTest:.5,vine:true,side:T.DoubleSide,snow:.3});
+      group.add(ctx.merge(sheets,vine));
+      {const g=new T.PlaneGeometry(PIER,PH-1.6);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*.3);
+        g.rotateY(Math.PI);g.translate(-BAY/2-PIER/2,plinth+(PH-1.6)/2,-1.14);door.add(ctx.merge([{geometry:g,color:0xffffff}],vine));}
     }
     const mesh=ctx.merge(walls,ctx.material({map,snow:.5,flat:true}));
     planarUV(mesh.geometry,[4.2,11.3],[2.1,-plinth]);
@@ -200,6 +295,7 @@ export default {
     tiles.wrapS=tiles.wrapT=T.RepeatWrapping;
     const roofMesh=ctx.merge(roofs,ctx.material({map:tiles,snow:1,flat:true}));
     planarUV(roofMesh.geometry,4);
+    {const m=ctx.merge(proofs,ctx.material({map:tiles,snow:1,flat:true}));planarUV(m.geometry,4);door.add(m);}
     group.add(mesh,roofMesh,ctx.merge(plain,ctx.material({snow:.8,flat:true})));
     group.position.set(anchor.center.x,anchor.ground,anchor.center.z);
     group.rotation.y=3.0*Math.PI/180;

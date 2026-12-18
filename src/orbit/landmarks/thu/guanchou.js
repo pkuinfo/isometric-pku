@@ -48,17 +48,31 @@ export default {
       plain.push(...coping(p,PY,.55,0xe6e2d8,.14),cap(p,PY,0x8d8b86));
       plain.push(...[walls(p.map(([x,z])=>[x+(x>0?.08:-.08),z+(z>0?.08:-.08)]),0,1.1,{color:0x8f8c86})]);
     }
-    // Recessed curtain wall, brick band above, white soffit, white round column.
-    const rx=W-3;
-    const front=panel(39,8.6,rx,0,0,Math.PI/2);
-    {const uv=front.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*39/1.95,(1-uv.getY(i))*8.6/4.3);}
-    curtain.push(front);
+    // Curtain wall under the brick band (reviewer round 4, Y8 b). It is not flat: in zhihu 485977344
+    // (THAD, the whole front from the south-east) and sohu 249684038 (close, from the east) the glass
+    // stands deep under the soffit beside the south pylon, behind the white column, and sweeps
+    // forward in a curve until it meets the fascia line a little past the middle of the front; from
+    // there to the north pylon it runs just behind the fascia. Recess 4.3 m at the south end, 0.5 m
+    // along the north part: read off the soffit depth in the two photos (± 0.7 m). The column stands
+    // close to the south pylon (≈ 1/6 along the front), not at 1/3 as before.
+    const rx=W-4.5,recess=t=>.5+3.8*Math.max(0,1-t/.62)**2;   // t: 0 at the south pylon → 1 at the north
+    {
+      const n=detail?26:10,pos=[],uv=[];let len=0;
+      for(let i=0;i<n;i++){
+        const t0=i/n,t1=(i+1)/n,x0=W-recess(t0),x1=W-recess(t1),z0=19.5-39*t0,z1=19.5-39*t1,l=Math.hypot(x1-x0,z1-z0);
+        const u0=len/1.95,u1=(len+l)/1.95;len+=l;
+        pos.push(x0,0,z0,x1,0,z1,x1,8.6,z1,x0,0,z0,x1,8.6,z1,x0,8.6,z0);
+        uv.push(u0,2,u1,2,u1,0,u0,2,u1,0,u0,0);
+      }
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+      curtain.push({geometry:g,color:0xffffff});
+      if(detail>0)for(let k=1;k<10;k++){const t=k/10;plain.push(box(.1,8.6,.1,0x8e9497,W-recess(t)+.08,0,19.5-39*t));}
+    }
     plainBrick.push(walls([[W,-19.5],[W,19.5],[rx,19.5],[rx,-19.5]],8.6,H,{bay:3.6,storey:STOREY,skip:i=>i!==0,v0:8.6}));
-    plain.push(cap(rect(rx,-19.5,W,19.5),8.6,0xe4e1d9,true),box(3,.2,39,0xe4e1d9,rx+1.5,8.4,0));
-    plain.push(cylinder(.6,.6,8.6,0xe8e4da,W-.9,0,8,detail>1?16:8));
-    if(detail>0)for(let z=-19.5+1.95*3;z<19.5;z+=1.95*4)plain.push(box(.1,8.6,.1,0x8e9497,rx+.08,0,z));
+    plain.push(cap(rect(rx,-19.5,W,19.5),8.6,0xe4e1d9,true),box(4.5,.2,39,0xe4e1d9,rx+2.25,8.4,0));
+    plain.push(cylinder(.6,.6,8.6,0xe8e4da,W-.9,0,13,detail>1?16:8));
     // Forecourt: entrance landing and a broad flight up to the doors.
-    plain.push(box(3.2,.75,39,0xa8a49b,rx+1.6,0,0));
+    plain.push(box(4.7,.75,39,0xa8a49b,rx+2.35,0,0));
     for(let i=0;i<5;i++)plain.push(box(.38*(5-i),.15,39+(5-i)*.6,0xb0aca3,W+.38*(5-i)/2,i*.15,0));
     // Glass canopy with tie rods over the doors (south part, by the column) and the white membrane canopy (north).
     plain.push(box(3.6,.14,15,0xc4d0d2,W+1.6,4.2,11.5));

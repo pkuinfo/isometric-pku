@@ -161,10 +161,31 @@ export default {
     // Round 28: the canopy is white metal with a pale soffit in every photo ($S/refs/pku-teaching/
     // lijiao_front.jpg — mislabelled, it is this east front — and critique7/pku_library_ref.jpg),
     // not dark: pale top, white fascia, light-grey underside.
-    plain.push(surface(nu,1,(u,v)=>{const x=(u*2-1)*half;return [x,arc(x)+.75,cz0+(cz1-cz0)*v];},'#c4c6c3'));
-    plain.push(surface(nu,1,(u,v)=>{const x=(1-u*2)*half;return [x,arc(x)+.75*(1-v),cz1];},'#e4e4df'));
-    plain.push(surface(nu,1,(u,v)=>{const x=(1-u*2)*half;return [x,arc(x),cz0+(cz1-cz0)*v];},'#a9aaa6'));
-    for(const sx of [-1,1])plain.push(box(.4,.75,cz1-cz0,'#e4e4df',sx*half,arc(half),(cz0+cz1)/2));
+    // Reviewer round 4 (Y10): the canopy is glazed, not a solid slab. Baidu Baike 北京大学图书馆 (the
+    // view down on the east front: a pale gridded vault inside a deep white edge), nipic 9865058
+    // (from the plaza: white frame, light coming through) and the Esri aerial (a green-tinted glass
+    // grid, about 12 panes along the front). Up close the roof is a white steel grid (an arched
+    // rib every 2.4 m, three purlins) under translucent glass that the hall front and doors show
+    // through; the far bake, which cannot blend, takes the glass tone as a solid. Extent, rise and
+    // the white fascia are unchanged; the rib spacing follows the aerial's pane count (± 2).
+    const FRAME='#e4e4df',GLASS_TINT='#bcd0c8';
+    if(detail>0){
+      const shell=ctx.merge([surface(nu,1,(u,v)=>{const x=(u*2-1)*half;return [x,arc(x)+.68,cz0+(cz1-cz0)*v];},GLASS_TINT)],ctx.material({snow:.5,flat:true,side:T.DoubleSide}));
+      // Constant-alpha blend: the frame's alpha channel carries the height mask the lakes read, so
+      // the glass leaves it alone.
+      Object.assign(shell.material,{transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.ConstantAlphaFactor,blendDst:T.OneMinusConstantAlphaFactor,
+        blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,blendAlpha:.46});
+      shell.userData.noShadow=true;shell.renderOrder=1;
+      group.add(shell);
+      const ribs=12;
+      for(let i=1;i<ribs;i++){const x=-half+2*half*i/ribs;plain.push(box(.12,.16,cz1-cz0,FRAME,x,arc(x)+.56,(cz0+cz1)/2));}
+      for(const z of [cz0+.06,cz0+(cz1-cz0)/3,cz0+(cz1-cz0)*2/3]){
+        const path=[];for(let i=0;i<=nu;i++){const x=-half+2*half*i/nu;path.push(v3(x,arc(x)+.56,z));}
+        plain.push(loft([[-.06,0],[.06,0],[.06,.16],[-.06,.16]],path,FRAME));
+      }
+    }else plain.push(surface(nu,1,(u,v)=>{const x=(u*2-1)*half;return [x,arc(x)+.75,cz0+(cz1-cz0)*v];},'#a9b7b1'));
+    plain.push(surface(nu,1,(u,v)=>{const x=(1-u*2)*half;return [x,arc(x)+.75*(1-v),cz1];},FRAME));
+    for(const sx of [-1,1])plain.push(box(.4,.75,cz1-cz0,FRAME,sx*half,arc(half),(cz0+cz1)/2));
     // Granite entrance terrace and the broad flight down to the plaza (same photos: the terrace
     // runs between the side blocks, five-odd risers across the whole centre; sizes estimated).
     const TER=.75,tz1=29.0,tw=29.8;

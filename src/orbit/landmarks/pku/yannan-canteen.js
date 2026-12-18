@@ -15,7 +15,7 @@ import {atlas} from '../lib/paint.js';
 import {metres,letters,pane} from '../lib/campus.js';
 import {planter} from '../lib/forecourt.js';
 
-const WALL=26.5,Z0=305.2,Z1=316.4,STONE='#bdb7aa',GREY='#9fa09d',DARK='#2a2d30',GOLD='#caa347';
+const WALL=26.5,Z0=305.2,Z1=316.4,STONE='#bdb7aa',BRICK='#686b6e',GREY='#9fa09d',DARK='#2a2d30',GOLD='#caa347';
 const PARAPET=8.07,CAN=3.6;   // hall parapet; canopy soffit over the doors
 
 export default {
@@ -31,13 +31,15 @@ export default {
       c.fillStyle='#c9c7c0';for(let i=0;i<leaves;i++)c.fillRect(i*1.05+.47,1.6,.06,.9);   // pull handles
     });
     const uvCentre=A.add('c',96,80,glassBay(4)),uvSide=A.add('s',48,80,glassBay(2));
-    // Wall over the canopy: pale stone with joints, the grey-brick band at the top, the gold
-    // characters standing on the canopy (a dark offset for the gap behind them).
+    // Wall over the canopy: grey brick, the gold characters standing on the canopy (a dark offset
+    // for the gap behind them).
     const WH=PARAPET-CAN-1.3;
     const uvWall=A.add('w',352,96,metres(Z1-Z0,WH,(c,w,h)=>{
-      c.fillStyle=STONE;c.fillRect(0,0,w,h);c.fillStyle='rgba(0,0,0,.07)';for(let y=h-.6;y>.9;y-=.6)c.fillRect(0,y,w,.03);
-      c.fillStyle='#8a867e';c.fillRect(0,0,w,.95);c.fillStyle='rgba(60,60,58,.35)';
-      for(let y=.075;y<.95;y+=.15)c.fillRect(0,y,w,.025);
+      // Reviewer round 4 (Y9; ameblo.jp/yorinoto/entry-12831528882, 2023-12): the wall behind the
+      // letters is the hall's dark grey brick from the canopy to the coping, not pale stone. BRICK is
+      // the hall's wall tone (data/building-tones.json 燕南食堂), so front and hall are one wall.
+      c.fillStyle=BRICK;c.fillRect(0,0,w,h);c.fillStyle='rgba(30,32,34,.3)';
+      for(let y=.075;y<h;y+=.15)c.fillRect(0,y,w,.025);
       letters(c,'燕南',w/2+.1,h-.72,1.25,'rgba(50,40,15,.45)',{font:CAL,spacing:2.4});
       letters(c,'燕南',w/2,h-.78,1.25,GOLD,{font:CAL,spacing:2.4});
     }));

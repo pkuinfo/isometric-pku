@@ -33,7 +33,12 @@ const FOOT=[[[-75.3,37.5],[27.7,32.5],[76.4,-23.6],[59.7,-37.5],[17.9,10.9],[-76
 // (dark loggias behind a grey parapet with a pale rail). The aerial's roofs are a grey-blue slate,
 // not the light periwinkle the old albedo rendered. The facade map now spans two bays (window bay,
 // balcony bay); tones are photo picks painted ≈ 0.75× for the scene light (± one step).
-const ST=3.2,BASE=2.2,EAVE=BASE+6*ST,SLATE=0x68707c,BAY=3.3,PAIR=6.6,PROJ=.9,PITCH=13.2,WHITE='#d2d1cb',WHITE_HEX=0xd2d1cb,TAN='#a3866a',BAND='#86888a';
+// Reviewer round 4 (Y4): the base is dark red brick, not tan tile. Photos: zhihu question 288389912
+// (front, red brick on the two storeys over the stilt floor, cream render and grey bands above),
+// Sina slide 2009 image_11_264_80 and sohu 326196195 (gable ends, same brick). The brick samples
+// #895148 lit under an overcast sky and #583533 in shade; painted #763c31 (≈ 0.8 × the lit pick,
+// a little redder than the median, which includes the grey mortar) for the scene light.
+const ST=3.2,BASE=2.2,EAVE=BASE+6*ST,SLATE=0x68707c,BAY=3.3,PAIR=6.6,PROJ=.9,PITCH=13.2,WHITE='#d2d1cb',WHITE_HEX=0xd2d1cb,BRICK='#6a3e35',BAND='#86888a';
 
 export default {
   id:'thu-zijing',campus:'thu',replaces:IDS,
@@ -48,8 +53,8 @@ export default {
       c.fillStyle='#9c9a94';c.fillRect(0,BASE-.25,bw,.25);
       for(let k=0;k<6;k++){
         const y=BASE+k*ST;
-        if(k<2){                                     // tan tile on the lower two storeys, 0.2 m joints
-          c.fillStyle=TAN;c.fillRect(0,y,bw,ST);
+        if(k<2){                                     // red brick on the lower two storeys, 0.2 m course lines
+          c.fillStyle=BRICK;c.fillRect(0,y,bw,ST);
           c.fillStyle='rgba(0,0,0,.07)';for(let j=0;j<ST;j+=.2)c.fillRect(0,y+j,bw,.02);for(let i=0;i<bw;i+=.2)c.fillRect(i,y,.02,ST);
         }
         c.fillStyle=BAND;c.fillRect(0,y+ST-.45,bw,.45);                          // grey floor band
