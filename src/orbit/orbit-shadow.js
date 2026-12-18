@@ -117,25 +117,29 @@ vec3 citySample(vec3 p){
   return g0.y*(g0.x*textureGrad(envCityMap,vec2(h0.x,h0.y),dx,dy).rgb+g1.x*textureGrad(envCityMap,vec2(h1.x,h0.y),dx,dy).rgb)
         +g1.y*(g0.x*textureGrad(envCityMap,vec2(h0.x,h1.y),dx,dy).rgb+g1.x*textureGrad(envCityMap,vec2(h1.x,h1.y),dx,dy).rgb);
 }
-uniform float envSpan;
-// Neutral pale grey: the city around the campuses is concrete and asphalt, not sand.
-// Same ink at every zoom: nothing may change colour with the view span. The city's streets are no
-// longer inked from the soft road raster (a pale ghost that dissolved away from the campus): they
-// are drawn as asphalt from their centrelines (orbit-city-streets.js), so the plane is plain.
-// Off the campus ground the city is simplified, not erased (tools/detail/city_blocks.py): its
-// ground is a calm neutral pavement grey, lit to the campus granite's tone (it was 12 % lighter in
-// ink, ≈ 10 % lit, and stepped visibly where the ground's edge crosses a paved verge: reviewer U8
-// at 四通桥's north approach; the plane's flat sceneLight lacks the granite's fill), parks and wood
-// a muted grey-green, water a grey blue, and the buildings stand as plain masses on it
-// (orbit-city-blocks.js). city-land.webp (4 m, read with the same B-spline as the city map, so its
-// edges are smooth curves at any zoom) holds park land (r), water (g) and the region's soft outer
-// edge (b); a kilometre past the campuses the plane fades back to the old pale ink. Same ink at
-// every zoom: nothing may change colour with the view span.
-const vec3 CITY_PALE=vec3(.90,.90,.885),CITY_GROUND=vec3(.484,.479,.466),CITY_PARK=vec3(.47,.52,.43),CITY_WATER=vec3(.50,.58,.61);
-// Lake water a step deeper than the old grey blue, which matched the sky haze near the horizon (X7).
-const vec3 CITY_LAKE=vec3(.45,.55,.60);
+uniform float envSpan,envDark;
+// The city around the campuses recedes: no buildings, trees or park paths stand off the campus
+// ground, only the roads (orbit-city-streets.js draws them as asphalt from their centrelines, at
+// full strength at any distance). The ground under them is calm and low in contrast: beside the
+// campus a neutral pavement grey lit to the campus granite's tone, so the ground's edge shows no
+// step (reviewer U8), with park land a muted grey-green and water a grey blue; from the campus
+// ground's edge outward it fades smoothly into the plain pale plane (CITY_PALE), gone at about
+// 420 m. city-land.webp (4 m, read with the same B-spline as the city map, so its
+// edges are smooth curves at any zoom) holds park land (r), water (g) and that fade (b: 1 on the
+// campus edge, 0 far out; tools/detail/ground_extent.py city_fade, a function of the distance to
+// the campus ground and nothing else). Water keeps a pale outline of itself far out (万泉河 and
+// 圆明园's lakes orient the map), parks dissolve with the ground. Same ink at every zoom: nothing
+// may change colour with the view span.
+const vec3 CITY_PALE=vec3(.90,.90,.885),CITY_GROUND=vec3(.484,.479,.466),CITY_PARK=vec3(.47,.52,.43);
+const vec3 CITY_LAKE=vec3(.45,.55,.60),CITY_LAKE_FAR=vec3(.79,.84,.86);
+// After dark the far plane is not pale but a shade under the campus ground's tone: under the night
+// skylight the pale ink came out the brightest field of the frame, a lit fog around a dark campus.
+const vec3 CITY_NIGHT=vec3(.40,.40,.395),CITY_LAKE_NIGHT=vec3(.36,.43,.47);
+// How much of a park's green shows beside the campus (it was .92 while the city was drawn in full).
+#define CITY_PARK_SHARE .62
 vec3 landSample(vec3 p){
-  vec2 uv=(p.xz-vec2(${landRegion[0]}.0,${landRegion[1]}.0))/vec2(${landRegion[2]-landRegion[0]}.0,${landRegion[3]-landRegion[1]}.0);
+  vec2 span=vec2(${landRegion[2]-landRegion[0]}.0,${landRegion[3]-landRegion[1]}.0);
+  vec2 uv=(p.xz-vec2(${landRegion[0]}.0,${landRegion[1]}.0))/span;
   if(any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.))))return vec3(0.);
   vec2 size=vec2(textureSize(envLandMap,0)),st=uv*size-.5,i=floor(st),f=st-i,f2=f*f,f3=f2*f;
   vec2 w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w2=(1.+3.*f+3.*f2-3.*f3)/6.,w3=f3/6.;
@@ -143,11 +147,15 @@ vec3 landSample(vec3 p){
   // Level 0 always: far and grazing views picked a coarser mip, whose 8–16 m texels drew the lake
   // and park edges soft and stepped (reviewer X7); the half-coverage contour is anti-aliased by
   // its own fwidth in cityInk, so the full-resolution field is sharp at every zoom.
-  return g0.y*(g0.x*textureLod(envLandMap,vec2(h0.x,h0.y),0.).rgb+g1.x*textureLod(envLandMap,vec2(h1.x,h0.y),0.).rgb)
+  vec3 land=g0.y*(g0.x*textureLod(envLandMap,vec2(h0.x,h0.y),0.).rgb+g1.x*textureLod(envLandMap,vec2(h1.x,h0.y),0.).rgb)
         +g1.y*(g0.x*textureLod(envLandMap,vec2(h0.x,h1.y),0.).rgb+g1.x*textureLod(envLandMap,vec2(h1.x,h1.y),0.).rgb);
+  // The raster ends at the region's border: park and water thin out over the last 400 m, so no
+  // lake is cut by a straight line there.
+  vec2 border=min(uv,1.-uv)*span;
+  land.rg*=smoothstep(0.,400.,min(border.x,border.y));
+  return land;
 }
-vec3 cityInk(vec3 c,vec3 p,bool roads){
-  vec3 land=landSample(p);
+vec3 landInk(vec3 land,vec3 p){
   // Park and water edges at the half-coverage contour of the smooth field, anti-aliased over a
   // pixel: a crisp curved edge close up instead of a 20 m blur, the same coverage far away.
   vec2 aa=max(fwidth(land.rg)*.7,vec2(.04));
@@ -155,9 +163,10 @@ vec3 cityInk(vec3 c,vec3 p,bool roads){
   // so the lakes keep a crisp outline against the haze at every zoom as the campus banks do.
   float shore=1.-smoothstep(.5+aa.y,.5+max(aa.y*3.,fwidth(land.g)/max(length(fwidth(p.xz)),1e-3)*1.5),land.g);
   land.rg=smoothstep(.5-aa,.5+aa,land.rg);
-  vec3 ground=mix(mix(CITY_GROUND,CITY_PARK,land.r*.92),CITY_LAKE*(1.-.12*shore),land.g*.92);
-  return mix(CITY_PALE,ground,land.b);
+  vec3 ground=mix(mix(CITY_PALE,CITY_NIGHT,envDark),mix(CITY_GROUND,CITY_PARK,land.r*CITY_PARK_SHARE),land.b);
+  return mix(ground,mix(mix(CITY_LAKE_FAR,CITY_LAKE_NIGHT,envDark),CITY_LAKE,land.b)*(1.-.12*shore*land.b),land.g*.92);
 }
+vec3 cityInk(vec3 c,vec3 p,bool roads){return landInk(landSample(p),p);}
 // Inside the campus the city map's open ground is paving, not the cream city plane: road ink
 // over a warm granite grey (lit ≈ #A29E96; photographed paving #9C9A94, dry asphalt #8E8B84).
 // The granite tone holds at every view span: the overview used to blend the campus ground back
@@ -170,7 +179,7 @@ vec3 campusInk(vec3 c,bool roads){
 uniform mat4 envShadowMatrix,envTopMatrix;
 uniform vec4 envWeather,envPhenology,envLampBounds,envTopInfo;
 uniform vec3 envSun,envBeam,envSky,envGround,envHaze,envGlow,envFocus,envEye;
-uniform float envDark,envShadowOn,envMapSize,envPhysical,envTier,envAO,envHeightMask;
+uniform float envShadowOn,envMapSize,envPhysical,envTier,envAO,envHeightMask;
 // Frame alpha of an upright surface (buildings, landmarks, trees) while the water pass
 // captures the scene: world height −12…68 m encoded as .96 → .66 (≈ 1 m steps), between
 // the water levels (≤ .64) and flat ground (.97). orbit-water.js walks this to mirror
@@ -632,15 +641,16 @@ vec3 sceneLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pool
 // their 100–300 m humps out as soft grey-and-cream "cloud" blotches over the Tsinghua-side city
 // while the flat backdrop beside it stayed even (haze31).
 vec3 cityGround(vec3 c,vec3 p,vec3 n,bool roads){
-  vec3 ink=cityInk(c,p,roads),lit=sceneLight(ink,p,vec3(0.,1.,0.),.35,.65,1.);
+  vec3 land=landSample(p),ink=landInk(land,p);
+  // Lamp pools reach the plane only beside the campus (the edge streets' lamps), fading with the
+  // ground: farther out the night city is the roads' own street-light tone, with no glow fields.
+  vec3 lit=sceneLight(ink,p,vec3(0.,1.,0.),.35,.65,land.b*land.b);
   // The plane stands in for blocks it does not model. Under a low sun the street canyons fall
   // into shade (less open sky) and the walls turned to the sun catch the warm beam: a flat
   // plane under that light came out a neutral mauve-grey at 17:16 where photos of the city
   // read warm. Zero from ~33° up (noon unchanged) and once the disc is down (blue hour, night).
   float low=(1.-smoothstep(.15,.55,envSun.y))*smoothstep(-.02,.04,envSun.y)*(1.-envDark);
   if(low>0.)lit+=ink*low*(envBeam*.15-envSky*.17*(1.-envWeather.x));
-  // Lamp pools (pools 1 above) spill off the carriageways onto the plane as on the campus ground
-  // (the city's arterial lamps are in the lamp map too, reviewer X2).
   return lit;
 }
 vec3 leafColor(vec3 ink,float form,float variant){

@@ -169,7 +169,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
   });
   // Street-lamp light map: the shaders read it only when envDark>.01, so it downloads at dusk
   // (and never on a daytime visit), after the first-frame and building-appearance downloads.
-  let lampRequest=null;
+  let lampRequest=null,cityBeacons=null;
   function lamps(){
     lampRequest??=secondary.then(()=>Promise.all([imageTexture('art/environment/lamps.webp?v=2'),cityLamps()])).then(([tex])=>{tex.format=T.RedFormat;u.envLampMap.value=tex;refresh();},
       error=>{lampRequest=null;console.warn('Lamp map',error);});
@@ -187,7 +187,14 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     return fetchRetry('art/environment/city-lamps.json').then(({lamps})=>{
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(lamps.flatMap(([x,z])=>[x,height(x,z)+5.2,z]),3));
-      scene.add(new T.Points(g,beacons.material));refresh();
+      // Smaller and dimmer than the campus lamps (2–5 px at .6 of their opacity; those are 2–8 px):
+      // a fine dotted line along each arterial, legible as street light without drawing the eye
+      // away from the campus.
+      const material=beacons.material.clone();material.uniforms=u;
+      material.vertexShader=material.vertexShader.replace('clamp(2.+projectionMatrix[1][1]*200.,2.,8.)','clamp(2.+projectionMatrix[1][1]*110.,2.,5.)');
+      material.fragmentShader=material.fragmentShader.replace('gl_FragColor=vec4(','gl_FragColor=vec4(1.,1.,1.,.6)*vec4(');
+      cityBeacons=new T.Points(g,material);cityBeacons.visible=beacons.visible;
+      scene.add(cityBeacons);refresh();
     });
   }
   function apply(){
@@ -262,7 +269,7 @@ export function createEnvironment(scene,renderer,trees,metadata,height,refresh,s
     }
     scene.background=physical?backdrop:neutral;
     u.envHaze.value.setFromColor(scene.background.clone().convertLinearToSRGB());
-    beacons.visible=physical&&u.envDark.value>.04;
+    beacons.visible=physical&&u.envDark.value>.04;if(cityBeacons)cityBeacons.visible=beacons.visible;
     id('env-date-value').textContent=date;id('env-time-value').textContent=clockText(minutes);
     id('env-date').value=date;id('env-time').value=clockText(minutes);id('env-slider').value=minutes;id('env-weather').value=autoWeather?'auto':weather;
     for(const chip of document.querySelectorAll('#env-weather-chips button'))chip.setAttribute('aria-pressed',String(chip.dataset.value===(autoWeather?'auto':weather)));

@@ -1,18 +1,68 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {gunzipSync} from 'node:zlib';
+import {existsSync,readFileSync,readdirSync} from 'node:fs';
+import {gunzipSync,inflateSync} from 'node:zlib';
 import {test} from 'node:test';
 
-// The simplified city (tools/detail/city_blocks.py) against the roads the map draws
-// (art/environment/city-streets.bin.gz ribbons and the measured corridors): no block on a
-// carriageway (reviewer W1), no street tree on a carriageway or in a junction's mouth (W9, W10),
-// no park tree on a road, a park path or water (X1), no small block tall or on a footway (X6).
+// The map draws the two campuses only. Off the campus ground there are no buildings, trees or park
+// paths: just the roads, on a calm ground that fades out from the campus edge (orbit-shadow.js
+// `cityInk`). "Campus" is the PKU-3D map area (data/campus.geojson `boundary`) and Tsinghua's
+// mapped campus area (art/tsinghua/campus.geojson `extent`); tools/detail/campus_extent.py flags
+// catalog models outside both. These tests hold that rule on the shipped data and sources.
 const root=new URL('../',import.meta.url);
-const gz=name=>{const b=gunzipSync(readFileSync(new URL(name,root)));return new DataView(b.buffer,b.byteOffset,b.byteLength);};
-const json=name=>JSON.parse(readFileSync(new URL(name,root),'utf8'));
+const text=name=>readFileSync(new URL(name,root),'utf8');
+const json=name=>JSON.parse(text(name));
+const local=([lon,lat])=>[(lon-116.304)*85403.82,(39.992-lat)*111034.48];
+
+function inside([x,z],ring){
+  let c=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];
+    if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)c=!c;}
+  return c;
+}
+// Campus areas as outer rings in local metres (neither source has holes).
+const pkuArea=json('data/campus.geojson').features.filter(f=>f.properties.kind==='boundary').map(f=>f.geometry.coordinates[0].map(local));
+const thuArea=json('art/tsinghua/campus.geojson').features.filter(f=>f.properties.kind==='extent').flatMap(f=>f.geometry.coordinates.map(p=>p[0].map(local)));
+const campus=[...pkuArea,...thuArea];
+const onCampus=p=>campus.some(ring=>inside(p,ring));
+// Share of a footprint inside the campus areas, on a lattice of at least ~200 samples.
+function share(ring){
+  const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+  const step=Math.max(.25,Math.sqrt((x1-x0)*(z1-z0)/400));
+  let all=0,inCampus=0;
+  for(let x=x0+step/2;x<x1;x+=step)for(let z=z0+step/2;z<z1;z+=step){
+    if(!inside([x,z],ring))continue;
+    all++;if(onCampus([x,z]))inCampus++;
+  }
+  return all?inCampus/all:Number(onCampus([(x0+x1)/2,(z0+z1)/2]));
+}
+const box=([x0,,z0,x1,,z1])=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+
+// art/tsinghua/ground-extent.png: 8-bit grey, signed distance to the campus ground's edge
+// (metres × 4 + 128) on the Tsinghua terrain bounds.
+function groundExtent(){
+  const png=readFileSync(new URL('art/tsinghua/ground-extent.png',root));
+  const width=png.readUInt32BE(16),height=png.readUInt32BE(20);
+  assert.deepEqual([png[24],png[25],png[28]],[8,0,0],'8-bit grey, not interlaced');
+  const chunks=[];
+  for(let at=8;at<png.length;){const n=png.readUInt32BE(at);if(png.toString('latin1',at+4,at+8)==='IDAT')chunks.push(png.subarray(at+8,at+8+n));at+=12+n;}
+  const raw=inflateSync(Buffer.concat(chunks)),px=new Uint8Array(width*height);
+  for(let y=0;y<height;y++){
+    const type=raw[y*(width+1)],row=raw.subarray(y*(width+1)+1,(y+1)*(width+1)),up=y?px.subarray((y-1)*width,y*width):null;
+    for(let x=0;x<width;x++){
+      const a=x?px[y*width+x-1]:0,b=up?up[x]:0,c=x&&up?up[x-1]:0;
+      const paeth=()=>{const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);return pa<=pb&&pa<=pc?a:pb<=pc?b:c;};
+      px[y*width+x]=(row[x]+[0,a,b,(a+b)>>1,paeth()][type])&255;
+    }
+  }
+  const [w,n,e,s]=json('art/tsinghua/geography.json').bounds;
+  return (x,z)=>{
+    const u=Math.floor((x-w)/(e-w)*width),v=Math.floor((z-n)/(s-n)*height);
+    return u<0||v<0||u>=width||v>=height?-99:(px[v*width+u]-128)/4;
+  };
+}
 
 function streets(){
-  const v=gz('art/environment/city-streets.bin.gz'),out=[];let at=4;
+  const b=gunzipSync(readFileSync(new URL('art/environment/city-streets.bin.gz',root))),v=new DataView(b.buffer,b.byteOffset,b.byteLength),out=[];let at=4;
   for(let i=0,n=v.getInt32(0,true);i<n;i++){
     const count=v.getUint16(at,true),half=v.getUint8(at+5)/8;let x=v.getInt32(at+6,true),z=v.getInt32(at+10,true);at+=14;
     const pts=[[x/4,z/4]];
@@ -21,154 +71,104 @@ function streets(){
   }
   return out;
 }
-function blocks(){
-  const v=gz('art/environment/city-blocks.bin.gz'),out=[];let at=4;
-  for(let i=0,n=v.getInt32(0,true);i<n;i++){
-    const at0=at,count=v.getUint16(at,true),lift=v.getUint8(at+7)/10;let x=v.getInt32(at+8,true),z=v.getInt32(at+12,true);at+=16;
-    const pts=[[x/4,z/4]];
-    for(let k=1;k<count;k++){x+=v.getInt16(at,true);z+=v.getInt16(at+2,true);at+=4;pts.push([x/4,z/4]);}
-    out.push({pts,lift,height:v.getUint16(at0+2,true)/10});
-  }
-  return out;
-}
-function trees(){
-  const v=gz('art/environment/city-trees.bin.gz'),out=[];
-  for(let i=0,n=v.getInt32(0,true);i<n;i++)out.push({x:v.getInt16(4+6*i,true)/4,z:v.getInt16(6+6*i,true)/4,kind:v.getUint8(9+6*i)});
-  return out;
-}
-function paths(){
-  const v=gz('art/environment/city-paths.bin.gz'),out=[];let at=4;
-  for(let i=0,n=v.getInt32(0,true);i<n;i++){
-    const count=v.getUint16(at,true),half=v.getUint8(at+2)/8;let x=v.getInt32(at+3,true),z=v.getInt32(at+7,true);at+=11;
-    const pts=[[x/4,z/4]];
-    for(let k=1;k<count;k++){x+=v.getInt16(at,true);z+=v.getInt16(at+2,true);at+=4;pts.push([x/4,z/4]);}
-    out.push({pts,half});
-  }
-  return out;
-}
-// Measured carriageway outlines (city_streets.py corridors()).
-function corridors(){
-  const out=[];
-  for(const road of json('art/3d/surfaces.json').citySections){
-    const xy=road.axis==='x'?(s,o)=>[s,o]:(s,o)=>[o,s];
-    out.push([...road.sections.map(r=>xy(r[0],r[1])),...road.sections.slice().reverse().map(r=>xy(r[0],r[4]))]);
-  }
-  const rows=json('data/zhongguancun-avenue.json').sections;
-  out.push([...rows.map(r=>[r[1],r[0]]),...rows.slice().reverse().map(r=>[r[3],r[0]])]);
-  return out;
-}
-function inside([x,z],ring){
-  let c=false;
-  for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];
-    if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)c=!c;}
-  return c;
-}
-function segDist([x,z],[ax,az],[bx,bz]){
-  const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l));
-  return Math.hypot(x-ax-t*dx,z-az-t*dz);
-}
-// Uniform grid over segments for distance queries.
-function segmentGrid(roads,cell=40){
-  const grid=new Map();
-  for(const r of roads)for(let i=0;i<r.pts.length-1;i++){
-    const [a,b]=[r.pts[i],r.pts[i+1]],pad=r.half+15;
-    for(let gx=Math.floor((Math.min(a[0],b[0])-pad)/cell);gx<=Math.floor((Math.max(a[0],b[0])+pad)/cell);gx++)
-      for(let gz=Math.floor((Math.min(a[1],b[1])-pad)/cell);gz<=Math.floor((Math.max(a[1],b[1])+pad)/cell);gz++){
-        const k=gx+','+gz;if(!grid.has(k))grid.set(k,[]);grid.get(k).push({a,b,half:r.half});
-      }
-  }
-  return p=>grid.get(Math.floor(p[0]/cell)+','+Math.floor(p[1]/cell))??[];
-}
 
-const roads=streets(),corr=corridors();
+const thu=json('art/tsinghua/catalog.json').models,pku=json('art/3d/catalog.json').models;
+const outlines=new Map(json('art/tsinghua/campus.geojson').features.filter(f=>f.properties.kind==='building'&&f.id).map(f=>[f.id,f.geometry.coordinates[0].map(local)]));
 
-test('no city block stands on a drawn carriageway',()=>{
-  // Sample every ribbon on a 1 m lattice, 0.5 m inside its edges, against the ground-standing
-  // blocks (elevated rail decks span the road on purpose); and the corridor outlines' samples.
-  const cell=30,grid=new Map();
-  for(const b of blocks()){
-    if(b.lift>0)continue;
-    const xs=b.pts.map(p=>p[0]),zs=b.pts.map(p=>p[1]);
-    b.box=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];
-    for(let gx=Math.floor(b.box[0]/cell);gx<=Math.floor(b.box[2]/cell);gx++)for(let gz=Math.floor(b.box[1]/cell);gz<=Math.floor(b.box[3]/cell);gz++){
-      const k=gx+','+gz;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(b);}
+test('no building, tree or park-path layer ships for the city around the campuses',()=>{
+  for(const name of ['art/environment/city-blocks.bin.gz','art/environment/city-trees.bin.gz','art/environment/city-paths.bin.gz','src/orbit/orbit-city-blocks.js'])
+    assert.ok(!existsSync(new URL(name,root)),`${name} is back`);
+  const sources=readdirSync(new URL('src/orbit/',root)).filter(f=>f.endsWith('.js'));
+  for(const f of sources)assert.doesNotMatch(text('src/orbit/'+f),/city-(blocks|trees|paths)\.bin|createCity(Blocks|Trees|Paths)/,`src/orbit/${f} loads a city layer`);
+  // The roads are still drawn, by their own module.
+  assert.match(text('src/orbit/orbit.js'),/createCityStreets\(/);
+});
+
+test('every Tsinghua model stands on the campus, or is flagged outside and not drawn',()=>{
+  const wrong=[];
+  for(const m of thu){
+    const s=share(outlines.get(m.id)??box(m.bounds));
+    if((s<.5)!==Boolean(m.outside))wrong.push(`${m.id} share ${s.toFixed(2)} outside=${Boolean(m.outside)}`);
   }
-  const hit=p=>(grid.get(Math.floor(p[0]/cell)+','+Math.floor(p[1]/cell))??[]).find(b=>p[0]>=b.box[0]&&p[0]<=b.box[2]&&p[1]>=b.box[1]&&p[1]<=b.box[3]&&inside(p,b.pts));
-  const bad=new Map();
-  for(const r of roads){
-    const w=r.half-.5;if(w<=0)continue;
-    for(let i=0;i<r.pts.length-1;i++){
-      const [ax,az]=r.pts[i],[bx,bz]=r.pts[i+1],l=Math.hypot(bx-ax,bz-az);if(l<1e-3)continue;
-      const ux=(bx-ax)/l,uz=(bz-az)/l;
-      for(let s=0;s<=l;s+=1)for(let o=-w;o<=w+1e-6;o+=Math.max(.5,w/4)){
-        const p=[ax+ux*s-uz*o,az+uz*s+ux*o],b=hit(p);
-        if(b)bad.set(b,p.map(v=>Math.round(v)));
-      }
+  assert.deepEqual(wrong,[]);
+  // The flagged models are exactly the edge-fill blocks once added as city context.
+  const edge=json('data/edge-buildings.json').buildings.map(b=>b.id).sort();
+  assert.deepEqual(thu.filter(m=>m.outside).map(m=>m.id).sort(),edge);
+  // The viewer hides them and leaves them out of the place list.
+  const orbit=text('src/orbit/orbit.js');
+  assert.match(orbit,/if\(m\.outside\)a\.replace\(m\.id,true\)/);
+  assert.match(orbit,/!offCampus\.has\(p\.id\)/);
+});
+
+test('every PKU model belongs to the PKU map area',()=>{
+  // The PKU-3D models are the PKU map: none is flagged, and each stands in or against the map
+  // area (some twenty blocks on its rim reach over the hand-drawn boundary line, 资源宾馆 and
+  // 博雅国际酒店 farthest; none lies beyond 80 m of it).
+  assert.deepEqual(pku.filter(m=>m.outside).map(m=>m.id),[]);
+  const ring=pkuArea[0],far=[];
+  const dist=([x,z])=>{let d=Infinity;for(let i=0;i<ring.length;i++){const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));d=Math.min(d,Math.hypot(x-ax-t*dx,z-az-t*dz));}return d;};
+  for(const m of pku){const c=[(m.bounds[0]+m.bounds[3])/2,(m.bounds[2]+m.bounds[5])/2];if(!inside(c,ring)&&dist(c)>80)far.push(`${m.id} ${c.map(Math.round)} ${Math.round(dist(c))} m out`);}
+  assert.deepEqual(far,[]);
+});
+
+test('landmark street blocks stand on a campus',()=>{
+  // Coarse blocks drawn by the street-scene landmarks (lib/street.js cityBlock): `pts` outlines.
+  const bad=[];let blocks=0;
+  for(const dir of ['pku','thu'])for(const f of readdirSync(new URL(`src/orbit/landmarks/${dir}/`,root))){
+    const src=text(`src/orbit/landmarks/${dir}/${f}`);
+    if(!/cityBlock\(/.test(src))continue;
+    for(const m of src.matchAll(/\{pts:(\[\[[-\d.,\[\]]+\]\])/g)){
+      blocks++;const s=share(JSON.parse(m[1]));
+      if(s<.5)bad.push(`${dir}/${f} ${m[1].slice(0,40)}… share ${s.toFixed(2)}`);
     }
   }
-  for(const ring of corr){
-    const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
-    for(let x=Math.min(...xs);x<=Math.max(...xs);x+=1.5)for(let z=Math.min(...zs);z<=Math.max(...zs);z+=1.5){
-      const p=[x,z];if(!inside(p,ring))continue;const b=hit(p);if(b)bad.set(b,[Math.round(x),Math.round(z)]);}
-  }
-  assert.deepEqual([...bad.values()].slice(0,20),[],`${bad.size} blocks on a carriageway (sample points shown)`);
+  assert.ok(blocks>=4,`blocks checked: ${blocks}`);
+  assert.deepEqual(bad,[]);
 });
 
-test('no street tree on a carriageway or in a junction mouth',()=>{
-  const near=segmentGrid(roads);
-  // Junctions: a vertex shared by polylines where one passes through, or three or more meet.
-  const at=new Map();
-  for(const [ri,r] of roads.entries())r.pts.forEach((p,i)=>{
-    const k=Math.round(p[0]*2)+','+Math.round(p[1]*2);if(!at.has(k))at.set(k,{p,uses:[],half:0});
-    const e=at.get(k);e.uses.push({ri,end:i===0||i===r.pts.length-1});e.half=Math.max(e.half,r.half);});
-  const junctions=[...at.values()].filter(e=>new Set(e.uses.map(u=>u.ri)).size>1&&(e.uses.length>2||e.uses.some(u=>!u.end)));
-  const jgrid=new Map(),JC=60;
-  for(const j of junctions){const k=Math.floor(j.p[0]/JC)+','+Math.floor(j.p[1]/JC);if(!jgrid.has(k))jgrid.set(k,[]);jgrid.get(k).push(j);}
-  const onRoad=[],inMouth=[];
-  for(const t of trees()){
-    const p=[t.x,t.z];
-    if(near(p).some(s=>segDist(p,s.a,s.b)<s.half+1.5)||corr.some(r=>inside(p,r)))onRoad.push(p);
-    if(t.kind!==2)continue;
-    for(let gx=-1;gx<=1;gx++)for(let gz=-1;gz<=1;gz++)for(const j of jgrid.get((Math.floor(p[0]/JC)+gx)+','+(Math.floor(p[1]/JC)+gz))??[])
-      if(Math.hypot(p[0]-j.p[0],p[1]-j.p[1])<.95*Math.hypot(j.half+2.6,j.half+8))inMouth.push(p);
+test('the campus ground holds the campus models and not the blocks outside',()=>{
+  const sd=groundExtent(),off=[],claimed=[];
+  // 博雅国际酒店's block stands inside 圆明园's mapped park outline, which ground_extent.py cuts out.
+  const ON_PARK=new Set(['way/880624074']);
+  for(const m of [...pku,...thu]){
+    const c=[m.origin[0],m.origin[2]],d=sd(...c);
+    // The shader runs the ground 10 m past the stored edge (orbit-geography.js `built`).
+    if(!m.outside&&d<-10&&!ON_PARK.has(m.id))off.push(`${m.id} ${c.map(Math.round)} ${d} m`);
   }
-  assert.deepEqual(onRoad.slice(0,20),[],`${onRoad.length} trees within 1.5 m of a carriageway`);
-  assert.deepEqual(inMouth.slice(0,20),[],`${inMouth.length} kerb trees in a junction mouth`);
+  assert.deepEqual(off,[],'models standing off the campus ground');
+  // 五道口's 东升大厦 block (the widest group of former edge-fill models) is city ground again.
+  for(const id of ['way/33457835','way/207890268','way/1004693616']){
+    const m=thu.find(m=>m.id===id);assert.ok(m?.outside,id);
+    if(sd(m.origin[0],m.origin[2])>=0)claimed.push(id);
+  }
+  assert.deepEqual(claimed,[],'former edge-fill blocks still on campus ground');
 });
 
-const area=pts=>Math.abs(pts.reduce((a,[x,z],i)=>{const [u,w]=pts[(i+1)%pts.length];return a+x*w-u*z;},0))/2;
-
-test('no park tree on a road, a park path or water',()=>{
-  const park=trees().filter(t=>t.kind===3),ways=paths();
-  assert.ok(park.length>5000,`park trees: ${park.length}`);
-  assert.ok(ways.length>100,`park paths: ${ways.length}`);
-  const nearPath=segmentGrid(ways),nearRoad=segmentGrid(roads);
-  // Water: OSM water outlines (city_blocks.py writes data/city-water.json.gz); edges on a grid.
-  const polys=JSON.parse(gunzipSync(readFileSync(new URL('data/city-water.json.gz',root)))).polygons;
-  const edges=segmentGrid(polys.flat().map(pts=>({pts,half:0})));
-  const boxes=polys.map(([r])=>{const xs=r.map(p=>p[0]),zs=r.map(p=>p[1]);return [Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];});
-  const inWater=p=>polys.some(([outer,...islands],i)=>p[0]>=boxes[i][0]&&p[0]<=boxes[i][2]&&p[1]>=boxes[i][1]&&p[1]<=boxes[i][3]&&inside(p,outer)&&!islands.some(h=>inside(p,h)));
-  const onRoad=[],onPath=[],wet=[];
-  for(const t of park){
-    const p=[t.x,t.z];
-    if(nearRoad(p).some(s=>segDist(p,s.a,s.b)<s.half+2)||corr.some(r=>inside(p,r)))onRoad.push(p);
-    if(nearPath(p).some(s=>segDist(p,s.a,s.b)<s.half+1))onPath.push(p);
-    if(edges(p).some(s=>segDist(p,s.a,s.b)<1.5)||inWater(p))wet.push(p);
-  }
-  assert.deepEqual(onRoad.slice(0,20),[],`${onRoad.length} park trees within 2 m of a carriageway`);
-  assert.deepEqual(onPath.slice(0,20),[],`${onPath.length} park trees on a park path`);
-  assert.deepEqual(wet.slice(0,20),[],`${wet.length} park trees in or at the edge of water`);
+test('the city ground fades by distance and the roads do not fade with it',()=>{
+  const shadow=text('src/orbit/orbit-shadow.js'),roads=text('src/orbit/orbit-city-streets.js');
+  // Ground, park and lamp pools follow city-land's fade channel (land.b).
+  assert.match(shadow,/mix\(mix\(CITY_PALE,CITY_NIGHT,envDark\),mix\(CITY_GROUND,CITY_PARK,land\.r\*CITY_PARK_SHARE\),land\.b\)/);
+  assert.match(shadow,/sceneLight\(ink,p,vec3\(0\.,1\.,0\.\),\.35,\.65,land\.b\*land\.b\)/);
+  // The street ribbons read neither the land raster nor the view span for their own ink.
+  assert.doesNotMatch(roads,/landSample|envLandMap/);
+  assert.match(text('tools/detail/ground_extent.py'),/def city_fade\(/);
 });
 
-test('no small city block rises above 9 m or stands on a footway',()=>{
-  const near=segmentGrid(roads),tall=[],kerb=[];
-  for(const b of blocks()){
-    if(b.lift>0)continue;
-    const a=area(b.pts);if(a>=100)continue;
-    const c=[b.pts.reduce((s,p)=>s+p[0],0)/b.pts.length,b.pts.reduce((s,p)=>s+p[1],0)/b.pts.length].map(v=>Math.round(v));
-    if(b.height>9.05)tall.push([...c,b.height]);
-    if(b.pts.some(p=>near(p).some(s=>segDist(p,s.a,s.b)<s.half+3)))kerb.push(c);
+test('the roads run on well past both campuses',()=>{
+  const all=streets();
+  assert.ok(all.length>5000,`street ribbons: ${all.length}`);
+  // Carriageway length more than 300 m off either campus area's bounding box, by side.
+  const xs=campus.flat().map(p=>p[0]),zs=campus.flat().map(p=>p[1]);
+  const hull=[Math.min(...xs)-300,Math.min(...zs)-300,Math.max(...xs)+300,Math.max(...zs)+300];
+  const beyond={west:0,north:0,east:0,south:0};
+  for(const r of all)for(let i=1;i<r.pts.length;i++){
+    const [ax,az]=r.pts[i-1],[bx,bz]=r.pts[i],l=Math.hypot(bx-ax,bz-az),x=(ax+bx)/2,z=(az+bz)/2;
+    if(x<hull[0])beyond.west+=l;else if(x>hull[2])beyond.east+=l;
+    if(z<hull[1])beyond.north+=l;else if(z>hull[3])beyond.south+=l;
   }
-  assert.deepEqual(tall.slice(0,20),[],`${tall.length} blocks under 100 m² taller than 9 m`);
-  assert.deepEqual(kerb.slice(0,20),[],`${kerb.length} blocks under 100 m² within 3 m of a carriageway`);
+  for(const [side,metres] of Object.entries(beyond))assert.ok(metres>20000,`${side}: ${Math.round(metres)} m of road beyond the campuses`);
+  // The measured arterial corridors beside the campuses are still in the data.
+  const names=json('art/3d/surfaces.json').citySections.map(s=>s.name??s.id??'');
+  assert.ok(json('art/3d/surfaces.json').citySections.length>=3,`city corridors: ${names}`);
+  assert.ok(json('data/zhongguancun-avenue.json').sections.length>50);
 });

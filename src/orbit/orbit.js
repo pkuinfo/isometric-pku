@@ -10,7 +10,6 @@ import {constrainView} from './orbit-bounds.js';
 import {gestureFrame} from './orbit-gesture.js';
 import {regionJSON,createRegionalStreets,loadRegionalStreets} from './orbit-tsinghua.js';
 import {loadCityStreets,createCityStreets} from './orbit-city-streets.js';
-import {loadCityBlocks,createCityBlocks,loadCityTrees,createCityTrees,loadCityPaths,createCityPaths} from './orbit-city-blocks.js';
 import {createEnvironment} from './orbit-environment.js';
 import * as T from 'three';
 import {early,critical,criticalLoaded,secondaryLoaded,refinementsAllowed,firstFramePainted} from './orbit-loading.js';
@@ -69,7 +68,9 @@ function unavailable(reason){
   const insidePku=(x,z)=>x>=pku.info.bounds[0] && z>=pku.info.bounds[1] && x<=pku.info.bounds[2] && z<=pku.info.bounds[3];
   const terrain={...pku,info:{...pku.info,labels:[...pku.info.labels,...thu.info.labels]},height:(x,z)=>insidePku(x,z)?pku.height(x,z):thu.height(x,z),
     set:(key,value)=>{pku.set(key,value);thu.set(key,value);}};
-  for(const p of thuPlaces)if(!places.has(p.id))places.set(p.id,{...p,campus:'thu'});
+  // Catalog models outside both campuses are not drawn (see createArchitecture below): no place either.
+  const offCampus=new Set(thuCatalog.models.filter(m=>m.outside).map(m=>m.id));
+  for(const p of thuPlaces)if(!places.has(p.id) && !offCampus.has(p.id))places.set(p.id,{...p,campus:'thu'});
   for(const p of names){
     const previous=places.get(p.id);
     places.set(p.id,{...previous,...p,name:p.guide?p.name:(previous?.name||p.name),aliases:[...new Set([...(p.aliases||[]),p.name,previous?.name].filter(Boolean))]});
@@ -668,6 +669,9 @@ function unavailable(reason){
   }
   architecture=createArchitecture(architectureGroup,pkuOverview,refresh,overviewReady,unavailable,pku.thematic,'art/3d/',active,id=>places.get(id)?.name);
   thuArchitecture=createArchitecture(architectureGroup,thuOverview,refresh,overviewReady,unavailable,thu.thematic,'art/tsinghua/',active,id=>places.get(id)?.name);
+  // The map draws the two campuses only: catalog models outside both (`outside`, the former
+  // edge-fill blocks; tools/detail/campus_extent.py) are never streamed and are cut from the overview.
+  for(const [a,c] of [[architecture,catalog],[thuArchitecture,thuCatalog]])for(const m of c.models)if(m.outside)a.replace(m.id,true);
   landmarks=createLandmarks(architectureGroup,[{campus:'pku',models:catalog.models,architecture},{campus:'thu',models:thuCatalog.models,architecture:thuArchitecture}],terrain.height,refresh,()=>env.recast());
   streetLife=createStreetLife(scene,[{campus:'pku',architecture},{campus:'thu',architecture:thuArchitecture}],terrain.height,refresh);
   if(new URLSearchParams(location.hash.slice(1)).get('debug')==='1')window.__iso={architecture,thuArchitecture,landmarks,streetLife,scene,camera,terrain:terrain.height,catalogs:[catalog,thuCatalog]};
@@ -675,10 +679,6 @@ function unavailable(reason){
   const regionalRequest=loadRegionalStreets();
   regionalRoads=createRegionalStreets(scene,thu,regionalRequest,refresh);
   createCityStreets(surface.roads,terrain.height,thu.info.bounds,thu,loadCityStreets(),refresh);
-  const cityBlocks=createCityBlocks(scene,terrain.height,loadCityBlocks(),refresh);
-  const cityTrees=createCityTrees(scene,terrain.height,loadCityTrees(),refresh);
-  const cityPaths=createCityPaths(surface.roads,terrain.height,thu,loadCityPaths(),refresh);
-  if(window.__iso)Object.assign(window.__iso,{cityBlocks,cityTrees,cityPaths});
   Promise.allSettled([surfaceData.heavy,regionalRequest,trees.loaded]).then(refinementsAllowed);
   // Then the appearance atlases of the campuses in view, before paving,
   // pavement, trees and lamps. The camera is placed by resume(), which follows mountOrbit.

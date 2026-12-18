@@ -1,5 +1,12 @@
 """City blocks: the simplified city around both campuses (buildings and land outside the campus ground).
 
+WITHDRAWN (2026-12-18): the map draws the campuses only. Off the campus ground there are no
+buildings, trees or park paths any more, just the roads on a calm ground that fades out from the
+campus edge (orbit-shadow.js `cityInk`; the fade is city-land.webp's blue channel, written by
+tools/detail/ground_extent.py). With MASSES False this script writes only what the map still
+reads: city-land.webp's park (R) and water (G) channels, city-lamps.json, lamps.webp and the
+region in city-blocks.json. The block, tree and path writers below are kept for reference.
+
 Off the campus ground the map used to be a pale, near-white plane with only the road ribbons on it
 (city_streets.py), so the blocks along 颐和园路, 中关村北大街, 成府路 and 北四环 read as white voids
 next to the road. The rule there: roads stay as they are; buildings and land are present but
@@ -77,6 +84,7 @@ from shapely.ops import unary_union, polygonize
 from shapely.strtree import STRtree
 
 ROOT = Path(__file__).resolve().parents[2]
+MASSES = False        # True writes city-blocks/-trees/-paths.bin.gz again (no longer drawn)
 DX, DZ = 85403.82, 111034.48
 # The Tsinghua terrain grid ([-1704, -3168, 3420, 1344], where the camera target may go) and
 # about a kilometre around it: what any view centred on the campuses sees.
@@ -507,7 +515,8 @@ def write_trees(kept):
         salt = ((i + 1) * 2654435761) % 1000 / 1000
         radius = 3.0 + 1.0 * salt if kind < 3 else PARK_CROWN[0] + PARK_CROWN[1] * salt
         out += struct.pack('<hhBB', round(x * 4), round(z * 4), int(round(radius * 10)), kind)
-    (ROOT / 'art/environment/city-trees.bin.gz').write_bytes(gzip.compress(bytes(out), 9, mtime=0))
+    if MASSES:
+        (ROOT / 'art/environment/city-trees.bin.gz').write_bytes(gzip.compress(bytes(out), 9, mtime=0))
     counts = {k: sum(1 for t in kept if t[2] == i) for i, k in enumerate(('osm', 'row', 'kerb', 'park'))}
     print('trees', counts)
     return counts
@@ -886,7 +895,8 @@ def main():
         for (ax, az), (bx, bz) in zip(q, q[1:]):
             out += struct.pack('<hh', bx - ax, bz - az)
         verts += len(q)
-    (ROOT / 'art/environment/city-blocks.bin.gz').write_bytes(gzip.compress(bytes(out), 9, mtime=0))
+    if MASSES:
+        (ROOT / 'art/environment/city-blocks.bin.gz').write_bytes(gzip.compress(bytes(out), 9, mtime=0))
     print('blocks', len(rows_out), 'outline points', verts, 'bytes', len(out))
 
     # Land: park/wood and water, rasterised at 2 m and box-averaged to STEP.
@@ -924,7 +934,13 @@ def main():
     feather = np.clip(edge / FEATHER, 0, 1)
     feather = feather * feather * (3 - 2 * feather)
     img = np.rint(np.stack([G, W, feather], 2) * 255).astype(np.uint8)
-    Image.fromarray(img).save(ROOT / 'art/environment/city-land.webp', lossless=True, method=6)
+    # Blue is the city ground's fade from the campus edge (ground_extent.py city_fade): keep it.
+    land_path = ROOT / 'art/environment/city-land.webp'
+    if land_path.exists():
+        kept_blue = np.asarray(Image.open(land_path).convert('RGB'))[..., 2]
+        if kept_blue.shape == img.shape[:2]:
+            img[..., 2] = kept_blue
+    Image.fromarray(img).save(land_path, lossless=True, method=6, exact=True)
     standing = found + [(p, None) for p, *_ in rail]
     kept, taken = street_trees(nodes, ways, standing, models, sd_at, W, G, road, junctions)
     kept += park_trees(kinds, fine, Wf, paths, plazas, standing, models, sd_at, road, taken)
@@ -935,11 +951,12 @@ def main():
     lamps = city_lamps(sd_at, campus)
     (ROOT / 'art/environment/city-lamps.json').write_text(json.dumps({'source': 'tools/detail/city_blocks.py city_lamps', 'lamps': lamps}, separators=(',', ':')) + '\n')
     Image.fromarray(paint_lamps(campus + lamps)).save(ROOT / 'art/environment/lamps.webp', lossless=True, quality=100, method=6, exact=True)
-    # Water outlines for tests/city-layer.test.mjs (park trees stay off the water).
+    # Water outlines (once the reference for the park-tree test; written only with MASSES).
     wet = wet_area.simplify(.5)
     ring = lambda r: [[round(x, 1), round(z, 1)] for x, z in r.coords]
     polys = [[ring(poly.exterior)] + [ring(h) for h in poly.interiors] for poly in getattr(wet, 'geoms', [wet]) if poly.geom_type == 'Polygon' and poly.area > 20]
-    (ROOT / 'data/city-water.json.gz').write_bytes(gzip.compress(json.dumps({'source': 'tools/detail/city_blocks.py: OSM water areas in the city region, [outline, …islands] (test reference)', 'polygons': polys}, separators=(',', ':')).encode(), 9, mtime=0))
+    if MASSES:
+        (ROOT / 'data/city-water.json.gz').write_bytes(gzip.compress(json.dumps({'source': 'tools/detail/city_blocks.py: OSM water areas in the city region, [outline, …islands] (test reference)', 'polygons': polys}, separators=(',', ':')).encode(), 9, mtime=0))
     meta = {'region': list(REGION), 'step': STEP, 'blocks': len(found), 'elevated': len(rail), 'droppedOnRoad': dropped,
             'clippedOffRoad': clipped, 'footwayKiosks': kiosks, 'heights': sources, 'trees': trees, 'parkPaths': len(paths), 'plazas': len(plazas)}
     (ROOT / 'art/environment/city-blocks.json').write_text(json.dumps(meta) + '\n')
@@ -960,7 +977,8 @@ def write_paths(paths):
         for (ax, az), (bx, bz) in zip(q, q[1:]):
             out += struct.pack('<hh', bx - ax, bz - az)
     struct.pack_into('<i', out, 0, count)
-    (ROOT / 'art/environment/city-paths.bin.gz').write_bytes(gzip.compress(bytes(out), 9, mtime=0))
+    if MASSES:
+        (ROOT / 'art/environment/city-paths.bin.gz').write_bytes(gzip.compress(bytes(out), 9, mtime=0))
 
 if __name__ == '__main__':
     main()

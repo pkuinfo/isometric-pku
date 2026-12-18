@@ -23,19 +23,11 @@ import {trafficLight,railing,busShelter,streetLamp,pavement,blockTexture,shopfro
 
 const LINE=[[-133.4,769.1],[-120.6,768.6],[16.7,763.6],[125.2,759.6],[145.9,758.9],[198.1,757.0],[207.3,756.7],[221.4,756.0],[281.1,754.1]];
 const WIDTH=26,PX=24.6;   // metres across, pixels per metre in the cell
-// Blocks across the road (OSM footprints, world metres) with their type and estimated storeys.
-const BLOCKS=[
-  {pts:[[94.7,780.1],[155.7,778.4],[155.7,789.3],[95.0,790.3]],style:'shops',levels:2,name:'shop row opposite the gate'},
-  {pts:[[25.9,829.7],[24.4,781.5],[93.8,779.6],[94.4,802.9],[66.3,803.1],[67.1,828.8]],style:'office',levels:11,name:'中成大厦'},
-  {pts:[[-60.1,801.0],[-60.6,784.7],[-17.0,783.0],[-16.9,787.0],[16.8,785.9],[17.3,802.2],[-15.8,802.9],[-16.0,799.6]],style:'office',levels:4,name:'体育运动与卫生健康促进中心'},
-  {pts:[[159.0,780.5],[219.0,778.6],[219.5,803.5],[159.5,804.0]],style:'office',levels:5,name:'way/344715060'},
-  {pts:[[227.9,778.1],[266.5,777.6],[266.8,788.8],[228.2,789.1]],style:'flats',levels:6,name:'way/1433682844'},
-  {pts:[[278.5,775.5],[337.3,773.8],[337.6,784.2],[278.8,786.0]],style:'shops',levels:2,name:'way/344715117'},
-  {pts:[[26.2,831.5],[84.0,831.1],[84.8,845.1],[26.5,847.0]],style:'flats',levels:6,name:'way/344715064'},
-  {pts:[[158.4,827.9],[219.9,825.5],[220.4,839.5],[159.0,841.9]],style:'flats',levels:6,name:'way/344715065'},
-  {pts:[[234.1,825.0],[294.5,823.3],[295.1,835.6],[234.7,837.9]],style:'flats',levels:6,name:'way/344715083'},
-  {pts:[[101.8,835.2],[149.5,833.8],[149.9,845.8],[102.2,847.2]],style:'flats',levels:6,name:'way/344715133'},
-];
+// The blocks across the road (the shop row opposite the gate, 中成大厦, the flats behind: OSM ways
+// 344715114, 978626940, 978626939, 344715060/64/65/83, 344715117, 344715133, 1433682844) stand
+// outside the campus and are not drawn: the map shows the campuses only (tools/detail/campus_extent.py).
+// The street itself, its pavement and furniture stay.
+const BLOCKS=[];
 // Road centre z at x along LINE (for the railing and signals).
 function centreZ(x){
   for(let i=0;i<LINE.length-1;i++){const [ax,az]=LINE[i],[bx,bz]=LINE[i+1];if(x>=ax && x<=bx)return az+(bz-az)*(x-ax)/(bx-ax);}

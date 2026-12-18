@@ -522,8 +522,11 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           // offices sparse). Farther out a pane is under a pixel and the atlas mask averages to
           // little or nothing, so walls take the mean pane share above the ground floor and the
           // occupancy, a touch brighter: the warm speckle of a campus at night from the air.
+          // Calm in the overview (2026-12-18): the walls' mean window light there was .34 of the wall
+          // × 2.2, which lit whole campuses as tan slabs brighter than their roofs and hid the
+          // building forms; it is .30 × 1.35 now (≈ 54 % of it), a warm tint on a wall that stays a wall.
           float distant=smoothstep(180.,850.,envSpan);
-          float paneShare=max(glass,distant*.34*smoothstep(1.,3.,aboveBase));
+          float paneShare=max(glass,distant*.30*smoothstep(1.,3.,aboveBase));
           if(envPhysical>.5 && envDark>.0 && paneShare>.001 && abs(n.y)<.4){
             vec2 room=floor(vec2(dot(world.xz,vec2(.73,.68))/3.5,world.y/3.2));
             float occupied=step(1.-occupancy,fract(sin(dot(room,vec2(17.13,87.31)))*17319.7));
@@ -531,7 +534,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
             vec3 windowLight=mix(vec3(.63,.39,.19),vec3(.52,.46,.33),warmth);
             // Rooms stay a speckle while one spans ≥ 3 px (well into the overview), then blur to the mean.
             float blur=1.-smoothstep(1.5,3.,3.2/max(footprint,1e-3));
-            outColor+=paneShare*envDark*mix(occupied,occupancy,blur)*(1.+1.2*distant)*windowLight;
+            outColor+=paneShare*envDark*mix(occupied,occupancy,blur)*(1.+.35*distant)*windowLight;
           }
           if(fadeCut || clipCut)discard;
           gl_FragColor=vec4(outColor,frameAlpha(world.y));
