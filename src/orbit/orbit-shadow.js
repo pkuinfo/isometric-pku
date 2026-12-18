@@ -123,15 +123,16 @@ uniform float envSpan,envDark;
 // full strength at any distance). The ground under them is calm and low in contrast: beside the
 // campus a neutral pavement grey lit to the campus granite's tone, so the ground's edge shows no
 // step (reviewer U8), with park land a muted grey-green and water a grey blue; from the campus
-// ground's edge outward it fades smoothly into the plain pale plane (CITY_PALE), gone at about
-// 420 m. city-land.webp (4 m, read with the same B-spline as the city map, so its
+// ground's edge outward it fades smoothly into the plain far plane (CITY_PALE: a light neutral grey
+// one step above the city ground, so by day the campus sits in no darker ring and no white field,
+// and the asphalt stays the darkest tone out there), gone at about 420 m. city-land.webp (4 m, read with the same B-spline as the city map, so its
 // edges are smooth curves at any zoom) holds park land (r), water (g) and that fade (b: 1 on the
 // campus edge, 0 far out; tools/detail/ground_extent.py city_fade, a function of the distance to
 // the campus ground and nothing else). Water keeps a pale outline of itself far out (万泉河 and
 // 圆明园's lakes orient the map), parks dissolve with the ground. Same ink at every zoom: nothing
 // may change colour with the view span.
-const vec3 CITY_PALE=vec3(.90,.90,.885),CITY_GROUND=vec3(.484,.479,.466),CITY_PARK=vec3(.47,.52,.43);
-const vec3 CITY_LAKE=vec3(.45,.55,.60),CITY_LAKE_FAR=vec3(.79,.84,.86);
+const vec3 CITY_PALE=vec3(.53,.53,.522),CITY_GROUND=vec3(.484,.479,.466),CITY_PARK=vec3(.47,.52,.43);
+const vec3 CITY_LAKE=vec3(.45,.55,.60),CITY_LAKE_FAR=vec3(.50,.59,.63);
 // After dark the far plane is not pale but a shade under the campus ground's tone: under the night
 // skylight the pale ink came out the brightest field of the frame, a lit fog around a dark campus.
 const vec3 CITY_NIGHT=vec3(.40,.40,.395),CITY_LAKE_NIGHT=vec3(.36,.43,.47);
