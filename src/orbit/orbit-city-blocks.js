@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {fetchRetry} from './orbit-retry.js';
-import {afterPaint,secondary} from './orbit-loading.js';
+import {afterPaint,secondary,heavyBuild} from './orbit-loading.js';
 import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
 import {OCCLUDERS} from './orbit-warm.js';
 
@@ -81,7 +81,7 @@ export function createCityBlocks(scene,height,request,refresh){
   const mesh=new T.Mesh(new T.BufferGeometry(),material);
   mesh.renderOrder=OCCLUDERS;mesh.visible=false;mesh.layers.enable(2);
   scene.add(mesh);
-  Promise.all([request,afterPaint()]).then(([blocks])=>build(blocks)).catch(error=>console.error('City blocks',error));
+  Promise.all([request,afterPaint()]).then(([blocks])=>heavyBuild(()=>build(blocks))).catch(error=>console.error('City blocks',error));
   function build(blocks){
     let verts=0,tris=0;
     const shapes=[];
@@ -203,7 +203,7 @@ export function createCityTrees(scene,height,request,refresh){
     const m=new T.InstancedMesh(g,material,1);m.count=0;
     m.renderOrder=OCCLUDERS;m.visible=false;m.frustumCulled=false;m.layers.enable(2);scene.add(m);return m;});
   const mesh=meshes[0];
-  Promise.all([request,afterPaint()]).then(([trees])=>build(trees)).catch(error=>console.error('City trees',error));
+  Promise.all([request,afterPaint()]).then(([trees])=>heavyBuild(()=>build(trees))).catch(error=>console.error('City trees',error));
   function build(trees){
     const N=trees.length,crowns=new Float32Array(N*16),trunks=new Float32Array(N*16),crownTint=new Uint8Array(N*2);
     const M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),S=new T.Vector3(),UP=new T.Vector3(0,1,0);
@@ -296,7 +296,7 @@ export function createCityPaths(group,height,regional,request,refresh){
     uniforms.viewport.value.copy(size);
   };
   group.add(mesh);
-  Promise.all([request,afterPaint()]).then(([paths])=>build(paths)).catch(error=>console.error('City paths',error));
+  Promise.all([request,afterPaint()]).then(([paths])=>heavyBuild(()=>build(paths))).catch(error=>console.error('City paths',error));
   function build(paths){
     const position=[],miter=[],road=[],index=[];
     const dir=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;return [dx/l,dz/l];};

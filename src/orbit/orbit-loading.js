@@ -3,6 +3,7 @@
 // for `critical` (its downloads) or `painted` (its CPU work) instead of slowing the first frame.
 import * as T from 'three';
 import firstFrameFiles from '../../art/first-frame.json';
+import {fadesRunning,snapFades} from './fade-clock.js';
 
 // index.html starts the first-frame downloads while the bundles load (list in tools/build-ui.mjs).
 // Each early response is handed out once; later requests for the same URL go to the network.
@@ -57,6 +58,24 @@ export const afterPaint=()=>painted.then(()=>new Promise(resolve=>{
   if(globalThis.requestIdleCallback)requestIdleCallback(()=>resolve(),{timeout:400});
   else setTimeout(resolve,60);
 }));
+
+// The loading phase's one-shot builds (paving, streets, city blocks and trees, campus trees: up to
+// seconds each on a slow CPU) used to run back to back in one task once their downloads and the
+// first frame were in, so a landmark fading in meanwhile stayed half dissolved on screen through
+// all of them (O9). Each now runs in a task of its own, in the order they became ready; when a
+// fade is running, it ends first (snapFades) and that frame is drawn before the build starts. With
+// no fade running a build waits only for a task turn.
+let heavyChain=Promise.resolve();
+export function heavyBuild(build){
+  const run=heavyChain.then(()=>new Promise(resolve=>{
+    if(!fadesRunning() || document.hidden){setTimeout(resolve,0);return;}
+    snapFades();
+    // Two frames: the fades end in the first (their own callbacks), the redraw they ask for is the next.
+    requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+  })).then(build);
+  heavyChain=run.catch(()=>{});
+  return run;
+}
 
 // Image textures decoded off the main thread (createImageBitmap) instead of synchronously at
 // the first upload. Same pixels as TextureLoader with flipY=false: no premultiplication and no

@@ -25,6 +25,7 @@ import {createStreetLife} from './orbit-street-life.js';
 import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange,initQuality,qualityOverride} from './orbit-quality.js';
 import {retry,fetchRetry,contextGuard} from './orbit-retry.js';
 import {setWarmCompiler} from './orbit-warm.js';
+import {framePace,framesSlow,gpuSlow,SLOW_MS} from './fade-clock.js';
 
 export async function mountOrbit(root,urlChanged,onFirstFrame,progress){
 const active=()=>root.isConnected;
@@ -153,7 +154,7 @@ function unavailable(reason){
   if(groups.has('校园地标'))place.append(groups.get('校园地标'));
   for(const [name,node] of groups)if(name!=='校园地标')place.append(node);
   let initialized=false,treeCut=null;
-  let dirty=0,detailTimer,hashTimer,selected='',ready=false,architecture,thuArchitecture,surface,landmarks,streetLife,regionalRoads;
+  let dirty=0,requestedAt=0,detailTimer,hashTimer,selected='',ready=false,architecture,thuArchitecture,surface,landmarks,streetLife,regionalRoads;
   // The selection is one state: the engine's `selected`, the place select and the place card.
   const card=el('place-card');
   const toLonLat=(x,z)=>[39.992-z/111034.48,116.304+x/85403.82];
@@ -251,38 +252,83 @@ function unavailable(reason){
     try{env.renderShadow(frames.damageDraw);}finally{if(whole){architecture?.shadowPass(false);thuArchitecture?.shadowPass(false);}}
     renderer.render(scene,projection);
   }
-  function requestFrame(){if(ready && initialized && active() && !dirty)dirty=requestAnimationFrame(render);}
+  function requestFrame(){if(ready && initialized && active() && !dirty){requestedAt=performance.now();dirty=requestAnimationFrame(render);}}
   // Adaptive glass tint: the chrome that sits over the map (brand pill, view switch, compass) reads the frame
   // beneath it once the camera rests. A busy or mid-tone backdrop (tree canopy, grey ground)
   // gets a denser tint than clear sky; night is handled by the night palette already.
-  let lastChromeSample=0;
+  let lastChromeSample=0,chromeRead=null,chromeGL=null,gpuSlowUntil=0,lastRenderAt=0;
   const chromeSurfaces=[...root.querySelectorAll('.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card')];
-  const chromePixels=new Uint8Array(32*32*4);
+  const chromePixels=new Uint8Array(32*32*4),chromeBuffers=new Map();
+  // The read is asynchronous (a pixel-pack buffer and a fence): a plain readPixels waited for the
+  // whole frame to finish drawing, and fetching the buffer waits for every frame queued after it.
+  // On a slow GPU that blocked the main thread for seconds after every frame at rest, so nothing
+  // else ran and a fading landmark's in-between frame stayed on screen that long (O9). So no read
+  // starts while frames are slow (fade-clock.js framesSlow), and when the GPU is slow (the fence
+  // took over SLOW_MS) the buffer is fetched only once no frame has been drawn for 0.5 s.
+  // Skipped while frames are slow: a frame is asked for again once they are not (at rest it
+  // presents the cached capture, a blit), so the tint follows the view as before.
+  let chromeRetry=0;
   function sampleChrome(){
     const gl=renderer.getContext();
-    if(!gl || renderer.getRenderTarget())return;
-    const cr=canvas.getBoundingClientRect(),dpr=renderer.getPixelRatio();
-    for(const surface of chromeSurfaces){
-      const r=surface.getBoundingClientRect();
-      if(!r.width || r.bottom<cr.top || r.top>cr.bottom || r.right<cr.left || r.left>cr.right)continue;
-      const w=Math.min(32,Math.max(1,Math.round(r.width*dpr))),h=Math.min(32,Math.max(1,Math.round(r.height*dpr)));
-      // A 32×32 window at the surface's centre (stretched over the surface by stepping).
-      const x=Math.round((r.left-cr.left+r.width/2)*dpr-w/2),y=Math.round((cr.bottom-r.bottom+r.height/2)*dpr-h/2);
-      try{gl.readPixels(Math.max(0,x),Math.max(0,y),w,h,gl.RGBA,gl.UNSIGNED_BYTE,chromePixels);}catch{return;}
-      let sum=0,sq=0,n=0;
-      for(let i=0;i<w*h*4;i+=16){const l=(chromePixels[i]*.299+chromePixels[i+1]*.587+chromePixels[i+2]*.114)/255;sum+=l;sq+=l*l;n++;}
-      const mean=sum/n,sd=Math.sqrt(Math.max(0,sq/n-mean*mean));
-      // Clear sky (bright, even) and deep night keep the clear tint; canopy, ground and water
-      // (mid or dark and textured) get the denser one.
-      const dense=mean<.64 && (mean>.1 || sd>.06);
-      if(window.__orbit)(window.__orbit.chrome??={})[surface.className.split(' ')[0]]={mean:+mean.toFixed(3),sd:+sd.toFixed(3),dense};
-      if((surface.dataset.backdrop==='dense')!==dense){if(dense)surface.dataset.backdrop='dense';else delete surface.dataset.backdrop;}
+    if(!gl || renderer.getRenderTarget() || chromeRead || typeof gl.fenceSync!=='function' || gl.isContextLost())return;
+    if(framesSlow()){
+      if(!chromeRetry)chromeRetry=setTimeout(function retry(){chromeRetry=framesSlow()?setTimeout(retry,1000):0;if(!chromeRetry)requestFrame();},1000);
+      return;
     }
+    if(chromeGL!==gl){chromeGL=gl;chromeBuffers.clear();}
+    const cr=canvas.getBoundingClientRect(),dpr=renderer.getPixelRatio(),jobs=[];
+    try{
+      for(const surface of chromeSurfaces){
+        const r=surface.getBoundingClientRect();
+        if(!r.width || r.bottom<cr.top || r.top>cr.bottom || r.right<cr.left || r.left>cr.right)continue;
+        const w=Math.min(32,Math.max(1,Math.round(r.width*dpr))),h=Math.min(32,Math.max(1,Math.round(r.height*dpr)));
+        // A 32×32 window at the surface's centre (stretched over the surface by stepping).
+        const x=Math.round((r.left-cr.left+r.width/2)*dpr-w/2),y=Math.round((cr.bottom-r.bottom+r.height/2)*dpr-h/2);
+        let buffer=chromeBuffers.get(surface);
+        if(!buffer){
+          buffer=gl.createBuffer();chromeBuffers.set(surface,buffer);
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER,buffer);gl.bufferData(gl.PIXEL_PACK_BUFFER,chromePixels.byteLength,gl.STREAM_READ);
+        }else gl.bindBuffer(gl.PIXEL_PACK_BUFFER,buffer);
+        gl.readPixels(Math.max(0,x),Math.max(0,y),w,h,gl.RGBA,gl.UNSIGNED_BYTE,0);
+        jobs.push({surface,buffer,w,h});
+      }
+    }catch{return;}finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
+    if(!jobs.length)return;
+    const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
+    chromeRead={gl,sync,jobs,at:performance.now()};setTimeout(collectChrome,40);
+  }
+  function collectChrome(){
+    const {gl,sync,jobs,at}=chromeRead,now=performance.now();
+    if(gl.isContextLost() || gl!==renderer.getContext()){chromeRead=null;return;}
+    if(gl.getSyncParameter(sync,gl.SYNC_STATUS)!==gl.SIGNALED){
+      if(now-at>SLOW_MS){gpuSlowUntil=now+8000;gpuSlow(8000);}
+      setTimeout(collectChrome,100);return;
+    }
+    if((now<gpuSlowUntil || framesSlow()) && now-lastRenderAt<500){setTimeout(collectChrome,250);return;}
+    gl.deleteSync(sync);chromeRead=null;
+    const start=performance.now();
+    try{
+      for(const {surface,buffer,w,h} of jobs){
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER,buffer);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,chromePixels,0,w*h*4);
+        let sum=0,sq=0,n=0;
+        for(let i=0;i<w*h*4;i+=16){const l=(chromePixels[i]*.299+chromePixels[i+1]*.587+chromePixels[i+2]*.114)/255;sum+=l;sq+=l*l;n++;}
+        const mean=sum/n,sd=Math.sqrt(Math.max(0,sq/n-mean*mean));
+        // Clear sky (bright, even) and deep night keep the clear tint; canopy, ground and water
+        // (mid or dark and textured) get the denser one.
+        const dense=mean<.64 && (mean>.1 || sd>.06);
+        if(window.__orbit)(window.__orbit.chrome??={})[surface.className.split(' ')[0]]={mean:+mean.toFixed(3),sd:+sd.toFixed(3),dense};
+        if((surface.dataset.backdrop==='dense')!==dense){if(dense)surface.dataset.backdrop='dense';else delete surface.dataset.backdrop;}
+      }
+    }catch{}finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
+    // A fetch that still waited on the GPU counts as a late frame: no more reads until it catches up.
+    if(performance.now()-start>50){gpuSlowUntil=performance.now()+8000;gpuSlow(8000);}
   }
   function refresh(){frames.invalidate();requestFrame();}
   // Redraw only what lies in these world boxes (a building fading between its two meshes).
   refresh.damage=boxes=>{frames.damage(boxes);requestFrame();};
   function render(){
+    // How late this requested frame started (fade-clock.js: fades end at once while frames are slow).
+    if(dirty)framePace(performance.now()-requestedAt);
     dirty=0;if(!active())return;
     // Drawing into a lost context paints nothing; never report that as the first frame.
     if(!context.canDraw(renderer.getContext()))return;
@@ -296,7 +342,7 @@ function unavailable(reason){
       terrain.set('waterMask',true);environmentUniforms.envHeightMask.value=1;
       try{drawScene(projection);}finally{terrain.set('waterMask',false);environmentUniforms.envHeightMask.value=0;}
     },1,flags.msaa,waveStrength>0?waterPass.reach(camera):0);
-    const now=performance.now();
+    const now=performance.now();lastRenderAt=now;
     waterPass.present(camera,frame,waveStrength);
     layerState.center=controls.target;pins.render(camera,view,span(),selected,layerState);
     if(!manipulating && now-lastChromeSample>280){lastChromeSample=now;sampleChrome();}

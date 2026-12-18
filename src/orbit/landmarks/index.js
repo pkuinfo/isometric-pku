@@ -2,7 +2,7 @@ import * as T from 'three';
 import {shadowGLSL,environmentUniforms} from '../orbit-shadow.js';
 import {qualityFlags,onQualityChange} from '../orbit-quality.js';
 import {warm,OCCLUDERS} from '../orbit-warm.js';
-import {fadeClock} from '../fade-clock.js';
+import {fadeClock,framesSlow} from '../fade-clock.js';
 import {boxOf} from '../geometry-bounds.js';
 import {record,replay} from './recorder.js';
 import {settle as settleFootings} from './lib/settle.js';
@@ -732,9 +732,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
       // Progress by frame time, at most 50 ms per frame, but done within ~1 s of wall time (fade-clock.js).
       const job=entry.fade;
       const t=Math.min(1,fadeClock(job,now,job.duration)/job.duration);
-      // A voxel fade ends with the replaced models collapsed (they cast until then): reshadow.
-      // A close-up build that faded out stops casting too (the far batch casts all along).
-      if(t>=1){settle(entry);if(entry.clipAfter){entry.clipAfter=false;replaceVoxels(entry);}if(job.voxels || job.from!=='far' && job.from!==null)shadowsChanged();continue;}
+      if(t>=1){endFade(entry);continue;}
       if(job.voxels){
         // First arrival over the catalog model's voxels (voxelFade): the incoming look takes the
         // dither ranks the dissolving voxels give up ('far' voxels keep the top, 'near' the bottom).
@@ -757,6 +755,22 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     refresh();
     if(fading.size)fadeFrame=requestAnimationFrame(fadeStep);
   }
+  // A fade's end: the incoming look alone. A voxel fade ends with the replaced models collapsed
+  // (they cast until then): reshadow. A close-up build that faded out stops casting too (the far
+  // batch casts all along).
+  function endFade(entry){
+    const job=entry.fade;
+    settle(entry);if(entry.clipAfter){entry.clipAfter=false;replaceVoxels(entry);}
+    if(job.voxels || job.from!=='far' && job.from!==null)shadowsChanged();
+  }
+  // While frames are slow or long tasks keep coming (fade-clock.js framesSlow) a swap happens in
+  // one frame: any in-between step of a fade could stay on screen for seconds (O9).
+  function startFade(entry,job){
+    entry.fade=job;
+    if(framesSlow()){endFade(entry);refresh();return;}
+    fading.add(entry);
+    if(!fadeFrame)fadeFrame=requestAnimationFrame(fadeStep);
+  }
   function crossFade(entry,to){
     // Already fading to it: let the fade run (cutting it short jumped to the end in one frame).
     if(entry.fade?.to===to)return;
@@ -777,8 +791,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     // Nothing to fade: refresh only if the drawn look changed (re-entering the view as the same
     // far bake changes nothing, and a forced redraw there cost a full frame mid-pan).
     if(from===to || !ready || !visible){if(settle(entry) || cut)refresh();return;}
-    entry.fade={from,to,start:performance.now(),duration:FADE_MS};fading.add(entry);
-    if(!fadeFrame)fadeFrame=requestAnimationFrame(fadeStep);
+    startFade(entry,{from,to,start:performance.now(),duration:FADE_MS});
     // An incoming close-up build casts from the fade's start (one built ahead never re-rendered
     // the shadows when attached); the far batch casts all along.
     if(to!=='far')shadowsChanged();
@@ -807,9 +820,8 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     if(entry.spec.clip)entry.clipAfter=true;
     else{for(const id of entry.spec.replaces)arch.replace(id,true,duration);entry.hidden=true;}
     entry.shown=to;
-    entry.fade={from:null,to,start:performance.now(),duration,voxels};fading.add(entry);
-    if(!fadeFrame)fadeFrame=requestAnimationFrame(fadeStep);
     shadowsChanged();
+    startFade(entry,{from:null,to,start:performance.now(),duration,voxels});
     return true;
   }
   function rebuildBatches(){
