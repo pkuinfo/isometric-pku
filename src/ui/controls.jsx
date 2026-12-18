@@ -197,7 +197,7 @@ export function MapFooter({ mode }) {
         target="_blank"
         rel="noreferrer"
       >
-        {mode === 'orbit' ? 'PKU-3D · ' : ''}© OpenStreetMap contributors
+        {mode === 'orbit' ? 'PKU-3D · ' : ''}© OpenStreetMap<span class="credit-tail"> contributors</span>
       </a>
     </footer>
   );

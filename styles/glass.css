@@ -1422,63 +1422,6 @@ html[data-quality=low] .view-root #place-card{-webkit-backdrop-filter:none;backd
   radial-gradient(.8px .8px at 91% 34%,#fffb,transparent),radial-gradient(1px 1px at 83% 41%,#fff,transparent),
   radial-gradient(.8px .8px at 72% 44%,#fffa,transparent)}
 
-/* ---- ui33: one chrome material over busy ground ------------------------------------------------
-   The only rule set for the dense backdrop (orbit.js sets data-backdrop=dense when the frame under a
-   surface is mid-tone and textured: canopy, grey ground, water). Earlier passes stacked five
-   overrides and still came out green: every one of them ran the backdrop through saturate(1.5–1.8),
-   which amplifies the canopy's green before the white veil goes on. Apple's regular glass over busy
-   content does the opposite — it drains the colour from the scatter, lifts its luminance, and lays a
-   neutral frost on top, so the pill reads as glass, not as tinted foliage.
-   :is(.view-root,#_) gives every selector here an ID's weight (#_ never matches) so this set wins over
-   the base material rule (whose :is() lists #env-panel) and the per-tier rules, without !important. */
-:is(.view-root,#_) :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom)[data-backdrop=dense],
-:is(.view-root,#_) .orientation.liquid-surface{
-  --glass-tint:rgb(247 248 249 / .76);--glass-sheet:rgb(247 248 249 / .8);
-  --glass-edge:rgb(255 255 255 / .7);--glass-rim-soft:rgb(255 255 255 / .5);--glass-selection:#fff;
-  --glass-secondary:#38464d;
-  background:linear-gradient(to bottom,rgb(255 255 255 / .3),rgb(255 255 255 / 0) 55%),var(--glass-tint);
-  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .5px rgb(255 255 255 / .7),
-    0 0 0 .5px rgb(0 0 0 / .07),0 1px 2px rgb(0 0 0 / .1),0 8px 24px -10px rgb(8 24 34 / .3);
-  -webkit-backdrop-filter:blur(28px) saturate(.4) brightness(1.2);
-  backdrop-filter:blur(28px) saturate(.4) brightness(1.2) var(--lens,brightness(1));
-}
-:is(.view-root,#_).night-ui :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom)[data-backdrop=dense],
-:is(.view-root,#_).night-ui .orientation.liquid-surface{
-  --glass-tint:rgb(18 22 28 / .74);--glass-sheet:rgb(18 22 28 / .8);
-  --glass-edge:rgb(220 232 244 / .22);--glass-rim-soft:rgb(240 246 255 / .16);--glass-selection:rgb(222 238 255 / .2);
-  --glass-secondary:#c2ccd3;
-  background:linear-gradient(to bottom,rgb(255 255 255 / .06),rgb(255 255 255 / 0) 55%),var(--glass-tint);
-  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .22),inset 0 0 0 .5px var(--glass-edge),
-    0 1px 3px rgb(0 0 0 / .4),0 12px 32px -10px rgb(0 0 0 / .7);
-  -webkit-backdrop-filter:blur(28px) saturate(.5) brightness(.8);
-  backdrop-filter:blur(28px) saturate(.5) brightness(.8) var(--lens,brightness(1));
-}
-/* The selected segment: solid white on the frost (night: a lifted pane). */
-:is(.view-root,#_):not(.night-ui) .view-switch[data-backdrop=dense]::before,:is(.view-root,#_):not(.night-ui) .zoom[data-backdrop=dense] .drag-mode::before{
-  background:#fff;box-shadow:inset 0 1px 0 #fff,0 1px 3px rgb(8 24 34 / .18),0 0 0 .5px rgb(8 24 34 / .08)}
-:is(.view-root,#_).night-ui .view-switch[data-backdrop=dense]::before,:is(.view-root,#_).night-ui .zoom[data-backdrop=dense] .drag-mode::before{
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / .22),0 1px 3px rgb(0 0 0 / .35)}
-/* The place card is a sheet: always the neutral frost, never the canopy's colour, even before the
-   first sample lands. */
-:is(.view-root,#_) #place-card{
-  --glass-sheet:rgb(247 248 249 / .82);--glass-secondary:#38464d;
-  background:linear-gradient(to bottom,rgb(255 255 255 / .32),rgb(255 255 255 / 0) 50%),var(--glass-sheet);
-  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .5px rgb(255 255 255 / .7),
-    0 0 0 .5px rgb(0 0 0 / .06),0 1px 3px rgb(0 0 0 / .1),0 14px 34px -12px rgb(8 24 34 / .4);
-  -webkit-backdrop-filter:blur(30px) saturate(.4) brightness(1.2);backdrop-filter:blur(30px) saturate(.4) brightness(1.2)}
-:is(.view-root,#_).night-ui #place-card{
-  --glass-sheet:rgb(18 22 28 / .82);--glass-secondary:#c2ccd3;
-  background:linear-gradient(to bottom,rgb(255 255 255 / .06),rgb(255 255 255 / 0) 50%),var(--glass-sheet);
-  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .22),inset 0 0 0 .5px rgb(220 232 244 / .2),0 1px 3px rgb(0 0 0 / .4),0 14px 34px -12px rgb(0 0 0 / .7);
-  -webkit-backdrop-filter:blur(30px) saturate(.5) brightness(.8);backdrop-filter:blur(30px) saturate(.5) brightness(.8)}
-/* Low tier: no backdrop pass at all, so the frost becomes a near-opaque fill. */
-html[data-quality=low] :is(.view-root,#_) :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card):is([data-backdrop=dense],.orientation,#place-card){
-  -webkit-backdrop-filter:none;backdrop-filter:none;--glass-tint:rgb(247 248 249 / .94);--glass-sheet:rgb(247 248 249 / .96)}
-html[data-quality=low] :is(.view-root,#_).night-ui :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card):is([data-backdrop=dense],.orientation,#place-card){
-  --glass-tint:rgb(20 26 34 / .94);--glass-sheet:rgb(20 26 34 / .96)}
-@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
-  :is(.view-root,#_) :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card):is([data-backdrop=dense],.orientation,#place-card){
-    -webkit-backdrop-filter:none;backdrop-filter:none;--glass-tint:var(--menu,#f7f8f9);--glass-sheet:var(--menu,#f7f8f9)}}
 /* Compass tilt readout: quiet secondary ink at rest, full ink while the camera moves. */
 .view-root .orientation #angle{color:var(--glass-secondary);transition:color .25s ease-out}
 .view-root[data-interacting] .orientation #angle{color:var(--glass-ink)}
@@ -1575,68 +1518,16 @@ html[data-quality=low] :is(.view-root,#_).night-ui :is(.brand,.view-switch,.head
 @media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
   :is(.view-root,#_) #place-card .place-actions #place-locate{min-height:46px;font-size:16px}
 }
-/* Phone chrome over canopy or grey ground: a brighter frost. The backdrop is flattened (contrast)
-   and lifted (brightness) under a whiter fill, so dark foliage reads as light glass, not mud. */
 @media (max-width:730px) and ((min-height:501px) or (orientation:portrait)){
-@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
-  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom)[data-backdrop=dense]{
-    --glass-tint:rgb(251 252 253 / .8);--glass-secondary:#34434a;
-    background:linear-gradient(to bottom,rgb(255 255 255 / .4),rgb(255 255 255 / 0) 60%),var(--glass-tint);
-    -webkit-backdrop-filter:blur(30px) saturate(.6) contrast(.7) brightness(1.5);
-    backdrop-filter:blur(30px) saturate(.6) contrast(.7) brightness(1.5) var(--lens,brightness(1))}
-  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) #place-card{
-    --glass-sheet:rgb(251 252 253 / .84);
-    -webkit-backdrop-filter:blur(32px) saturate(.6) contrast(.7) brightness(1.5);backdrop-filter:blur(32px) saturate(.6) contrast(.7) brightness(1.5)}
-  /* Sheets: the same glass as the chrome, translucent enough to show the map moving beneath. */
-  html:not([data-quality=low]) :is(.view-root,#_) :is(#env-panel,#map-layers).liquid-surface{
-    --glass-sheet:rgb(247 249 251 / .66);
-    -webkit-backdrop-filter:blur(36px) saturate(1.3) contrast(.85) brightness(1.12);
-    backdrop-filter:blur(36px) saturate(1.3) contrast(.85) brightness(1.12)}
-  html:not([data-quality=low]) :is(.view-root,#_).night-ui :is(#env-panel,#map-layers).liquid-surface{
-    --glass-sheet:rgb(16 20 27 / .7);
-    -webkit-backdrop-filter:blur(36px) saturate(1.2) brightness(.8);backdrop-filter:blur(36px) saturate(1.2) brightness(.8)}
-}
   /* Scroll cue: a short fade, so the next group's top shows above the sheet's foot at the half stop. */
   @keyframes sheet-fade-36{from{--sheet-fade:28px}92%{--sheet-fade:28px}to{--sheet-fade:0px}}
   :is(.view-root,#_) :is(#map-layers,#env-panel) .sheet-body{animation-name:sheet-fade-36}
 }
 
 /* ---- ui52: glass that stays clean over the darker map ------------------------------------------ */
-/* 1. Day sheets. A white veil at ~.65 over the now-darker map averaged to grey, and contrast(<1)
-   pulled the backdrop towards mid-grey on top of that. The backdrop is lifted instead (brightness),
-   flattened only a little, and kept in colour, so the sheet adapts to what is beneath it: dark ground
-   is raised to a light frost, bright sky already clips to white. Same blur radius per tier as before;
-   the extra filter steps run inside the same backdrop pass (no new pass, nothing per frame). */
-@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
-  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) :is(#env-panel,#map-layers).liquid-surface{
-    --glass-sheet:rgb(251 252 253 / .68);
-    background:linear-gradient(to bottom,rgb(255 255 255 / .5),rgb(255 255 255 / .16) 110px,rgb(255 255 255 / 0) 220px),var(--glass-sheet);
-    -webkit-backdrop-filter:blur(var(--scatter)) saturate(1.1) contrast(.62) brightness(1.58);
-    backdrop-filter:blur(var(--scatter)) saturate(1.1) contrast(.62) brightness(1.58)}
-}
 @media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
   :is(.view-root,#_) :is(#env-panel,#map-layers).liquid-surface{--scatter:36px}
 }
-/* 2. Rims. Sheets and the compass get the pills' crisp lit edge: a 1 px specular on top, a soft
-   inner glow under it, and a hairline outside so a light surface still has an edge over bright sky. */
-:is(.view-root,#_):not(.night-ui) :is(#env-panel,#map-layers).liquid-surface{
-  box-shadow:inset 0 1px 0 #fff,inset 0 3px 8px -5px rgb(255 255 255 / .95),inset 0 0 0 .5px rgb(255 255 255 / .75),inset 0 -1px 0 rgb(6 16 24 / .06),
-    0 0 0 .5px rgb(8 24 34 / .1),0 1px 2px rgb(8 24 34 / .08),0 16px 40px -14px rgb(8 24 34 / .38)}
-:is(.view-root,#_).night-ui :is(#env-panel,#map-layers).liquid-surface{
-  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .3),inset 0 3px 8px -5px rgb(255 255 255 / .14),inset 0 0 0 .5px rgb(220 232 244 / .18),
-    0 1px 3px rgb(0 0 0 / .4),0 16px 40px -12px rgb(0 0 0 / .7)}
-/* The compass over clear sky (orbit.js leaves data-backdrop unset there) is clear glass like the pills
-   beside it, not a white slab; over ground it keeps the frost from the dense rule set. */
-:is(.view-root,#_):not(.night-ui) .orientation.liquid-surface:not([data-backdrop=dense]){
-  --glass-tint:rgb(255 255 255 / .34);
-  background:linear-gradient(to bottom,rgb(255 255 255 / .42),rgb(255 255 255 / .06) 60%),var(--glass-tint);
-  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .5px rgb(255 255 255 / .8),0 0 0 .5px rgb(8 24 34 / .08),0 1px 2px rgb(8 24 34 / .08),0 8px 22px -10px rgb(8 24 34 / .3);
-  -webkit-backdrop-filter:blur(18px) saturate(1.3) brightness(1.06);backdrop-filter:blur(18px) saturate(1.3) brightness(1.06) var(--lens,brightness(1))}
-html[data-quality=low] :is(.view-root,#_):not(.night-ui) .orientation.liquid-surface:not([data-backdrop=dense]){--glass-tint:rgb(247 248 249 / .94);-webkit-backdrop-filter:none;backdrop-filter:none}
-/* Attribution chips: thinner fill, a lit top edge and a hairline, so they read as small glass. */
-:is(.view-root,#_):not(.night-ui) .map-credit>:is(.status,a:not([hidden]),#raster-credit:not([hidden])){
-  background:linear-gradient(to bottom,rgb(255 255 255 / .4),rgb(255 255 255 / .1)),rgb(250 252 252 / .4);
-  box-shadow:inset 0 .5px 0 #fff,inset 0 0 0 .5px rgb(255 255 255 / .55),0 0 0 .5px rgb(8 24 34 / .09),0 1px 2px rgb(8 24 34 / .07)}
 
 /* 3. Desktop sheet foot: a 44 px fade swallowed a whole row of buttons (dusk: 跟随当前时间 / 太阳正午 /
    夜景 read as disabled). A short 22 px cue that is gone once the end is reached. */
@@ -1678,91 +1569,16 @@ html[data-quality=low] :is(.view-root,#_):not(.night-ui) .orientation.liquid-sur
   :is(.view-root,#_) :is(#env-panel,#map-layers).liquid-surface{padding-bottom:0}
   :is(.view-root,#_) :is(#env-panel,#map-layers) .sheet-body{padding-bottom:28px}
 }
-/* 2. Phone day sheets. contrast(.62) pulled the warm map towards mid-grey and the top white veil
-   flattened the rim into the surface, so the sheet read as matte cream. A cooler, desaturated lift
-   reads as clean white glass; the veil is flat so the 1 px top highlight has a surface to stand on,
-   and a darker outer hairline gives the lit lip an edge against the map. Same blur radius. */
-@media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
-@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
-  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) :is(#env-panel,#map-layers).liquid-surface{
-    --glass-sheet:rgb(251 252 254 / .8);
-    background:linear-gradient(to bottom,rgb(214 224 234 / 0) 1px,rgb(214 224 234 / .34) 2px,rgb(214 224 234 / 0) 16px),var(--glass-sheet);
-    -webkit-backdrop-filter:blur(var(--scatter)) saturate(.7) contrast(.5) brightness(2);
-    backdrop-filter:blur(var(--scatter)) saturate(.7) contrast(.5) brightness(2)}
-}
-  :is(.view-root,#_):not(.night-ui) :is(#env-panel,#map-layers).liquid-surface{
-    box-shadow:inset 0 1px 0 #fff,inset 0 1.5px 0 rgb(255 255 255 / .7),inset 0 0 0 .5px rgb(255 255 255 / .8),
-      0 0 0 .5px rgb(8 24 34 / .16),0 -1px 3px rgb(8 24 34 / .08),0 -10px 30px -12px rgb(8 24 34 / .3)}
-/* 3. Bottom chrome (search, tune, sun + layers) and the attribution chips sat over the bright ground
-   lifted to near-opaque white. Same material as the top pills: a thin tint, a lit rim, a soft inner
-   return at the foot so the capsule keeps its depth over white ground; canopy keeps a lighter frost. */
-@media (max-width:730px) and ((min-height:501px) or (orientation:portrait)){
-@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
-  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) :is(.location,.zoom,.header-actions).liquid-surface{
-    --glass-tint:rgb(236 242 248 / .26);
-    background:linear-gradient(to bottom,rgb(255 255 255 / .34),rgb(255 255 255 / 0) 55%),var(--glass-tint);
-    box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgb(255 255 255 / .62),inset 0 -10px 16px -12px rgb(20 40 60 / .2),
-      0 0 0 .5px rgb(8 24 34 / .1),0 1px 2px rgb(8 24 34 / .08),0 10px 26px -12px rgb(8 24 34 / .32)}
-  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) :is(.location,.zoom,.header-actions).liquid-surface[data-backdrop=dense]{
-    --glass-tint:rgb(251 252 253 / .58);
-    -webkit-backdrop-filter:blur(30px) saturate(.75) contrast(.75) brightness(1.32);
-    backdrop-filter:blur(30px) saturate(.75) contrast(.75) brightness(1.32) var(--lens,brightness(1))}
-  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) .map-credit>:is(.status,a:not([hidden]),#raster-credit:not([hidden])){
-    background:linear-gradient(to bottom,rgb(255 255 255 / .28),rgb(255 255 255 / 0)),rgb(236 242 248 / .2);
-    box-shadow:inset 0 .5px 0 #fff,inset 0 0 0 .5px rgb(255 255 255 / .6),0 0 0 .5px rgb(8 24 34 / .12),0 1px 3px rgb(8 24 34 / .1)}
-}
-}
 
 /* ---- ui86: Liquid Glass pass (rims, night glass, phone fit, touch targets, calm motion) -------- */
-/* 1. Night sheets and phone night chrome were a matte charcoal slab (a .7–.86 near-black veil under
-   brightness(.8)). Dark Liquid Glass keeps the lit map alive beneath: a thinner veil, the backdrop
-   left at its own brightness so street lights bloom softly through the scatter, a soft lit top
-   edge, and a faint highlight gradient that gives the surface a curve. Type stays white on ~#1a2028. */
-@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
-  html:not([data-quality=low]) :is(.view-root,#_).night-ui :is(#env-panel,#map-layers).liquid-surface{
-    --glass-sheet:rgb(14 18 25 / .6);
-    background:linear-gradient(to bottom,rgb(255 255 255 / .1),rgb(255 255 255 / .03) 120px,rgb(255 255 255 / 0) 260px),var(--glass-sheet);
-    -webkit-backdrop-filter:blur(var(--scatter)) saturate(1.25) brightness(.92);
-    backdrop-filter:blur(var(--scatter)) saturate(1.25) brightness(.92)}
-  html:not([data-quality=low]) :is(.view-root,#_).night-ui #place-card{
-    --glass-sheet:rgb(14 18 25 / .66);
-    background:linear-gradient(to bottom,rgb(255 255 255 / .1),rgb(255 255 255 / 0) 60%),var(--glass-sheet);
-    -webkit-backdrop-filter:blur(30px) saturate(1.2) brightness(.92);backdrop-filter:blur(30px) saturate(1.2) brightness(.92)}
-  html:not([data-quality=low]) :is(.view-root,#_).night-ui :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom)[data-backdrop=dense]{
-    --glass-tint:rgb(16 20 27 / .6);
-    background:linear-gradient(to bottom,rgb(255 255 255 / .11),rgb(255 255 255 / 0) 58%),var(--glass-tint);
-    -webkit-backdrop-filter:blur(28px) saturate(1.1) brightness(.9);
-    backdrop-filter:blur(28px) saturate(1.1) brightness(.9) var(--lens,brightness(1))}
-}
-:is(.view-root,#_).night-ui :is(#env-panel,#map-layers).liquid-surface{
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / .34),inset 0 3px 10px -6px rgb(255 255 255 / .2),inset 0 0 0 .5px rgb(220 232 244 / .2),
-    0 0 0 .5px rgb(0 0 0 / .5),0 1px 3px rgb(0 0 0 / .4),0 16px 40px -12px rgb(0 0 0 / .7)}
-:is(.view-root,#_).night-ui :is(.brand,.view-switch,.header-actions,.orientation,.location,.zoom)[data-backdrop=dense]{
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / .3),inset 0 0 0 .5px rgb(220 232 244 / .22),inset 0 -8px 14px -12px rgb(0 0 0 / .5),
-    0 0 0 .5px rgb(0 0 0 / .45),0 1px 3px rgb(0 0 0 / .4),0 12px 32px -10px rgb(0 0 0 / .65)}
 /* Night segmented selection and group cards: a lifted pane with its own lit edge, not a grey block. */
 .view-root.night-ui #map-layers .select-chips button[aria-pressed=true]{
   background:linear-gradient(to bottom,rgb(255 255 255 / .26),rgb(255 255 255 / .16));color:#fff;
   box-shadow:inset 0 1px 0 rgb(255 255 255 / .3),0 2px 6px rgb(0 0 0 / .35)}
 .view-root.night-ui{--group-fill:rgb(255 255 255 / .06);--group-line:rgb(255 255 255 / .11)}
 
-/* 2. Place card over canopy read as khaki: the frost carried the foliage's hue into the card and its
-   grey action buttons. A cooler, whiter frost (less saturation, more lift) and neutral button fills. */
 @media (max-width:730px) and ((min-height:501px) or (orientation:portrait)){
-@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
-  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) #place-card{
-    --glass-sheet:rgb(250 252 254 / .86);
-    background:linear-gradient(to bottom,rgb(255 255 255 / .5),rgb(255 255 255 / 0) 55%),var(--glass-sheet);
-    -webkit-backdrop-filter:blur(32px) saturate(.4) contrast(.6) brightness(1.7);backdrop-filter:blur(32px) saturate(.4) contrast(.6) brightness(1.7)}
-}
   :is(.view-root,#_):not(.night-ui) #place-card .place-actions :is(#place-sun,#place-copy){background:rgb(60 70 80 / .08)}
-}
-/* Attribution chips over foliage were a .2 veil: unreadable. A real small glass chip with a lifted
-   backdrop, on every ground. */
-@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
-  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) .map-credit>:is(.status,a:not([hidden]),#raster-credit:not([hidden])){
-    color:#2c3940;background:linear-gradient(to bottom,rgb(255 255 255 / .42),rgb(255 255 255 / .08)),rgb(246 249 252 / .5);
-    -webkit-backdrop-filter:blur(14px) saturate(.6) brightness(1.3);backdrop-filter:blur(14px) saturate(.6) brightness(1.3)}
 }
 
 /* 3. Phone bottom row. With the camera tools open the search pill kept the gap where the collapsed
@@ -1803,16 +1619,228 @@ html[data-quality=low] :is(.view-root,#_):not(.night-ui) .orientation.liquid-sur
 .view-root :is(#map-layers,#env-panel) .panel-title>button:not(.sheet-grip):active{scale:.94}
 .view-root #env-panel .panel-title :is(.sky-now-chip,#_){background:color-mix(in srgb,var(--glass-ink) 6%,transparent)}
 .view-root.night-ui #env-panel .panel-title :is(.sky-now-chip,#_){background:rgb(255 255 255 / .1)}
-/* 6. Desktop place card over foliage: the same cooler frost as the phone card. */
-@media (min-width:731px){
-@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
-  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) #place-card{
-    --glass-sheet:rgb(250 252 254 / .84);
-    -webkit-backdrop-filter:blur(30px) saturate(.35) contrast(.7) brightness(1.5);backdrop-filter:blur(30px) saturate(.35) contrast(.7) brightness(1.5)}
-}}
 @media (max-width:730px) and ((min-height:501px) or (orientation:portrait)){
-@media not ((prefers-reduced-transparency:reduce) or (prefers-contrast:more) or (forced-colors:active)){
-  html:not([data-quality=low]) :is(.view-root,#_):not(.night-ui) #place-card{-webkit-backdrop-filter:blur(32px) saturate(.3) contrast(.6) brightness(1.7);backdrop-filter:blur(32px) saturate(.3) contrast(.6) brightness(1.7)}
-}
   @media (max-width:380px){.orbit-root:not(#_) .location:not(:focus-within) #place{width:82px}}
 }
+
+/* ---- rv4 (Y12–Y17): one Liquid Glass material, 44 pt targets, 12 px type, named transitions ----
+   This is the only place the chrome's material is defined; the dense-backdrop frost of ui33–ui86
+   (near-opaque white over a *de*saturated backdrop) is gone. Every surface is now a thin tint over
+   a backdrop that keeps and lifts the map's colour (saturate > 1, a little brightness), with a lit
+   upper rim, a soft return at the foot and a two-part lift shadow. Legibility comes from the blur
+   radius and the brightness lift, not from opacity: measured over lawn, roof, canopy and night
+   ground, primary and secondary ink stay above 4.5 : 1.
+   :is(.view-root,#_) twice gives these rules two IDs' weight (#_ never matches), so they win over
+   every earlier per-tier and per-state rule without !important. */
+:is(.view-root,#_):is(.view-root,#_){
+  --glass-ink:#0a1216;--glass-secondary:#2f3c43;
+  --g-thin:rgb(250 252 255 / .44);--g-dense:rgb(250 252 255 / .54);--g-sheet:rgb(246 248 251 / .62);
+  --g-blur:22px;--g-blur-sheet:34px;
+  --g-color:saturate(1.5) brightness(1.14);--g-color-sheet:saturate(1.6) brightness(1.12);
+  --g-sheen:linear-gradient(to bottom,rgb(255 255 255 / .34),rgb(255 255 255 / .06) 48%,rgb(255 255 255 / 0) 72%,rgb(255 255 255 / .1));
+  --g-sheen-sheet:linear-gradient(to bottom,rgb(255 255 255 / .4),rgb(255 255 255 / .1) 96px,rgb(255 255 255 / 0) 220px);
+  --g-rim:inset 0 1px 0 rgb(255 255 255 / .92),inset 0 0 0 .5px rgb(255 255 255 / .55),inset 0 -1px 0 rgb(255 255 255 / .38),inset 0 -10px 14px -12px rgb(16 36 56 / .18);
+  --g-lift:0 0 0 .5px rgb(8 24 34 / .09),0 1px 2px rgb(8 24 34 / .09),0 10px 26px -10px rgb(8 24 34 / .3);
+  --g-lift-sheet:0 0 0 .5px rgb(8 24 34 / .1),0 2px 4px rgb(8 24 34 / .08),0 18px 44px -14px rgb(8 24 34 / .4);
+  --glass-selection:rgb(255 255 255 / .66);--glass-field:rgb(118 118 128 / .12);
+  --group-fill:rgb(255 255 255 / .44);--group-line:rgb(255 255 255 / .5);
+}
+:is(.view-root,#_):is(.view-root,#_).night-ui{
+  --glass-ink:#f6f8fa;--glass-secondary:#c8d2d9;
+  --g-thin:rgb(14 18 25 / .46);--g-dense:rgb(14 18 25 / .56);--g-sheet:rgb(14 18 25 / .6);
+  --g-color:saturate(1.5) brightness(.9);--g-color-sheet:saturate(1.5) brightness(.88);
+  --g-sheen:linear-gradient(to bottom,rgb(255 255 255 / .12),rgb(255 255 255 / 0) 58%);
+  --g-sheen-sheet:linear-gradient(to bottom,rgb(255 255 255 / .1),rgb(255 255 255 / .03) 120px,rgb(255 255 255 / 0) 260px);
+  --g-rim:inset 0 1px 0 rgb(255 255 255 / .3),inset 0 0 0 .5px rgb(220 232 244 / .22),inset 0 -8px 14px -12px rgb(0 0 0 / .5);
+  --g-lift:0 0 0 .5px rgb(0 0 0 / .45),0 1px 3px rgb(0 0 0 / .4),0 12px 32px -10px rgb(0 0 0 / .65);
+  --g-lift-sheet:0 0 0 .5px rgb(0 0 0 / .5),0 2px 4px rgb(0 0 0 / .4),0 18px 44px -12px rgb(0 0 0 / .7);
+  --glass-selection:rgb(222 238 255 / .2);--glass-field:rgb(118 118 128 / .26);
+  --group-fill:rgb(255 255 255 / .06);--group-line:rgb(255 255 255 / .11);
+}
+html[data-quality=medium] :is(.view-root,#_):is(.view-root,#_){--g-blur:14px;--g-blur-sheet:22px}
+/* Capsules: brand, mode switch, actions, search, camera tools, compass. */
+:is(.view-root,#_):is(.view-root,#_) :is(.brand,.view-switch,.header-actions,.orientation,.compass,.location,.zoom).liquid-surface{
+  --glass-tint:var(--g-thin);
+  background:var(--g-sheen),var(--glass-tint);
+  box-shadow:var(--g-rim),var(--g-lift);
+  -webkit-backdrop-filter:blur(var(--g-blur)) var(--g-color);
+  backdrop-filter:blur(var(--g-blur)) var(--g-color) var(--lens,brightness(1));
+}
+/* Over canopy, grey ground or water (orbit.js sets data-backdrop=dense) the tint is a step denser;
+   the pixel atlas has no sampler, so it always takes that step. The search pill gains it on focus. */
+:is(.view-root,#_):is(.view-root,#_) :is(.brand,.view-switch,.header-actions,.orientation,.compass,.location,.zoom).liquid-surface:is([data-backdrop=dense],.pixel-root *),
+:is(.view-root,#_):is(.view-root,#_) .location.liquid-surface:has(#find-place:focus){--glass-tint:var(--g-dense)}
+:is(.view-root,#_):is(.view-root,#_) .location.liquid-surface:has(#find-place:focus){
+  box-shadow:var(--g-rim),inset 0 0 0 1px color-mix(in srgb,var(--field-focus) 42%,transparent),0 0 0 3px color-mix(in srgb,var(--field-focus) 18%,transparent),var(--g-lift)}
+/* Cards, lists and sheets: the thicker grade of the same glass. */
+:is(.view-root,#_):is(.view-root,#_) :is(#env-panel,#map-layers).liquid-surface,
+:is(.view-root,#_):is(.view-root,#_) #place-card,
+:is(.view-root,#_):is(.view-root,#_) #place-matches:not([hidden]){
+  --glass-sheet:var(--g-sheet);
+  background:var(--g-sheen-sheet),var(--glass-sheet);
+  box-shadow:var(--g-rim),var(--g-lift-sheet);
+  -webkit-backdrop-filter:blur(var(--g-blur-sheet)) var(--g-color-sheet);
+  backdrop-filter:blur(var(--g-blur-sheet)) var(--g-color-sheet);
+}
+@media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+  /* Bottom sheets rise from the screen edge: the lift is cast upward. */
+  :is(.view-root,#_):is(.view-root,#_):not(.night-ui) :is(#env-panel,#map-layers).liquid-surface{
+    box-shadow:var(--g-rim),0 0 0 .5px rgb(8 24 34 / .14),0 -1px 3px rgb(8 24 34 / .08),0 -12px 34px -12px rgb(8 24 34 / .34)}
+  :is(.view-root,#_):is(.view-root,#_).night-ui :is(#env-panel,#map-layers).liquid-surface{
+    box-shadow:var(--g-rim),0 0 0 .5px rgb(0 0 0 / .5),0 -12px 34px -10px rgb(0 0 0 / .7)}
+  :is(.view-root,#_):is(.view-root,#_) #place-matches:not([hidden])::after{display:none}
+}
+/* The selected segment is a brighter pane of the same glass. */
+:is(.view-root,#_):is(.view-root,#_) :is(.view-switch,.zoom .drag-mode)::before{
+  background:linear-gradient(to bottom,rgb(255 255 255 / .3),rgb(255 255 255 / 0) 70%),var(--glass-selection);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .9),inset 0 0 0 .5px rgb(255 255 255 / .5),0 1px 3px rgb(8 24 34 / .14),0 0 0 .5px rgb(8 24 34 / .06)}
+:is(.view-root,#_):is(.view-root,#_).night-ui :is(.view-switch,.zoom .drag-mode)::before{
+  background:linear-gradient(to bottom,rgb(255 255 255 / .14),rgb(255 255 255 / 0) 70%),var(--glass-selection);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .24),0 1px 3px rgb(0 0 0 / .35)}
+/* Attribution and place captions: small chips of the thin grade. */
+:is(.view-root,#_):is(.view-root,#_) .map-credit>:is(.status,a:not([hidden]),#raster-credit:not([hidden])){
+  color:var(--glass-ink);white-space:nowrap;
+  background:linear-gradient(to bottom,rgb(255 255 255 / .3),rgb(255 255 255 / .04)),var(--g-dense);
+  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .9),inset 0 0 0 .5px rgb(255 255 255 / .5),0 0 0 .5px rgb(8 24 34 / .1),0 1px 3px rgb(8 24 34 / .1);
+  -webkit-backdrop-filter:blur(14px) var(--g-color);backdrop-filter:blur(14px) var(--g-color)}
+:is(.view-root,#_):is(.view-root,#_).night-ui .map-credit>:is(.status,a:not([hidden]),#raster-credit:not([hidden])){
+  background:linear-gradient(to bottom,rgb(255 255 255 / .1),rgb(255 255 255 / 0)),var(--g-dense);
+  box-shadow:inset 0 .5px 0 rgb(255 255 255 / .2),inset 0 0 0 .5px rgb(255 255 255 / .1),0 1px 3px rgb(0 0 0 / .35)}
+/* Controls inside a sheet sit on the glass as quiet neutral fills, not opaque white slabs. */
+:is(.view-root,#_):is(.view-root,#_) #env-panel :is(.temporal-row>button,.season-chips button,.env-group .chip-row button:not([aria-pressed=true]),#env-grid){
+  background:var(--glass-field);color:var(--glass-ink);border:0;box-shadow:none}
+:is(.view-root,#_):is(.view-root,#_) :is(#place-card .place-actions :is(#place-sun,#place-copy),#place-card #place-close::before){background:var(--glass-field);box-shadow:none}
+/* Calendar: plain day numbers, the chosen day a filled accent disc; quiet fills for the other buttons. */
+:is(.view-root,#_):is(.view-root,#_) #env-panel .calendar-grid button{background:transparent;color:var(--glass-ink);box-shadow:none;border:0}
+:is(.view-root,#_):is(.view-root,#_) #env-panel .calendar-grid button[aria-pressed=true]{background:var(--field-accent);color:#fff;font-weight:650}
+:is(.view-root,#_):is(.view-root,#_).night-ui #env-panel .calendar-grid button[aria-pressed=true]{color:#06231c}
+:is(.view-root,#_):is(.view-root,#_) #env-panel :is(.calendar-head button,.field-sheet .confirm-time){background:var(--glass-field);color:var(--glass-ink);border:0;box-shadow:none}
+:is(.view-root,#_):is(.view-root,#_) #env-panel .field-sheet .confirm-time{color:var(--field-accent);font-weight:650}
+@media(hover:hover){:is(.view-root,#_):is(.view-root,#_) #env-panel .calendar-grid button:not([aria-pressed=true]):hover{background:var(--glass-field)}}
+/* Low tier: no backdrop pass, so the tint carries the surface. */
+html[data-quality=low] :is(.view-root,#_):is(.view-root,#_){--g-thin:rgb(247 248 249 / .94);--g-dense:rgb(247 248 249 / .94);--g-sheet:rgb(247 248 249 / .96)}
+html[data-quality=low] :is(.view-root,#_):is(.view-root,#_).night-ui{--g-thin:rgb(20 26 34 / .94);--g-dense:rgb(20 26 34 / .94);--g-sheet:rgb(20 26 34 / .96)}
+html[data-quality=low] :is(.view-root,#_):is(.view-root,#_) :is(.liquid-surface,#place-card,#place-matches,.map-credit>*){-webkit-backdrop-filter:none;backdrop-filter:none}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
+  :is(.view-root,#_):is(.view-root,#_) :is(.liquid-surface,#place-card,#place-matches:not([hidden]),.map-credit>:is(.status,a,#raster-credit)){
+    background:var(--menu,Canvas);color:CanvasText;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 0 1px var(--glass-secondary)}
+  :is(.view-root,#_):is(.view-root,#_){--glass-field:ButtonFace;--group-fill:Canvas}
+}
+
+/* Y17. 等距模式 is a flat, fixed projection with no horizon: no sky wash over the top of the map. */
+.view-root.fixed-projection .sky-wash,.pixel-root .sky-wash{display:none}
+
+/* Y16. Controls name what they animate (the UA default is `all`): colour, fill, edge and the press
+   scale, on one calm ease-out. Map labels are placed every frame, so they only ease their colours. */
+:where(button,a,select,summary,input,[role=button]),
+.view-root :is(button,a,select,summary,input,[role=button],label){
+  transition:background-color .18s ease-out,color .18s ease-out,box-shadow .18s ease-out,opacity .18s ease-out,scale .18s ease-out}
+.view-root :is(#pins,#markers) .marker{transition:background-color .16s ease-out,color .16s ease-out}
+
+/* Y15. Type: nothing under 12 px but the legal attribution (11 px). */
+.view-root .orientation #angle{font-size:12px}
+.view-root #north b{font:700 12px/1 var(--font)}
+.view-root .compass b{font-size:12px}
+.view-root .map-credit{font-size:12px}
+.view-root .map-credit>a:not(#atlas-link){font-size:11px}
+#place-card .place-kicker{font-size:12px}
+.view-root #pins .marker.selected{font-size:12px}
+@media(max-width:600px){
+  .view-root #pins .marker:not(.selected){font-size:12.5px}
+  .view-root #pins .marker.minor:not(.selected){font-size:12px;font-weight:560}
+  .view-root #pins .marker.selected{font-size:12px}
+}
+.view-root #map-layers fieldset legend,.view-root #map-layers .chip-setting>span{font-size:12px}
+.view-root #env-panel .season-chips button small{font-size:12px}
+.view-root #env-panel .panel-title :is(.sky-now-chip,#_){font-size:12px}
+.sky-card .sky-sim-tag{font-size:12px;line-height:1.5}
+.sky-card .sky-hour small,.sky-card .sky-hour .sky-hour-text,.sky-card .sky-source,.sky-live-tag,.view-root #env-panel .sky-card .sky-live-tag,.view-root #env-panel .sky-card .sky-live-text small{font-size:12px}
+.sky-card .sky-hour em{font-size:12px}
+.sun-arc .arc-event text{font-size:15px}
+.sun-arc .arc-event .arc-caption{font-size:14.6px}
+.view-root #env-panel .time-ticks.solar-ticks{height:37px}
+.view-root #env-panel .time-ticks .solar-event b{font-size:12px}
+.view-root #env-panel .time-ticks .solar-event small{font-size:12px;letter-spacing:0}
+.view-root #env-panel .env-note,.view-root #env-panel #env-report{font-size:12px}
+.calendar-grid small{font-size:12px}
+#place-matches small{font-size:12px}
+/* Date and time fields: the same chevron glyph as the campus picker, centred on the row. */
+#env-panel .temporal-row>button{gap:8px}
+#env-panel .temporal-row>button .icon{width:14px;height:14px;color:var(--glass-secondary);stroke-width:2.2}
+
+/* Y12. Footer captions never wrap. Where 像素图集 joins the row on a phone (等距模式) the attribution
+   drops the word "contributors"; under 380 px the decorative place caption steps out as well. */
+.view-root .map-credit>*{white-space:nowrap;flex:none}
+@media(max-width:480px){
+  .view-root.fixed-projection .map-credit .credit-tail{display:none}
+  .view-root .map-credit{gap:6px}
+}
+@media(max-width:379px){.view-root.fixed-projection .map-credit>.status{display:none}}
+.view-root .map-credit .credit-tail{white-space:pre}
+
+/* Y13. 44 pt targets on touch screens. Where the control should not look bigger, its box grows and
+   the visible shape moves to a pseudo-element. */
+@media(pointer:coarse),(max-width:730px){
+  /* Place card: a 44 pt close target around the 30 px disc; 44 pt secondary actions. */
+  #place-card #place-close{position:relative;isolation:isolate;width:44px;height:44px;margin:-9px -11px -5px -3px;background:none;box-shadow:none}
+  #place-card #place-close::after{content:none}
+  #place-card #place-close::before{content:"";position:absolute;inset:7px;z-index:-1;border-radius:50%;background:var(--glass-field)}
+  :is(.view-root,#_) #place-card .place-actions :is(#place-sun,#place-copy){min-height:44px}
+  /* 实况 chip: a 44 pt target around the 26 px capsule. */
+  .view-root #env-panel .panel-title button:is(.sky-now-chip,#_){isolation:isolate;height:44px;min-height:44px;background:none;box-shadow:none}
+  .view-root #env-panel .panel-title button.sky-now-chip::after{content:none}
+  .view-root #env-panel .panel-title button.sky-now-chip::before{content:"";position:absolute;inset:9px 0;z-index:-1;border-radius:999px;background:color-mix(in srgb,var(--glass-ink) 7%,transparent)}
+  .view-root #env-panel .chip-row button{min-width:44px}
+  /* Segmented choices and switches. */
+  .view-root #map-layers .select-chips button,.view-root #map-layers .select-chips button[aria-pressed]{min-height:44px}
+  .view-root #map-layers .layer-switch{min-height:44px;gap:12px}
+  .view-root #map-layers .layer-switch input,.view-root #map-layers .layer-switch input:checked,.view-root.night-ui #map-layers .layer-switch input,.view-root.night-ui #map-layers .layer-switch input:checked{
+    width:46px;height:44px;background:none;box-shadow:none;border:0;border-radius:0}
+  .view-root #map-layers .layer-switch input::before{content:"";position:absolute;left:0;top:8px;width:46px;height:28px;border-radius:14px;
+    background:rgb(120 120 128 / .24);box-shadow:inset 0 0 0 .5px rgb(0 0 0 / .04);transition:background-color .2s ease-out}
+  .view-root.night-ui #map-layers .layer-switch input::before{background:rgb(120 120 128 / .4)}
+  .view-root #map-layers .layer-switch input:checked::before{background:#2f9a80}
+  .view-root.night-ui #map-layers .layer-switch input:checked::before{background:#3cb595}
+  .view-root #map-layers .layer-switch input::after{left:2px;top:10px;width:24px;height:24px}
+  .view-root #map-layers .layer-switch input:checked::after{transform:translateX(18px)}
+  /* Sources: a 44 pt disclosure row and 44 pt links. */
+  .view-root #map-layers .source-links summary{min-height:44px;line-height:44px;padding:0}
+  .view-root #map-layers .source-list{gap:0 8px;padding:0}
+  .view-root #map-layers .source-list a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+  /* Date and time pickers. */
+  #env-panel .field-sheet{width:min(332px,calc(100vw - 16px));max-height:min(470px,calc(100dvh - 16px))}
+  #env-panel .calendar-grid{gap:0}
+  .view-root #env-panel .calendar-grid button{min-height:44px;min-width:44px;padding:0;border-radius:50%}
+  .view-root #env-panel .calendar-head button{width:44px;min-height:44px}
+  .view-root #env-panel .field-sheet :is(.date-entry,.confirm-time){min-height:44px}
+  #env-panel .field-sheet .time-pair select{min-height:44px;min-width:64px}
+  /* Footer links: the caption stays a small chip at the foot of a 44 pt target. */
+  .view-root .map-credit{align-items:flex-end}
+  :is(.view-root,#_):is(.view-root,#_) .map-credit>:is(a,#_#_):not([hidden]){position:relative;isolation:isolate;display:inline-flex;align-items:flex-end;min-height:44px;min-width:44px;justify-content:center;
+    padding:0 8px 2px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  :is(.view-root,#_):is(.view-root,#_) .map-credit>:is(a,#_#_):not([hidden])::before{content:"";position:absolute;inset:auto 0 0;height:19px;z-index:-1;border-radius:999px;
+    background:linear-gradient(to bottom,rgb(255 255 255 / .3),rgb(255 255 255 / .04)),var(--g-dense);
+    box-shadow:inset 0 .5px 0 rgb(255 255 255 / .9),inset 0 0 0 .5px rgb(255 255 255 / .5),0 0 0 .5px rgb(8 24 34 / .1),0 1px 3px rgb(8 24 34 / .1);
+    -webkit-backdrop-filter:blur(14px) var(--g-color);backdrop-filter:blur(14px) var(--g-color)}
+  :is(.view-root,#_):is(.view-root,#_).night-ui .map-credit>:is(a,#_#_):not([hidden])::before{
+    background:linear-gradient(to bottom,rgb(255 255 255 / .1),rgb(255 255 255 / 0)),var(--g-dense);
+    box-shadow:inset 0 .5px 0 rgb(255 255 255 / .2),inset 0 0 0 .5px rgb(255 255 255 / .1),0 1px 3px rgb(0 0 0 / .35)}
+  /* Map labels keep their size (the label layout measures it); the tap area grows above the dot. */
+  .view-root #pins .marker,.view-root #pins .marker.minor{isolation:isolate}
+  .view-root #pins .marker::before,.view-root #pins .marker:not(.selected)::before{content:"";position:absolute;inset:auto auto -4px 50%;width:max(100%,44px);height:44px;translate:-50% 0;
+    z-index:-1;border-radius:0;background:none;box-shadow:none;opacity:0;pointer-events:auto}
+}
+@media(prefers-reduced-motion:reduce){.view-root #map-layers .layer-switch input::before{transition:none}}
+@media(forced-colors:active){.view-root #map-layers .layer-switch input::before{display:none}}
+/* Phone: switches are a Settings-style list, one 44 pt row each, label leading and switch trailing. */
+@media(max-width:730px) and ((min-height:501px) or (orientation:portrait)){
+  .view-root #map-layers fieldset{grid-template-columns:minmax(0,1fr);gap:0;padding-block:10px 2px}
+  .view-root #map-layers .layer-switch{flex-direction:row-reverse;justify-content:space-between;font-size:16px}
+  .view-root #map-layers fieldset .layer-switch+.layer-switch{box-shadow:inset 0 .5px 0 color-mix(in srgb,var(--glass-ink) 12%,transparent)}
+  .view-root #map-layers fieldset legend{margin-bottom:2px}
+}
+/* 像素图集 belongs to 等距模式 only (kept last: the 44 pt link rule above sets display). */
+:is(.view-root,#_):is(.view-root,#_):not(.fixed-projection) .map-credit>:is(#atlas-link,#_#_){display:none}
+/* Placeholder and the tinted 定位 label keep 4.5 : 1 on the thinner glass. */
+.view-root #find-place::placeholder{opacity:1}
+:is(.view-root,#_):is(.view-root,#_):not(.night-ui) #place-card .place-actions #place-locate,:is(.view-root,#_):is(.view-root,#_):not(.night-ui) #place-card .place-actions #place-locate .icon{color:#06443a}
