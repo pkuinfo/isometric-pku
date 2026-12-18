@@ -147,7 +147,7 @@ test('the campus ground holds the campus models and not the blocks outside',()=>
 test('the city ground fades by distance and the roads do not fade with it',()=>{
   const shadow=text('src/orbit/orbit-shadow.js'),roads=text('src/orbit/orbit-city-streets.js');
   // Ground, park and lamp pools follow city-land's fade channel (land.b).
-  assert.match(shadow,/mix\(mix\(CITY_PALE,CITY_NIGHT,envDark\),mix\(CITY_GROUND,CITY_PARK,land\.r\*CITY_PARK_SHARE\),land\.b\)/);
+  assert.match(shadow,/mix\(mix\(CITY_PALE,CITY_NIGHT,night\),mix\(CITY_GROUND,CITY_PARK,land\.r\*CITY_PARK_SHARE\),land\.b\)/);
   assert.match(shadow,/sceneLight\(ink,p,vec3\(0\.,1\.,0\.\),\.35,\.65,land\.b\*land\.b\)/);
   // The street ribbons read neither the land raster nor the view span for their own ink.
   assert.doesNotMatch(roads,/landSample|envLandMap/);

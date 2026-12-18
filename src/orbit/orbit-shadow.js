@@ -163,8 +163,11 @@ vec3 landInk(vec3 land,vec3 p){
   // so the lakes keep a crisp outline against the haze at every zoom as the campus banks do.
   float shore=1.-smoothstep(.5+aa.y,.5+max(aa.y*3.,fwidth(land.g)/max(length(fwidth(p.xz)),1e-3)*1.5),land.g);
   land.rg=smoothstep(.5-aa,.5+aa,land.rg);
-  vec3 ground=mix(mix(CITY_PALE,CITY_NIGHT,envDark),mix(CITY_GROUND,CITY_PARK,land.r*CITY_PARK_SHARE),land.b);
-  return mix(ground,mix(mix(CITY_LAKE_FAR,CITY_LAKE_NIGHT,envDark),CITY_LAKE,land.b)*(1.-.12*shore*land.b),land.g*.92);
+  // The far plane turns to its night tone early in dusk (done by the time the lamps are a third
+  // on): halfway, the pale ink under the blue-hour sky matched the roads' tone and they sank into it.
+  float night=smoothstep(0.,.3,envDark);
+  vec3 ground=mix(mix(CITY_PALE,CITY_NIGHT,night),mix(CITY_GROUND,CITY_PARK,land.r*CITY_PARK_SHARE),land.b);
+  return mix(ground,mix(mix(CITY_LAKE_FAR,CITY_LAKE_NIGHT,night),CITY_LAKE,land.b)*(1.-.12*shore*land.b),land.g*.92);
 }
 vec3 cityInk(vec3 c,vec3 p,bool roads){return landInk(landSample(p),p);}
 // Inside the campus the city map's open ground is paving, not the cream city plane: road ink
