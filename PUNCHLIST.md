@@ -263,3 +263,27 @@ Round 4 coverage:
 Still open as listed (seen again this round): W12 (a curved edge line still sweeps across the lanes in front of 清华西门, `day/thu_ximen_w_d.jpg`), W14's leftovers (pale apron slab and green flecks on 颐和园路 at PKU 西门, `t0/az270_d.jpg`).
 
 **Regressions:** none found on campus.
+
+### Round 4 fixes, branch `iso/b1` (commit bb3ffa2, not merged)
+
+Before / after pairs at each row's camera, desktop, 2026-09-23 10:00 clear: `$S/b1/pairs/<shot>.jpg` (left = main a823c40, right = `iso/b1`); single frames in `$S/b1/before/` and `$S/b1/after2/`; shot list `$S/b1/shots.txt`, `shots_x.txt`. Sources per row: SOURCES.md, 第四轮评审的校园楼栋修订.
+
+| ID | Status | What changed | Shots (`$S/b1/pairs/`) |
+|----|--------|--------------|------------------------|
+| Y1 | done, one leftover | The 38 avenue trees and six kerb-hedge runs on the plaza are gone (`avenue_rows.py` skips the forecourt). The carriageway bands across the plaza are paving (`tools/tsinghua/main_forecourt_paving.py`: 405 raster cells, 80 pavement-mesh triangles). Leftover: the repaved arc keeps a stepped edge where it meets the side roads (triangle-sized, ±3 m); the lawn outlines are unchanged (the raster already has the aerial's two lawns and middle strip) | `y1_main_s160`, `y1_main_top200`, `y1_main_s120`, `y1_main_s40` |
+| Y2 | done | Diagonal three-storey entrance pavilion: brick front between two piers, door, 圖書館 panel, three arched sashes, three small windows, bracketed flat eave, pyramid roof, granite landing with two side flights and two globe lamps. The existing tree in front of it hides its east half from the south-west | `y2_lib_ne60`, `y2_lib_ne40`, `y2_lib_ne120`, `y2_lib_ne400`, `y2_lib_w60`, `y2_lib_top`, reviewer cameras `y2_lib_sw60`, `y2_lib_s90` |
+| Y3 | done; south pylon row and wing windows left | (a) Wing in the drum's terracotta (tone rule, both catalog models). The tall slit windows are not done: the wing is a catalog model and only its colour was asked. (b) Terrace 1.9 m above the road with two flights (10 + 9 risers), four pylons with cage lanterns at the aerial's positions; the lobby stands on the terrace. Left out: the second pylon row on the south side (positions not readable in the aerial) and the handrails | `y3_newxt_w110`, `y3_newxt_nw90`, `y3_newxt_w120`, `y3_newxt_w40`, `y3_newxt_sw60`, `y3_newxt_w400` |
+| Y4 | done | Lower two storeys dark red brick (rendered lit ≈ #9F5647, photo ≈ #895148). The far batch was already red, so near and far now agree | `y4_zj_s70`, `y4_zj_s40`, `y4_zj_s120`, `y4_zj_s400` |
+| Y5 | done | Entrance tower (22.5 m) in the middle of the curve with the glazed strip, white disc, dark entrance and gold 紫荆园; the grey tower at the west end, which no source shows, is removed | `y5_zjy_s70`, `y5_zjy_s45`, `y5_zjy_s120`, `y5_zjy_top`, `y5_zjy_s400` |
+| Y6 | left | Colour: no photo names these blocks. Entrance: not attempted (one plan, no photo of the door) | – |
+| Y7 | done | Plaque lettering black on white | `y7_dm_28`, `y7_dm_40`, `y7_dm_120` |
+| Y8 | (b) done, (a) left | (b) The east curtain wall sweeps from 4.3 m behind the fascia at the south pylon to 0.5 m; column moved beside the south pylon. (a) South wing not built: the aerial gives its outline only, no height, no façade, and whether it is a closed room or a roofed terrace cannot be told | `y8_gc_e60`, `y8_gc_s80`, `y8_gc_top70`, `y8_gc_s120`, `y8_gc_s40` |
+| Y9 | done | Grey brick above the canopy on the entrance model and on the catalog block (tone rule; its roof tone now comes from the aerial median, grey) | `y9_yn_n55`, `y9_yn_e35`, `y9_yn_e40`, `y9_yn_n120` |
+| Y10 | done | Canopy is a glass shell on 11 white ribs and 3 purlins up close, an opaque glass-toned top in the far batch | `y10_lib_e50`, `y10_lib_e35`, `y10_lib_e40`, `y10_lib_e120` |
+| Y11 | done | Lean-to glass roof 47.6 × 4.2 m behind the front fascia | `y11_bn_e90`, `y11_bn_e40`, `y11_bn_e120`, `y11_bn_top` |
+
+Fixed-isometric tiles are not re-baked; stale frames (bake-level tile regions for `bake.mjs --region`): Tsinghua level 4: 72,6,81,11 (紫荆 dorms, extent approximate), 78,7,80,8 (紫荆园), 59,16,63,19 (新清华学堂 group), 63,19,67,21 (主楼 forecourt), 60,11,62,12 (老馆), 60,7,62,9 (观畴园); PKU level 8: 48,33,49,34 (东门), 26,28,30,30 (燕南), 33,26,36,28 (图书馆 east), 24,28,30,33 (百年讲堂).
+
+Merge note: `art/tsinghua/catalog.json`, `art/first-frame.json`, `index.html` and `app/` are generated. On a conflict take either side, then run `bun tools/detail/building_tones.mjs`, `python3 tools/tsinghua/main_forecourt_paving.py`, `python3 tools/detail/first_frame.py` and `bun tools/build-ui.mjs`.
+
+Checks on `iso/b1` (bun 1.3.9): `tools/build-ui.mjs --check` exit 0; `bun run check` 59 pass, 0 fail (grounding, signs and first-frame included). Stipple on the 30 places (13:00, desktop, `$S/b1/stipple.txt`): total 142 on main, 140 on the branch, largest per-shot rise +1. Zoom sweep 1500 → 60 → 1500 m (`$S/b1/zd_*.txt`): library max mean 5.30 → 5.12, max big 2.31 % → 2.38 %, average 3.33 → 3.37; thuhall max mean 4.87 → 4.97, max big 1.12 % → 1.21 %, average 3.25 → 3.25. The steps where a changed landmark swaps level are equal to main (老馆 far → 1: 3.40 → 3.42; 1 → 2: 3.00 → 3.07; 图书馆 1 ↔ 2: 4.38 → 4.48); the other differences sit on steps with no landmark swap (cross-fade timing).
