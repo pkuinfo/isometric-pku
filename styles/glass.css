@@ -1732,6 +1732,7 @@ html[data-quality=low] :is(.view-root,#_):is(.view-root,#_) :is(.liquid-surface,
 
 /* Y16. Controls name what they animate (the UA default is `all`): colour, fill, edge and the press
    scale, on one calm ease-out. Map labels are placed every frame, so they only ease their colours. */
+:where(button,a,select,summary,input,[role=button]),
 .view-root :is(button,a,select,summary,input,[role=button],label){
   transition:background-color .18s ease-out,color .18s ease-out,box-shadow .18s ease-out,opacity .18s ease-out,scale .18s ease-out}
 .view-root :is(#pins,#markers) .marker{transition:background-color .16s ease-out,color .16s ease-out}
