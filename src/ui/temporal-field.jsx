@@ -1,4 +1,5 @@
 import {useRef,useState} from 'preact/hooks';
+import {Icon} from './controls.jsx';
 
 const pad = n => String(n).padStart(2,'0');
 const iso = date => date.toISOString().slice(0,10);
@@ -23,11 +24,17 @@ export function TemporalField({kind,label}) {
     const value=field.current.value;
     if(kind==='date')setMonth(new Date(value+'T12:00Z'));
     else setTime(value.split(':').map(Number));
-    const r=opener.current.getBoundingClientRect(), sheet=panel.current;
-    sheet.style.setProperty('--field-left',Math.min(Math.max(8,r.right-252),innerWidth-260)+'px');
-    const below=r.bottom+6,above=kind==='date'?288:140;
-    sheet.style.setProperty('--field-top',Math.max(8,below+above<innerHeight?below:r.top-above-6)+'px');
+    const sheet=panel.current;
     sheet.showPopover();
+    // Placed from the sheet's real size (wider with 44 pt day cells on touch screens), once the
+    // new month or time has rendered: right-aligned to the field, below it if there is room.
+    const place=()=>{
+      const r=opener.current.getBoundingClientRect(),w=sheet.offsetWidth,h=sheet.offsetHeight;
+      sheet.style.setProperty('--field-left',Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px');
+      const below=r.bottom+6;
+      sheet.style.setProperty('--field-top',Math.max(8,below+h<innerHeight-8?below:Math.min(r.top-h-6,innerHeight-h-8))+'px');
+    };
+    place();requestAnimationFrame(place);
     requestAnimationFrame(()=>sheet.querySelector('[aria-pressed=true], select')?.focus({preventScroll:true}));
   }
   const year=month?.getUTCFullYear(), m=month?.getUTCMonth();
@@ -37,7 +44,7 @@ export function TemporalField({kind,label}) {
     <label for={id+'-open'}>{label}</label>
     <input type={kind} id={id} hidden ref={field}/>
     <button id={id+'-open'} ref={opener} type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls={id+'-picker'} onClick={open}>
-      <span id={id+'-value'}></span><span aria-hidden="true">⌄</span>
+      <span id={id+'-value'}></span><Icon name="down" />
     </button>
     <div id={id+'-picker'} popover="auto" role="dialog" aria-label={label} ref={panel} class="field-sheet"
       onToggle={e=>opener.current?.setAttribute('aria-expanded',String(e.newState==='open'))}
