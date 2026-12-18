@@ -10,7 +10,7 @@
 # src/ui/pixel-view.jsx. tools/deploy_pixel_tiles.sh copies the tiles to the server.
 set -eu
 cd "$(dirname "$0")/.."
-tag=pixel-tiles-2026-12b
+tag=pixel-tiles-2026-12c
 name=pixel-tiles.tar
 paths="art/detail/tiles-landmarks art/tsinghua/pixel art/yanyuan.png"
 
