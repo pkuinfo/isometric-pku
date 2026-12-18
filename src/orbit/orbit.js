@@ -344,6 +344,9 @@ function unavailable(reason){
       try{drawScene(projection);}finally{terrain.set('waterMask',false);environmentUniforms.envHeightMask.value=0;}
     },1,flags.msaa,waveStrength>0?waterPass.reach(camera):0,!baking && quality.tier!=='low');
     const now=performance.now();lastRenderAt=now;
+    // Resting on a viewport-only draw: fill the overscan in a quiet moment (see frames.fill).
+    clearTimeout(fillTimer);
+    if(frames.scissored && !baking)fillTimer=setTimeout(()=>{if(!manipulating && !dirty && active() && frames.fill())requestFrame();},400);
     waterPass.present(camera,frame,waveStrength);
     layerState.center=controls.target;pins.render(camera,view,span(),selected,layerState);
     if(!manipulating && now-lastChromeSample>280){lastChromeSample=now;sampleChrome();}
@@ -368,7 +371,7 @@ function unavailable(reason){
     canvas.dataset.azimuth=heading.toFixed(2);canvas.dataset.pitch=pitch.toFixed(2);
     canvas.dataset.span=span().toFixed(2);
   }
-  let manipulating=false,settleTimer,releaseTimer=0;
+  let manipulating=false,settleTimer,releaseTimer=0,fillTimer=0;
   function scheduleDetails(){
     if(!ready||!initialized||!active()||detailTimer)return;
     detailTimer=setTimeout(()=>{

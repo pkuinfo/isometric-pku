@@ -16,7 +16,7 @@ export function gestureFrame(renderer) {
   // the water pass samples the frame a little beyond the viewport (ripples, shore mirror).
   const targets = new Map();
   let target = null, key = '',
-    valid = false, streak = false;
+    valid = false, streak = false, partialDraw = false;
   // Capture pixels drawn for the current capture: the whole overscan, or (scissored) the viewport
   // and, while the water pass mirrors, everything above it. [x0, y0, x1, y1], y up.
   const drawnRect = [0, 0, 0, 0];
@@ -52,7 +52,16 @@ export function gestureFrame(renderer) {
       for (const b of boxes) damaged.push(b.clone());
     },
     // Diagnostics: whether the last fresh draw covered only the viewport (see capture()).
-    get scissored() { return drawnRect[2] - drawnRect[0] < (target?.width || 0) || drawnRect[3] - drawnRect[1] < (target?.height || 0); },
+    get scissored() { return valid && partialDraw; },
+    // At rest after a viewport-only draw: draw the whole overscan once more (same pixels inside the
+    // viewport), so the next pan starts by reusing the capture. Otherwise its first frame was a
+    // full fresh draw, and after a few idle seconds the GPU runs that one at its idle clocks
+    // (135–250 MHz on a GTX 750 Ti: 120–200 ms for a 30–40 ms frame). True when a frame is needed.
+    fill() {
+      if (!valid || !partialDraw) return false;
+      valid = false; streak = false;
+      return true;
+    },
     release() {
       for (const t of targets.values()) t.dispose();
       targets.clear();
@@ -147,6 +156,7 @@ export function gestureFrame(renderer) {
         // of the drag).
         const gx = (width - size.x)/2;
         const partial = streak && changed;
+        partialDraw = partial;
         // Never more rows on top than the mirror needs (the extra gutter is for the closest zoom).
         // Another gutter's worth on top lets a pan toward the far bank reuse the capture too.
         // Without the mirror, the reserved rows stay undrawn (the view's own gutter ends below them).
