@@ -5,9 +5,26 @@ import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange
 test('every tier exposes the shared flags, cheapest first',()=>{
   const keys=['maxDpr','shadowSize','ambientOcclusion','treeDetail','textureSize','landmarkDetail','triangleBudget','glassBlur','pixelBudget','msaa','nearModels'];
   for(const tier of TIERS)for(const key of keys)assert.ok(key in qualityFlags(tier),tier+' '+key);
-  for(const key of ['maxDpr','shadowSize','triangleBudget','pixelBudget','msaa','nearModels'])
+  for(const key of ['maxDpr','shadowSize','pixelBudget','msaa','nearModels'])
     assert.ok(qualityFlags('low')[key]<=qualityFlags('medium')[key] && qualityFlags('medium')[key]<=qualityFlags('high')[key],key);
   assert.equal(qualityFlags('nonsense'),qualityFlags('high'));
+});
+
+// The low tier has no façade textures to dress its overview meshes, so a building outside the
+// budget shows as a crumpled box: its triangle budget must hold a close view's buildings.
+test('low tier keeps close views on detailed models; phones and 2 GB devices get a smaller budget',()=>{
+  const before=quality.device;
+  try{
+    quality.device={mobile:false,memory:8};
+    assert.ok(qualityFlags('low').triangleBudget>=1200000);
+    assert.ok(qualityFlags('low').shadowSize>=2048);
+    for(const device of [{mobile:true,memory:4},{mobile:false,memory:2}]){
+      quality.device=device;
+      assert.ok(qualityFlags('low').triangleBudget<=500000);
+      assert.ok(qualityFlags('low').shadowSize<2048);
+      assert.equal(qualityFlags('medium').triangleBudget,950000);
+    }
+  }finally{quality.device=before;}
 });
 
 test('URL override is read from hash or query',()=>{

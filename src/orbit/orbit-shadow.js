@@ -250,7 +250,9 @@ float shadowTaps(vec3 p,bool soft){
 // A fixed depth bias cannot cover a texel that spans metres (the whole-campus shadow map);
 // without it sloped and flat roofs show a diagonal acne hatch.
 uniform float envShadowTexel;
-vec3 shadowLift(vec3 n){return n*min(1.5*envShadowTexel,.8);}
+// The cap keeps contact shadows attached; the low tier without a near map (phones) has metre-wide
+// texels in wide views, where the cap itself let the hatch back in.
+vec3 shadowLift(vec3 n){return n*min(1.5*envShadowTexel,envTier<.5 && envNearInfo.z<.5?2.4:.8);}
 // Four box taps everywhere; the high tier's rich surfaces (buildings, ground) refine the
 // penumbra. Foliage cards stay on four taps: their dappled edges are everywhere.
 float lightAt(vec3 p){return shadowTaps(p,false);}

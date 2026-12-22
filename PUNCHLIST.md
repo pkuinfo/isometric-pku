@@ -44,6 +44,7 @@ Shots live in the session scratchpad (`$S/<round>/…`); a closed item names the
 - **Grounding:** `tests/grounding.test.mjs` (`bun run test`; models' wall feet, landmark footings, bike-shed posts against terrain-delta.dat; `node tools/checks/grounding.mjs` lists offenders) fails on any floater above 0.15 m.
 - **Continuity:** the zoom sweep worst step stays within 2 % (or no worse than main); stipple on the 30 places stays within +200 blocks per shot.
 - **Merges:** merge in the integration worktree, never the main checkout. After any hand-resolved conflict, rerun stipple and the sweep before deploying.
+- **Low tier too:** shoot at least the 36楼, 老生物楼, 未名湖 and whole-campus views with `quality=low` as well. Rounds 1–4 looked at the medium and high tiers only and missed Z1 and Z2.
 
 ## Reviewer (changes no code)
 
@@ -289,3 +290,13 @@ Fixed-isometric tiles are not re-baked; stale frames (bake-level tile regions fo
 Merge note: `art/tsinghua/catalog.json`, `art/first-frame.json`, `index.html` and `app/` are generated. On a conflict take either side, then run `bun tools/detail/building_tones.mjs`, `python3 tools/tsinghua/main_forecourt_paving.py`, `python3 tools/detail/first_frame.py` and `bun tools/build-ui.mjs`.
 
 Checks on `iso/b1` (bun 1.3.9): `tools/build-ui.mjs --check` exit 0; `bun run check` 59 pass, 0 fail (grounding, signs and first-frame included). Stipple on the 30 places (13:00, desktop, `$S/b1/stipple.txt`): total 142 on main, 140 on the branch, largest per-shot rise +1. Zoom sweep 1500 → 60 → 1500 m (`$S/b1/zd_*.txt`): library max mean 5.30 → 5.12, max big 2.31 % → 2.38 %, average 3.33 → 3.37; thuhall max mean 4.87 → 4.97, max big 1.12 % → 1.21 %, average 3.25 → 3.25. The steps where a changed landmark swaps level are equal to main (老馆 far → 1: 3.40 → 3.42; 1 → 2: 3.00 → 3.07; 图书馆 1 ↔ 2: 4.38 → 4.48); the other differences sit on steps with no landmark swap (cross-fade timing).
+
+## Low tier (round 5)
+
+The low tier is what Intel HD/UHD laptops and cheaper phones get. Measured on an Intel UHD 630 (Vulkan, 1440×900, two runs each).
+
+| ID | Defect | Cause | Status |
+|---|---|---|---|
+| Z1 | Buildings in close views were crumpled boxes with blotchy walls and no windows (36–39楼, 老生物楼, 文史楼, 地学楼, 老化学楼) | `triangleBudget` 240k: three buildings used it up, the rest stayed on their ~470-triangle overview mesh | Done: 1.3 M. Pans keep a 16.7 ms median frame. Phones and 2 GB devices get 480k: better, but the farther buildings of a dense view (文史楼) still use the overview mesh |
+| Z2 | Diagonal dark stripes on every roof from ~450 m out | Shadow acne: 1024 px shadow map and a lift capped at 0.8 m | Done: 2048 px plus the near map; on phones 1536 px and a 2.4 m cap |
+| Z3 | Low-tier phones: overview meshes in dense close views | As Z1; needs a mid-detail mesh (~5–15k triangles) per building | Open. Not tested on a real low-end phone |

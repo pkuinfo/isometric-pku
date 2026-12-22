@@ -11,17 +11,26 @@
 export const TIERS=['low','medium','high'];
 
 const FLAGS={
-  // Budget for integrated GPUs and older phones: one shadow cascade, no screen-space effects.
+  // Budget for integrated GPUs: plain materials, no screen-space effects. Geometry and shadow maps
+  // are not where these GPUs are short: an Intel UHD 630 pans at 60 fps with the budget below. At
+  // 240k triangles three buildings used it up and every other one in a close view stayed on its
+  // ~470-triangle overview mesh (crumpled walls, no windows); at 1024 px the whole-campus shadow
+  // map drew an acne hatch over the roofs. Phones on this tier take LITE instead.
   // pixelBudget caps drawing-buffer pixels; msaa is the scene capture's sample count. Frames in
   // motion render at the same resolution as frames at rest (no dynamic resolution: it read as blur
   // and mosaic during zoom).
-  low:{surfaceDetail:false,maxDpr:1,shadowSize:1024,ambientOcclusion:false,treeDetail:0,textureSize:512,landmarkDetail:0,landmarkAhead:4,triangleBudget:240000,glassBlur:false,
-    pixelBudget:1400000,msaa:0,nearModels:12,farDetail:0},
+  low:{surfaceDetail:false,maxDpr:1,shadowSize:2048,ambientOcclusion:false,treeDetail:0,textureSize:512,landmarkDetail:0,landmarkAhead:4,triangleBudget:1300000,glassBlur:false,
+    pixelBudget:1400000,msaa:0,nearModels:32,farDetail:0},
   medium:{surfaceDetail:true,maxDpr:1.5,shadowSize:2048,ambientOcclusion:false,treeDetail:1,textureSize:1024,landmarkDetail:1,landmarkAhead:8,triangleBudget:950000,glassBlur:true,
     pixelBudget:1900000,msaa:2,nearModels:32,farDetail:1},
   high:{surfaceDetail:true,maxDpr:2,shadowSize:3072,ambientOcclusion:true,treeDetail:2,textureSize:2048,landmarkDetail:2,landmarkAhead:40,triangleBudget:950000,glassBlur:true,
     pixelBudget:2700000,msaa:4,nearModels:32,farDetail:2},
 };
+
+// Low-tier phones, and any device reporting 2 GB of memory or less: the geometry and shadow budget
+// is limited by memory there, not by fill rate.
+const LITE={...FLAGS.low,shadowSize:1536,triangleBudget:480000,nearModels:20};
+const small=()=>!!quality.device && (quality.device.mobile || (quality.device.memory>0 && quality.device.memory<=2));
 
 export const quality={tier:'high',source:'default',lean:false};
 const listeners=new Set();
@@ -33,7 +42,7 @@ const listeners=new Set();
 // soft penumbrae, ground octaves, edge smoothing, water mirror). `lean` switches them off
 // within the current tier; only `#…&detail=lean` sets it (A/B runs), never the running map.
 const LEAN={...Object.fromEntries(Object.entries(FLAGS).map(([k,v])=>[k,{...v,surfaceDetail:false,ambientOcclusion:false}]))};
-export function qualityFlags(tier=quality.tier){return (quality.lean?LEAN:FLAGS)[tier]||FLAGS.high;}
+export function qualityFlags(tier=quality.tier){if(tier==='low' && small())return LITE;return (quality.lean?LEAN:FLAGS)[tier]||FLAGS.high;}
 
 export function setQualityLean(lean){
   lean=!!lean;
