@@ -334,6 +334,20 @@ function indexVertices(batch){
   }
   batch.index=index;
 }
+// Mid-detail models (tools/detail/mid_simplify.mjs, format at its pack()): final indexed vertices.
+function midMesh(data,{index:owner,origin}){
+  if(data.byteLength<16 || String.fromCharCode(...new Uint8Array(data.buffer,data.byteOffset,8))!=='PKUMID01')return null;
+  const n=data.getUint32(8,true),v=data.getUint32(12,true),wide=v>65535?4:2,codes=16+6*v,planes=codes+3*wide*n;
+  if(data.byteLength!==planes+7*v)throw Error('Incomplete mesh');
+  const position=new Float32Array(v*3),tint=new Uint8Array(v*4),roof=new Int8Array(v*4),index=new Uint32Array(n*3);
+  for(let a=0;a<3;a++)for(let i=0,c=0;i<v;i++){c=(c+data.getInt16(16+2*(a*v+i),true))<<16>>16;position[i*3+a]=origin[a]+c/64;}
+  for(let i=0,high=0;i<3*n;i++){const j=high-(wide===4?data.getUint32(codes+4*i,true):data.getUint16(codes+2*i,true));if(j>=high)high=j+1;index[i]=j;}
+  for(let a=0;a<4;a++)for(let i=0,c=0;i<v;i++)tint[i*4+a]=c=c+data.getUint8(planes+a*v+i)&255;
+  for(let a=0;a<3;a++)for(let i=0,c=0;i<v;i++){c=(c+data.getUint8(planes+(4+a)*v+i))<<24>>24;roof[i*4+a]=c;}
+  // Length 127: a tiled roof's plane; 64: the surface a turned face stands for (shaded, not tiled).
+  for(let i=0;i<v;i++){const l=Math.hypot(roof[i*4],roof[i*4+1],roof[i*4+2]);roof[i*4+3]=l>96?127:l>0?40:0;}
+  return {position,tint,owner:new Uint16Array(v).fill(owner),roof,index};
+}
 self.onmessage=async ({data:task})=>{
   try {
     const {data:buffer,counts,offsets}=await unpack(task);
@@ -359,13 +373,13 @@ self.onmessage=async ({data:task})=>{
       // A first-frame overview reports its own per-model triangle counts (orbit-scene.js runs).
       postMessage({key:task.key,batch,ranges,boxes,...counts&&{counts}},[...Object.values(batch).map(array=>array.buffer),boxes.buffer]);
     } else for(const rows of task.groups) {
-      const batch=geometry(buffer,rows);
-      if(task.glazing)glazing(batch);
-      if(task.roofs)batch.roof=roofNormals(batch);
+      const mid=midMesh(buffer,rows[0]),batch=mid||geometry(buffer,rows);
+      if(task.glazing && !mid)glazing(batch);
+      if(task.roofs && !mid)batch.roof=roofNormals(batch);
       // Bounds here too, so streaming a detailed model costs the main thread no vertex scan.
       const box=batch.box=new Float32Array([Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]),q=batch.position;
       for(let v=0;v<q.length;v+=3)for(let a=0;a<3;a++){const c=q[v+a];if(c<box[a])box[a]=c;if(c>box[a+3])box[a+3]=c;}
-      if(q.length)indexVertices(batch);
+      if(q.length && !mid)indexVertices(batch);
       postMessage({key:task.key,batch},Object.values(batch).map(array=>array.buffer));
     }
     postMessage({key:task.key,done:true});

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFile,readdir} from 'node:fs/promises';
 import {test} from 'node:test';
 import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange,qualityOverride,guessTier} from '../src/orbit/orbit-quality.js';
 
@@ -22,9 +23,23 @@ test('low tier keeps close views on detailed models; phones and 2 GB devices get
       quality.device=device;
       assert.ok(qualityFlags('low').triangleBudget<=500000);
       assert.ok(qualityFlags('low').shadowSize<2048);
+      assert.ok(qualityFlags('low').midModels);
       assert.equal(qualityFlags('medium').triangleBudget,950000);
     }
   }finally{quality.device=before;}
+});
+
+// Reduced models (tools/detail/mid_simplify.mjs) replace the detailed ones on the low tier only.
+test('only the low tier takes reduced models, all of them present and lighter',async()=>{
+  assert.deepEqual(TIERS.map(tier=>!!qualityFlags(tier).midModels),TIERS.map(tier=>tier==='low'));
+  const {models,midRevision}=JSON.parse(await readFile(new URL('../art/3d/catalog.json',import.meta.url),'utf8'));
+  assert.match(midRevision,/^[0-9a-f]{16}$/);
+  const files=new Set(await readdir(new URL('../art/3d/models/',import.meta.url)));
+  for(const m of models){
+    assert.equal(!!m.mid,m.detail>8000,m.id);
+    assert.equal(files.has(m.file+'.mid.bin.gz'),!!m.mid,m.id);
+    if(m.mid)assert.ok(m.mid<=m.detail,m.id);
+  }
 });
 
 test('URL override is read from hash or query',()=>{

@@ -153,3 +153,25 @@ test('detail glazing: each pane takes one tone', async () => {
   assert.deepEqual([...tint.slice(0, 3)], [...tint.slice(12, 15)]);
   assert.equal(tint[0], 95);
 });
+
+test('reduced models decode to indexed vertices with their shading normals', async () => {
+  // One triangle, format at pack() in tools/detail/mid_simplify.mjs. Corners: tiled roof (length
+  // 127), turned face (64), plain facet (0).
+  const v = 3, n = 1, file = Buffer.alloc(16 + 6 * v + 6 * n + 7 * v);
+  file.write('PKUMID01', 'latin1');file.writeUInt32LE(n, 8);file.writeUInt32LE(v, 12);
+  [0, 64, -64, 0, 0, 128, 0, 0, 0].forEach((d, i) => file.writeInt16LE(d, 16 + 2 * i));   // x, y, z planes
+  // Corner codes 0, 0, 0: every corner opens a new vertex.
+  const planes = [200, 0, 0, 100, 0, 0, 50, 0, 0, 5, 6, 1, 0, 0, 0, 127, -63, -64, 0, 0, 0];
+  planes.forEach((d, i) => file[16 + 6 * v + 6 * n + i] = d);
+  const messages = [];
+  const worker = { self: {}, Response, DecompressionStream, postMessage: message => messages.push(message) };
+  runInNewContext(script, worker);
+  await worker.self.onmessage({ data: { key: 'model', compressed: new Blob([gzipSync(file)]), glazing: true, roofs: true,
+    groups: [[{ index: 7, origin: [10, 0, 0], offset: 0, count: 1 }]] } });
+  const { position, tint, roof, owner, index } = messages[0].batch;
+  assert.deepEqual([...position], [10, 0, 0, 11, 0, 0, 10, 2, 0]);
+  assert.deepEqual([...index], [0, 1, 2]);
+  assert.deepEqual([...owner], [7, 7, 7]);
+  assert.deepEqual([...tint.slice(0, 8)], [200, 100, 50, 5, 200, 100, 50, 11]);
+  assert.deepEqual([3, 7, 11].map(i => roof[i]), [127, 40, 0]);
+});

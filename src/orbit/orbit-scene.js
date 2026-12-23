@@ -272,7 +272,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
           if(vRoof.w>.5 && dot(vRoof.xyz,vRoof.xyz)>.25){
             vec3 plane=normalize(vRoof.xyz);
             if(plane.y>.25 && n.y>-.5){n=plane;lift=.15;tiled=1.;}
-          }
+          }else if(vRoof.w>.2)n=normalize(vRoof.xyz);   // a turned face of a reduced mesh (low tier)
           #endif
           float sw=floor(paint.a*255.+.5);
           #ifdef OVERVIEW
@@ -840,6 +840,10 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     m.userData.gone=true;scene.remove(m);m.geometry.dispose();for(const child of m.children)child.geometry.dispose();
     near.delete(i);mask[i]=0;visibility.needsUpdate=true;
   }
+  // The low tier streams the mid-detail meshes (tools/detail/mid_simplify.mjs) of heavy models, so
+  // its triangle budget covers every building of a close view.
+  const mid=i=>qualityFlags().midModels && models[i].mid || 0;
+  const cost=i=>mid(i) || models[i].detail;
   function pump(){
     if(!active() || !overviewReady || disposed)return;
     while(pending.size<IN_FLIGHT){
@@ -847,7 +851,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const i=desired.find(free)??ahead.find(free);
       if(i===undefined)return;
       pending.add(i);const row=models[i];
-      worker.postMessage({key:i,url:folder+'models/'+row.file+'.bin.gz'+revision,roofs:true,glazing:true,groups:[[{index:i,origin:row.origin,offset:0,count:row.detail,retint:row.retint}]]});
+      worker.postMessage({key:i,url:folder+'models/'+row.file+(mid(i)?'.mid.bin.gz?v='+catalog.midRevision:'.bin.gz'+revision),roofs:true,glazing:true,groups:[[{index:i,origin:row.origin,offset:0,count:cost(i),retint:row.retint}]]});
     }
   }
   // The overview decode retries with a freshly downloaded copy; a worker that fails to start
@@ -1043,13 +1047,13 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       // A zoom-in still never swaps a detailed building back (every size scales alike and the
       // in-view set only shrinks); a zoom-out hands slots to larger buildings as they come into view.
       for(const [,i] of ranked){
-        if(desired.length && (total+models[i].detail>triangleBudget || desired.length>=nearModels))continue;
-        desired.push(i);total+=models[i].detail;
+        if(desired.length && (total+cost(i)>triangleBudget || desired.length>=nearModels))continue;
+        desired.push(i);total+=cost(i);
       }
       ahead=[];let extra=0;
       for(const [,i] of nearby){
-        if(ahead.length>=nearModels/2 || extra+models[i].detail>triangleBudget*.5)break;
-        ahead.push(i);extra+=models[i].detail;
+        if(ahead.length>=nearModels/2 || extra+cost(i)>triangleBudget*.5)break;
+        ahead.push(i);extra+=cost(i);
       }
       const wanted=new Set(desired);
       visibleNear=wanted;
@@ -1096,7 +1100,7 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
       const idle=[...near.keys()].filter(i=>!wanted.has(i) && !blends.has(i))
         .sort((a,b)=>(soon.has(b)-soon.has(a)) || used[b]-used[a]);
       let cached=0;const limit=triangleBudget*(quality.tier==='low'?.6:1);
-      for(const i of idle)if((cached+=models[i].detail)>limit)remove(i);
+      for(const i of idle)if((cached+=cost(i))>limit)remove(i);
       // The capture overscans the viewport by 1/.87 (orbit-gesture.js), and a pan can leave the
       // viewport at its edge: ≤ 1.3× the view either way. 1.35× covers it.
       widen.makeScale(1/1.35,1/1.35,1);capture.setFromProjectionMatrix(widen.multiply(projection));
@@ -1122,8 +1126,8 @@ export function createArchitecture(scene,overview,refresh,onReady,onFailure,them
     streaming(){
       const ids=list=>[...list].map(i=>models[i].id);
       return {atlas:fullAtlas?'full':common.faceReady.value>0?'preview':'none',desired:ids(desired),ahead:ids(ahead),near:ids(near.keys()),pending:ids(pending),failed:ids(failed),
-        triangles:desired.reduce((t,i)=>t+models[i].detail,0),
-        inView:models.map((m,i)=>[m.id,wide.intersectsBox(boxes[i]),frustum.intersectsBox(boxes[i]),Math.round(sizes[i]*lastUpdate[1].clientHeight/lastUpdate[2]),m.detail,mask[i],replaced.has(i),m.file,m.bounds.map(v=>Math.round(v))]).filter(r=>r[2]).map(r=>r.join('|'))};
+        triangles:desired.reduce((t,i)=>t+cost(i),0),
+        inView:models.map((m,i)=>[m.id,wide.intersectsBox(boxes[i]),frustum.intersectsBox(boxes[i]),Math.round(sizes[i]*lastUpdate[1].clientHeight/lastUpdate[2]),cost(i),mask[i],replaced.has(i),m.file,m.bounds.map(v=>Math.round(v))]).filter(r=>r[2]).map(r=>r.join('|'))};
     },
     // How model `id` draws now: 'near' (detailed, no fade), 'far' (overview, no fade) or null.
     level(id){
