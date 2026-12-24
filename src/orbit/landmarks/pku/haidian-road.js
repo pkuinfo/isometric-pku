@@ -8,9 +8,11 @@
 // the row of two-storey shops directly opposite the gate (way 344715114, 61 × 11 m), 中成大厦
 // (way 978626940) west of it, the 海淀区体育运动与卫生健康促进中心 (way 978626939) at the 娘娘庙街
 // corner, flats and shop rows east along the road, and a second row of flats behind — plus the
-// pavement furniture every photo from the gate shows: a bus shelter on the south pavement, the
-// white centre railing of 海淀路, cantilever signals at the 五四路 junction, street lamps and
-// bikes parked at the shopfronts. The shopfronts face north onto 海淀路 (towards the gate). Footprints are OSM; storey counts (OSM has none here) are
+// pavement furniture every photo from the gate shows: the white centre railing of 海淀路,
+// cantilever signals at the 五四路 junction and street lamps. (X13: with the shops no longer drawn,
+// the bikes parked at their fronts stood as a strip of coloured squares on bare ground, and the bus,
+// a plain green box, waited half on the pavement at a shelter 68 m from the mapped stop. Both are gone.)
+// The shopfronts face north onto 海淀路 (towards the gate). Footprints are OSM; storey counts (OSM has none here) are
 // estimates from street views (shops 2, 中成大厦 11, the sports centre 4, flats 6); shop signs
 // carry no readable names (not surveyed). Street trees come from data/photo-trees.json.
 import {floor} from '../lib/facade.js';
@@ -18,7 +20,7 @@ import {atlas} from '../lib/paint.js';
 import * as T from 'three';
 import {box,pose} from '../lib/geometry.js';
 import {walls} from '../lib/massing.js';
-import {bikeRow,car,person} from '../lib/forecourt.js';
+import {car,person} from '../lib/forecourt.js';
 import {trafficLight,railing,busShelter,streetLamp,pavement,blockTexture,shopfrontTexture,cityBlock,awning,fasciaBoard,SHOP_NAMES} from '../lib/street.js';
 
 const LINE=[[-133.4,769.1],[-120.6,768.6],[16.7,763.6],[125.2,759.6],[145.9,758.9],[198.1,757.0],[207.3,756.7],[221.4,756.0],[281.1,754.1]];
@@ -113,14 +115,12 @@ export default {
     trafficLight(plain,ctx,98,769.0,Math.PI/2,detail);
     for(const x of [60,120,180])streetLamp(plain,ctx,x,747.4,-Math.PI/2,detail);
     for(const x of [90,150,210])streetLamp(plain,ctx,x,772.4,Math.PI/2,detail);
-    busShelter(plain,ctx,140,770.4,Math.PI,detail);
+    // The bus stop 海淀路东口 (OSM node/10062698640, shelter=yes), on the south pavement of this section.
+    busShelter(plain,ctx,207.7,centreZ(207.7)+10.7,Math.PI,detail);
     if(detail>0){
-      bikeRow(plain,ctx,[92,778.6],[118,778.4],[0,-1],detail,4);
-      bikeRow(plain,ctx,[150,778.4],[174,778.1],[0,-1],detail,5);
-      // The road band (critique 9 #6): cars at the south kerb and in the lanes, a bus at the
-      // shelter, people on the gate crossing and the pavements. Positions are a snapshot, not a survey.
+      // The road band (critique 9 #6): cars at the south kerb and in the lanes, people on the
+      // gate crossing and the pavements. Positions are a snapshot, not a survey.
       [[70,770.2,0,0],[104,770.0,0,1],[176,768.8,0,2],[214,768.0,0,3],[48,763.8,0,4],[160,764.6,0,5],[190,752.6,Math.PI,6],[80,752.9,Math.PI,2]].forEach(([x,z,ry,k])=>car(plain,ctx,x,z,ry,k));
-      plain.push(box(11,2.6,2.5,0x3f7a5a,138,ctx.ground(138,768.6)+.4,768.6),box(10.4,1.1,2.3,0x2a3238,138,ctx.ground(138,768.6)+1.6,768.6));   // bus
       [[122,748.5,0],[126.5,752,3.1],[119,756,.4],[131,760,2.8],[112,773.5,1.6],[150,773.8,-1.2],[98,774,.8],[136,747.8,2.2]].forEach(([x,z,ry],i)=>person(plain,ctx,x,z,ry,i));
     }
     if(plain.length)group.add(ctx.merge(plain,ctx.material({snow:.8,flat:true})));
