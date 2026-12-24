@@ -62,7 +62,7 @@ function unavailable(reason){
   const resources=[loadOverview('art/3d/',catalogRequest),again(()=>loadGeography()),
     fetchRetry('data/heritage-trees.json',{fetcher:early}),fetchRetry('data/map-names.json',{fetcher:early}),
     again(()=>loadGeography('art/tsinghua/')),loadOverview('art/tsinghua/',regionJSON('catalog')),regionJSON('places'),
-    fetchRetry('art/environment/scene.json?v=20261203s',{fetcher:early}),fetchRetry('art/environment/water-tiles.json',{fetcher:early}),
+    fetchRetry('art/environment/scene.json?v=20261224r',{fetcher:early}),fetchRetry('art/environment/water-tiles.json',{fetcher:early}),
     again(()=>loadSurfaceData())];
   let completed=0;
   const [pkuOverview,pku,historic,names,thu,thuOverview,thuPlaces,environmentData,waterTiles,surfaceData]=await Promise.all(
