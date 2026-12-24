@@ -7,7 +7,7 @@ import {persistentMapPanel} from '../ui/compact-sheet.js';
 import {showGlassPanel} from '../ui/liquid-glass.js';
 import {placeGlyph} from '../ui/place-glyph.js';
 import {constrainView} from './orbit-bounds.js';
-import {gestureFrame} from './orbit-gesture.js';
+import {gestureFrame,gpuQueue} from './orbit-gesture.js';
 import {regionJSON,createRegionalStreets,loadRegionalStreets} from './orbit-tsinghua.js';
 import {loadCityStreets,createCityStreets} from './orbit-city-streets.js';
 import {createEnvironment} from './orbit-environment.js';
@@ -209,7 +209,7 @@ function unavailable(reason){
   // Phones stack the camera toggle above the card: its height is published for the stylesheet.
   new ResizeObserver(()=>{root.style.setProperty('--place-card-h',(card.hidden?0:card.offsetHeight)+'px');}).observe(card);
   const architectureGroup=new T.Group();scene.add(architectureGroup);
-  const frames=gestureFrame(renderer);
+  const frames=gestureFrame(renderer),gpuFrames=gpuQueue(renderer.getContext());
   // Avenue rows (campus avenues, 未名湖 shore) are drawn on every tier: a row every 6 m is what makes 五四路 or 学堂路 recognisable.
   // Street rows (中关村北大街) are left out on a low-tier start: the low tier draws exactly what it did before.
   const trees=addTrees(scene,[...pku.info.trees,...thu.info.trees,...(environmentData.extraTrees||[]),...(environmentData.streetTrees||[]),...(environmentData.avenueTrees||[])],refresh,terrain.height,environmentData.forms,
@@ -328,6 +328,13 @@ function unavailable(reason){
   // Redraw only what lies in these world boxes (a building fading between its two meshes).
   refresh.damage=boxes=>{frames.damage(boxes);requestFrame();};
   function render(){
+    // The GPU still has earlier frames to draw: try again at the next rAF (see gpuQueue). The
+    // request keeps its time, so a slow GPU still counts as a late frame below; a wait already
+    // past SLOW_MS is reported at once, for the fades that step meanwhile.
+    if(dirty && !baking && active() && gpuFrames.full()){
+      const late=performance.now()-requestedAt;if(late>SLOW_MS)framePace(late);
+      dirty=requestAnimationFrame(render);return;
+    }
     // How late this requested frame started (fade-clock.js: fades end at once while frames are slow).
     if(dirty)framePace(performance.now()-requestedAt);
     dirty=0;if(!active())return;
@@ -348,6 +355,7 @@ function unavailable(reason){
     clearTimeout(fillTimer);
     if(frames.scissored && !baking)fillTimer=setTimeout(()=>{if(!manipulating && !dirty && active() && frames.fill())requestFrame();},400);
     waterPass.present(camera,frame,waveStrength);
+    if(frame.drawn)gpuFrames.push();
     layerState.center=controls.target;pins.render(camera,view,span(),selected,layerState);
     if(!manipulating && now-lastChromeSample>280){lastChromeSample=now;sampleChrome();}
     if(!canvas.dataset.ready){
