@@ -1,6 +1,5 @@
-// Which close-up landmark builds to free. Every landmark shown close up used to keep its geometry
-// and façade textures (up to 2048², 22 MB with mipmaps) for the rest of the visit, so GPU memory
-// grew with each place opened.
+// GPU memory of close-up landmark builds. Every landmark shown close up used to keep its buffers and
+// façade textures on the GPU for the rest of the visit, so memory grew with each place opened.
 
 // GPU bytes of a build: vertex buffers, and textures with their mipmap chain. Shared ones count once.
 export function buildBytes(object){
@@ -14,9 +13,15 @@ export function buildBytes(object){
   return Math.round(bytes);
 }
 
+// Give up a build's GPU copy; the build stays whole and uploads itself when it is drawn next.
+// Materials keep their programs (nothing to link again).
+export function freeGpu(object){
+  object.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.uniforms?.map?.value?.dispose();}});
+}
+
 // builds: [{bytes, used (ms, last on screen), keep}]. The one to free next: the longest unseen that
 // may go, while the total is over budget; null when it fits. Builds seen within `grace` ms stay
-// even over budget, so turning back at once never finds its landmarks gone.
+// even over budget: turning back at once uploads nothing.
 export function nextToFree(builds,budget,now,grace=20000){
   let total=0,oldest=null;
   for(const b of builds){

@@ -5,7 +5,7 @@ import {warm,OCCLUDERS} from '../orbit-warm.js';
 import {fadeClock,framesSlow} from '../fade-clock.js';
 import {boxOf} from '../geometry-bounds.js';
 import {record,replay} from './recorder.js';
-import {buildBytes,nextToFree} from './budget.js';
+import {buildBytes,freeGpu,nextToFree} from './budget.js';
 import {settle as settleFootings} from './lib/settle.js';
 
 /*
@@ -788,8 +788,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     // switching now dropped the voxels at once and the bake popped in a batch rebuild later.
     if(to==='far' && !ready && from===null && !entry.hidden){if(cut)refresh();return;}
     if(from===null && ready && voxelFade(entry,to))return;
-    const left=entry.built.get(entry.shown);if(left)left.userData.used=performance.now();
-    entry.shown=to;
+    onGpu(entry);entry.shown=to;onGpu(entry);
     // Nothing to fade: refresh only if the drawn look changed (re-entering the view as the same
     // far bake changes nothing, and a forced redraw there cost a full frame mid-pan).
     if(from===to || !ready || !visible){if(settle(entry) || cut)refresh();return;}
@@ -821,7 +820,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     const duration=FADE_MS;
     if(entry.spec.clip)entry.clipAfter=true;
     else{for(const id of entry.spec.replaces)arch.replace(id,true,duration);entry.hidden=true;}
-    entry.shown=to;
+    entry.shown=to;onGpu(entry);
     shadowsChanged();
     startFade(entry,{from:null,to,start:performance.now(),duration,voxels});
     return true;
@@ -1077,30 +1076,20 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // first, once the view moves on and more than that many are kept.
   const aheadSet=new Set();let aheadDone=false,aheadTurn=false;
   const axis=new T.Ray(),centre=new T.Vector3();
-  // Close-up builds that were on screen stay for a while (panning or zooming back finds them), up to
-  // the tier's landmarkMemory; over it the longest unseen goes, one per idle slice with the camera at
-  // rest (budget.js). True when it changed something. Coming back later is a first visit again: the
-  // far bake stands in and the rebuilt level fades over it, so a build only goes once that bake (or
-  // the look on screen) is there. Builds made ahead have their own cap above.
-  let freeTimer=0;
-  function freeUnseen(near,level,budget){
-    const now=performance.now(),builds=[];
+  // Close-up builds that were on screen keep their GPU copy up to the tier's landmarkMemory; over it
+  // the longest unseen gives it up, one per idle slice with the camera at rest (budget.js). Geometry
+  // and canvases stay in memory, and three uploads them again on the next draw, so coming back shows
+  // the same build at once: no rebuild, no far look first.
+  function onGpu(entry){const object=entry.built.get(entry.shown);if(object){object.userData.gpu=true;object.userData.used=performance.now();}}
+  function freeUnseen(budget){
+    const builds=[];
     for(const entry of entries)for(const [key,object] of entry.built){
-      if(key===entry.ahead)continue;
-      builds.push({entry,key,object,bytes:object.userData.bytes??=buildBytes(object),used:object.userData.used??=now,
-        keep:key==='prev' || entry.shown===key || entry.target===key || Boolean(entry.fade) || (key===level && near.includes(entry)) ||
-          entry.shown===null && !batchReady(entry) && !prebaked(entry)});
+      const data=object.userData;
+      if(data.gpu)builds.push({object,bytes:data.bytes??=buildBytes(object),used:data.used,keep:object.visible || entry.shown===key || Boolean(entry.fade)});
     }
-    const next=nextToFree(builds,budget,now);
+    const next=nextToFree(builds,budget,performance.now());
     if(!next)return false;
-    const {entry,key,object}=next;
-    if(entry.shown===null && !batchReady(entry)){
-      // Its bake joins the batch first (rebuildBatches, 120 ms); the build goes on a later pass.
-      if(!entry.baked){addToBatch(entry,null);if(entry.hidden)setHidden(entry,false);}
-      freeTimer||=setTimeout(()=>{freeTimer=0;aheadDone=false;if(!queued)queued=idle(runQueue);},300);
-      return false;
-    }
-    group.remove(object);disposeObject(object);entry.built.delete(key);
+    freeGpu(next.object);next.object.userData.gpu=false;
     return true;
   }
   function ahead(){
@@ -1127,7 +1116,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
         drop.ahead=undefined;aheadSet.delete(drop);
       }
     }
-    if(freeUnseen(near,level,flags.landmarkMemory*1e6))return true;
+    if(freeUnseen(flags.landmarkMemory*1e6))return true;
     // One of each in turn while both have work left.
     const far=order.find(e=>e.baked?.textureSize!==size && e.prebaked?.textureSize!==size);
     const close=near.find(e=>!e.built.has(level) && !e.pending.has(level));
@@ -1163,7 +1152,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   }
   function hide(entry){
     if(entry.shown===null)return;
-    const seen=entry.built.get(entry.shown);if(seen)seen.userData.used=performance.now();
+    onGpu(entry);
     entry.target=null;
     let changed=fading.delete(entry);entry.fade=null;
     for(const built of entry.built.values()){changed||=built.visible;built.visible=false;built.userData.fade?.value.set(0,1);}
@@ -1231,7 +1220,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
         if(!seen.has(o.geometry)){seen.add(o.geometry);for(const a of Object.values(o.geometry.attributes))bytes+=a.array.byteLength;bytes+=o.geometry.index?.array.byteLength||0;}
         const map=o.material.uniforms?.map?.value;if(map?.image && !seen.has(map)){seen.add(map);bytes+=map.image.width*map.image.height*4;}
       });list.push(entry.spec.id+':'+((bytes-before)/1e6).toFixed(1));}
-      let kept=0,keptMB=0;for(const e of entries)for(const [key,o] of e.built)if(key!==e.ahead){kept++;keptMB+=(o.userData.bytes??=buildBytes(o))/1e6;}
+      let kept=0,keptMB=0;for(const e of entries)for(const o of e.built.values())if(o.userData.gpu){kept++;keptMB+=(o.userData.bytes??=buildBytes(o))/1e6;}
       return {done:aheadDone,kept,keptMB:Math.round(keptMB),ahead:aheadSet.size,aheadMB:+(bytes/1e6).toFixed(1),list:list.join(' '),prebaked:entries.filter(e=>e.prebaked).length,baked:entries.filter(e=>e.baked).length,total:entries.length,queued:queue.size,painting:Boolean(painting)};},
     state(){
       const view=last;if(!view)return [];
