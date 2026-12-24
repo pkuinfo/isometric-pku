@@ -27,7 +27,7 @@ import {sphere} from '../lib/geometry.js';
 // Stone colour: the scene is exposed so that a sunlit south wall receives ≈ 1.35 × its own colour
 // (sun .62 + sky and bounce), and everything above .86 rolls into the shared highlight shoulder. The
 // classical library's STONE (#e7e3d8) therefore renders every lit face the same clipped white. The
-// gate's stone is drawn at ≈ .68 so a sunlit face lands just under the shoulder (≈ #e6e2d8 on
+// gate's stone is drawn at ≈ .66 so a sunlit face lands just under the shoulder (≈ #e6e2d8 on
 // screen) and turned, shaded and under-cornice faces fall away from it, as in the photographs.
 //
 // Setting (2019年二校門.jpg, Former gate of Tsinghua University 2.JPG 2015-08-30, World Imagery):
@@ -175,24 +175,24 @@ export default {
       });
       const brickMesh=ctx.merge(brick,ctx.material({map:brickMap,fill:.4}));
       planarUV(brickMesh.geometry,[.96,.84]);group.add(brickMesh);
-      // 清華園 right to left, one character per slab; 宣統辛亥 at the right end, 那桐 and two
-      // faint seals at the left (二校門雪景.jpg). The ground is the stone's own tone.
-      const plaque=ctx.canvas(960,192,(c,W,H)=>{
-        c.fillStyle='#a8a7a2';c.fillRect(0,0,W,H);
-        c.strokeStyle='#8d8a82';c.lineWidth=3;c.strokeRect(1.5,1.5,W-3,H-3);
-        c.lineWidth=2;for(const x of [W/3,W*2/3]){c.beginPath();c.moveTo(x,4);c.lineTo(x,H-4);c.stroke();}
-        c.fillStyle='#1d1d1c';c.textAlign='center';c.textBaseline='middle';
-        const serif='"Noto Serif CJK SC","Songti SC","SimSun","Noto Sans CJK SC",serif';
-        c.font='bold 132px '+serif;
-        [...'園華清'].forEach((ch,i)=>c.fillText(ch,W*(.19+.31*i),H*.52));
-        c.font='bold 26px '+serif;
-        [...'宣統辛亥'].forEach((ch,i)=>c.fillText(ch,W*.955,H*(.2+.2*i)));
-        [...'那桐'].forEach((ch,i)=>c.fillText(ch,W*.045,H*(.22+.2*i)));
-        c.fillStyle='#b98a80';c.fillRect(W*.045-11,H*.6,22,22);c.fillRect(W*.045-11,H*.76,22,22);
-      });
-      plaque.wrapS=plaque.wrapT=T.ClampToEdgeWrapping;plaque.flipY=true;plaque.needsUpdate=true;
-      group.add(ctx.merge([part(new T.PlaneGeometry(3.0,.6),0xffffff,pose(0,5.86,ZC+.07))],ctx.material({map:plaque,fill:.45})));
     }
+    // 清華園 right to left, one character per slab; 宣統辛亥 at the right end, 那桐 and two
+    // faint seals at the left (二校門雪景.jpg). The ground is the stone's own tone.
+    const plaque=ctx.canvas(960,192,(c,W,H)=>{
+      c.fillStyle='#a8a7a2';c.fillRect(0,0,W,H);
+      c.strokeStyle='#8d8a82';c.lineWidth=3;c.strokeRect(1.5,1.5,W-3,H-3);
+      c.lineWidth=2;for(const x of [W/3,W*2/3]){c.beginPath();c.moveTo(x,4);c.lineTo(x,H-4);c.stroke();}
+      c.fillStyle='#1d1d1c';c.textAlign='center';c.textBaseline='middle';
+      const serif='"Noto Serif CJK SC","Songti SC","SimSun","Noto Sans CJK SC",serif';
+      c.font='bold 132px '+serif;
+      [...'園華清'].forEach((ch,i)=>c.fillText(ch,W*(.19+.31*i),H*.52));
+      c.font='bold 26px '+serif;
+      [...'宣統辛亥'].forEach((ch,i)=>c.fillText(ch,W*.955,H*(.2+.2*i)));
+      [...'那桐'].forEach((ch,i)=>c.fillText(ch,W*.045,H*(.22+.2*i)));
+      c.fillStyle='#b98a80';c.fillRect(W*.045-11,H*.6,22,22);c.fillRect(W*.045-11,H*.76,22,22);
+    });
+    plaque.wrapS=plaque.wrapT=T.ClampToEdgeWrapping;plaque.flipY=true;plaque.needsUpdate=true;
+    group.add(ctx.merge([part(new T.PlaneGeometry(3.0,.6),0xffffff,pose(0,5.86,ZC+.07))],ctx.material({map:plaque,fill:.45})));
     // The wall centre sits 0.3 m north of the footprint's: the pedestals and columns take the south side.
     group.position.set(anchor.center.x,anchor.ground,anchor.center.z-.3);
     group.rotation.y=1.7*Math.PI/180;             // footprint edge bearing from OSM
@@ -225,32 +225,32 @@ export default {
         plain.push(box(34,.06,.06,0xf2f2f0,gx+s*(6+16.5),gy+.95,gz+10.7),box(34,.05,.05,0xf2f2f0,gx+s*(6+16.5),gy+.55,gz+10.7));
         for(let k=0;k<10;k++){const x=gx+s*(5.5+k*2.6);plain.push(cylinder(.15,.1,.75,0xe0b73a,x,gy,gz+6.3,6),box(.28,.07,.28,0x2a2a2a,x,gy+.38,gz+6.3));}
       }
-      // Five white footed planters in a row before the pedestals (2003, 2015 and 2019 photos:
-      // one on the axis, one before each pedestal, one off each wing), each a clipped mound over
-      // a skirt of lighter trailing leaves. The planting changes with the season; green only.
-      for(const x0 of [-6.2,-3.1,0,3.1,6.2]){
-        const x=gx+x0,z=gz+3.4;
-        plain.push(lathe([[.3,0],[.3,.1],[.2,.16],[.17,.36],[.3,.46],[.52,.72],[.58,.86],[.55,.9]],WHITE,x,gy,z,detail>1?14:9));
-        green.push(sphere(.5,0x36542f,x,gy+.95,z,detail>1?10:8,6,1,.72,1),sphere(.62,0x5c7838,x,gy+.86,z,detail>1?10:8,5,1,.3,1));
-      }
       // Stone bollards with chains off the wings: three to the west, one before the east bed.
       for(const s of [-1,1])for(let k=0;k<(s<0?3:1);k++){
         const x=gx+s*(7.8+k*2.2),z=gz+3.2;
         plain.push(box(.3,.9,.3,0x9b9992,x,gy,z),box(.34,.08,.34,0x7f7d76,x,gy+.9,z));
         if(s<0 && k<2)plain.push(box(2.0,.05,.05,0x3a3a3a,x+s*1.1,gy+.7,z));
       }
-      // East bed (2019年二校門.jpg): a 0.5 m wall of granite blocks along the kerb with a rounded
-      // south-west corner, a clipped hedge behind the wall; the cedars in it are scene trees. It
-      // wraps the corner of the 研究生招生办公室 (the photo shows that house's wall behind the bed).
-      const bx0=gx+9.2,bx1=gx+21.5,bz1=gz+5.6,by=ctx.ground(gx+15,gz+4.7);
-      const corner=(x,z,r)=>{const p=[];for(let i=0;i<=6;i++){const a=Math.PI/2+i/6*Math.PI/2;p.push([x+r+Math.cos(a)*r,z-r+Math.sin(a)*r]);}return p;};
-      const bed=[[bx0,gz+.8],[gx+13.7,gz+.8],[gx+13.7,gz+3.8],[bx1,gz+3.8],[bx1,bz1],...corner(bx0,bz1,1.4)];
-      plain.push(...moulding(bed,[[0,by],[0,by+.5],[-.3,by+.5],[-.3,by+.38]],0x8e8c86,{top:false}));
-      green.push(...moulding(bed,[[-.3,by+.36],[-.3,by+.4]],0x3d4a2c));              // shaded ground cover
-      // Battered sides and a rounded shoulder, so the hedge reads as clipped foliage, not a slab.
-      const hedge=[[bx0+.3,gz+4.1],[bx1-.3,gz+4.1],[bx1-.3,bz1-.3],...corner(bx0+.3,bz1-.3,1.1)];
-      green.push(...moulding(hedge,[[0,by+.4],[-.04,by+.9],[-.12,by+1.06,1],[-.3,by+1.14,1],[-.5,by+1.16]],0x2f4a2a));
     }
+    // Five white footed planters in a row before the pedestals (2003, 2015 and 2019 photos:
+    // one on the axis, one before each pedestal, one off each wing), each a clipped mound over
+    // a skirt of lighter trailing leaves. The planting changes with the season; green only.
+    for(const x0 of [-6.2,-3.1,0,3.1,6.2]){
+      const x=gx+x0,z=gz+3.4;
+      plain.push(lathe([[.3,0],[.3,.1],[.2,.16],[.17,.36],[.3,.46],[.52,.72],[.58,.86],[.55,.9]],WHITE,x,gy,z,detail>1?14:detail?9:7));
+      green.push(sphere(.5,0x36542f,x,gy+.95,z,detail>1?10:detail?8:6,detail?6:4,1,.72,1),sphere(.62,0x5c7838,x,gy+.86,z,detail>1?10:detail?8:6,detail?5:3,1,.3,1));
+    }
+    // East bed (2019年二校門.jpg): a 0.5 m wall of granite blocks along the kerb with a rounded
+    // south-west corner, a clipped hedge behind the wall; the cedars in it are scene trees. It
+    // wraps the corner of the 研究生招生办公室 (the photo shows that house's wall behind the bed).
+    const bx0=gx+9.2,bx1=gx+21.5,bz1=gz+5.6,by=ctx.ground(gx+15,gz+4.7);
+    const corner=(x,z,r)=>{const p=[];const n=detail?6:3;for(let i=0;i<=n;i++){const a=Math.PI/2+i/n*Math.PI/2;p.push([x+r+Math.cos(a)*r,z-r+Math.sin(a)*r]);}return p;};
+    const bed=[[bx0,gz+.8],[gx+13.7,gz+.8],[gx+13.7,gz+3.8],[bx1,gz+3.8],[bx1,bz1],...corner(bx0,bz1,1.4)];
+    plain.push(...moulding(bed,[[0,by],[0,by+.5],[-.3,by+.5],[-.3,by+.38]],0x8e8c86,{top:false}));
+    green.push(...moulding(bed,[[-.3,by+.36],[-.3,by+.4]],0x3d4a2c));              // shaded ground cover
+    // Battered sides and a rounded shoulder, so the hedge reads as clipped foliage, not a slab.
+    const hedge=[[bx0+.3,gz+4.1],[bx1-.3,gz+4.1],[bx1-.3,bz1-.3],...corner(bx0+.3,bz1-.3,1.1)];
+    green.push(...moulding(hedge,[[0,by+.4],[-.04,by+.9],[-.12,by+1.06,1],[-.3,by+1.14,1],[-.5,by+1.16]],0x2f4a2a));
     // The two 招生办公室: grey-brick single-storey courtyard houses with grey tile hip roofs.
     for(const [x0,z0,x1,z1] of HOUSES){
       const w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2,hy=ctx.ground(cx,cz),eave=3.3;
