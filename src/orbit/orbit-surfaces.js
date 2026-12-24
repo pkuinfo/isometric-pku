@@ -273,7 +273,14 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   const opening=z=>avenue.openings.some(([a,b])=>z>=a && z<=b);
   // The divider and each kerb line have their own gaps (tools/detail/avenue_smooth.py).
   const gap=(runs,z)=>(runs??avenue.openings).some(([a,b])=>z>=a && z<=b);
-  function sectionPoint(x,z,dy){return flat(x,z,dy);}
+  // At the survey's south end the ground bends upward between two rows of the survey: a straight piece
+  // of road lay under it there and a sliver of ground crossed the lanes (z 771). Take the highest
+  // ground within a piece's reach.
+  function sectionPoint(x,z,dy){
+    const p=flat(x,z,dy);
+    if(z>section.at(-1)[0]-12)for(const d of [-1.5,1.5])p[1]=Math.max(p[1],flat(x,z+d,dy)[1]);
+    return p;
+  }
   function inAvenue(x,z){
     if(z<section[0][0] || z>section.at(-1)[0])return false;
     const i=Math.min(section.length-1,Math.round((z-section[0][0])/2));
@@ -310,6 +317,15 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
     const points=surveyed(side.points);if(points.length<2)continue;
     const p=profile(points,1.7),walk=side.kind==='footway',cycle=side.kind==='cycleway';
     strip(roads,p,0,walk?2.45:cycle?3.1:4.4,walk?'#9c968c':asphalt,.067,walk?2:1);
+  }
+  // Asphalt under the joint at the north end: the Tsinghua mesh stops a few decimetres short of the
+  // river bridge's decks, and ground and water showed as hairlines across the lanes (z -716, -713).
+  {
+    const [z,w,,e]=section[0];
+    for(let x=w;x<e;x+=2){
+      const to=Math.min(e,x+2);
+      quad(roads,flat(x,z-4.5,.09),flat(to,z-4.5,.09),flat(to,z+.6,.06),flat(x,z+.6,.06),rgb(asphalt),1);
+    }
   }
   for(let i=1;i<section.length;i++){
     const [z,w,m,e]=section[i-1],[zz,ww,mm,ee]=section[i];
