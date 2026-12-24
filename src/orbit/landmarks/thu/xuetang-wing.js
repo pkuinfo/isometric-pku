@@ -114,7 +114,7 @@ export const MUSIC={
       letters(c,'蒙民伟音乐厅',3.3,TH+8.5,.75,true);
     });
     front.quad([HX0,HZ1],[HX1,HZ1],0,W,0,HH);
-    plain.push(box(1.1,12.5,.1,0x2b3536,HX0-.65,4,TZ1+.03));                       // glazed strip on the tall block
+    plain.push(box(1.1,12.5,.1,0x303233,HX0-.65,4,TZ1+.03));                       // glazed strip on the tall block (a neutral dark: a bluish one is lit at night by the material, and no night photo shows it lit)
     plain.push(box(-87-HX0,TH-.06,3.2,BRICK,(HX0-87)/2,0,HZ1+1.6),box(-87-HX0,.06,3.2,PAVING,(HX0-87)/2,TH-.06,HZ1+1.6));   // podium west of the stairs
     const m=ctx.material({map:tile(ctx),snow:.4,flat:true});
     group.add(ctx.merge(wall,m),ctx.merge(front.parts,ctx.material({map:front.map,snow:.4,flat:true})),
@@ -135,7 +135,7 @@ export const MUSEUM={
     wall.push(walls(HALL,0,MH,{bay:3,storey:1.2,skip:i=>i===0||i===2||i===4}));
     const lights=[-44.2,-28.2,-12.2,3.8,19.8].map(x=>[x-3.75,-50.5,x+3.75,-42.5]);
     roofs(ctx,decks,plain,rect(MX0,MZ0,MX1,MZ1),MH,{parapet:.6,avoid:lights});
-    for(const [x0,z0,x1,z1] of lights)plain.push(box(x1-x0,1.4,z1-z0,0xb8b2a6,(x0+x1)/2,MH,(z0+z1)/2),box(x1-x0-1.4,.08,z1-z0-1.4,0x4a5a60,(x0+x1)/2,MH+1.4,(z0+z1)/2));
+    for(const [x0,z0,x1,z1] of lights)plain.push(box(x1-x0,1.4,z1-z0,0xb8b2a6,(x0+x1)/2,MH,(z0+z1)/2),box(x1-x0-1.4,.08,z1-z0-1.4,0x5c5f5f,(x0+x1)/2,MH+1.4,(z0+z1)/2));
     const W=EAST-MX0,C=TH,top=C+13.5,b0=BX0-MX0,b1=BX1-MX0,front=sheet(ctx,W,MH,c=>{
       clad(c,0,0,W,MH,5);
       const louvres=(x,w)=>{c.fillStyle='#262b2c';c.fillRect(x,C+6.7,w,6.8);c.fillStyle='#8f4d39';for(let k=0;k<18;k++)c.fillRect(x,C+6.7+k*.378+.09,w,.2);
@@ -158,8 +158,7 @@ export const MUSEUM={
       const g=new T.ExtrudeGeometry(s,{depth:.6,bevelEnabled:false,curveSegments:ctx.detail?14:8});g.translate((BX0+BX1)/2,C+1.2,BZ+.35);
       plain.push(part(g,GOLD));
     }
-    // Court paving at terrace level between the hall and the drum, and the eight risers to the door.
-    plain.push(box(EAST+1-MX0,TH,-18.5-MZ1,PAVING,(EAST+1+MX0)/2,0,(MZ1-18.5)/2));
+    // The eight risers to the door (the court's paving is part of thu/xuetang-plaza.js).
     plain.push(box(BX1-BX0,1.2,MZ1-BZ,STEP,(BX0+BX1)/2,C,(BZ+MZ1)/2));
     for(let i=0;i<7;i++)plain.push(box(9.4,1.05-i*.15,.32,STEP,(BX0+BX1)/2,C,MZ1+(i+.5)*.32));
     group.add(ctx.merge(wall,ctx.material({map:tile(ctx),snow:.4,flat:true})),ctx.merge(front.parts,ctx.material({map:front.map,snow:.4,flat:true})),
