@@ -226,6 +226,11 @@ def solve(coords, raw, attributes):
         y = np.maximum(np.maximum(nxt, floor), g)
         y = np.minimum(y, np.maximum(base + .6, g))
     y = np.where(free, y, g)
+    # One height per shared node: ribbons that run on into each other meet without a hairline step.
+    for ids in nodes.values():
+        up = [k for k in ids if free[k]]
+        if up and not pinned & set(up):
+            y[up] = max(y[k] for k in up)
     return dict(xy=xy, y=y, g=g, half=half, owner=owner, ways=ways, crossings=crossings, direction=direction,
                 free=free, ceiling=ceiling, need=need)
 
@@ -290,6 +295,8 @@ def apply(coords, raw, attributes):
             lateral = abs(r[0] * direction[k][1] - r[1] * direction[k][0])
             if lateral > .6:
                 continue
+            if np.hypot(*r) < .3:
+                return y[k]
             w = 1 / (np.hypot(*r) + .05)
             best = (best[0] + w * y[k], best[1] + w) if best else (w * y[k], w)
         return None if best is None else best[0] / best[1]
