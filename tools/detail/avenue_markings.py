@@ -27,8 +27,14 @@ def markings(sections):
     # Leave the two other surface junctions clear between their stop/crossing bands.
     for offset in [-3.55, -6.8, -10.05, 3.3, 6.45, 9.6]:
         southbound = offset < 0
-        for start, end in [(-713, -498), (-482, 62 if southbound else 111),
-                           (156 if southbound else 207, 719), (750, 775)]:
+        # South of the 四通桥 side street the northbound dashes run on; the southbound lanes fan out
+        # round the turn-lane island, where only the line between the two left-turn lanes keeps
+        # this offset.
+        runs = [(-713, -498), (-482, 62 if southbound else 111),
+                (156 if southbound else 207, 719 if southbound else 775)]
+        if offset == -3.55:
+            runs.append((750, 775))
+        for start, end in runs:
             lane('lane', start, end, offset)
         if southbound:
             lane('approach', 62, 107.5 - offset*.047, offset)

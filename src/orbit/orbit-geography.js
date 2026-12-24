@@ -394,8 +394,15 @@ export async function loadGeography(folder='art/3d/'){
       if(layers.a>=254. && baseline==0 && !contours)drawRoads=false;
       #endif
       if(drawRoads && r>0. && (w==0. || !water || r==5.)){
-        tint=mix(r==1.?vec3(.48,.49,.46):r==4.?vec3(.76,.73,.66):vec3(.69,.66,.58),
-                 r==1.?vec3(.42,.43,.41):r==4.?vec3(.61,.60,.57):vec3(.595,.59,.57),near);
+        #ifdef REGIONAL
+        // Where no road mesh covers it (成府路 between its survey and the city streets, x 1008–1045)
+        // this asphalt is one road with theirs (road-markings.js CARRIAGEWAY).
+        const vec3 roadFar=vec3(.375,.38,.375),roadNear=roadFar;
+        #else
+        const vec3 roadFar=vec3(.48,.49,.46),roadNear=vec3(.42,.43,.41);
+        #endif
+        tint=mix(r==1.?roadFar:r==4.?vec3(.76,.73,.66):vec3(.69,.66,.58),
+                 r==1.?roadNear:r==4.?vec3(.61,.60,.57):vec3(.595,.59,.57),near);
         tint=r==1.?asphaltDetail(tint,ground.xz,pixel):slabDetail(tint,ground.xz,vec2(.60,.30),.012,pixel,.5);
       }
       if(canopyHeights){

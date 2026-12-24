@@ -9,6 +9,7 @@
 // Storey counts are estimates (the OSM outline of 方正大厦 is its whole podium, taken as 9 × 3.6 m
 // so the 44 × 160 m block does not wall off the avenue; 化学学院 blocks 5–6); the pavements' street
 // trees come from data/photo-trees.json. The Line 4 exits are in subway-east-gate.js.
+import {dividerLine} from '../../avenue-divider.js';
 import {trafficLight,railing,streetLamp,blockTexture,cityBlock} from '../lib/street.js';
 
 const BLOCKS=[
@@ -26,9 +27,11 @@ export default {
     const group=new T.Group(),plain=[],wall=[];
     for(const b of BLOCKS){const r=cityBlock(ctx,b.pts,{levels:b.levels,storey:3.6,style:'office',roof:0x5c5a56,parapet:0xa8a49c});wall.push(...r.wall);plain.push(...r.plain);}
     group.add(ctx.merge(wall,ctx.material({map:blockTexture(ctx,'office',detail),flat:true,snow:.4,glow:.6,fill:.5})));
-    // Centre railing on the avenue's median line, open at the junction.
-    railing(plain,ctx,[484.5,-40],[486.5,95],detail);
-    railing(plain,ctx,[489.0,168],[492.5,330],detail);
+    // Centre railing on the avenue's measured divider, open at the junction.
+    for(const [from,to] of [[-40,95],[168,330]]){
+      const line=dividerLine(from,to);
+      for(let i=1;i<line.length;i++)railing(plain,ctx,line[i-1],line[i],detail);
+    }
     for(const [x,z,ry] of SIGNALS)trafficLight(plain,ctx,x,z,ry,detail,5);
     // Kerb railings at the crossing corners (white, 1.05 m) and lamps on both verges.
     railing(plain,ctx,[466,96],[466,80],detail);railing(plain,ctx,[466,166],[466,182],detail);

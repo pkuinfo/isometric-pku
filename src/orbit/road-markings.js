@@ -1,4 +1,10 @@
 // Dimensions are in metres. The municipal project examples and image epoch are in SOURCES.md.
+// The measured city streets (中关村北大街 and its bridge deck, 颐和园路, 成府路) are the asphalt of the
+// city streets (orbit-city-streets.js) and Tsinghua's roads (orbit-tsinghua.js) they continue as:
+// vec3(.375,.38,.375). They were a paler grey and met those along hard, notched steps, where aerial
+// photos show no change. PKU's own roads stay paler (World Imagery, in sun: 五四路, 理教西路 and
+// 勺园路 ≈ 125–134, the avenue ≈ 95).
+export const CARRIAGEWAY = '#606160', CAMPUS_ROAD = '#6b6d6a';
 export const markingStyles = {
   lane: {width: .15, pattern: [6, 9]},
   approach: {width: .15},
