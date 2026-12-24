@@ -52,9 +52,16 @@ export default {
     // flights rise ≈ 1.0 m and ≈ 0.9 m, the pylon shafts are ≈ 1.1 m square and ≈ 4.4 m tall, the
     // lanterns ≈ 1.4 m; the lobby under its pale gold frame is ≈ 2.3 people (≈ 3.9 m) high; the
     // flights turn the south-west corner in a curve and carry on along the south side. Not built:
-    // the second pylon row along the south side (the photo shows five; the aerial hides their feet
-    // under tree shadow) and the handrails. The south flights and the terrace's east end are under
-    // the same shadow: they follow the photo only, and stop where the aerial's paving stops.
+    // the handrails.
+    // South side (Y3, second pass). Five more pylons of the same design stand in a row along it:
+    // four aerial captures of different dates (feet clear of the tree shadow in three) put
+    // them at (1576,-880), (1588,-880.6), (1600,-881.2), (1612,-881.8), (1624,-882.4), ± 1-2 m,
+    // 12 m apart = local x -82.9 + 12 i, z 41.9. In the same tiles the handrails of the upper
+    // flight lie ≈ 10 m north of that row and those of the lower flight ≈ 4.5 m south of it, so
+    // the south landing is wider than the west one (≈ 7.6 m, the pylons in it) and the lower
+    // flight starts 3.6 m further out; bjd.com.cn's view from the south-west shows the same:
+    // the pylons on the landing, a flight below them and one behind, the steps passing the
+    // easternmost pylon. The flights therefore run on east to the terrace's end (x -29).
     const ex=cx-R,TH=1.9,LAND=1.0;
     plain.push(box(2.2,3.9,17,0x34403f,ex+.4,TH,cz));                                   // glazed lobby
     plain.push(box(1.8,1.1,20.4,GOLD,ex-.5,TH+3.9,cz));                                // deep gold frame
@@ -65,25 +72,24 @@ export default {
       const X0=-87,X1=-40,Z0=-18.5,Z1=32.4,STEP=0x74706a;
       // One level of the stair: the terrace outline pushed out d metres to the west and south, the
       // south-west corner rounded with that radius.
-      const level=(d,y,color)=>{
-        const pts=[[X1,Z0],[X1,Z1+d]];
-        for(let i=0;i<=6;i++){const a=Math.PI/2+i/6*Math.PI/2;pts.push([X0+Math.cos(a)*d,Z1+Math.sin(a)*d]);}
+      const level=(d,y,color,s=0)=>{
+        const pts=[[-29,Z0],[-29,Z1+d+s]];
+        for(let i=0;i<=6;i++){const a=Math.PI/2+i/6*Math.PI/2;pts.push([X0+Math.cos(a)*d,Z1+Math.sin(a)*(d+s)]);}
         pts.push([X0-d,Z0]);
         return prism(d>0?pts:[[X1,Z0],[X1,Z1],[X0,Z1],[X0,Z0]],y,color,0,0,0);
       };
       plain.push(level(0,TH,0x7c7872),box(X1+29,TH,Z1-Z0,0x7c7872,(X1-29)/2,0,(Z0+Z1)/2));   // terrace, carried on under the drum
       for(let i=1;i<9;i++)plain.push(level(4*i/9,TH-i*(TH-LAND)/9,STEP));               // upper flight, 9 risers
-      plain.push(level(8,LAND,0x7c7872));                                               // landing
-      for(let i=1;i<10;i++)plain.push(level(8+4.5*i/10,LAND-i*LAND/10,STEP));           // lower flight, 10 risers
-      for(const z of [-4.7,7.3,19.3,31.3]){
-        const x=-92.6;
+      plain.push(level(8,LAND,0x7c7872,3.6));                                           // landing, wider on the south
+      for(let i=1;i<10;i++)plain.push(level(8+4.5*i/10,LAND-i*LAND/10,STEP,3.6));       // lower flight, 10 risers
+      for(const [x,z] of [...[-4.7,7.3,19.3,31.3].map(z=>[-92.6,z]),...[0,1,2,3,4].map(i=>[-82.9+12*i,41.9])]){
         plain.push(box(1.1,4.4,1.1,BRICK,x,LAND,z),box(1.2,.12,1.2,0x2c2a28,x,LAND+4.4,z));
         if(detail>0){
           plain.push(box(.8,1.05,.8,0xd6dad4,x,LAND+4.6,z));
           for(const [w,y] of [[1.05,4.5],[1.25,5.15],[1.45,5.8]])for(const s of [-1,1])
             plain.push(box(w,.09,.09,0x2c2a28,x,LAND+y,z+s*w/2),box(.09,.09,w,0x2c2a28,x+s*w/2,LAND+y,z));
           for(const sx of [-1,1])for(const sz of [-1,1])plain.push(box(.09,1.4,.09,0x2c2a28,x+sx*.62,LAND+4.5,z+sz*.62));
-        }else plain.push(box(1.3,1.35,1.3,0x56595a,x,LAND+4.5,z));
+        }else plain.push(box(1.3,1.35,1.3,0xb4b8b4,x,LAND+4.5,z));   // the far lantern in the mean tone of the pale glass and its dark cage (was dark grey: it changed colour between levels)
       }
     }
     // Diamond reveals in relief (round 28, critique 30): a light terracotta frame bar along each

@@ -239,6 +239,9 @@ export const REGISTRY=[
   // fills the frame and the flat drum roof is cropped (at 30° it was half the picture); desktop from
   // plaza height (14°: at 20° the roof was 45 % of it, critique 10 #9).
   {id:'thu-new-xuetang',view:{azimuth:-90,tilt:14,extent:64,low:.35,front:[1613.5,-926],wall:17,roof:.3,near:45,phone:{azimuth:-65,tilt:26,extent:160,low:.12,roof:0}},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
+  // The wing north-west of the drum (thu/xuetang-wing.js): fronts from the photos, door points in world metres.
+  {id:'thu-music-hall',view:{azimuth:0,front:[1572,-938.5],wall:15.4},campus:'thu',replaces:['way/226671400'],load:()=>import('./thu/xuetang-wing.js').then(m=>({default:m.MUSIC}))},
+  {id:'thu-history-museum',view:{azimuth:0,front:[1597.2,-960.4]},campus:'thu',replaces:['way/226671389'],load:()=>import('./thu/xuetang-wing.js').then(m=>({default:m.MUSEUM}))},
   {id:'thu-gongzi-precinct',view:{azimuth:0},campus:'thu',replaces:['way/856849934','way/1059165152','way/1059165153','way/1059165154','way/1059165155','way/1059165156','way/1059165157','way/1059165158','way/1059165159','way/1059165160','way/1059165161','way/1059165162','way/1059165163','way/1059165164','way/1059165165','way/1059165166','way/1059165167'],load:()=>import('./thu/gongzi-precinct.js')},
   {id:'thu-main-wings',view:{azimuth:0},campus:'thu',replaces:['way/79699846','way/84653294','way/79699857','way/79699868','way/743595593','way/84653292','way/743595592','way/79699858'],load:()=>import('./thu/main-wings.js')},
   {id:'thu-zijing',view:{azimuth:20,phone:{azimuth:15,tilt:28,extent:140,low:.35,look:[1515.6,-1935.8]}},campus:'thu',replaces:['way/79696972','way/79696973','way/79696974','way/79696964','way/79696965','way/79696966','way/79696968','way/79696969','way/79696955','way/79696956','way/79696957','way/79696958','way/79696959'],load:()=>import('./thu/zijing.js')},
