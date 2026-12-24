@@ -61,7 +61,9 @@ export function daylightColours({alt,cloud,rain,snow,haze,day,twilight,daylight}
   // even skylight. Sunlit horizontal surfaces keep the calibrated swatch brightness. The
   // skylight stays blue as the sun lowers (shade in golden-hour photos is blue-violet, the
   // blue hour cobalt); only the noon mix is neutral enough to match the calibrated swatches.
-  const diffuse=cloud*twilight*(.30+.08*daylight-.07*rain+.06*snow);
+  // Not brighter than the sunlit day, though: at .30 an overcast noon came out 32 levels paler on
+  // screen than a clear one, and with no shadows left the campuses read as seen through a veil (X13).
+  const diffuse=cloud*twilight*(.19+.08*daylight-.03*rain+.10*snow);
   const open=(.72-.14*daylight*(1-cloud))*(1-cloud)+cloud;
   let sky=[(.46+.10*twilight+.30*daylight)*open+diffuse,(.55+.09*twilight+.255*daylight)*open+diffuse*.97,(.69+.03*twilight+.22*daylight)*open+diffuse*.90];
   const skyLuma=luma(sky), milk=Math.min(1,turbidity*.9+haze*.6);
@@ -638,7 +640,8 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   // The curve steepens mid-tones only: shade on walls keeps its brick and window detail
   // (photos of shaded 青砖 sit near #4A4A46, not black).
   color=mix(color,color*color*(3.-2.*color),.18*smoothstep(.12,.42,color));
-  color=mix(vec3(dot(color,vec3(.3,.59,.11))),color,1.10);
+  // Without a sun the colours carry the picture: photos on an overcast day keep them as deep as in shade.
+  color=mix(vec3(dot(color,vec3(.3,.59,.11))),color,1.10+.14*envWeather.x*(1.-envDark));
   return airLight(color,p);
 }
 vec3 surfaceLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools,float rough,float f0){
