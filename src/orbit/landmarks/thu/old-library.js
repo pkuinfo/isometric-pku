@@ -228,8 +228,9 @@ export default {
     // green to the eaves except the door, and so is the east wing's face to its right; the arched
     // 1931 front to the left is bare). Extents estimated from the photos. Leaf
     // clusters on a cut-out sheet 0.12 m off the brick, material vine: leaves in summer, red-brown
-    // in autumn (shared phenology), bare in winter.
-    if(detail>0){
+    // in autumn (shared phenology), bare in winter. The far look carries the same sheets, cut into
+    // cells of about 1.5 m so its flat triangles keep their ragged outline (bake() drops the holes).
+    {
       // Landscape canvas (round 28): the sheets are ≈ 21 m wide × 11 m tall, so a portrait 256 × 512
       // map stretched every leaf 4× sideways into streaks; 512 × 256 keeps texels square (≈ 24 px/m
       // on the half-sheet at the door), 1.5× at full detail.
@@ -277,7 +278,7 @@ export default {
         [[50.9,42.9],[75.6,43.3],plinth,eave-.6,false],[[35.6,65.0],[50.8,65.1],plinth,eave-.6,false]]){
         const len=Math.hypot(b[0]-a[0],b[1]-a[1]);let nx=-(b[1]-a[1])/len,nz=(b[0]-a[0])/len;
         const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(inside(mx+nx,mz+nz)){nx=-nx;nz=-nz;}
-        const g=new T.PlaneGeometry(len,y1-y0);
+        const g=new T.PlaneGeometry(len,y1-y0,...(detail?[1,1]:[Math.round(len/1.5),Math.round((y1-y0)/1.5)]));
         if(doorway){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,.5+uv.getX(i)*.5);}   // right half of the sheet: the doorway hole
         g.applyMatrix4(new T.Matrix4().makeRotationY(Math.atan2(nx,nz)));
         g.translate(mx+nx*.12,(y0+y1)/2,mz+nz*.12);
@@ -285,7 +286,7 @@ export default {
       }
       const vine=ctx.material({map:leaves,alphaTest:.5,vine:true,side:T.DoubleSide,snow:.3});
       group.add(ctx.merge(sheets,vine));
-      {const g=new T.PlaneGeometry(PIER,PH-1.6);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*.3);
+      {const g=new T.PlaneGeometry(PIER,PH-1.6,...(detail?[1,1]:[Math.max(1,Math.round(PIER/1.5)),Math.round((PH-1.6)/1.5)]));const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*.3);
         g.rotateY(Math.PI);g.translate(-BAY/2-PIER/2,plinth+(PH-1.6)/2,-1.14);door.add(ctx.merge([{geometry:g,color:0xffffff}],vine));}
     }
     const mesh=ctx.merge(walls,ctx.material({map,snow:.5,flat:true}));

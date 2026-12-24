@@ -35,8 +35,11 @@ function wall(c,w,h,band){
 
 // Boston ivy over brick (jy2.jpg, Grass,_Jingyuan_Garden,_Peking_University.JPG: the halls' gable
 // ends toward the lawn are green to the eaves, a few windows left clear): overlapping leaf clumps in
-// three greens, denser low down, a ragged top edge. Coverage is a photo estimate.
+// three greens, denser low down, a ragged top edge. Coverage is a photo estimate. A cut-out sheet over
+// the painted brick (opts.vine), so the wall and its stems show once the leaves are down. The empty part keeps a
+// trace of green: texels that blend into it stay green, not black.
 function ivy(c,w,h,seed,cover=.9){
+  c.clearRect(0,0,w,h);c.fillStyle='rgba(78,122,58,.06)';c.fillRect(0,0,w,h);
   let s=seed;const r=()=>(s=(s*16807)%2147483647)/2147483647;
   const n=Math.round(w*h*34);
   for(let i=0;i<n;i++){
@@ -44,6 +47,25 @@ function ivy(c,w,h,seed,cover=.9){
     if(y<top && r()<.85)continue;
     const g=r();c.fillStyle=g<.4?'#3c6230':g<.8?'#4e7a3a':'#62873f';
     c.beginPath();c.arc(x,y,.1+r()*.14,0,7);c.fill();
+  }
+}
+
+// What the leaves leave behind: a brown web of stems over the brick, as on the gable still bare on
+// 21 April 2014 (Commons, Grass,_Jingyuan_Garden,_Peking_University.JPG; mean colour there #655a3a–#706146).
+function stems(c,w,h,seed,cover=.9){
+  let s=seed+31;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  const n=Math.round(w*h*30);
+  for(let i=0;i<n;i++){
+    const x=r()*w,y=r()*h,l=.12+r()*.3,a=-Math.PI/2+(r()-.5)*2.2,g=r();
+    if(y<(1-cover)*h && r()<.85)continue;
+    c.strokeStyle=g<.4?'rgba(84,68,46,.8)':g<.8?'rgba(116,96,68,.8)':'rgba(150,126,92,.7)';c.lineWidth=.02+r()*.03;
+    c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);c.stroke();
+  }
+}
+// Twin arched windows of a side hall's gable, pale brick surround (same photo; sizes scaled from it).
+function twinArch(c,w,h){
+  for(const x of [w/2-.5,w/2+.5])for(const [half,color] of [[.4,'#a39a88'],[.32,'#2f2c29']]){
+    c.fillStyle=color;c.beginPath();c.moveTo(x-half,h-1.95);c.lineTo(x-half,h-2.95);c.arc(x,h-2.95,half,Math.PI,0);c.lineTo(x+half,h-1.95);c.closePath();c.fill();
   }
 }
 
@@ -62,13 +84,15 @@ function court([id,ex,face],k){return {
       pane(c,.62,h-3.15,2.16,.7,{cols:6,rows:2,frame:RED,bar:.05,tint:'rgba(40,36,34,.75)',sky:false});
       for(const s of [0,1.08]){c.fillStyle=RED_DARK;c.fillRect(.62+s+.12,h-2.3,.84,2.1);}
     }));
-    const hallBlank=A.add('hn',136,288,metres(3.4,HH,(c,w,h)=>{wall(c,w,h,FL);win(c,1.0,h-2*FL+1.0,1.4,1.6);ivy(c,w,h,7+k,.8);}));
+    const hallBlank=A.add('hn',136,288,metres(3.4,HH,(c,w,h)=>{wall(c,w,h,FL);stems(c,w,h,7+k,.8);win(c,1.0,h-2*FL+1.0,1.4,1.6);}));
+    const hallIvy=A.add('ih',136,288,metres(3.4,HH,(c,w,h)=>ivy(c,w,h,7+k,.8)));
     const wingBay=A.add('wb',120,144,metres(3.0,WH,(c,w,h)=>{wall(c,w,h,0);win(c,.55,h-WH+.7,1.9,2.0);}));
     const wingEndCell=A.add('we',216,144,metres(5.4,WH,(c,w,h)=>{
-      wall(c,w,h,0);for(const x of [1.2,3.6]){c.fillStyle='#5f5d58';c.beginPath();c.arc(x,h-2.3,.33,0,7);c.fill();c.fillStyle=RED;c.beginPath();c.arc(x,h-2.3,.26,0,7);c.fill();}
-      ivy(c,w,h,3+k,1);
+      wall(c,w,h,0);stems(c,w,h,3+k,1);twinArch(c,w,h);
     }));
-    const gable=A.add('gb',96,48,metres(5.4,2.7,(c,w,h)=>{wall(c,w,h,0);ivy(c,w,h,5+k,.75);}));
+    const endIvy=A.add('ie',216,144,metres(5.4,WH,(c,w,h)=>ivy(c,w,h,3+k,1)));
+    const gable=A.add('gb',96,48,metres(5.4,2.7,(c,w,h)=>{wall(c,w,h,0);stems(c,w,h,5+k,.9);c.fillStyle='#2f2c29';c.beginPath();c.arc(w/2,h-.65,.17,0,7);c.fill();}));
+    const gableIvy=A.add('ig',96,48,metres(5.4,2.7,(c,w,h)=>ivy(c,w,h,5+k,.75)));
     const rubble=A.add('rb',128,32,metres(4,1,(c,w,h)=>{
       c.fillStyle='#d7d3c8';c.fillRect(0,0,w,h);
       let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;
@@ -78,13 +102,14 @@ function court([id,ex,face],k){return {
     }));
     const eaveBoard=A.add('eb',128,16,lattice(16,1,RED));
     const white=A.add('w',8,8,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);});
-    const walls=[],plain=[],roofTiles=[];
+    const walls=[],plain=[],roofTiles=[],leaves=[],OUT=.06;   // leaves: ivy sheets OUT in front of the brick
     // Main hall (local frame of the compound: x along the lawn edge, +z toward the lawn).
     const nb=Math.max(7,Math.round(L/3.4)|1),mid=(nb-1)/2;
     const hallCell=(c)=>c===mid?hallDoor:hallBay;
     const a=[-L/2,front],b=[L/2,front],bb=[L/2,hz-HD/2],ba=[-L/2,hz-HD/2];
     walls.push(tiles(a,b,PL,HH,nb,1,hallCell),tiles(bb,ba,PL,HH,nb,1,()=>hallBay));
     walls.push(tiles(b,bb,PL,HH,3,1,()=>hallBlank),tiles(ba,a,PL,HH,3,1,()=>hallBlank));
+    leaves.push(tiles([L/2+OUT,front],[L/2+OUT,hz-HD/2],PL,HH,3,1,()=>hallIvy),tiles([-L/2-OUT,hz-HD/2],[-L/2-OUT,front],PL,HH,3,1,()=>hallIvy));
     for(const [p,q,n] of [[a,b,12],[bb,ba,12],[b,bb,4],[ba,a,4]])walls.push(tiles(p,q,PL+HH,.35,n,1,eaveBoard));
     plain.push(box(L+.5,PL,HD+.5,'#8f8c84',0,0,hz));
     plain.push(box(L,.1,HD,'#3a3c3d',0,PL+HH+.3,hz));
@@ -100,6 +125,7 @@ function court([id,ex,face],k){return {
       const p=[xc-w2,wingEnd],q=[xc+w2,wingEnd],qq=[xc+w2,front],pp=[xc-w2,front];
       const nw=Math.max(3,Math.round(wingL/3.0));
       walls.push(tiles(p,q,PL*.5,WH,1,1,wingEndCell));                         // lawn-side end
+      leaves.push(tiles([xc-w2,wingEnd+OUT],[xc+w2,wingEnd+OUT],PL*.5,WH,1,1,endIvy));
       walls.push(s<0?tiles(q,qq,PL*.5,WH,nw,1,()=>wingBay):tiles(pp,p,PL*.5,WH,nw,1,()=>wingBay));   // courtyard side
       walls.push(s<0?tiles(pp,p,PL*.5,WH,nw,1,()=>wingBay):tiles(q,qq,PL*.5,WH,nw,1,()=>wingBay));
       plain.push(box(WW+.3,PL*.5,wingL,'#8f8c84',xc,0,zc));
@@ -113,6 +139,7 @@ function court([id,ex,face],k){return {
       tri.setAttribute('position',new T.Float32BufferAttribute([xc-w2-.2,gy,gz,xc+w2+.2,gy,gz,xc,6.4,gz],3));
       tri.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,.5,1],2));tri.computeVertexNormals();
       walls.push({geometry:tri,color:'#ffffff',uv:gable});
+      const leafy=tri.clone();leafy.translate(0,0,OUT);leaves.push({geometry:leafy,color:'#ffffff',uv:gableIvy});
     }
     // Rubble wall along the lawn side (gate gap in the middle) and back to the side halls.
     const wz=-2.5,gap=1.7,wallH=1.0;
@@ -124,12 +151,11 @@ function court([id,ex,face],k){return {
       if(s>0)side.reverse();
       walls.push(tiles(...side,0,wallH,2,1,rubble),tiles(side[1],side[0],0,wallH,2,1,rubble),tiles(front[1],front[0],0,wallH,6,1,rubble));   // both faces
     }
-    // Court paving, creepers and gate posts are metres across: every level carries them (the far
-    // bake left them out and the court turned pale and green at 393 → 315 m, critique c59 #3).
-    plain.push(box(2*(wingZ-WW/2)-.4,.05,front-wz-.6,'#9b978e',0,0,(front+wz)/2));   // paved court
+    // Creepers and gate posts are metres across: every level carries them. The court itself is garden
+    // (OSM way/1100981080 and 1100981081; planting and one path on the imagery): the ground draws it.
     // Creepers (jy1.jpg: Boston ivy over the rubble wall and the hall's end bays, a wisteria
     // tumbling over the gate): low green mounds along the lawn face of the wall, a thicker
-    // canopy on the gate posts. Seasonal through the lawn flag; extents are estimates.
+    // canopy on the gate posts. Bare in winter (opts.vine); extents are estimates.
     const green=[];
     {
       for(const s of [-1,1]){
@@ -142,8 +168,11 @@ function court([id,ex,face],k){return {
     }
     const group=new T.Group();
     group.add(ctx.merge(roofTiles,ctx.material({map:tileMap(ctx),roofTiles:1,snow:1})));
-    group.add(ctx.merge([...walls,...plain.map(p=>p.uv?p:{...p,uv:white})],ctx.material({map:A.texture(),snow:.6,glow:.6,flat:true})));
-    if(green.length)group.add(ctx.merge(green,ctx.material({flat:true,lawn:true,snow:.7,fill:0})));
+    const map=A.texture();
+    group.add(ctx.merge([...walls,...plain.map(p=>p.uv?p:{...p,uv:white})],ctx.material({map,snow:.6,glow:.6,flat:true})));
+    // Shaded as the brick they grew on when both were one painting (default fill), so summer is unchanged.
+    group.add(ctx.merge(leaves,ctx.material({map,alphaTest:.5,vine:true,snow:.6,flat:true,fill:.3})));
+    group.add(ctx.merge(green,ctx.material({flat:true,vine:true,snow:.7,fill:0})));
     group.position.set(ex,anchor.ground,(z0+z1)/2);group.rotation.y=face*Math.PI/2;
     return group;
   },

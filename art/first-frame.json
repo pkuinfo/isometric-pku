@@ -7,8 +7,8 @@
   "triangles": 29545
  },
  "art/3d/geography-first.webp": {
-  "revision": "07bd14759bd7e4b4",
-  "sha": "542c60bfadc7cb0a",
+  "revision": "1b94a17f9c8bd08a",
+  "sha": "44e3151bb5a63ef3",
   "source": "art/3d/geography.webp",
   "stride": 4
  },
@@ -31,8 +31,8 @@
   "source": "art/environment/city-preview.webp"
  },
  "art/tsinghua/geography-first.webp": {
-  "revision": "edfa7e68cc0e92b7",
-  "sha": "d9a711e10e07da7f",
+  "revision": "f563ee4405538834",
+  "sha": "6ce0f7f88e5196db",
   "source": "art/tsinghua/geography.webp",
   "stride": 4
  },

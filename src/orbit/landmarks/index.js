@@ -421,7 +421,9 @@ export function landmarkMaterial(opts={}){
         // Deciduous climbers (opts.vine): leaf-green parts (g clearly above r and b) and wisteria
         // purple parts (b above g, r above g) follow the shared phenology. Bloom when the leaf-out
         // is nearly done while the spring flush is still on: ≈ 20 Apr – 10 May in Beijing.
-        // Leaves May–Oct, yellow in autumn; bare otherwise. Other colours (posts, trellis) stay.
+        // Leaves May–Oct, yellow in October (like the trees, not from the first days of September);
+        // bare otherwise. Other colours (posts, trellis) stay.
+        // The yellow keeps each leaf's lightness, so a sheet has the same mean near (leaf by leaf) and far.
         // (Discarded at the end, like the fade: flat normals need every fragment's derivatives.)
         if(CLIMBER){
           float x=envPhenology.x,bloom=smoothstep(.85,.97,x)*smoothstep(.12,.25,envPhenology.y),leaf=envPhenology.z>.05?smoothstep(.40,.50,x):smoothstep(.93,.99,x);   // autumn: hold until ≈ 1 Nov
@@ -430,7 +432,7 @@ export function landmarkMaterial(opts={}){
             if(leaf<.5 || dot(ink,vec3(.3,.59,.11))>.6)bare=true;   // racemes (pale) go with the bloom
             ink=vec3(.36,.50,.23);green=true;
           }
-          if(green){if(leaf<.5)bare=true;ink=mix(ink,vec3(.60,.55,.29),.85*envPhenology.z);}
+          if(green){if(leaf<.5)bare=true;ink=mix(ink,vec3(.60,.55,.29)*clamp(dot(ink,vec3(.3,.59,.11))/.34,.25,1.25),.85*smoothstep(.55,1.,envPhenology.z));}
         }
         #endif
         #ifdef FLAT
@@ -539,8 +541,10 @@ export function landmarkMaterial(opts={}){
 // object is baked (world positions, per-triangle colour = vertex colour × tint × the mean of its
 // texture over the triangle's uv footprint, night glow from the texture's alpha) and appended.
 // A per-entry slot in a small mask texture hides an entry's share while it is shown up close.
-const averages=new WeakMap();
-function textureAverager(texture){
+const plainAverages=new WeakMap(),cutoutAverages=new WeakMap();
+// cutout: the mean colour of what a cut-out sheet shows (weighted by alpha), and how much it covers.
+function textureAverager(texture,cutout=false){
+  const averages=cutout?cutoutAverages:plainAverages;
   if(averages.has(texture))return averages.get(texture);
   const image=texture.image,N=Math.max(8,Math.min(256,image?.width||0,image?.height||0));
   let fn=()=>[1,1,1,1];
@@ -550,7 +554,7 @@ function textureAverager(texture){
     const px=c.getImageData(0,0,N,N).data,S=new Float64Array((N+1)*(N+1)*4);
     for(let y=0;y<N;y++)for(let x=0;x<N;x++)for(let k=0;k<4;k++){
       const i=((y+1)*(N+1)+x+1)*4+k;
-      S[i]=px[(y*N+x)*4+k]/255+S[i-4]+S[i-(N+1)*4]-S[i-(N+1)*4-4];
+      S[i]=px[(y*N+x)*4+k]/255*(cutout&&k<3?px[(y*N+x)*4+3]/255:1)+S[i-4]+S[i-(N+1)*4]-S[i-(N+1)*4-4];
     }
     const box=(x0,y0,x1,y1,out)=>{   // integer pixel rect, half-open
       const n=(x1-x0)*(y1-y0);
@@ -583,7 +587,7 @@ function bake(object){
     if(!mesh.isMesh)return;
     const g=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry,u=mesh.material.uniforms||{};
     const P=g.attributes.position,C=g.attributes.color,UV=g.attributes.uv;
-    const map=u.hasMap?.value>.5?u.map.value:null,avg=map?textureAverager(map):null;
+    const map=u.hasMap?.value>.5?u.map.value:null,cut=u.alphaCut?.value||0,avg=map?textureAverager(map,cut>0):null;
     const season=mesh.material.defines?.LAWN?1:mesh.material.defines?.VINE?2:0;
     const tint=u.tintColor?.value||{x:1,y:1,z:1},gl=u.glow?.value||0,flood=u.flood?.value;
     for(let i=0;i+2<P.count;i+=3){
@@ -591,6 +595,8 @@ function bake(object){
       if(avg&&UV){
         const us=[UV.getX(i),UV.getX(i+1),UV.getX(i+2)],vs=[UV.getY(i),UV.getY(i+1),UV.getY(i+2)];
         t=avg(Math.min(...us),Math.min(...vs),Math.max(...us)+1e-4,Math.max(...vs)+1e-4);
+        // Cut-out sheets (ivy): a triangle that is mostly hole is left out, as its holes are up close.
+        if(cut>0){if(t[3]<cut)continue;t=[t[0]/t[3],t[1]/t[3],t[2]/t[3],1];}
       }
       for(let k=i;k<i+3;k++){
         p.fromBufferAttribute(P,k).applyMatrix4(mesh.matrixWorld);pos.push(p.x,p.y,p.z);

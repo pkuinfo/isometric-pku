@@ -1,3 +1,4 @@
+import groundFields from '../../art/ground-field.json';
 import {terrainGrid} from './terrain-grid.js';
 import {detailTexture} from './orbit-materials.js';
 import {retry,fetchRetry} from './orbit-retry.js';
@@ -72,8 +73,10 @@ export async function loadGeography(folder='art/3d/'){
       uniforms.cover.value.dispose();uniforms.sino.value.dispose();
       uniforms.cover.value=fullCover;uniforms.sino.value=fullSino;invalidate();
     },error=>console.warn('Full class rasters',folder,error));
-  let sportPending=false,lawnRequested=false;
-  const uniforms={...environmentUniforms,lawnField:{value:empty},lawnReady:{value:0},sportCover:{value:sportCover},sportGrain:{value:empty},sportReady:{value:0},waterMask:{value:false},districtTex:{value:empty},districtView:{value:false},activeZone:{value:0},
+  const field=groundFields[folder.slice(0,-1)],[fw,fn,fe,fs]=field.box;
+  const fieldFrame=new T.Vector4((west-fw)/(fe-fw),(north-fn)/(fs-fn),(east-west)/(fe-fw),(south-north)/(fs-fn));
+  let sportPending=false,fieldRequested=false;
+  const uniforms={...environmentUniforms,groundField:{value:empty},fieldReady:{value:0},fieldFrame:{value:fieldFrame},sportCover:{value:sportCover},sportGrain:{value:empty},sportReady:{value:0},waterMask:{value:false},districtTex:{value:empty},districtView:{value:false},activeZone:{value:0},
     zoneColors:{value:Array.from({length:12},()=>new T.Vector3(1,1,1))},sceneClass:{value:sceneClass},sino:{value:sino},evidence:{value:evidence},compareWater:{value:false},satellite:{value:empty},baseline:{value:0},outlines:{value:true},cover:{value:cover},chm:{value:empty},bounds:{value:new T.Vector4(west,north,east-west,south-north)},
     base:{value:info.datum},roads:{value:true},water:{value:true},green:{value:true},canopyHeights:{value:false},
     contours:{value:false},interval:{value:1},groundExtent:{value:extent||empty}};
@@ -83,11 +86,15 @@ export async function loadGeography(folder='art/3d/'){
     void main(){ground=position;smoothNormal=normal;mapUV=(position.xz-bounds.xy)/bounds.zw;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
   `,fragmentShader:`
     ${shadowGLSL}
-    uniform float sportReady,lawnReady;uniform sampler2D sportCover,sportGrain,lawnField;uniform vec4 bounds;uniform sampler2D cover,chm,satellite,sino,evidence,sceneClass,groundExtent;uniform bool compareWater;uniform float base,interval;uniform int baseline;uniform bool outlines;
+    uniform float sportReady,fieldReady;uniform vec4 fieldFrame;uniform sampler2D sportCover,sportGrain,groundField;uniform vec4 bounds;uniform sampler2D cover,chm,satellite,sino,evidence,sceneClass,groundExtent;uniform bool compareWater;uniform float base,interval;uniform int baseline;uniform bool outlines;
     uniform float envIce;uniform bool roads,water,green,canopyHeights,contours,waterMask;
     varying vec3 ground,smoothNormal;varying vec2 mapUV;
     uniform bool districtView;uniform int activeZone;uniform vec3 zoneColors[12];uniform sampler2D districtTex;
     float noise(vec2 xy){vec3 q=fract(vec3(xy.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+    // Metres to the mapped shoreline, negative on the water (tools/detail/water_edges.py, ±8 m).
+    // The field covers only the part of the map that has lawns and water (art/ground-field.json).
+    vec2 fieldAt(vec2 uv){return texture2D(groundField,uv*fieldFrame.zw+fieldFrame.xy).rg;}
+    float shoreAt(vec2 uv){return fieldAt(uv).g*15.9375-8.;}
     void main(){
       vec4 layers=floor(texture2D(cover,mapUV)*255.+.5);
       #ifndef SOLID
@@ -114,6 +121,11 @@ export async function loadGeography(folder='art/3d/'){
       #endif
       #endif
       // Close up, the 1 m class grid reads as stair-steps along lawn, path and shore edges.
+      // Banks follow the mapped outline (shoreAt), on every tier: a cell pick, however smoothed, keeps
+      // the 5–10 m steps of a shallow diagonal. With it the water class of the cells below only
+      // names the kind of water; cells under the water's edge carry the land's classes.
+      bool banks=fieldReady>.5 && baseline==0 && !contours;
+      float shore=banks?shoreAt(mapUV):8.;
       // Re-pick the class by kind (water, lawn, sports, other): the kind with the largest
       // quadratic B-spline share over the 3 × 3 cells around the pixel wins. That share is C1, so
       // its 1/2 iso-line runs as smooth curves and straight diagonals along the photographed
@@ -126,7 +138,7 @@ export async function loadGeography(folder='art/3d/'){
         vec2 q=mapUV*vec2(size)-.5,c0=floor(q+.5),t=q-c0;
         ivec2 at=ivec2(c0),side=ivec2(t.x<0.?-1:1,t.y<0.?-1:1);
         // Kinds: water 2, lawn 1, sports grounds 3, other 0.
-        #define KIND(k) (k.g>0.?2.:k.r==0.&&k.b>=4.?3.:k.b>0.&&k.b<4.&&k.r==0.?1.:0.)
+        #define KIND(k) (k.g>0. && !banks?2.:k.r==0.&&k.b>=4.?3.:k.b>0.&&k.b<4.&&k.r==0.?1.:0.)
         #define CELL(o) floor(texelFetch(cover,clamp(at+(o),ivec2(0),size-1),0)*255.+.5)
         vec4 k0=CELL(ivec2(0)),k1=CELL(ivec2(side.x,0)),k2=CELL(ivec2(0,side.y)),k3=CELL(side);
         float kind0=KIND(k0);
@@ -151,12 +163,22 @@ export async function loadGeography(folder='art/3d/'){
           // Lawn against plain ground: cut the smooth lawn edge field (tools/detail/lawn_edges.py)
           // at ½ instead. The B-spline share still steps along shallow diagonals of the class grid;
           // the field runs straight and curved at any zoom. A faint noise frays the turf line.
-          if(lawnReady>.5 && best<2 && share[2]+share[3]<.25 && nearest[1]<9. && nearest[0]<9.){
-            float edge=texture2D(lawnField,mapUV).r+(softNoise(ground.xz*1.7)-.5)*.06;
+          if(fieldReady>.5 && best<2 && share[2]+share[3]<.25 && nearest[1]<9. && nearest[0]<9.){
+            float edge=fieldAt(mapUV).r+(softNoise(ground.xz*1.7)-.5)*.06;
             best=edge>.5?1:0;
           }
           if(pick[best].a>=1.)layers=pick[best];
         }else if(k0.a>=1.)layers=k0;
+      }
+      if(banks){
+        if(shore>=0.)layers.g=0.;
+        else if(layers.g==0.){
+          // Water in a land cell: its kind (lake, channel) is that of the cells further out.
+          vec2 e=1./vec2(textureSize(cover,0));
+          vec2 out2=vec2(shoreAt(mapUV-vec2(e.x,0.))-shoreAt(mapUV+vec2(e.x,0.)),shoreAt(mapUV-vec2(0.,e.y))-shoreAt(mapUV+vec2(0.,e.y)));
+          float kind=floor(texture2D(cover,mapUV+normalize(out2+1e-6)*e).g*255.+.5);
+          layers.g=max(kind,1.);
+        }
       }
       float r=layers.r,w=layers.g,g=layers.b;
       #ifdef REGIONAL
@@ -520,10 +542,13 @@ export async function loadGeography(folder='art/3d/'){
         }
         #endif
         vec3 ink=mix(cityInk(city,ground,roads),campusInk(city,roads),survey);
-        tint=mix(ink,tint,detail);
+        // Mapped water keeps its own tone past the campus ground's edge: with the city's ink under it,
+        // one river changed from teal to violet along that edge (万泉河 north of 朗润园).
+        bool river=water && w>0. && r!=5.;
+        if(!river)tint=mix(ink,tint,detail);
         #ifdef REGIONAL
         // Grey brick wall capped with dark tiles (圆明园's east wall, seen from above).
-        tint=mix(tint,vec3(.40,.40,.39),wall);
+        if(!river)tint=mix(tint,vec3(.40,.40,.39),wall);
         #endif
       }
       // Water known only from the evidence raster (hydro 4, no mapped water) is drawn on campus
@@ -533,7 +558,7 @@ export async function loadGeography(folder='art/3d/'){
       bool frozen=openWater && envPhysical>.5 && envIce>.5;
       if(frozen){
         vec2 stepUV=vec2(2.8)/bounds.zw;
-        float edge=min(min(texture2D(cover,mapUV+vec2(stepUV.x,0.)).g,texture2D(cover,mapUV-vec2(stepUV.x,0.)).g),
+        float edge=banks?step(2.8,-shore):min(min(texture2D(cover,mapUV+vec2(stepUV.x,0.)).g,texture2D(cover,mapUV-vec2(stepUV.x,0.)).g),
                        min(texture2D(cover,mapUV+vec2(0.,stepUV.y)).g,texture2D(cover,mapUV-vec2(0.,stepUV.y)).g));
         float frost=snowPatch(ground.xz*.105)+.35*snowPatch(ground.xz*.027);
         float vein=abs(sin(ground.x*.19+ground.z*.33+4.*snowPatch(ground.xz*.17)));
@@ -588,7 +613,7 @@ export async function loadGeography(folder='art/3d/'){
         if(envTier>.5 && pixel<1.5){
           vec2 r1=vec2(4.)/bounds.zw,r2=vec2(9.)/bounds.zw;
           float wet=0.;
-          #define WATERTAP(o) step(.5,texture2D(cover,mapUV+(o)).g*255.)
+          #define WATERTAP(o) (banks?clamp(.5-shoreAt(mapUV+(o))*.4,0.,1.):step(.5,texture2D(cover,mapUV+(o)).g*255.))
           wet+=WATERTAP(vec2(r1.x,0.))+WATERTAP(vec2(-r1.x,0.))+WATERTAP(vec2(0.,r1.y))+WATERTAP(vec2(0.,-r1.y));
           wet+=WATERTAP(r2*.7)+WATERTAP(-r2*.7)+WATERTAP(vec2(r2.x,-r2.y)*.7)+WATERTAP(vec2(-r2.x,r2.y)*.7);
           shallow=(1.-wet/8.)*(1.-smoothstep(.6,1.5,pixel));
@@ -688,13 +713,13 @@ export async function loadGeography(folder='art/3d/'){
       if(whole.visible===on)return;whole.visible=on;for(const c of chunks)c.visible=!on;
     },
     detail(scale,target,radius){
-      // The lawn edge field refines close views only (the class pick runs below 0.9 m a pixel).
-      if(scale<.6 && !lawnRequested){
-        lawnRequested=true;
-        retry(()=>imageTexture(folder+'lawn-field.webp',{priority:'low'})).then(t=>{
-          t.format=T.RedFormat;t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;
-          uniforms.lawnField.value=t;uniforms.lawnReady.value=1;invalidate();
-        }).catch(()=>{lawnRequested=false;});
+      // Lawn and water edge fields refine close views only (the class pick runs below 0.9 m a pixel).
+      if(scale<.6 && !fieldRequested){
+        fieldRequested=true;
+        retry(()=>imageTexture(folder+'ground-field.webp?v='+field.revision,{priority:'low'})).then(t=>{
+          t.format=T.RGFormat;t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;
+          uniforms.groundField.value=t;uniforms.fieldReady.value=1;invalidate();
+        }).catch(()=>{fieldRequested=false;});
       }
       if(scale>=.16||uniforms.sportReady.value||sportPending)return;
       if(!info.sportsBounds?.some(([w,n,e,s])=>target.x+radius>=w&&target.x-radius<=e&&target.z+radius>=n&&target.z-radius<=s))return;
