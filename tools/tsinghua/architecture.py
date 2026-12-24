@@ -37,6 +37,10 @@ def offset_ring(coords,d):
         m=n1+n2;k=np.dot(m,n1)
         out.append(p+d*n1 if abs(k)<.2 else p+d*m/k)
     return out
+def long_axis(poly):
+    """Unit vector along the long side of a footprint, and that side's length."""
+    sides=np.diff(np.array(poly.minimum_rotated_rectangle.exterior.coords[:3]),axis=0);n=np.linalg.norm(sides,axis=1);k=n.argmax()
+    return sides[k]/n[k],n[k]
 class Mesh:
     def __init__(self):self.tris=[];self.tints=[]
     def tri(self,a,b,c,col,mat=2):
@@ -55,10 +59,14 @@ class Mesh:
         for poly in family(g,'Polygon'):
             poly=orient(poly,sign=1)
             self.lid(poly,h,roof)
+            gable=windows and spec and spec.get('gable');along=long_axis(poly)[0] if gable else None
             for ring in [poly.exterior,*poly.interiors]:
                 for a,b in zip(ring.coords,list(ring.coords)[1:]):
-                    if math.hypot(b[0]-a[0],b[1]-a[1])<.02:continue
-                    self.quad((a[0],base,a[1]),(b[0],base,b[1]),(b[0],h,b[1]),(a[0],h,a[1]),col,2)
+                    dx,dz=b[0]-a[0],b[1]-a[1];length=math.hypot(dx,dz)
+                    if length<.02:continue
+                    # The same wall colour as facade() below: the far mesh is a subset of the near one.
+                    paint=gable['wall'] if gable and abs(dx*along[0]+dz*along[1])<.5*length else col
+                    self.quad((a[0],base,a[1]),(b[0],base,b[1]),(b[0],h,b[1]),(a[0],h,a[1]),paint,2)
     def facade(self,g,base,h,spec,roof,floors=0,street=None):
         """Typology facade: storeys, punched/ribbon/curtain/zigzag windows with frames, plinth, bands,
         eave, balconies, one street entrance and a roof stair head. All proud of the wall by a few cm
@@ -66,16 +74,27 @@ class Mesh:
         type, not the wall length: short walls get few or no windows (typology.py)."""
         kind=spec['kind'];wall=spec['wall'];frame=spec['frame'];bay=spec['bay'];ww,wh=spec['win'];sill=spec['sill']
         storey=spec['storey'];glass=spec.get('glass',GLASS)
+        floors=spec.get('floors') or floors
         if not floors or not 2.6<=(h-base)/floors<=5.2:floors=max(1,round((h-base)/storey))
         rise=(h-base)/floors
         ground=spec.get('ground')   # (height, glazing height) of a taller ground storey (canteens)
         plinth_h,plinth_col=spec.get('plinth',(0,None))
         eave=spec.get('eave');bands=spec.get('bands');tile=spec.get('base');balcony=spec.get('balcony');panel=spec.get('panel')
+        crown=spec.get('crown');belt=spec.get('belt');gable=spec.get('gable')
         door=None
         for poly in family(g,'Polygon'):
             poly=orient(poly,sign=1)
             self.lid(poly,h,roof)
-            if h-base>9 and kind!='curtain':
+            along,span=long_axis(poly)
+            if spec.get('heads'):
+                # One lift head per stair unit along the ridge, north of the middle (photo and aerial: ≈ 5 × 7 m, 4 m high).
+                c=np.array(poly.centroid.coords[0]);n=max(1,round(span/spec['units']))
+                across=np.array([-along[1],along[0]]);across=across if across[1]<0 else -across
+                for i in range(n):
+                    q=c+along*((i+.5)/n-.5)*span+across*2.4
+                    head=Polygon([tuple(q+along*u+across*v) for u,v in ((-2.5,-3.2),(2.5,-3.2),(2.5,3.2),(-2.5,3.2))])
+                    self.walls(head,h,h+4,spec['heads'],roof,False,1)
+            elif h-base>9 and kind!='curtain':
                 # Stair head on the flat roof, in the corner farthest from the street.
                 inset=poly.buffer(-3.2,join_style='mitre')
                 if not inset.is_empty and inset.area>30:
@@ -92,7 +111,7 @@ class Mesh:
                     mid=Point((ax+bx)/2+nx*2,(az+bz)/2+nz*2)
                     # Slabs with south balconies (housing, 紫荆 tile type) have their stair cores and unit
                     # doors on the north side (Beijing 板楼), whichever side the nearest street is on.
-                    north=60 if balcony and spec.get('units') and nz<-.5 else 0
+                    north=60 if (balcony or spec.get('rear')) and spec.get('units') and nz<-.5 else 0
                     if street is not None:return street.distance(mid)-north
                     return (0 if nz>.3 else 50)-L*.1
                 best=min(edges,key=score)
@@ -104,13 +123,27 @@ class Mesh:
                     nx,nz=dz/length,-dx/length
                     def pt(u,y,off=0):return (a[0]+dx*u/length+off*nx,y,a[1]+dz*u/length+off*nz)
                     def panel_(left,right,bottom,top,colour,slot,off):self.quad(pt(left,bottom,off),pt(right,bottom,off),pt(right,top,off),pt(left,top,off),colour,slot)
-                    panel_(0,length,base,h,wall,2,0)
+                    end=gable and abs(dx*along[0]+dz*along[1])<.5*length
+                    panel_(0,length,base,h,gable['wall'] if end else wall,2,0)
+                    if belt:
+                        # 双清苑: white cornice over the cream storeys, white belt under the grey crown.
+                        panel_(0,length,base,base+tile[0]*rise,tile[1],2,.02)
+                        panel_(0,length,base+tile[0]*rise-belt[0],base+tile[0]*rise,belt[1],2,.05)
+                        if crown:
+                            top=h-crown[0]*rise
+                            if end:panel_(0,length,top,h,crown[2],2,.02)
+                            elif nz>.5:
+                                # Grey between the brick piers of each stair unit.
+                                k=max(1,round(length/spec['units']));w=length/k
+                                for i in range(k):panel_((i+.5)*w-.35*w,(i+.5)*w+.35*w,top,h,crown[1],2,.02)
+                            panel_(0,length,top-belt[0],top,belt[1],2,.05)
                     if length<2.5:continue
+                    if end and gable.get('blank'):continue
                     south=nz>.5
                     # Shopfronts (底商): ground storey of a street-facing wall of a shop or commercial block.
                     shop=spec.get('shopfront') and length>=6 and (street.distance(Point(*pt(length/2,0,3)[::2]))<25 if street is not None else nz>.3)
                     if plinth_h and plinth_col:panel_(0,length,base,base+plinth_h,plinth_col,2,.05)
-                    if tile:panel_(0,length,base+plinth_h,base+tile[0]*rise,tile[1],2,.04)
+                    if tile and not belt:panel_(0,length,base+plinth_h,base+tile[0]*rise,tile[1],2,.04)
                     if eave:panel_(0,length,h-eave[0],h,eave[1],2,.08)
                     if bands:
                         for f in range(1,floors):

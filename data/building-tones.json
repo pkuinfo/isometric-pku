@@ -3,6 +3,21 @@
  "rules": [
   {
    "ids": [
+    "way/240825539",
+    "way/240825543"
+   ],
+   "name": "学生宿舍 36–39 楼",
+   "wall": "a9a7a1",
+   "roofSample": [
+    120,
+    117,
+    98
+   ],
+   "evidence": "imagery",
+   "note": "Reviewer row Y6. The voxel walls (#a4aba2, #ccd1c6) render mint; no source shows green. Esri World Imagery, 2025 Wayback releases (oblique lean, south fronts of 36, 37 and 38楼): pale warm-white balcony grids, medians (209,199,179), (205,196,176), (221,208,191) beside grey tile roofs that read (185,169,144) in the same warm cast; after the roof rule's white balance (0.97, 1, 1.15) nearly neutral. Hue from those samples, luminance kept at the voxel wall's own (0.66). 39楼 is taken as its twin 38楼 (same plan type). roofSample: all four slopes are one grey tile in the imagery; the per-building medians (190,184,161), (186,180,157) are the sunlit slope and turned the hipped ends near white beside the long slopes, so the sample is set to the grey the long slopes already render. The gables have no source that names the block, so they keep the same neutral tone and no material is drawn."
+  },
+  {
+   "ids": [
     "way/446944417"
    ],
    "name": "燕南食堂",
@@ -251,9 +266,9 @@
     "b2aa9a",
     "bcb4a2"
    ],
-   "wall": "8c8270",
+   "wall": "978f7b",
    "evidence": "photo",
-   "note": "蓝旗营小区 listing and street photos (fang.com, zhihu 京房回忆, via Bing image search 2026-12-10): sand-beige tiled towers with grey bands; sunlit tile ≈ (196,182,157) /1.4"
+   "note": "Commons File:藍旗營.jpg (2021, gate sign 蓝旗营社区): beige tiled towers with white bands over an orange-tan podium . Tower gable in open shade (183,167,134) beside a white band (206,195,174): white-balanced on the band (173,167,150), luminance 0.86 of the band's, on the renderer's white (#a9a8a2). The mesh is one slab without a podium/tower split and no source gives the heights, so the whole block takes the tower tone; podium tan (162,128,95) and bands are not drawn. Replaces #8c8270 from listing photos of 2026-12-10 (sunlit tile (196,182,157) /1.4), same hue family."
   },
   {
    "pack": "thu",
@@ -439,14 +454,14 @@
     "way/1369115173",
     "way/1378009825"
    ],
-   "name": "清华周边住区（无照片：西楼、一区、清华大学公寓、双清苑）",
+   "name": "清华周边住区（无照片：西楼、一区、清华大学公寓；双清苑仅两座附属小房）",
    "from": [
     "b2aa9a",
     "bcb4a2"
    ],
    "wall": "908d89",
    "evidence": "estimate",
-   "note": "tools/tsinghua/typology.py housing (178,170,154) and nothing-known fallback (188,180,162) placeholders; no evidence found for these estates, so the photographed 中关园 palette across the street (same era, same slab type) stays. Searched 2026-12-17: Wikimedia Commons (Category:Buildings in Tsinghua University and file search 清華大學 西樓 / 一區 / 公寓 / 小區), Bing image search (清华大学 西楼 小区 西8楼, 清华西楼 小区 二手房 外观, 清华一区 小区 二手房, 清华大学 一区 住宅 教工, 清华 双清苑 小区, 清华大学公寓), Baidu Baike (清华西楼, 清华大学西楼小区, 清华一区, 清华大学一区, 清华大学公寓, 双清苑: no entry), tsinghua.edu.cn 校园景观换新颜 (no housing photos); ke.com / lianjia need a login and fang.com's estate search returned no Tsinghua estate. 荷清苑教师住宅区 and 青年公寓 are in the list but none of their buildings carries a placeholder colour (already red brick / cream in the model; Commons File:清華大學荷清苑小區.jpg and File:清華大學青年公寓21宿舍.jpg agree)"
+   "note": "tools/tsinghua/typology.py housing (178,170,154) and nothing-known fallback (188,180,162) placeholders; no evidence found for these estates, so the photographed 中关园 palette across the street (same era, same slab type) stays. Searched 2026-12-17: Wikimedia Commons (Category:Buildings in Tsinghua University and file search 清華大學 西樓 / 一區 / 公寓 / 小區), Bing image search (清华大学 西楼 小区 西8楼, 清华西楼 小区 二手房 外观, 清华一区 小区 二手房, 清华大学 一区 住宅 教工, 清华 双清苑 小区, 清华大学公寓), Baidu Baike (清华西楼, 清华大学西楼小区, 清华一区, 清华大学一区, 清华大学公寓: no entry), tsinghua.edu.cn 校园景观换新颜 (no housing photos); ke.com / lianjia need a login and fang.com's estate search returned no Tsinghua estate. 荷清苑教师住宅区 and 青年公寓 are in the list but none of their buildings carries a placeholder colour (already red brick / cream in the model; Commons File:清華大學荷清苑小區.jpg and File:清華大學青年公寓21宿舍.jpg agree) 双清苑's numbered housing blocks are now drawn from photos (tools/tsinghua/typology.py SHUANGQING); only its two unnamed 9 m outbuildings (way/1316676266, way/1316677652) still match this rule."
   },
   {
    "pack": "thu",
