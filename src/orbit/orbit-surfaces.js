@@ -277,8 +277,21 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
       quad(roads,flat(a,z,.052),flat(b,z,.052),flat(c,zz,.052),flat(d,zz,.052),rgb('#9a958b'),2);
     }
   }
+  // Side lanes end with the surveyed section: past it the Tsinghua mesh draws the road and its paths,
+  // and 28 m more of the cycle lane lay on the northbound lanes in front of 清华西门 (W12).
+  const surveyed=points=>{
+    const lo=section[0][0],hi=section.at(-1)[0],out=[];
+    points.forEach((b,i)=>{
+      const a=points[i-1];
+      if(a)for(const z of a[1]<b[1]?[lo,hi]:[hi,lo])
+        if((a[1]-z)*(b[1]-z)<0)out.push([a[0]+(b[0]-a[0])*(z-a[1])/(b[1]-a[1]),z]);
+      if(b[1]>=lo && b[1]<=hi)out.push(b);
+    });
+    return out;
+  };
   for(const side of avenue.sides){
-    const p=profile(side.points,1.7),walk=side.kind==='footway',cycle=side.kind==='cycleway';
+    const points=surveyed(side.points);if(points.length<2)continue;
+    const p=profile(points,1.7),walk=side.kind==='footway',cycle=side.kind==='cycleway';
     strip(roads,p,0,walk?2.45:cycle?3.1:4.4,walk?'#9c968c':cycle?'#878883':asphalt,.067,walk?2:1);
   }
   for(let i=1;i<section.length;i++){
@@ -337,7 +350,11 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
       for(const face of faces)tri(guide,...face.map(i=>flat(...points[i],.18)),rgb('#afd6d9'));
     }
   };
-  municipalStreets(data.citySections,draw);
+  // A cycle link shorter than 12 m is a gate's own path across the pavement, not a cycle track: it is
+  // already in the campus paving. Drawn again as pale asphalt it was a slab from 北大西门 to the kerb
+  // of 颐和园路 (W14), where the imagery shows one paved forecourt.
+  const reach=points=>points.reduce((sum,p,i)=>i?sum+Math.hypot(p[0]-points[i-1][0],p[1]-points[i-1][1]):0,0);
+  municipalStreets(data.citySections.map(road=>({...road,links:road.links.filter(l=>l.kind!=='cycleway' || reach(l.points)>=12)})),draw);
   campusStreets(data.campusStreets,draw);
   function ownsCityCrossing(x,z){
     return data.citySections.some(road=>{
