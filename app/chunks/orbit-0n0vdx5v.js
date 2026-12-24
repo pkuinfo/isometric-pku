@@ -2423,11 +2423,12 @@ void main(){
           // filtered pane coverage carries it) the window rows faded into the wall. Glass there is
           // darkened in proportion to its coverage: the near model's sharp panes and the overview's
           // filtered texels get the same mean, and the weight depends only on the building (its
-          // wall luminance), the face's sun angle and the span (ramping in from 40 m), never on
+          // wall luminance) and the face's sun angle, never on
           // which model draws it, so the near/far swap shows no jump. Sunlit and dark walls keep
-          // their windows as they were.
+          // their windows as they were. The same at every zoom: ramped in from 40 m to 220 m, it turned
+          // 36楼's shaded fronts a seventh darker on the way out.
           if(abs(n.y)<.5 && glass>0.){
-            float paneDim=.5*smoothstep(.38,.55,wallLum)*(1.-smoothstep(-.05,.3,dot(n,envSun)))*smoothstep(40.,220.,envSpan)*(1.-envDark);
+            float paneDim=.5*smoothstep(.38,.55,wallLum)*(1.-smoothstep(-.05,.3,dot(n,envSun)))*(1.-envDark);
             outColor*=1.-paneDim*glass;
           }
           // Night windows: rooms lit on a hash at the building's evening occupancy (dorms bright,
@@ -2437,6 +2438,7 @@ void main(){
           // Calm in the overview (2026-12-18): the walls' mean window light there was .34 of the wall
           // × 2.2, which lit whole campuses as tan slabs brighter than their roofs and hid the
           // building forms; it is .30 × 1.35 now (≈ 54 % of it), a warm tint on a wall that stays a wall.
+          // Lit rooms carry the same 1.35 at every zoom (it ramped in with the span: fronts dimmed on the way in).
           float distant=smoothstep(180.,850.,envSpan);
           float paneShare=max(glass,distant*.30*smoothstep(1.,3.,aboveBase));
           if(envPhysical>.5 && envDark>.0 && paneShare>.001 && abs(n.y)<.4){
@@ -2446,7 +2448,7 @@ void main(){
             vec3 windowLight=mix(vec3(.63,.39,.19),vec3(.52,.46,.33),warmth);
             // Rooms stay a speckle while one spans ≥ 3 px (well into the overview), then blur to the mean.
             float blur=1.-smoothstep(1.5,3.,3.2/max(footprint,1e-3));
-            outColor+=paneShare*envDark*mix(occupied,occupancy,blur)*(1.+.35*distant)*windowLight;
+            outColor+=paneShare*envDark*mix(occupied,occupancy,blur)*1.35*windowLight;
           }
           if(fadeCut || clipCut)discard;
           gl_FragColor=vec4(outColor,frameAlpha(world.y));
