@@ -17,13 +17,14 @@ import {STONE,GRANITE,BRONZE,GLASS,column,entablature,pediment,wall,archivolt,st
 // is almost neutral — median #6A6866 overcast, #929690 in full sun — with darker seams, a dark
 // band at the foot and lighter verdigris runs down single panels. Not the mint #ACE0CE of the
 // earlier guess. Albedo #63696A (the scene light brightens it), per-panel streaks below.
-const BRICK=0xa65c48,COPPER=0x586f60,SEAM=0x36483e,TILE=0x9a5a45,TILE_DARK=0x7a4535,TRIM=0xebe7dc,STEP=0x9a968e;
+// FAR_BRICK: the mean of the brick map with its joints, as the close-up walls average out.
+const FAR_BRICK=0xa06655,COPPER=0x586f60,SEAM=0x36483e,TILE=0x9a5a45,TILE_DARK=0x7a4535,TRIM=0xebe7dc,STEP=0x9a968e;
 
 export default {
   id:'thu-auditorium',campus:'thu',replaces:['way/33457842'],
   build(ctx){
     const {THREE:T,detail,anchor}=ctx;
-    const group=new T.Group(),brick=[],stone=[],courses=[],seams=[],WALL=detail?0xffffff:BRICK;
+    const group=new T.Group(),brick=[],stone=[],courses=[],seams=[],WALL=detail?0xffffff:FAR_BRICK;
     const floor=1.5;                                        // entrance floor above the forecourt
     const body={w:31,d:20.8,h:14.0},arm={w:21,d:12,h:14.7};
     const base=.6;                                          // granite base course

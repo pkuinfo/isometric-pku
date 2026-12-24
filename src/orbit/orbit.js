@@ -21,6 +21,8 @@ import {makeLabels} from './orbit-labels.js';
 import {OrbitControls} from '../../vendor/OrbitControls.js';
 import {createArchitecture,addTrees,loadOverview} from './orbit-scene.js';
 import {createLandmarks,landmarkView,REGISTRY} from './landmarks/index.js';
+import {loadLooks,FAR_FILE} from './landmarks/far-file.js';
+import farFile from '../../art/3d/landmarks-far.json';
 import {heightField,clearView,occlusion,frontFrame,FOCUS_MAX_PITCH,FOCUS_MIN_PITCH,FOCUS_LOW_PITCH,FRONT_PITCH} from './orbit-focus.js';
 import {createStreetLife} from './orbit-street-life.js';
 import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange,initQuality,qualityOverride} from './orbit-quality.js';
@@ -71,8 +73,30 @@ function unavailable(reason){
       return result;
     })),
   );
-  // Every first-frame download has arrived once both overview meshes have: the rest may start.
-  Promise.all([pkuOverview.geometry,thuOverview.geometry]).then(criticalLoaded);
+  // Every first-frame download has arrived once both overview meshes have.
+  const firstFrameIn=Promise.all([pkuOverview.geometry,thuOverview.geometry]);
+  // Every landmark's far look (landmarks/far-file.js) goes out alone after them, so it never
+  // delays the first frame (inside it, its 319 KB cost .4 s at 10 Mbit/s) and is in place before the
+  // opening screen has gone (sharing the link with the façade atlases it came a second after). A copy in the HTTP cache (the note says there should be one) is used at
+  // once and is then part of the first frame. `&looks=live` leaves the file out:
+  // tools/detail/landmark_looks.mjs bakes it from the modules.
+  const LOOKS_NOTE='cloud-campus:landmark-looks',looksURL=FAR_FILE+'?v='+farFile.revision;
+  async function landmarkLooks(){
+    if(/(?:^|[#&?])looks=live\b/.test(location.hash))return null;
+    let noted=false;try{noted=localStorage.getItem(LOOKS_NOTE)===farFile.revision;}catch{}
+    if(noted)try{
+      const kept=await fetch(looksURL,{cache:'only-if-cached',mode:'same-origin'});
+      if(kept.ok)return await loadLooks(await kept.blob());
+    }catch{}
+    await firstFrameIn;
+    const looks=await loadLooks(await fetchRetry(looksURL,{read:'blob',tries:3}));
+    try{localStorage.setItem(LOOKS_NOTE,farFile.revision);}catch{}
+    return looks;
+  }
+  const looksRequest=landmarkLooks().catch(error=>{console.warn('Landmark looks',error);return null;});
+  // Then the rest may start; a slow link does not wait for the looks longer than LOOKS_ALONE.
+  const LOOKS_ALONE=1200;
+  firstFrameIn.then(()=>Promise.race([looksRequest,new Promise(resolve=>setTimeout(resolve,LOOKS_ALONE))])).then(criticalLoaded);
   const catalog=pkuOverview.catalog,thuCatalog=thuOverview.catalog;
   const insidePku=(x,z)=>x>=pku.info.bounds[0] && z>=pku.info.bounds[1] && x<=pku.info.bounds[2] && z<=pku.info.bounds[3];
   const terrain={...pku,info:{...pku.info,labels:[...pku.info.labels,...thu.info.labels]},height:(x,z)=>insidePku(x,z)?pku.height(x,z):thu.height(x,z),
@@ -726,6 +750,8 @@ function unavailable(reason){
   // edge-fill blocks; tools/detail/campus_extent.py) are never streamed and are cut from the overview.
   for(const [a,c] of [[architecture,catalog],[thuArchitecture,thuCatalog]])for(const m of c.models)if(m.outside)a.replace(m.id,true);
   landmarks=createLandmarks(architectureGroup,[{campus:'pku',models:catalog.models,architecture},{campus:'thu',models:thuCatalog.models,architecture:thuArchitecture}],terrain.height,refresh,()=>env.recast());
+  // Before the opening screen has gone the landmarks simply take their places; later they fade in.
+  looksRequest.then(looks=>looks && landmarks.adopt?.(looks,()=>Boolean(canvas.dataset.ready) && !document.documentElement.classList.contains('launching')));
   streetLife=createStreetLife(scene,[{campus:'pku',architecture},{campus:'thu',architecture:thuArchitecture}],terrain.height,refresh);
   if(new URLSearchParams(location.hash.slice(1)).get('debug')==='1')window.__iso={architecture,thuArchitecture,landmarks,streetLife,scene,camera,terrain:terrain.height,catalogs:[catalog,thuCatalog]};
   surface=createSurfaces(scene,pku,refresh,terrain.height,surfaceData,thu.thematic);

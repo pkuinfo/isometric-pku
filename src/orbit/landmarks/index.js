@@ -49,6 +49,8 @@ A landmark module lives in src/orbit/landmarks/<campus>/<name>.js and exports de
   }
 and is registered lazily in REGISTRY below (`load:()=>import(...)`), so its code is fetched
 only when the landmark enters the camera frustum.
+Its far look (detail 0) ships baked in art/3d/landmarks-far.bin.gz: rebake after changing a module
+(tools/detail/landmark_looks.mjs; tests/landmark-looks.test.mjs says when).
 
 ctx passed to build():
   THREE          the three module
@@ -345,8 +347,8 @@ export function landmarkMaterial(opts={}){
     vertexShader:`
       varying vec3 world,vNormal,vColor,vLocal;varying vec2 vUv;varying float vGlow;
       #ifdef BATCH
-      attribute float glowAmount,slot;uniform sampler2D hiddenTex;uniform float hiddenCount;
-      varying float vHide;
+      attribute vec4 paint;attribute float slot;uniform sampler2D hiddenTex;uniform float hiddenCount;
+      varying float vHide,vSeason;
       #endif
       void main(){
         #ifdef BATCH
@@ -354,12 +356,16 @@ export function landmarkMaterial(opts={}){
         // 128–254 the ranks < (v−128)/126 (cross-fades, see setBatchFade / setBatchLow).
         vHide=floor(texture2D(hiddenTex,vec2((slot+.5)/hiddenCount,.5)).r*255.+.5);
         if(vHide>254.5){gl_Position=vec4(3.,3.,3.,1.);return;}
-        vGlow=glowAmount;
+        // paint.a (see bake): six bits of glow, two of season (1 turf, 2 climbers).
+        float packed=floor(paint.a*255.+.5);vGlow=floor(packed/4.)/63.;vSeason=mod(packed,4.);
         #else
         vGlow=0.;
         #endif
         vec4 w=modelMatrix*vec4(position,1.);world=w.xyz;vLocal=position;
         vNormal=normalize(mat3(modelMatrix)*normal);vColor=color;vUv=uv;
+        #ifdef BATCH
+        vColor=paint.rgb;
+        #endif
         gl_Position=projectionMatrix*viewMatrix*w;
       }`,
     fragmentShader:`
@@ -368,7 +374,12 @@ export function landmarkMaterial(opts={}){
       varying vec3 world,vNormal,vColor,vLocal;varying vec2 vUv;varying float vGlow;
       uniform vec2 landmarkFade;uniform vec4 fineTo;
       #ifdef BATCH
-      varying float vHide;
+      varying float vHide,vSeason;
+      #define TURF vSeason>.5 && vSeason<1.5
+      #define CLIMBER vSeason>1.5
+      #else
+      #define TURF true
+      #define CLIMBER true
       #endif
       // Ordered 4 × 4 dither rank (the voxel buildings' near/far fade uses the same pattern).
       float fadeRank(){return fract(dot(mod(floor(gl_FragCoord.xy),4.),vec2(.3125,.25))+.03125);}
@@ -393,28 +404,30 @@ export function landmarkMaterial(opts={}){
         #ifndef ROOF_TILES
         if(hasMap>.5){vec4 t=texture2D(map,vUv);if(alphaCut>0. && t.a<alphaCut)discard;ink*=t.rgb;lit=1.-t.a;}
         #endif
-        #ifdef LAWN
+        bool bare=false;
+        #if defined(LAWN) || defined(BATCH)
         // Turf and earth mounds (opts.lawn): green parts take the campus lawns' seasons
         // (orbit-geography.js meadow tint): lime in spring, warm in autumn, dry straw in winter.
-        if(envPhysical>.5 && ink.g>ink.r+.04 && ink.g>ink.b+.04){
+        if(TURF && envPhysical>.5 && ink.g>ink.r+.04 && ink.g>ink.b+.04){
           vec3 meadow=ink*mix(vec3(.96,1.03,.99),vec3(1.10,1.07,.94),envPhenology.y);
           meadow=mix(meadow,ink*vec3(1.19,.99,.79),envPhenology.z);
           ink=mix(meadow,vec3(.68,.64,.50)*(.82+.20*ink.g),envPhenology.w*.72);
         }
         #endif
-        #ifdef VINE
+        #if defined(VINE) || defined(BATCH)
         // Deciduous climbers (opts.vine): leaf-green parts (g clearly above r and b) and wisteria
         // purple parts (b above g, r above g) follow the shared phenology. Bloom when the leaf-out
         // is nearly done while the spring flush is still on: ≈ 20 Apr – 10 May in Beijing.
         // Leaves May–Oct, yellow in autumn; bare otherwise. Other colours (posts, trellis) stay.
-        {
+        // (Discarded at the end, like the fade: flat normals need every fragment's derivatives.)
+        if(CLIMBER){
           float x=envPhenology.x,bloom=smoothstep(.85,.97,x)*smoothstep(.12,.25,envPhenology.y),leaf=envPhenology.z>.05?smoothstep(.40,.50,x):smoothstep(.93,.99,x);   // autumn: hold until ≈ 1 Nov
           bool green=ink.g>ink.r+.04 && ink.g>ink.b+.04,purple=ink.b>ink.g+.04 && ink.r>ink.g;
           if(purple && bloom<.5){
-            if(leaf<.5 || dot(ink,vec3(.3,.59,.11))>.6)discard;   // racemes (pale) go with the bloom
+            if(leaf<.5 || dot(ink,vec3(.3,.59,.11))>.6)bare=true;   // racemes (pale) go with the bloom
             ink=vec3(.36,.50,.23);green=true;
           }
-          if(green){if(leaf<.5)discard;ink=mix(ink,vec3(.60,.55,.29),.85*envPhenology.z);}
+          if(green){if(leaf<.5)bare=true;ink=mix(ink,vec3(.60,.55,.29),.85*envPhenology.z);}
         }
         #endif
         #ifdef FLAT
@@ -514,7 +527,7 @@ export function landmarkMaterial(opts={}){
         }
         #endif
         c+=vGlow*envDark*vec3(.80,.56,.28);
-        if(fadeCut)discard;
+        if(fadeCut || bare)discard;
         gl_FragColor=vec4(c,frameAlpha(world.y));
       }`});
 }
@@ -557,8 +570,10 @@ function textureAverager(texture){
   averages.set(texture,fn);
   return fn;
 }
-function bake(object,slot){
-  const pos=[],col=[],glow=[],slots=[];
+// → {pos: xyz per corner, paint: r, g, b bytes and glow × 63 · 4 + season (1 turf, 2 climbers: the
+// parts that follow the phenology up close) per corner, the layout far-file.js ships}
+function bake(object){
+  const pos=[],paint=[],byte=v=>Math.max(0,Math.min(255,Math.round(v*255)));
   object.updateMatrixWorld(true);
   const p=new T.Vector3();
   object.traverse(mesh=>{
@@ -566,6 +581,7 @@ function bake(object,slot){
     const g=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry,u=mesh.material.uniforms||{};
     const P=g.attributes.position,C=g.attributes.color,UV=g.attributes.uv;
     const map=u.hasMap?.value>.5?u.map.value:null,avg=map?textureAverager(map):null;
+    const season=mesh.material.defines?.LAWN?1:mesh.material.defines?.VINE?2:0;
     const tint=u.tintColor?.value||{x:1,y:1,z:1},gl=u.glow?.value||0,flood=u.flood?.value;
     for(let i=0;i+2<P.count;i+=3){
       let t=[1,1,1,1];
@@ -576,14 +592,13 @@ function bake(object,slot){
       for(let k=i;k<i+3;k++){
         p.fromBufferAttribute(P,k).applyMatrix4(mesh.matrixWorld);pos.push(p.x,p.y,p.z);
         const r=C?C.getX(k):1,gg=C?C.getY(k):1,b=C?C.getZ(k):1;
-        col.push(r*tint.x*t[0],gg*tint.y*t[1],b*tint.z*t[2]);
         // Floodlit landmarks keep their uplight in the overview batch, as glow (warm, additive).
         const wash=flood?.x>0?flood.x*Math.exp(-Math.max(0,p.y-flood.y)/flood.z)*(.3*r*tint.x*t[0]+.59*gg*tint.y*t[1]+.11*b*tint.z*t[2])*1.1:0;
-        glow.push(gl*(1-t[3])+wash);slots.push(slot);
+        paint.push(byte(r*tint.x*t[0]),byte(gg*tint.y*t[1]),byte(b*tint.z*t[2]),Math.round(Math.min(1,gl*(1-t[3])+wash)*63)*4+season);
       }
     }
   });
-  return {pos,col,glow,slots};
+  return {pos:Float32Array.from(pos),paint:Uint8Array.from(paint)};
 }
 
 // Display-sRGB components of a '#rrggbb' string or 0xrrggbb number, without three's colour management.
@@ -702,6 +717,9 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   const hiddenTex=new T.DataTexture(hiddenData,slots,1,T.RedFormat,T.UnsignedByteType);hiddenTex.needsUpdate=true;
   const batchMaterial=landmarkMaterial({batch:true,flat:true,side:T.DoubleSide,snow:.8,wet:.4,hidden:hiddenTex,hiddenCount:slots});
   const batches=new Map();   // campus → {mesh, dirty}
+  // A degenerate stand-in, so the batch program compiles with the first frame's (orbit.js).
+  const probe=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(new Float32Array(9),3)),batchMaterial);
+  group.add(probe);
   let batchQueued=false;
   function setHidden(entry,on){return setBatchFade(entry,on?1:0);}
   // 0: the batch draws the entry; 1: hidden; between: it keeps the dither ranks ≥ the value.
@@ -842,27 +860,54 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     for(const [campus,b] of batches){
       if(!b.dirty)continue;b.dirty=false;
       const parts=entries.filter(e=>e.spec.campus===campus && e.baked);
-      const n=parts.reduce((a,e)=>a+e.baked.slots.length,0);
-      const pos=new Float32Array(n*3),col=new Float32Array(n*3),glow=new Float32Array(n),slot=new Float32Array(n);
+      const n=parts.reduce((a,e)=>a+e.baked.pos.length/3,0);
+      const pos=new Float32Array(n*3),paint=new Uint8Array(n*4),slot=new Float32Array(n);
       let o=0;
-      for(const e of parts){pos.set(e.baked.pos,o*3);col.set(e.baked.col,o*3);glow.set(e.baked.glow,o);slot.set(e.baked.slots,o);o+=e.baked.slots.length;}
+      for(const e of parts){const count=e.baked.pos.length/3;pos.set(e.baked.pos,o*3);paint.set(e.baked.paint,o*4);slot.fill(e.slot,o,o+count);o+=count;}
       const g=new T.BufferGeometry();
-      g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('color',new T.BufferAttribute(col,3));
-      g.setAttribute('glowAmount',new T.BufferAttribute(glow,1));g.setAttribute('slot',new T.BufferAttribute(slot,1));
-      g.setAttribute('normal',new T.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(n*2),2));
+      // No normals or uvs: the batch shades by facet (FLAT), WebGL's constants stand in for them.
+      g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('paint',new T.BufferAttribute(paint,4,true));
+      g.setAttribute('slot',new T.BufferAttribute(slot,1));
       // Union of the parts' boxes (each computed once when baked), not a pass over every vertex.
       const box=new T.Box3();for(const e of parts)box.union(e.baked.box);
       g.boundingBox=box;g.boundingSphere=box.isEmpty()?new T.Sphere():box.getBoundingSphere(new T.Sphere());
       if(b.mesh){b.mesh.geometry.dispose();b.mesh.geometry=g;}
       else{
         b.mesh=new T.Mesh(g,batchMaterial);b.mesh.renderOrder=OCCLUDERS;b.mesh.layers.enable(2);b.mesh.userData.batch=campus;b.mesh.frustumCulled=true;
-        const mesh=b.mesh;warm(mesh,()=>{group.add(mesh);retarget();shadowsChanged();refresh();});   // its program links in the background
+        const mesh=b.mesh;warm(mesh,()=>{if(probe.parent){group.remove(probe);probe.geometry.dispose();}group.add(mesh);takeOver();retarget();shadowsChanged();refresh();});   // its program links in the background
       }
     }
-    retarget();shadowsChanged();refresh();
+    takeOver();retarget();shadowsChanged();refresh();
+  }
+  // Every landmark's far look, shipped with the map (far-file.js): the batch holds them all from the
+  // start and the catalog models they replace are never drawn, near or far, so a view shows the
+  // landmark's own shape and colours before its module has been fetched and built. painted(): the
+  // map is on show, so landmarks in view fade in as usual instead of taking their places at once.
+  let drawn=()=>true;
+  function adopt(looks,painted=()=>false){
+    drawn=painted;
+    for(const entry of entries){
+      const look=looks.get(entry.spec.id);
+      if(!look || entry.baked)continue;
+      const {box}=look;
+      // The same at every texture size: always current (fresh, ahead).
+      entry.baked={pos:look.pos,paint:look.paint,box:look.pos.length?new T.Box3(new T.Vector3(...box.slice(0,3)),new T.Vector3(...box.slice(3))):new T.Box3(),get textureSize(){return qualityFlags().textureSize;}};
+      entry.adopted=true;
+      const b=batches.get(entry.spec.campus)||{mesh:null,dirty:false};b.dirty=true;batches.set(entry.spec.campus,b);
+    }
+    rebuildBatches();
+  }
+  function takeOver(){
+    for(const entry of entries){
+      if(!entry.adopted || !batchReady(entry))continue;
+      entry.adopted=false;
+      if(entry.shown!==null || entry.fade)continue;   // its build was quicker
+      if(last && drawn() && frustum.intersectsBox(entry.box)){entry.target='far';crossFade(entry,'far');continue;}
+      entry.shown=entry.target='far';settle(entry);replaceVoxels(entry);
+    }
   }
   function bakeOf(entry,object){
-    const baked=bake(object,entry.slot);
+    const baked=bake(object);
     baked.box=boxOf(baked.pos);baked.textureSize=qualityFlags().textureSize;
     disposeObject(object);   // the batch keeps only the baked arrays
     return baked;
@@ -1178,6 +1223,8 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     // A far entry leaving the view changes no pixel: no forced redraw (a full frame mid-pan).
     entry.shown=null;if(changed)refresh();
   }
+  // `&lod=far` (debug A/B, as in orbit-scene.js): the far looks at every zoom.
+  const farOnly=/(?:^|[#&?])lod=far\b/.test(globalThis.location?.hash||'');
   let last=null;
   function update(camera,view,span){
     last=[camera,view,span];
@@ -1193,9 +1240,9 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
       // view was reached by zooming in or out (110/140 and 440/520 bands left them differing; a
       // 132/140 band still left 花神 shore at 136 px far zoomed in, close zoomed out, library 492 m).
       const now=entry.target??entry.shown,close=now!==null && now!=='far';
-      const far=pixels<=(close?138.5:140);
+      const far=farOnly || pixels<=(close?138.5:140);
       const detail=Math.min(flags.landmarkDetail,pixels>(now===2?515:520)?2:pixels>(close?138.5:140)?1:0);
-      if(entry.module){request(entry,detail,far,pixels);continue;}
+      if(entry.module || far && entry.baked){request(entry,detail,far,pixels);continue;}
       if(entry.loading || Date.now()<entry.failed)continue;
       entry.loading=true;
       entry.spec.load().then(module=>{
@@ -1225,7 +1272,12 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   });
   const tops=new WeakMap();
   return {
-    update,
+    update,adopt,
+    // Every far look as baked by the modules (tools/detail/landmark_looks.mjs), null until all are.
+    looks(){
+      const rows=entries.map(e=>[e.spec.id,e.baked||e.prebaked]);
+      return rows.every(r=>r[1])?rows.map(([id,{pos,paint}])=>({id,pos,paint})):null;
+    },
     // Camera manipulation in progress (orbit.js controls start/end): defer new builds.
     motion(on){moving=on;if(!on && !queued && (queue.size || painting || !aheadDone))queued=idle(runQueue);},
     // Diagnostics (window.__iso with debug=1): what each landmark in view shows.
