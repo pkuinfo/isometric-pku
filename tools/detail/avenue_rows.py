@@ -108,8 +108,11 @@ def main():
     # The gate's axis stays open from the arch across 清华路 (World Imagery: an open paved forecourt
     # south of the gate, the ginkgo rows only to either side; critique V8). Pits that fall in front of
     # the arch are left out; the rng draw is still spent so every other tree keeps its size.
+    # 5 m either side of the gate (was 3): the pit 4.2 m west of it stood on the landing of the
+    # crossing there, and its bare crown crossed the arch in the search view (data/tree-clearance.json
+    # leaves that tree out until this script is run again).
     gx0, gz0, gx1, gz1 = local(next(f for f in read('art/tsinghua/campus.geojson')['features'] if f['id'] == 'way/993282841')).bounds
-    ermen_axis = Polygon([(gx0 - 3, gz1), (gx1 + 3, gz1), (gx1 + 3, gz1 + 28), (gx0 - 3, gz1 + 28)])
+    ermen_axis = Polygon([(gx0 - 5, gz1), (gx1 + 5, gz1), (gx1 + 5, gz1 + 28), (gx0 - 5, gz1 + 28)])
     # 主楼 forecourt (reviewer Y1): 清华路 crosses the paved plaza in front of 主楼 with no kerb and
     # no trees. Esri World Imagery (2026-01) shows open paving from the steps to the half-round
     # lawn, tree clumps only at the plaza's north-west and north-east corners (the campus canopy
