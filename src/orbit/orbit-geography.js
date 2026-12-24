@@ -462,7 +462,7 @@ export async function loadGeography(folder='art/3d/'){
       }
       // Outside the campus detail the terrain is the city plane: it takes the backdrop's own
       // shading (cityGround) below, so its lobed outline never shows against the backdrop.
-      float detail=1.;vec3 city=vec3(0.);
+      float detail=1.,tilt=.3;vec3 city=vec3(0.);
       if(baseline==0 && !contours && !districtView && !canopyHeights && !compareWater){
         city=citySample(ground);
         // The survey edge: Tsinghua's cover alpha ramps out over ~350 m (a ≈ .85 about 25 m and
@@ -496,6 +496,9 @@ export async function loadGeography(folder='art/3d/'){
         float extentSD=(texture2D(groundExtent,mapUV).r*255.-128.)*.25;
         float built=clamp((extentSD+10.)/max(pixel,.02)+.5,0.,1.);
         survey=max(survey,built);detail=max(detail,built);
+        // The land's tilt eases out over the last 35 m: the city plane beyond is lit as level ground,
+        // and the ±2 levels of relief drew the ground's edge as a faint arc (reviewer U8).
+        tilt*=smoothstep(-10.,25.,extentSD);
         // Mapped park land outside the campus (圆明园 west of 中关村北大街) is out of ground-extent.png
         // (tools/detail/ground_extent.py): there the campus ground stops at the extent's edge, which
         // runs on the park's mapped boundary, instead of ramping ~50 m into the park with the survey's
@@ -541,7 +544,7 @@ export async function loadGeography(folder='art/3d/'){
         // Tsinghua's 12 m grid is a filtered 30 m surface model, not a survey: its 2–4 m humps are
         // smoothed blocks, and a low sun lit them as cream and grey smudges across a campus that is
         // level in fact. A third of the tilt keeps the gentle fall of the land.
-        if(envPhysical>.5 && !openWater)relief=normalize(vec3(relief.x*.3,relief.y,relief.z*.3));
+        if(envPhysical>.5 && !openWater)relief=normalize(vec3(relief.x*tilt,relief.y,relief.z*tilt));
         #endif
         lit=surfaceLight(tint,ground,relief,openWater?0.:r>0.?.2:.78,openWater?1.:.65,1.,openWater?.92:r==1.?.90:.80,openWater?0.:.02);
         if(detail<1. && !openWater && envPhysical>.5)lit=mix(cityGround(city,ground,n,roads),lit,detail);
