@@ -301,7 +301,10 @@ export const REGISTRY=[
   {id:'thu-lee-shau-kee',view:{azimuth:-45,extent:130},campus:'thu',replaces:['relation/10327870'],load:()=>import('./thu/lee-shau-kee.js')},
   {id:'thu-yifu-library',view:{azimuth:0},campus:'thu',replaces:['relation/20779764'],load:()=>import('./thu/yifu-library.js')},
   {id:'thu-architecture-hall',view:{azimuth:0,extent:120},campus:'thu',replaces:['way/80342017'],load:()=>import('./thu/architecture-hall.js')},
-  {id:'thu-zhaolan',view:{azimuth:0},campus:'thu',replaces:['way/1378009826','way/1378009799','way/1378009800','way/1378009813','way/1378009814','way/1378009815','way/1378009823','way/1378009824','way/1378009827','way/1378009828','way/1378009829','way/1378009830'],load:()=>import('./thu/zhaolan.js')},
+  {id:'thu-zhaolan',view:{azimuth:0},campus:'thu',replaces:['way/1378009826','way/1378009799','way/1378009800','way/1378009813','way/1378009814','way/1378009815','way/1378009823','way/1378009824','way/1378009827','way/1378009828','way/1378009829','way/1378009830','relation/18997426'],load:()=>import('./thu/zhaolan.js')},
+  // From the south-east, as in the museum's own aerial: the long south face with its portico and
+  // pool, and both east heads with their lettering.
+  {id:'thu-art-museum',view:{azimuth:40,tilt:24},campus:'thu',replaces:['way/451335313'],load:()=>import('./thu/art-museum.js')},
 ];
 
 const BUDGET=[8000,20000,40000];
