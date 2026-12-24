@@ -75,7 +75,7 @@ shots, and an item is closed only when its test passes on the live site.
 - **O6 pixel map:** the 等距模式 tiles predate this work. PKU is re-baked but not committed, and the Tsinghua bake still needs 2–4 h of GPU.
 - **O7:** 17 Tsinghua estates are still on estimated colours, because no clear photos were found.
 - **O9:** a rare long freeze can still hold a fade on a very slow device.
-- **Ramps and the 圆明园 boundary:** the 北四环 ramps are at grade; the 圆明园 park paths near the old ground edge.
+- **The 圆明园 boundary:** the 圆明园 park paths near the old ground edge.
 - **X5:** a service-road stripe in the Tsinghua class raster needs the base land-cover data to rebuild.
 - **W7:** 蓝旗营 is one block, because the tower outlines aren't in any source.
 - **W11:** an intermittent dot pattern that was never reproduced.

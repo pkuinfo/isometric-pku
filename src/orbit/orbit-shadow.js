@@ -131,7 +131,7 @@ uniform float envSpan,envDark;
 // the campus ground and nothing else). Water keeps a pale outline of itself far out (万泉河 and
 // 圆明园's lakes orient the map), parks dissolve with the ground. Same ink at every zoom: nothing
 // may change colour with the view span.
-const vec3 CITY_PALE=vec3(.53,.53,.522),CITY_GROUND=vec3(.484,.479,.466),CITY_PARK=vec3(.47,.52,.43);
+const vec3 CITY_PALE=vec3(.53,.53,.522),CITY_GROUND=vec3(.475,.47,.455),CITY_PARK=vec3(.47,.52,.43);
 const vec3 CITY_LAKE=vec3(.45,.55,.60),CITY_LAKE_FAR=vec3(.50,.59,.63);
 // After dark the far plane is not pale but a shade under the campus ground's tone: under the night
 // skylight the pale ink came out the brightest field of the frame, a lit fog around a dark campus.
@@ -650,13 +650,17 @@ vec3 cityGround(vec3 c,vec3 p,vec3 n,bool roads){
   vec3 land=landSample(p),ink=landInk(land,p);
   // Lamp pools reach the plane only beside the campus (the edge streets' lamps), fading with the
   // ground: farther out the night city is the roads' own street-light tone, with no glow fields.
-  vec3 lit=sceneLight(ink,p,vec3(0.,1.,0.),.35,.65,land.b*land.b);
+  // Beside the campus the plane is lit exactly as the campus granite is (orbit-geography.js: same
+  // ink, occlusion, gloss and snow), easing into the matte far plane with the fade. Matched by an
+  // ink offset instead, the two agreed at 10:00 only: at 13:00 the granite's sun gloss and sky
+  // occlusion left a 5-level step, a faint arc along the ground's edge (reviewer U8, 四通桥).
+  vec3 lit=surfaceLightFill(ink,p,vec3(0.,1.,0.),mix(.35,.78,land.b),.65,land.b*land.b,.80,.02*land.b,.30*land.b,land.b>0.);
   // The plane stands in for blocks it does not model. Under a low sun the street canyons fall
   // into shade (less open sky) and the walls turned to the sun catch the warm beam: a flat
   // plane under that light came out a neutral mauve-grey at 17:16 where photos of the city
   // read warm. Zero from ~33° up (noon unchanged) and once the disc is down (blue hour, night).
   float low=(1.-smoothstep(.15,.55,envSun.y))*smoothstep(-.02,.04,envSun.y)*(1.-envDark);
-  if(low>0.)lit+=ink*low*(envBeam*.15-envSky*.17*(1.-envWeather.x));
+  if(low>0.)lit+=ink*low*(1.-land.b)*(envBeam*.15-envSky*.17*(1.-envWeather.x));
   return lit;
 }
 vec3 leafColor(vec3 ink,float form,float variant){

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {gunzipSync,inflateSync} from 'node:zlib';
 import {test} from 'node:test';
+import {terrainGrid} from '../src/orbit/terrain-grid.js';
 
 // The map draws the two campuses only. Off the campus ground there are no buildings, trees or park
 // paths: just the roads, on a calm ground that fades out from the campus edge (orbit-shadow.js
@@ -69,6 +70,12 @@ function streets(){
     for(let k=1;k<count;k++){x+=v.getInt16(at,true);z+=v.getInt16(at+2,true);at+=4;pts.push([x/4,z/4]);}
     at+=count-1;out.push({pts,half});
   }
+  // Deck heights of 北四环's interchanges (tools/detail/city_ramps.py), metres above the terrain.
+  for(let k=v.getInt32(at,true),i=at+4;k>0;k--){
+    const r=out[v.getInt32(i,true)],n=r.pts.length;i+=4;
+    r.lift=Array.from({length:n},(_,j)=>v.getUint16(i+2*j,true)/100);i+=2*n;r.edges=b.subarray(i,i+n-1);i+=n-1;at=i;
+  }
+  assert.equal(at,b.length,'city-streets.bin.gz read to its end');
   return out;
 }
 
@@ -148,7 +155,9 @@ test('the city ground fades by distance and the roads do not fade with it',()=>{
   const shadow=text('src/orbit/orbit-shadow.js'),roads=text('src/orbit/orbit-city-streets.js');
   // Ground, park and lamp pools follow city-land's fade channel (land.b).
   assert.match(shadow,/mix\(mix\(CITY_PALE,CITY_NIGHT,night\),mix\(CITY_GROUND,CITY_PARK,land\.r\*CITY_PARK_SHARE\),land\.b\)/);
-  assert.match(shadow,/sceneLight\(ink,p,vec3\(0\.,1\.,0\.\),\.35,\.65,land\.b\*land\.b\)/);
+  // So do its gloss and occlusion: the campus granite's own light at the ground's edge (no tone step
+  // there, U8), matte city far out.
+  assert.match(shadow,/surfaceLightFill\(ink,p,vec3\(0\.,1\.,0\.\),mix\(\.35,\.78,land\.b\),\.65,land\.b\*land\.b,\.80,\.02\*land\.b,\.30\*land\.b,land\.b>0\.\)/);
   // The street ribbons read neither the land raster nor the view span for their own ink.
   assert.doesNotMatch(roads,/landSample|envLandMap/);
   assert.match(text('tools/detail/ground_extent.py'),/def city_fade\(/);
@@ -171,4 +180,39 @@ test('the roads run on well past both campuses',()=>{
   const names=json('art/3d/surfaces.json').citySections.map(s=>s.name??s.id??'');
   assert.ok(json('art/3d/surfaces.json').citySections.length>=3,`city corridors: ${names}`);
   assert.ok(json('data/zhongguancun-avenue.json').sections.length>50);
+});
+
+test('interchange decks clear the roads under them and meet the roads they join',()=>{
+  const raw=readFileSync(new URL('art/tsinghua/terrain-delta.dat',root));
+  const {height}=terrainGrid(json('art/tsinghua/geography.json'),raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length));
+  const roads=streets().filter(r=>r.pts.some(([x,z])=>x>-1800&&x<200&&z>600&&z<1600));
+  const level=(r,i,t=0)=>{
+    const [x,z]=r.pts[i],a=height(x,z)+(r.lift?.[i]??0);if(!t)return a;
+    const [u,w]=r.pts[i+1];return a+(height(u,w)+(r.lift?.[i+1]??0)-a)*t;
+  };
+  const lifted=roads.filter(r=>r.lift);assert.ok(lifted.length>=40,`lifted ribbons: ${lifted.length}`);
+  const low=[],apart=[];let crossings=0;
+  for(const r of lifted){
+    for(const o of roads){
+      if(o===r)continue;
+      for(let i=1;i<r.pts.length;i++)for(let j=1;j<o.pts.length;j++){
+        const [a,b]=[r.pts[i-1],r.pts[i]],[c,d]=[o.pts[j-1],o.pts[j]];
+        const rx=b[0]-a[0],rz=b[1]-a[1],sx=d[0]-c[0],sz=d[1]-c[1],cross=rx*sz-rz*sx;
+        if(Math.abs(cross)<=.2*Math.hypot(rx,rz)*Math.hypot(sx,sz))continue;
+        const t=((c[0]-a[0])*sz-(c[1]-a[1])*sx)/cross,u=((c[0]-a[0])*rz-(c[1]-a[1])*rx)/cross;
+        if(t<.001||t>.999||u<.001||u>.999)continue;
+        const gap=Math.abs(level(r,i-1,t)-level(o,j-1,u));
+        // Either one road passes over the other (3.5 m at least: a 2 m signed limit plus the girder)
+        // or they cross at the same level.
+        crossings++;if(gap>.3&&gap<3.5)low.push(`${a.map(Math.round)} gap ${gap.toFixed(1)}`);
+      }
+    }
+    for(const i of [0,r.pts.length-1]){
+      const p=r.pts[i],near=roads.filter(o=>o!==r).flatMap(o=>o.pts.flatMap((q,k)=>Math.hypot(q[0]-p[0],q[1]-p[1])<.5?[level(o,k)]:[]));
+      if(near.length&&!near.some(y=>Math.abs(y-level(r,i))<.15))apart.push(`${p.map(Math.round)} ${level(r,i).toFixed(2)} vs ${near.map(y=>y.toFixed(2))}`);
+    }
+  }
+  assert.ok(crossings>=50,`crossings checked: ${crossings}`);
+  assert.deepEqual(low,[],'crossings without clearance');
+  assert.deepEqual(apart,[],'ribbons whose ends do not meet');
 });

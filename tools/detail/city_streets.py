@@ -21,6 +21,9 @@ class 0 major (motorway, trunk, primary, secondary and their links), 1 tertiary,
 bit 4 overpass drawn at grade (see at_grade()), bit 5 drawn across the campus ground, bit 6 slip road
 (highway=*_link: drawn under the carriageways of its layer, whatever its class).
 
+Behind the polylines stand the deck heights of 北四环's interchanges (tools/detail/city_ramps.py,
+run at the end of this tool).
+
 Overpasses: the city's road bridges over another carriageway (中关村大街 over 北四环 at 四通桥, the
 G7 over 信息路) are drawn at grade, whole, over the road they cross (the higher layer wins the depth
 test): the image an orthophoto gives, with no deck floating on stubs. Their baked campus decks
@@ -387,6 +390,8 @@ def build(cache):
     dest = ROOT / 'art/environment/city-streets.bin.gz'
     dest.write_bytes(gzip.compress(bytes(blob), compresslevel=9, mtime=0))
     print(len(out), 'polylines', segs, 'segments', round(total / 1000), 'km', len(blob), 'bytes raw', dest.stat().st_size, 'gz')
+    from city_ramps import apply
+    apply(coords, raw, attributes)
 
 
 if __name__ == '__main__':

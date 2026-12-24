@@ -681,7 +681,7 @@ function unavailable(reason){
   surface=createSurfaces(scene,pku,refresh,terrain.height,surfaceData,thu.thematic);
   const regionalRequest=loadRegionalStreets();
   regionalRoads=createRegionalStreets(scene,thu,regionalRequest,refresh);
-  createCityStreets(surface.roads,terrain.height,thu.info.bounds,thu,loadCityStreets(),refresh);
+  createCityStreets(surface.roads,terrain.height,thu.info.bounds,thu,loadCityStreets(),refresh,()=>env.recast());
   Promise.allSettled([surfaceData.heavy,regionalRequest,trees.loaded]).then(refinementsAllowed);
   // Then the appearance atlases of the campuses in view, before paving,
   // pavement, trees and lamps. The camera is placed by resume(), which follows mountOrbit.
