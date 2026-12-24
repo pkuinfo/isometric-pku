@@ -1,3 +1,5 @@
+import {tidyName, numberedNames, quarterOf, sameUnit} from './place-names.js';
+
 // The Old Gate's mapped POI lies within the outline of the same building.
 // Preserve links to either OSM feature, with a single selectable model in both views.
 export function buildingAliases(catalog) {
@@ -5,7 +7,8 @@ export function buildingAliases(catalog) {
 }
 
 // Everyday names students type (short names, colloquial names, the other campus' prefix).
-// Only for places that exist in the gazetteer; added to the place's search aliases.
+// Only for places that exist in the gazetteer; added to the place's search aliases. Numbered
+// buildings are covered by rule (place-names.js); sources are listed in SOURCES.md 「地点别名」.
 export const COLLOQUIAL = {
   // 北大
   'relation/3249649': ['北大图书馆', '北京大学图书馆', '总图'],
@@ -36,7 +39,23 @@ export const COLLOQUIAL = {
   'way/445016209': ['新太阳', '新太阳学生中心'],
   'node/13787235273': ['北大勺园'],
   'way/272303341': ['45号楼', '45楼宿舍'],
+  'way/445012606': ['电教', '电教楼'],
+  'node/10709405911': ['快递', '近邻宝快递点'],
   // 清华
+  'way/32954864': ['紫操'], 'way/32954674': ['东操', '东操场'], 'way/32954848': ['西操', '西操场'],
+  'way/83799756': ['综体'],
+  'way/226671429': ['文图', '文科图书馆', '人文图书馆'],
+  'relation/20779764': ['西馆'], 'way/852646108': ['北馆'],
+  'way/817157928': ['法图', '明法楼'],
+  'node/11106067177': ['美术图书馆'],
+  'way/155287911': ['罗姆楼', '电子系馆'],
+  'way/84653293': ['伟伦楼', '经管楼', '经管学院'],
+  'way/81151484': ['逸夫技术科学楼'], 'way/80342017': ['梁銶琚楼'], 'way/226667976': ['公管学院', '伍舜德楼'],
+  'way/79701105': ['五教', '清华五教'],
+  'way/79697037': ['C楼', '学生服务中心', '紫荆学生服务中心', '紫荆学生活动中心'],
+  'way/544328791': ['七食堂'], 'way/80342046': ['十食堂'],
+  'way/83892658': ['气膜馆'],
+  'way/451335313': ['艺博', '清华艺博'],
   'way/79699845': ['主楼', '清华主楼', '中央主楼'],
   'way/33457842': ['礼堂'],
   'way/993282841': ['清华二校门', '老校门'],
@@ -53,7 +72,7 @@ export const COLLOQUIAL = {
   'way/79701309': ['清华二教'],
   'way/79701125': ['清华三教'],
   'way/79700261': ['清华四教'],
-  'way/33432033': ['观畴', '观畴园', '万人食堂', '清华观畴园'],
+  'way/33432033': ['观畴', '观畴园', '万人食堂', '清华饮食广场', '清华观畴园'],
   'way/226623363': ['西体', '清华西体'],
   'node/7988927186': ['清华闻亭'],
   'way/659826161': ['清华工字厅'],
@@ -127,9 +146,14 @@ export function applyPlaceFixes(places) {
     const p = places.get(id);
     if (p) places.set(id, {...p, aliases:[...new Set([...(p.aliases || []), ...aliases])]});
   }
+  for (const [id, p] of places) places.set(id, tidyName(p));
   for (const [id, name] of Object.entries(RENAMED)) {
     const p = places.get(id);
     if (p) places.set(id, {...p, name, aliases:[...new Set([...(p.aliases || []), p.name])]});
+  }
+  for (const [id, p] of places) {
+    const more = p.unlisted ? [] : numberedNames(p);
+    if (more.length) places.set(id, {...p, numbered:more});
   }
   return places;
 }
@@ -139,14 +163,21 @@ export function applyPlaceFixes(places) {
 // prefix = 1, substring = 2. Gazetteer aliases often repeat the name with a campus prefix
 // (清华大学五四广场); that prefix may be left out (score + .5) but is never matched into, so
 // 学五 cannot hit 清华大学五四广场. A query that starts with 清华 / 北大 prefers that campus.
-// Order: exact names (any campus), then the campus in view (PKU without one; a query naming 清华 /
-// 北大 wins), then on that campus distance from the view before match quality (the other campus:
-// quality first), then rebuilt landmarks, curated
-// places, buildings before areas, gates, points and roads, then the shorter name.
+// With one campus in view: exact names (any campus), then that campus (PKU without a context; a
+// query naming 清华 / 北大 wins), then on it distance from the view before match quality (the
+// other campus: quality first). With both in view (campus:null) neither leads: exact names, with
+// or without their campus prefix, so 图书馆 gives both main libraries, then prefix and substring
+// matches. Ties: student dormitories (a bare 1号楼), rebuilt landmarks, curated places, buildings before
+// areas, gates, points and roads, then the shorter name. Unlisted places never match, and the
+// segments of one road or the parts of one compound give one row.
 const CAMPUS_PREFIX = [['清华大学', 'thu'], ['清华', 'thu'], ['北京大学', 'pku'], ['北大', 'pku']];
 const KIND = {'建筑':1, '清华建筑':1, '园区':2, '水系':2, '自然景观':2, '体育园林':2, '出入口':3, '文物景点':3, '清华地点':3,
   '公共设施':4, '机构':4, '生活服务':4, '道路交通':6};
-const norm = s => String(s).toLowerCase().replace(/\s+/g, ' ').trim();
+const norm = s => String(s).toLowerCase().replace(/\s+/g, '');
+// 2教, 学5, 理科1号楼 → 二教, 学五, 理科一号楼.
+const DIGITS = ' 一二三四五六七八九';
+const spell = t => t.replace(/(?<!\d)([1-9])(?=[教院体])/, (_, d) => DIGITS[d]).replace(/(学|理科)([1-9])(?!\d)/, (_, a, d) => a + DIGITS[d]);
+const sameSpot = (a, b) => a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 200;
 function stripCampus(s) {
   for (const [prefix, campus] of CAMPUS_PREFIX) if (s.startsWith(prefix) && s.length - prefix.length >= 2) return [s.slice(prefix.length), campus];
   return [s, null];
@@ -156,9 +187,9 @@ const parts = s => s.split(/[（）()·]/).map(t => t.trim()).filter(t => t.leng
 
 // locate(place) → [x, z] world metres (optional): enables the nearest-first order.
 export function createPlaceSearch(list, {landmark = () => false, featured = () => false, locate = null} = {}) {
-  const entries = list.map((p, order) => {
+  const entries = list.filter(p => !p.unlisted).map((p, order) => {
     const raw = new Set(), core = new Set(), prefixed = new Set();
-    for (const name of [p.name, ...(p.aliases || [])]) {
+    for (const name of [p.name, ...(p.aliases || []), ...(p.numbered || [])]) {
       if (!name) continue;
       for (const k of [norm(name), ...parts(norm(name))]) {
         raw.add(k);
@@ -167,30 +198,35 @@ export function createPlaceSearch(list, {landmark = () => false, featured = () =
       }
     }
     return {p, raw:[...raw], core:[...core], prefixed, order, campus:p.campus === 'thu' ? 'thu' : 'pku',
-      tier:landmark(p.id) ? 0 : featured(p) ? 1 : 2, kind:KIND[p.district] ?? 5, length:p.name.length};
+      soft:new Set((p.numbered || []).filter(n => !sameUnit(p, n)).map(norm)),
+      tier:quarterOf(p)?.dorm ? -1 : landmark(p.id) ? 0 : featured(p) ? 1 : 2, kind:KIND[p.district] ?? 5, length:p.name.length};
   });
   const score = (e, t) => {
     let best = Infinity;
+    // 6楼 is not part of 36楼.
+    const has = (k, i = k.indexOf(t)) => i >= 0 && !(/^\d/.test(t) && /\d/.test(k[i - 1] || ''));
     for (const k of e.raw) {
-      if (k === t) return 0;
-      best = Math.min(best, k.startsWith(t) ? 1 : !e.prefixed.has(k) && k.includes(t) ? 2 : Infinity);
+      if (k === t && !e.soft.has(k)) return 0;
+      if (k === t) { best = Math.min(best, .25); continue; }
+      best = Math.min(best, k.startsWith(t) ? 1 : !e.prefixed.has(k) && has(k) ? 2 : Infinity);
     }
-    for (const k of e.core) best = Math.min(best, k === t ? .5 : k.startsWith(t) ? 1.5 : k.includes(t) ? 2.5 : Infinity);
+    for (const k of e.core) best = Math.min(best, k === t ? .5 : k.startsWith(t) ? 1.5 : has(k) ? 2.5 : Infinity);
     return best;
   };
-  // context = {campus:'pku'|'thu', at:[x, z]}: the campus and point in view. Exact names come
+  // context = {campus:'pku'|'thu'|null, at:[x, z]}: the campus (null: both) and point in view. Exact names come
   // first, then that campus, then nearer places (250 m steps, so match quality still counts nearby).
   return function search(query, context = {}) {
     const term = norm(query);
     if (!term) return list;
-    const [rest, campus] = stripCampus(term);
-    const prefer = campus || context.campus || 'pku';
-    const at = context.at && locate ? context.at : null;
+    const [rest, campus] = stripCampus(term), spelled = spell(term);
+    const prefer = campus || (context.campus === null ? null : context.campus || 'pku');
+    const at = prefer && context.at && locate ? context.at : null;
     const hits = [];
     for (const e of entries) {
       let s = score(e, term);
+      if (spelled !== term) s = Math.min(s, score(e, spelled));
       // 清华一教 → 一教 among 清华 places.
-      if (campus && e.campus === campus) s = Math.min(s, score(e, rest) + .25);
+      if (campus && e.campus === campus) s = Math.min(s, score(e, spell(rest)) + .25);
       if (s < Infinity) {
         let far = 0;
         if (at) {
@@ -202,11 +238,24 @@ export function createPlaceSearch(list, {landmark = () => false, featured = () =
     }
     // Exact: the name itself, or the name without its campus prefix on the preferred campus
     // (图书馆 over 燕园 is 北大图书馆, not 清华图书馆).
-    const loose = (s, e) => s > (e.campus === prefer ? .75 : 0);
-    hits.sort(([sa, a, fa], [sb, b, fb]) => loose(sa, a) - loose(sb, b) || (a.campus !== prefer) - (b.campus !== prefer) ||
-      // Near the view, distance; the other campus by match quality first.
-      (a.campus === prefer ? fa - fb || sa - sb : sa - sb || fa - fb) || a.tier - b.tier || a.kind - b.kind || a.length - b.length || a.order - b.order);
-    return hits.map(([, e]) => e.p);
+    const loose = (s, e) => s > (!prefer || e.campus === prefer ? .75 : 0);
+    const tie = (a, b) => a.tier - b.tier || a.kind - b.kind || a.length - b.length || a.order - b.order;
+    hits.sort(([sa, a, fa], [sb, b, fb]) => {
+      const la = loose(sa, a), group = la - loose(sb, b);
+      if (group) return group;
+      if (!prefer) return (la ? Math.floor(sa) - Math.floor(sb) : a.tier - b.tier || sa - sb) || tie(a, b);
+      return (a.campus !== prefer) - (b.campus !== prefer) ||
+        (la ? 0 : a.tier - b.tier) ||
+        // Near the view, distance; the other campus by match quality first.
+        (a.campus === prefer ? fa - fb || sa - sb : sa - sb || fa - fb) || tie(a, b);
+    });
+    const shown = new Map();
+    return hits.map(([, e]) => e.p).filter(p => {
+      const same = shown.get(p.name) || [], point = p.point || locate?.(p);
+      if (same.some(q => ['道路交通', '水系'].includes(p.district) && q.p.district === p.district || sameSpot(q.point, point))) return false;
+      shown.set(p.name, [...same, {p, point}]);
+      return true;
+    });
   };
 }
 

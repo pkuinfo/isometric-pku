@@ -188,6 +188,20 @@ PKU-3D 给约 190 个未核名或普通楼栋（燕东园、中关园南北区�
 
 照片只作颜色参考，不随项目发布。普吉院、西院等其余清华住区仍按估计色处理，待补实拍。
 
+## 地点别名
+
+搜索用的日常叫法写在 `src/shared/campus-place-aliases.js`，只收有公开出处且能对应到图上地点的名称（2026-12-24 查阅）。楼号的各种写法（36楼、36号楼、紫荆5号）由 `src/shared/place-names.js` 按图上楼名推出。
+
+- **清华操场。** 紫操、东操、西操：[凤凰网转载的清华操场介绍](https://news.ifeng.com/c/7faRUnVrz0p)。
+- **综体、气膜馆、C 楼、紫荆学生活动中心、伟伦楼（经管学院）、学生公寓南区。** [清华国际学生学者校园生活手册](https://is.tsinghua.edu.cn/guojixueshengxuezhexiaoyuanshenghuoshoucezhongwenban.pdf)。
+- **文图。** [清华学生的自习介绍](https://m.thepaper.cn/newsDetail_forward_30511738)。**法图（明法楼）、文科图书馆、美术图书馆、西馆、北馆。** [清华图书馆各馆介绍](https://m.thepaper.cn/baijiahao_19609817)。
+- **罗姆楼、经管楼（伟伦楼）、逸夫技术科学楼、梁銶琚楼、公管楼（伍舜德楼）、五教。** [维基百科：清华大学校园](https://zh.wikipedia.org/wiki/清华大学校园)；罗姆楼另见[校方开放实验室名单](https://www.tsinghua.edu.cn/info/1778/72088.htm)。
+- **万人食堂（原饮食广场）、七食堂（清芬园）、十食堂（听涛园）。** [清华食堂介绍](https://m.thepaper.cn/baijiahao_12532049)。**艺博。** [清华大学艺术博物馆馆刊](https://www.artmuseum.tsinghua.edu.cn/aboutus/gzbg/202504/W020250917389213041509.pdf)。
+- **北大一教至四教、一体、二体、五四操场、近邻宝快递点。** [北大学生写的校园导览](https://ycyue10001.github.io/Blogs/%E5%8C%97%E4%BA%AC%E5%A4%A7%E5%AD%A6%E6%A0%A1%E6%9C%AC%E9%83%A8%E5%AE%9E%E7%94%A8%E6%8C%87%E5%8D%971)。电教楼即今智华楼，见地图旧名「电化教学楼（智华楼）」。
+- **北大宿舍楼号。** 学生宿舍管理服务中心名单（[2018](https://dorm.pku.edu.cn/docs/20181220162112591444.pdf)、[2020](https://dorm.pku.edu.cn/docs/20201210094450637823.pdf)）。
+
+地点卡片只写用途、约高和别名。高度的来源与口径在「地图图层 → 数据来源」中随所选地点列出，也见 `art/tsinghua/places.json` 的 `heightNote`。
+
 ## 公开数据与素材
 
 - OSM 原始快照范围为 116.282–116.324°E、39.980–40.006°N。显示范围以多个园区边界与相邻道路拼接，燕东新园东侧按院系位置构建展示范围。逐栋匹配结果保存在体素索引中。原始压缩文件 SHA-256 为 `628cffb6f6b1b3ccb5f85645f023424dab1e4610ebb2ae927e68f53fdd5b17af`。[源查询](https://api.openstreetmap.org/api/0.6/map?bbox=116.282,39.980,116.324,40.006) · [OSM 署名](https://www.openstreetmap.org/copyright)
