@@ -12,14 +12,15 @@ Evidence and estimates (SOURCES.md, research/trees7.md):
   * OSM `natural=tree_row` ways inside either campus: a tree every 6 m on the mapped line;
   * 新民路 法桐 and the 清华路 银杏 by 二校门: CC0 photos (2019年清華路秋景, 清華落葉);
   * a Tsinghua avenue with double 毛白杨/银杏 rows behind a clipped kerb hedge
-    (Commons: Streetview of Tsinghua University, 2024) — taken as the pattern of 学堂路;
+    (Commons: Streetview of Tsinghua University, 2024) — the pattern of 学堂路 (the photo's GPS position is on it);
   * 西门内 ginkgo (办公楼前华表旁, bjnews 2024) → 西门路 rows;
   * 未名湖 shore: a near-continuous willow fringe (Commons: Weiming Lake in spring);
   * everything else is 推定: 国槐 is Beijing's default street tree, pits every 6 m, trunks
     lime-washed as on all Beijing street rows; hedges 0.75 m high (photos show 0.7–1.0 m).
 Row offsets are width/2 + 1.6 m from the centreline (tree pit behind the kerb). Heights come
 from the canopy raster at the pit (≥ 4 m) and otherwise the species' usual street size.
-Run tools/detail/tree_assignment.py and tools/detail/tree_clearance.py afterwards.
+Run tools/detail/tree_assignment.py, tools/detail/tree_clearance.py and
+tools/tsinghua/road_sections.py (measured roads: hedges behind the real kerb) afterwards.
 
     python tools/detail/avenue_rows.py
 """
@@ -127,7 +128,7 @@ def main():
         ('data', '西门路', mixed(GINKGO), 6, False, '西门内银杏（办公楼前华表旁，新京报 2024）'),
         ('data', '燕南路', mixed(SOPHORA), 6, False, '国槐，推定'),
         ('data', '勺园路', mixed(SOPHORA), 6, False, '国槐，推定'),
-        ('art/tsinghua', '学堂路', mixed(POPLAR, POPLAR, GINKGO), 5, True, '毛白杨夹银杏、路缘绿篱（Commons 清华街景 2024，路名推定）'),
+        ('art/tsinghua', '学堂路', mixed(POPLAR, POPLAR, GINKGO), 5, True, '毛白杨夹银杏、路缘绿篱（Commons 清华街景 2024，照片坐标在学堂路上）'),
         ('art/tsinghua', '清华路', qinghua_lu, 6, True, '二校门两侧银杏（照片）；西段毛白杨、东段法桐推定'),
         ('art/tsinghua', '新民路', mixed(PLANE), 7, False, '法桐（CC0 照片 2019）'),
         ('art/tsinghua', '至善路', mixed(SOPHORA), 6, True, '国槐、路缘绿篱，推定'),

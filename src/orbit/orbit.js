@@ -64,7 +64,7 @@ function unavailable(reason){
   const resources=[loadOverview('art/3d/',catalogRequest),again(()=>loadGeography()),
     fetchRetry('data/heritage-trees.json',{fetcher:early}),fetchRetry('data/map-names.json',{fetcher:early}),
     again(()=>loadGeography('art/tsinghua/')),loadOverview('art/tsinghua/',regionJSON('catalog')),regionJSON('places'),
-    fetchRetry('art/environment/scene.json?v=20261203s',{fetcher:early}),fetchRetry('art/environment/water-tiles.json',{fetcher:early}),
+    fetchRetry('art/environment/scene.json?v=20261224r',{fetcher:early}),fetchRetry('art/environment/water-tiles.json',{fetcher:early}),
     again(()=>loadSurfaceData())];
   let completed=0;
   const [pkuOverview,pku,historic,names,thu,thuOverview,thuPlaces,environmentData,waterTiles,surfaceData]=await Promise.all(
@@ -437,7 +437,9 @@ function unavailable(reason){
     {const a=el('angle'),tilt=Math.round(pitch)+'°';if(a.value!==tilt){a.value=tilt;a.setAttribute('aria-label','俯角 '+tilt);a.title='俯角 '+tilt+'（视线与地面的夹角）';}}
     // The sky wash stands for distant air over the city: at close range the top of the
     // frame is the next street, not the horizon, so the wash thins out (and hides nothing).
-    const wash=pixelStyle?'':(.12+.88*T.MathUtils.smoothstep(span(),220,1500)).toFixed(2);
+    // Looking down on the city there is no horizon either: from 35° to 50° it thins to a third, or it
+    // lay as a grey-blue veil over the northern half of the campuses in the opening view (X13).
+    const wash=pixelStyle?'':((.12+.88*T.MathUtils.smoothstep(span(),220,1500))*(1-.67*T.MathUtils.smoothstep(pitch,35,50))).toFixed(2);
     if(skyWash && skyWash.style.opacity!==wash)skyWash.style.opacity=wash;
     canvas.dataset.azimuth=heading.toFixed(2);canvas.dataset.pitch=pitch.toFixed(2);
     canvas.dataset.span=span().toFixed(2);
@@ -628,9 +630,11 @@ function unavailable(reason){
     setView(target,azimuth,pitch,extent,Math.min(FOCUS_MIN_PITCH,pitch));
     if(refocus){refocus.view=camera.position.clone();refocus.zoom=camera.zoom;}
   }
-  // Both campuses' built-up cores (world m, +x east, +z south): 燕园 and the Tsinghua campus,
-  // without the outlying residential quarters, so the overview fills the screen.
-  const CAMPUS_HULL=[[-620,-470],[620,-470],[620,760],[-620,760],[440,-2250],[2250,-2250],[2250,-150],[440,-150]];
+  // What the opening view must hold: both campuses' main grounds, gate to gate. The quarters outside
+  // the walls (畅春园 and 承泽园 in the west, the housing beyond 荷清路 in the north-east) may run past
+  // the edge, so the grounds themselves open as large as the screen allows (X13).
+  const OVERVIEW_HULL=[[50,-700],[-620,-420],[-700,40],[-380,745],[390,745],[640,600],[640,-470],[260,-690],
+    [1496,-2444],[763,-2118],[466,-1361],[466,-656],[900,-60],[2223,37],[2330,-1000],[2250,-2300]];
   // Each campus's modelled buildings (convex hull of the catalog boxes, simplified to ~30 m), used to
   // frame the handheld views: 燕园 with 畅春园 and 蔚秀园 to the west (承泽园's houses beyond 800 m
   // are left out), the Tsinghua campus from 西门 to 东门.
@@ -684,17 +688,16 @@ function unavailable(reason){
   }
   function fit(){
     setSelected('');
+    // Phones and tablets: about -40° stands the PKU→THU diagonal up a portrait screen. The grounds
+    // may touch its sides: the width is the limit there.
     if(handheld()){
-      // Both campuses' full hulls: about -30° stands the PKU→THU diagonal up a portrait screen.
-      frameHull([...PKU_HULL,...THU_HULL],{pitch:59,from:-60,to:50,prefer:10,side:1.1,cost:.001});
+      frameHull(OVERVIEW_HULL,{pitch:59,from:-60,to:50,prefer:0,side:.96,cost:.001,depth:1.03});
       return;
     }
-    // Try a range of headings around north-up (10°) and keep the tightest frame; turning away from
-    // north costs a little (less in portrait, where the campuses' diagonal fills the frame better turned).
-    // Portrait: width is always the limit, so keep a wider side margin (labels near the edge, 西门)
-    // and let the heading turn freely: about -30° stands the PKU→THU diagonal up the screen.
-    const aspect=view.clientWidth/view.clientHeight;
-    frameHull(CAMPUS_HULL,{pitch:59,from:-40,to:50,prefer:10,side:aspect<1?1.1:1.04,cost:aspect<1?.001:.003});
+    // Desktop: a 50° tilt shows the buildings' fronts and lets the two campuses fill the height nearer
+    // to north-up than the old 59° did (heading 20° for 30°): PKU lower left, Tsinghua upper right,
+    // as on every map.
+    frameHull(OVERVIEW_HULL,{pitch:50,from:-40,to:50,prefer:0,side:1.04,cost:.002,depth:1.03});
   }
   function restore(){
     const q=new URLSearchParams(location.hash.slice(1)),id=aliases[q.get('place')] || q.get('place');

@@ -4,6 +4,7 @@ import * as T from 'three';
 import {early,secondary,afterPaint,heavyBuild} from './orbit-loading.js';
 import {tiledMesh} from './orbit-chunks.js';
 import {GROUND_COVER} from './orbit-warm.js';
+import {sectionMesh} from './campus-roads.js';
 
 const folder='art/tsinghua/';
 export async function regionJSON(file){
@@ -13,10 +14,10 @@ export async function regionJSON(file){
 // Pavement follows the first-frame and building-appearance downloads (orbit-loading.js).
 export async function loadRegionalStreets(){
   await secondary;
-  const [response,lines,directions]=await Promise.all([fetchRetry(folder+'street-mesh.bin.gz',{read:'blob'}),regionJSON('field-lines'),regionJSON('oneway')]);
+  const [response,lines,directions,sections]=await Promise.all([fetchRetry(folder+'street-mesh.bin.gz',{read:'blob'}),regionJSON('field-lines'),regionJSON('oneway'),regionJSON('road-sections')]);
   const packed=new Int32Array(await new Response(response.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   if(packed.length%7)throw Error('Incomplete regional pavement mesh');
-  return {packed,lines,directions};
+  return {packed,lines,directions,sections};
 }
 
 // Render the derived paint mask on the same triangulated ground used by the terrain.
@@ -51,7 +52,7 @@ export function createRegionalStreets(scene,terrain,request,refresh){
   const guide=new T.Mesh(empty(),new T.MeshBasicMaterial({color:0xffebad,side:T.DoubleSide}));
   guide.visible=false;group.add(guide);scene.add(group,sports);
   Promise.all([request,afterPaint()]).then(([data])=>heavyBuild(()=>build(data))).catch(error=>console.error('Regional streets',error));
-  function build({packed,lines,directions}){
+  function build({packed,lines,directions,sections}){
   const surfaceMaterial=new T.ShaderMaterial({uniforms:terrain.thematic,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,
     vertexShader:`attribute float roadType;varying float kind;varying vec3 p;void main(){kind=roadType;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`${shadowGLSL}
@@ -90,6 +91,7 @@ export function createRegionalStreets(scene,terrain,request,refresh){
   if(chunks.size){
     tiled=tiledMesh(group,surfaceMaterial,[...chunks.values()].map(dst=>({position:dst.pos,roadType:dst.kind})),{position:3,roadType:1});
     tiled.setWide(wide);
+    group.add(sectionMesh(sections,terrain.height,terrain.thematic));
     // Paving draws before the terrain it lies on, so early depth skips the terrain shading under it.
     group.traverse(m=>{if(m.isMesh)m.renderOrder=GROUND_COVER;});
   }
