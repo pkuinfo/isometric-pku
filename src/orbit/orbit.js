@@ -553,12 +553,15 @@ function unavailable(reason){
       // beside the door (they frame every photo) stay.
       const withTrees=occlusion(field,box,azimuth,pitch,true,frame.entrance);
       // A low forecourt frame looks through every crown on its axis (六教: the lower 40 % was trees).
-      if(low || withTrees-occlusion(field,box,azimuth,pitch,false,frame.entrance)>.05){
+      // A landmark's front is also cleared of single tall trees far off (over 12 m), whose bare winter
+      // twigs reach above the crown heights the test knows; low planting there stays.
+      const hidden=low || withTrees-occlusion(field,box,azimuth,pitch,false,frame.entrance)>.05;
+      if(hidden || preferred){
         const a=rad(azimuth);
         // Low frames clear the whole width of the frame's foreground, but nothing behind the front.
         treeCut={id,x:frame.entrance[0],z:frame.entrance[1],dx:Math.sin(a),dz:Math.cos(a),
           r:low?clamp(.45*frame.extent*view.clientWidth/view.clientHeight,4,40):clamp(.3*frame.width,4,14),
-          tx:frame.target[0],tz:frame.target[2],...(low?{back:6}:{}),length:clamp((low?20:16)/Math.tan(rad(pitch)),25,low?80:60)};
+          tx:frame.target[0],tz:frame.target[2],tan:Math.tan(rad(pitch)),...(low?{back:6}:hidden?{}:{back:-12}),length:hidden?clamp((low?20:16)/Math.tan(rad(pitch)),25,low?80:60):0};
         trees.cut(treeCut);
       }
     }

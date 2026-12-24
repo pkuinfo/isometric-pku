@@ -534,10 +534,13 @@ export function addTrees(scene,trees,refresh,height,forms,onReady,omit=new Set()
   // A searched place hidden by crowns: trees standing between it and the camera are left out
   // (cut = {x,z,dx,dz,r,length}: target, unit direction toward the camera on the ground, half
   // width and reach, metres; back: how far behind the target the cut starts, default r) until the view moves on.
+  // A crown reaches farther the taller it is: with tan (of the camera's pitch) every tree tall enough to
+  // rise across the foot of the front goes, also beyond length (二校门: a 24 m tree 57 m off whose
+  // crown spreads 8 m towards the gate, bare in winter).
   let cut=null,cutHidden=new Set();
   const inCut=t=>{
     const dx=t[1]-cut.x,dz=t[2]-cut.z,along=dx*cut.dx+dz*cut.dz;
-    return along>-(cut.back??cut.r) && along<cut.length && Math.abs(dx*cut.dz-dz*cut.dx)<cut.r+3.4*t[3];
+    return along>-(cut.back??cut.r) && along<Math.max(cut.length,cut.tan?10*t[3]/cut.tan+3.4*t[3]:0) && Math.abs(dx*cut.dz-dz*cut.dx)<cut.r+3.4*t[3];
   };
   function setCut(next){
     cut=next;if(!ready)return;
