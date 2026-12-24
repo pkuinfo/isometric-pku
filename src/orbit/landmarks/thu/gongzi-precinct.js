@@ -21,7 +21,8 @@ export default {
 
 // Shared by other single-storey courtyard precincts (照澜院): opts.halls rows
 // [cx,cz,len,depth,angleDeg,front], opts.front(c,bay,eave) bay painter, opts.verandah (default true),
-// opts.wall grey-brick colour, opts.guyuetang adds the 古月堂 compound.
+// opts.wall grey-brick colour, opts.guyuetang adds the 古月堂 compound. A 7th field {plain:true} leaves
+// the front as plain brick (no bay painting: houses whose fronts are in no photo).
 export function courtyards(ctx,opts){
   {
     const {THREE:T,detail,anchor}=ctx;
@@ -44,14 +45,14 @@ export function courtyards(ctx,opts){
       c.fillStyle='#1f4f8a';c.fillRect(0,bh-.5,bw,.22);c.fillStyle='#2d7a57';c.fillRect(0,bh-.28,bw,.16);   // beam with blue/green paint
       c.fillStyle='#c9a54a';c.fillRect(bw*.42,bh-.48,bw*.16,.18);
     }});
-    const hall=(cx,cz,L,D,deg,front,{gate=false,both=false}={})=>{
+    const hall=(cx,cz,L,D,deg,front,{gate=false,both=false,plain:bare=false}={})=>{
       const ridge=EAVE+BASE+Math.min(3.6,D/2*.62),eave=EAVE+BASE,o=.75,m=pose(cx,0,cz,-deg*Math.PI/180+(front<0?Math.PI:0));
       const add=(list,p)=>{p.matrix=p.matrix?m.clone().multiply(p.matrix):m.clone();list.push(p);};
       add(plain,box(L+.7,BASE,D+.7,STONE,0,0,0));
       const verandah=detail>0 && opts.verandah!==false?1.1:0,wallZ=D/2-verandah;
       // Back + gables in grey brick; the front is the painted bay wall.
       add(plain,box(L,EAVE,D-verandah*(both?2:1),opts.wall??GREY,0,BASE,both?0:-verandah/2));
-      for(const s of both?[1,-1]:[1]){
+      for(const s of bare?[]:both?[1,-1]:[1]){
         const fg=new T.PlaneGeometry(L,EAVE);fg.translate(0,EAVE/2,0);
         const uv=fg.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*L/BAY,uv.getY(i));
         add(fronts,part(fg,0xffffff,pose(0,BASE,s*(wallZ+.02),s>0?0:Math.PI)));
@@ -94,7 +95,7 @@ export function courtyards(ctx,opts){
       // Courtyard rule: east–west halls face south; side halls keep the open-side guess.
       // Halls on the 水木清华 pond edge show lattice fronts to the water as well.
       // An optional 7th field {front?,both?} overrides the rule (garden halls, 近春园).
-      if(own)hall(cx,cz,L,D,deg,own.front??front,{both:!!own.both});
+      if(own)hall(cx,cz,L,D,deg,own.front??front,{both:!!own.both,plain:!!own.plain});
       else hall(cx,cz,L,D,deg,Math.abs(deg)<45?1:front,{both:Math.abs(deg)<45 && cz<-65});
     }
     // 古月堂 compound (51.9 × 28.5 m, rotated −3.9°): main hall north, 倒座 with the 垂花门 south,
