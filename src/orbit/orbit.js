@@ -22,7 +22,7 @@ import {createLandmarks,landmarkView,REGISTRY} from './landmarks/index.js';
 import {heightField,clearView,occlusion,frontFrame,FOCUS_MAX_PITCH,FOCUS_MIN_PITCH,FOCUS_LOW_PITCH,FRONT_PITCH} from './orbit-focus.js';
 import {createStreetLife} from './orbit-street-life.js';
 import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange,initQuality,qualityOverride} from './orbit-quality.js';
-import {retry,fetchRetry,contextGuard} from './orbit-retry.js';
+import {retry,fetchRetry,contextGuard,takeReload,reloadOnce} from './orbit-retry.js';
 import {setWarmCompiler} from './orbit-warm.js';
 import {framePace,framesSlow,gpuSlow,SLOW_MS} from './fade-clock.js';
 
@@ -42,6 +42,13 @@ const fixed=window.CAMPUS;
 const places=new Map([...window.PKU_BUILDINGS,...fixed.landscapes,...fixed.places].map(p=>[p.id,p]));
 const ray=new T.Raycaster(), pointer=new T.Vector2();
 let renderer;
+const session=()=>sessionStorage;
+// Would a new page get a WebGL context now?
+function webglFree(){
+  const gl=document.createElement('canvas').getContext('webgl2');
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return Boolean(gl);
+}
 function unavailable(reason){
   onFirstFrame?.(false, reason);
 }
@@ -91,9 +98,14 @@ function unavailable(reason){
   try {
     renderer=await retry(()=>new T.WebGLRenderer({canvas,antialias:false,depth:false,alpha:false,powerPreference:'high-performance'}),{tries:3,base:600});
   } catch (cause) {
+    // Reloaded by hand while the browser still refuses the page (see reloadOnce): come back once it stops.
+    reloadOnce({store:session,probe:webglFree,reload:()=>location.reload(),card(){},stopped:()=>!active()});
     throw Object.assign(new Error('WebGL initialization failed', {cause}), {code:'graphics'});
   }
   initQuality(renderer.getContext());
+  // Reloaded after a context the browser never gave back (recoverPage below): stay on the lighter tier.
+  const reloaded=takeReload(session);
+  if(quality.source!=='override' && TIERS.indexOf(reloaded?.tier)>=0 && TIERS.indexOf(reloaded.tier)<TIERS.indexOf(quality.tier))setQualityTier(reloaded.tier,'recovery');
   // Pixel-tile bake (tools/pixel_bake/): `index.html?pixel=1&bake=1` holds the water still (so
   // adjacent frames meet without seams) and lets the baker frame an exact square of ground.
   const baking=pixelStyle && new URLSearchParams(location.search).get('bake')==='1';
@@ -220,14 +232,37 @@ function unavailable(reason){
   const pins=makeLabels(places,byId,featured,terrain,focus,el('pins'),canvas,[...root.querySelectorAll('.brand,.view-switch,.header-actions,.orientation,.location,.zoom,#place-card')]);
   const span=()=>200/camera.zoom;
   const waterPass=createWaterPass(renderer,waterTiles,refresh);
+  // Layer panel settings and the crowns cut from a place's sight line are not in the hash: they travel with the reload note.
+  const layerInputs=()=>[...el('map-layers').querySelectorAll('select,input[type=checkbox]')].sort((a,b)=>(a.type==='checkbox')-(b.type==='checkbox'));
+  const layerValues=()=>layerInputs().map(i=>i.type==='checkbox'?i.checked:i.value);
+  function applyLayers(values){
+    layerInputs().forEach((input,k)=>{
+      const value=values?.[k];
+      if(input.type==='checkbox'){if(typeof value==='boolean' && input.checked!==value){input.checked=value;input.dispatchEvent(new Event('change',{bubbles:true}));}}
+      else if(typeof value==='string' && input.value!==value)[...input.parentElement.querySelectorAll('[data-value]')].find(chip=>chip.dataset.value===value)?.click();
+    });
+  }
+  let recovering=false;
+  async function recoverPage(){
+    if(recovering)return;
+    recovering=true;
+    save();
+    await reloadOnce({store:session,state:{tier:quality.tier,layers:layerValues(),cut:treeCut},
+      probe:webglFree,
+      reload:()=>location.reload(),card:()=>unavailable('graphics'),
+      stopped:()=>!context.lost || !active() || document.hidden});
+    recovering=false;
+  }
   const context=contextGuard({
+    watching:()=>active() && !document.hidden,
     onLost(){
       delete canvas.dataset.ready;cancelAnimationFrame(dirty);dirty=0;waterPass.stop();
       if(quality.source!=='override'){const i=TIERS.indexOf(quality.tier);if(i>0)setQualityTier(TIERS[i-1],'recovery');}
       unavailable('context');
     },
-    onRestored(){delete canvas.dataset.ready;frames.invalidate();env.invalidate();refresh();},
-    onGiveUp:()=>unavailable('graphics'),
+    // (chromeBuffers and a read in flight belong to the lost context.)
+    onRestored(){delete canvas.dataset.ready;chromeBuffers.clear();chromeRead=null;frames.invalidate();env.invalidate();refresh();},
+    onGiveUp:recoverPage,
   });
   if(baking)window.__bake={look:(x,z,extent)=>setView(new T.Vector3(x,0,z),45,30,extent),ready:()=>ready && Boolean(canvas.dataset.ready)};
   // Hidden profiling handle: append `&debug` to the hash.
@@ -299,6 +334,7 @@ function unavailable(reason){
     chromeRead={gl,sync,jobs,at:performance.now()};setTimeout(collectChrome,40);
   }
   function collectChrome(){
+    if(!chromeRead)return;   // dropped with a lost context
     const {gl,sync,jobs,at}=chromeRead,now=performance.now();
     if(gl.isContextLost() || gl!==renderer.getContext()){chromeRead=null;return;}
     if(gl.getSyncParameter(sync,gl.SYNC_STATUS)!==gl.SIGNALED){
@@ -959,8 +995,11 @@ function unavailable(reason){
   // the browser restores it; three.js re-uploads buffers and textures from their CPU copies.
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();context.lose();});
   canvas.addEventListener('webglcontextrestored',()=>context.restore());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)context.sleep();else context.wake();});
+  if(reloaded)applyLayers(reloaded.layers);
   return {
     resume(linked){
+      context.wake();
       const usePixels=new URLSearchParams(location.search).get('pixel')==='1';
       const openWeather=usePixels&&new URLSearchParams(location.search).get('panel')==='weather'&&(!initialized||linked);
       pixelStyle=usePixels;
@@ -977,8 +1016,10 @@ function unavailable(reason){
       el('north').disabled=pixelStyle;
       if(pixelStyle)document.title='云上校园 · 等距模式';
       clearTimeout(releaseTimer);env.resume();measure();resize();
-      if(!initialized){setView(new T.Vector3(),40,34,320);initialized=true;linked=true;}
+      const first=!initialized;
+      if(first){setView(new T.Vector3(),40,34,320);initialized=true;linked=true;}
       if(linked)restore();
+      if(first && reloaded?.cut?.id===selected){treeCut=reloaded.cut;trees.cut(treeCut);}
       placed();
       if(openWeather&&el('env-panel').hidden)el('env-button').click();
       save();scheduleDetails();refresh();
