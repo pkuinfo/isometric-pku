@@ -16,7 +16,9 @@ A landmark module lives in src/orbit/landmarks/<campus>/<name>.js and exports de
     campus:'pku' | 'thu',
     replaces:['way/226703926'],    // catalog model ids whose voxel near+far meshes are hidden
                                    // once the landmark is built (anchor = first id)
-    // Registry-only fields for landmarks without a voxel model: at:[x,z], radius, place:'node/…'
+    // Registry-only fields for landmarks without a voxel model: at:[x,z], radius, place:'node/…',
+    //   base:'way/…' (stand at that model's base level, not at the ground under `at`: a plaza
+    //   shared by landmarks that replace models, which must meet their floors exactly)
     // floodlit: 0-1 strength of warm ground floodlights washing up the walls at night (gates that
     //   are lit in night photos; strength is an estimate). Registry-only. floodReach: metres over
     //   which the wash fades up the walls (default 5.5; tall floodlit towers and halls more).
@@ -239,6 +241,11 @@ export const REGISTRY=[
   // fills the frame and the flat drum roof is cropped (at 30° it was half the picture); desktop from
   // plaza height (14°: at 20° the roof was 45 % of it, critique 10 #9).
   {id:'thu-new-xuetang',view:{azimuth:-90,tilt:14,extent:64,low:.35,front:[1613.5,-926],wall:17,roof:.3,near:45,phone:{azimuth:-65,tilt:26,extent:160,low:.12,roof:0}},campus:'thu',replaces:['way/158112141'],load:()=>import('./thu/new-xuetang.js')},
+  // The plaza the drum and its wing share (terrace, flights, pylons, court): its own entry, so it is drawn with whichever of the three is in view.
+  {id:'thu-xuetang-plaza',campus:'thu',replaces:[],at:[1598.1,-917.5],radius:48,base:'way/158112141',load:()=>import('./thu/xuetang-plaza.js')},
+  // The wing north-west of the drum (thu/xuetang-wing.js): fronts from the photos, door points in world metres.
+  {id:'thu-music-hall',view:{azimuth:0,front:[1572,-938.5],wall:15.4},campus:'thu',replaces:['way/226671400'],load:()=>import('./thu/xuetang-wing.js').then(m=>({default:m.MUSIC}))},
+  {id:'thu-history-museum',view:{azimuth:0,front:[1597.2,-960.4]},campus:'thu',replaces:['way/226671389'],load:()=>import('./thu/xuetang-wing.js').then(m=>({default:m.MUSEUM}))},
   {id:'thu-gongzi-precinct',view:{azimuth:0},campus:'thu',replaces:['way/856849934','way/1059165152','way/1059165153','way/1059165154','way/1059165155','way/1059165156','way/1059165157','way/1059165158','way/1059165159','way/1059165160','way/1059165161','way/1059165162','way/1059165163','way/1059165164','way/1059165165','way/1059165166','way/1059165167'],load:()=>import('./thu/gongzi-precinct.js')},
   {id:'thu-main-wings',view:{azimuth:0},campus:'thu',replaces:['way/79699846','way/84653294','way/79699857','way/79699868','way/743595593','way/84653292','way/743595592','way/79699858'],load:()=>import('./thu/main-wings.js')},
   {id:'thu-zijing',view:{azimuth:20,phone:{azimuth:15,tilt:28,extent:140,low:.35,look:[1515.6,-1935.8]}},campus:'thu',replaces:['way/79696972','way/79696973','way/79696974','way/79696964','way/79696965','way/79696966','way/79696968','way/79696969','way/79696955','way/79696956','way/79696957','way/79696958','way/79696959'],load:()=>import('./thu/zijing.js')},
@@ -674,6 +681,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     const clipRow=spec.clip && region.models.find(m=>m.id===spec.clip.model);
     if(spec.clip && !clipRow)continue;
     if(clipRow && !rows.length)rows.push(clipRow);
+    const level=spec=>region.models.find(m=>m.id===spec.base)?.bounds[1]??ground(...spec.at);
     const box=new T.Box3();
     if(rows.length && !spec.at)for(const row of rows){box.expandByPoint(new T.Vector3(...row.bounds.slice(0,3)));box.expandByPoint(new T.Vector3(...row.bounds.slice(3)));}
     else{
@@ -684,7 +692,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     const anchor=row?{origin:row.origin,bounds:row.bounds,ground:row.bounds[1],
       center:{x:(row.bounds[0]+row.bounds[3])/2,z:(row.bounds[2]+row.bounds[5])/2},
       size:{x:row.bounds[3]-row.bounds[0],y:row.bounds[4]-row.bounds[1],z:row.bounds[5]-row.bounds[2]}}:
-      {origin:[spec.at[0],ground(...spec.at),spec.at[1]],bounds:box.min.toArray().concat(box.max.toArray()),ground:ground(...spec.at),
+      {origin:[spec.at[0],level(spec),spec.at[1]],bounds:box.min.toArray().concat(box.max.toArray()),ground:level(spec),
         center:{x:spec.at[0],z:spec.at[1]},size:{x:spec.radius*2,y:spec.radius*1.5,z:spec.radius*2}};
     entries.push({spec,region,anchor,box,size:box.getSize(new T.Vector3()).length(),module:null,loading:false,failed:0,built:new Map(),pending:new Map(),prebuilt:new Map(),shown:null,hidden:false,slot:entries.length,baked:null});
   }
