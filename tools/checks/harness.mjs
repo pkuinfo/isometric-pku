@@ -161,7 +161,7 @@ export async function build(spec,regions,height,{detail=2,paint=false,textureSiz
     center:{x:(row.bounds[0]+row.bounds[3])/2,z:(row.bounds[2]+row.bounds[5])/2},
     size:{x:row.bounds[3]-row.bounds[0],y:row.bounds[4]-row.bounds[1],z:row.bounds[5]-row.bounds[2]}};
   else{
-    const [x,z]=spec.at,y=height(x,z),r=spec.radius;
+    const [x,z]=spec.at,y=region.models.find(m=>m.id===spec.base)?.bounds[1]??height(x,z),r=spec.radius;
     anchor={origin:[x,y,z],bounds:[x-r,y-1,z-r,x+r,y+r*1.5,z+r],ground:y,center:{x,z},size:{x:r*2,y:r*1.5,z:r*2}};
   }
   const module=(await spec.load()).default,paints=[];

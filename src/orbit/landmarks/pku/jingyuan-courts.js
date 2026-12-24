@@ -151,9 +151,8 @@ function court([id,ex,face],k){return {
       if(s>0)side.reverse();
       walls.push(tiles(...side,0,wallH,2,1,rubble),tiles(side[1],side[0],0,wallH,2,1,rubble),tiles(front[1],front[0],0,wallH,6,1,rubble));   // both faces
     }
-    // Court paving, creepers and gate posts are metres across: every level carries them (the far
-    // bake left them out and the court turned pale and green at 393 → 315 m, critique c59 #3).
-    plain.push(box(2*(wingZ-WW/2)-.4,.05,front-wz-.6,'#9b978e',0,0,(front+wz)/2));   // paved court
+    // Creepers and gate posts are metres across: every level carries them. The court itself is garden
+    // (OSM way/1100981080 and 1100981081; planting and one path on the imagery): the ground draws it.
     // Creepers (jy1.jpg: Boston ivy over the rubble wall and the hall's end bays, a wisteria
     // tumbling over the gate): low green mounds along the lawn face of the wall, a thicker
     // canopy on the gate posts. Bare in winter (opts.vine); extents are estimates.

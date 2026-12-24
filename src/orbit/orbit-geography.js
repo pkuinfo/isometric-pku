@@ -1,3 +1,4 @@
+import groundFields from '../../art/ground-field.json';
 import {terrainGrid} from './terrain-grid.js';
 import {detailTexture} from './orbit-materials.js';
 import {retry,fetchRetry} from './orbit-retry.js';
@@ -72,8 +73,10 @@ export async function loadGeography(folder='art/3d/'){
       uniforms.cover.value.dispose();uniforms.sino.value.dispose();
       uniforms.cover.value=fullCover;uniforms.sino.value=fullSino;invalidate();
     },error=>console.warn('Full class rasters',folder,error));
+  const field=groundFields[folder.slice(0,-1)],[fw,fn,fe,fs]=field.box;
+  const fieldFrame=new T.Vector4((west-fw)/(fe-fw),(north-fn)/(fs-fn),(east-west)/(fe-fw),(south-north)/(fs-fn));
   let sportPending=false,fieldRequested=false;
-  const uniforms={...environmentUniforms,groundField:{value:empty},fieldReady:{value:0},sportCover:{value:sportCover},sportGrain:{value:empty},sportReady:{value:0},waterMask:{value:false},districtTex:{value:empty},districtView:{value:false},activeZone:{value:0},
+  const uniforms={...environmentUniforms,groundField:{value:empty},fieldReady:{value:0},fieldFrame:{value:fieldFrame},sportCover:{value:sportCover},sportGrain:{value:empty},sportReady:{value:0},waterMask:{value:false},districtTex:{value:empty},districtView:{value:false},activeZone:{value:0},
     zoneColors:{value:Array.from({length:12},()=>new T.Vector3(1,1,1))},sceneClass:{value:sceneClass},sino:{value:sino},evidence:{value:evidence},compareWater:{value:false},satellite:{value:empty},baseline:{value:0},outlines:{value:true},cover:{value:cover},chm:{value:empty},bounds:{value:new T.Vector4(west,north,east-west,south-north)},
     base:{value:info.datum},roads:{value:true},water:{value:true},green:{value:true},canopyHeights:{value:false},
     contours:{value:false},interval:{value:1},groundExtent:{value:extent||empty}};
@@ -83,13 +86,15 @@ export async function loadGeography(folder='art/3d/'){
     void main(){ground=position;smoothNormal=normal;mapUV=(position.xz-bounds.xy)/bounds.zw;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
   `,fragmentShader:`
     ${shadowGLSL}
-    uniform float sportReady,fieldReady;uniform sampler2D sportCover,sportGrain,groundField;uniform vec4 bounds;uniform sampler2D cover,chm,satellite,sino,evidence,sceneClass,groundExtent;uniform bool compareWater;uniform float base,interval;uniform int baseline;uniform bool outlines;
+    uniform float sportReady,fieldReady;uniform vec4 fieldFrame;uniform sampler2D sportCover,sportGrain,groundField;uniform vec4 bounds;uniform sampler2D cover,chm,satellite,sino,evidence,sceneClass,groundExtent;uniform bool compareWater;uniform float base,interval;uniform int baseline;uniform bool outlines;
     uniform float envIce;uniform bool roads,water,green,canopyHeights,contours,waterMask;
     varying vec3 ground,smoothNormal;varying vec2 mapUV;
     uniform bool districtView;uniform int activeZone;uniform vec3 zoneColors[12];uniform sampler2D districtTex;
     float noise(vec2 xy){vec3 q=fract(vec3(xy.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
     // Metres to the mapped shoreline, negative on the water (tools/detail/water_edges.py, ±8 m).
-    float shoreAt(vec2 uv){return texture2D(groundField,uv).g*15.9375-8.;}
+    // The field covers only the part of the map that has lawns and water (art/ground-field.json).
+    vec2 fieldAt(vec2 uv){return texture2D(groundField,uv*fieldFrame.zw+fieldFrame.xy).rg;}
+    float shoreAt(vec2 uv){return fieldAt(uv).g*15.9375-8.;}
     void main(){
       vec4 layers=floor(texture2D(cover,mapUV)*255.+.5);
       #ifndef SOLID
@@ -159,7 +164,7 @@ export async function loadGeography(folder='art/3d/'){
           // at ½ instead. The B-spline share still steps along shallow diagonals of the class grid;
           // the field runs straight and curved at any zoom. A faint noise frays the turf line.
           if(fieldReady>.5 && best<2 && share[2]+share[3]<.25 && nearest[1]<9. && nearest[0]<9.){
-            float edge=texture2D(groundField,mapUV).r+(softNoise(ground.xz*1.7)-.5)*.06;
+            float edge=fieldAt(mapUV).r+(softNoise(ground.xz*1.7)-.5)*.06;
             best=edge>.5?1:0;
           }
           if(pick[best].a>=1.)layers=pick[best];
@@ -537,10 +542,13 @@ export async function loadGeography(folder='art/3d/'){
         }
         #endif
         vec3 ink=mix(cityInk(city,ground,roads),campusInk(city,roads),survey);
-        tint=mix(ink,tint,detail);
+        // Mapped water keeps its own tone past the campus ground's edge: with the city's ink under it,
+        // one river changed from teal to violet along that edge (万泉河 north of 朗润园).
+        bool river=water && w>0. && r!=5.;
+        if(!river)tint=mix(ink,tint,detail);
         #ifdef REGIONAL
         // Grey brick wall capped with dark tiles (圆明园's east wall, seen from above).
-        tint=mix(tint,vec3(.40,.40,.39),wall);
+        if(!river)tint=mix(tint,vec3(.40,.40,.39),wall);
         #endif
       }
       // Water known only from the evidence raster (hydro 4, no mapped water) is drawn on campus
@@ -708,7 +716,7 @@ export async function loadGeography(folder='art/3d/'){
       // Lawn and water edge fields refine close views only (the class pick runs below 0.9 m a pixel).
       if(scale<.6 && !fieldRequested){
         fieldRequested=true;
-        retry(()=>imageTexture(folder+'ground-field.webp',{priority:'low'})).then(t=>{
+        retry(()=>imageTexture(folder+'ground-field.webp?v='+field.revision,{priority:'low'})).then(t=>{
           t.format=T.RGFormat;t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;
           uniforms.groundField.value=t;uniforms.fieldReady.value=1;invalidate();
         }).catch(()=>{fieldRequested=false;});

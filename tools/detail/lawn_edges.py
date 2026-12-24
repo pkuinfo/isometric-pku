@@ -17,6 +17,9 @@ which keeps the edge within ≈ 0.2 m and the file near 150 kB.
 Idempotent within a cell or two; rerun after a ground bake:  python tools/detail/lawn_edges.py
 (then water_edges.py).
 """
+import hashlib
+import json
+
 import numpy as np
 from PIL import Image
 from scipy import ndimage
@@ -46,17 +49,36 @@ def smooth(cover, metres):
 
 
 def save_field(folder, channel, values):
-    """Replace one channel of ground-field.webp (0 lawn, 1 shore distance); returns the image."""
-    path = ROOT / folder / 'ground-field.webp'
-    image = np.array(Image.open(path).convert('RGB')) if path.exists() else np.zeros((*values.shape, 3), 'u1')
+    """Replace one channel of ground-field.webp (0 lawn, 1 shore distance); returns the whole image.
+
+    The file holds only the box that has lawn or water edges (art/ground-field.json, metres, bundled
+    with the page so a cached copy can never be read with another box;
+    graphics memory: 4.7 of 10.3 M cells at Tsinghua), with a rim of plain land the texture's clamp repeats."""
+    path, boxes_path = ROOT / folder / 'ground-field.webp', ROOT / 'art/ground-field.json'
+    boxes = json.loads(boxes_path.read_bytes()) if boxes_path.exists() else {}
+    west, north, east, south = json.loads((ROOT / folder / 'geography.json').read_bytes())['bounds']
+    cover = Image.open(ROOT / folder / 'geography.webp')
+    fine = (east - west) / cover.width < 1                 # fine grids are stored at half resolution
+    cols, rows = (cover.width // 2, cover.height // 2) if fine else cover.size
+    px = (east - west) / cols
+    image = np.zeros((rows, cols, 3), 'u1')
+    image[..., 1] = 255
+    if path.exists():
+        part = np.array(Image.open(path).convert('RGB'))
+        x, z = (round((a - b) / px) for a, b in zip(boxes.get(folder, {}).get('box', (west, north)), (west, north)))
+        image[z:z + part.shape[0], x:x + part.shape[1]] = part
     if channel is not None:
         image[..., channel] = values
-        Image.fromarray(image).save(path, lossless=True, quality=100, method=6)
+        used = np.argwhere((image[..., 0] > 0) | (image[..., 1] < 255))
+        (z0, x0), (z1, x1) = np.maximum(used.min(0) - 2, 0), np.minimum(used.max(0) + 3, (rows, cols))
+        Image.fromarray(image[z0:z1, x0:x1]).save(path, lossless=True, quality=100, method=6)
+        boxes[folder] = {'box': [round(float(v), 4) for v in (west + x0 * px, north + z0 * px, west + x1 * px, north + z1 * px)],
+                         'revision': hashlib.sha256(path.read_bytes()).hexdigest()[:16]}
+        boxes_path.write_text(json.dumps(boxes, sort_keys=True) + '\n')
     return image
 
 
 def main():
-    import json
     for folder in ('art/3d', 'art/tsinghua'):
         path = ROOT / folder / 'geography.webp'
         info = json.loads((ROOT / folder / 'geography.json').read_bytes())
