@@ -16,10 +16,13 @@ const FLAGS={
   // 240k triangles three buildings used it up and every other one in a close view stayed on its
   // ~470-triangle overview mesh (crumpled walls, no windows); at 1024 px the whole-campus shadow
   // map drew an acne hatch over the roofs. Phones on this tier take LITE instead.
+  // Close landmarks take detail 1 as on medium: detail 0 is the far look, which leaves the windows of
+  // several (清华学堂's courtyard) to the distance. All 127 at detail 1 are 660k triangles, ≤ 1.9 MB
+  // of 512 px textures each.
   // pixelBudget caps drawing-buffer pixels; msaa is the scene capture's sample count. Frames in
   // motion render at the same resolution as frames at rest (no dynamic resolution: it read as blur
   // and mosaic during zoom).
-  low:{surfaceDetail:false,maxDpr:1,shadowSize:2048,ambientOcclusion:false,treeDetail:0,textureSize:512,landmarkDetail:0,landmarkAhead:4,triangleBudget:1300000,glassBlur:false,
+  low:{surfaceDetail:false,maxDpr:1,shadowSize:2048,ambientOcclusion:false,treeDetail:0,textureSize:512,landmarkDetail:1,landmarkAhead:4,triangleBudget:1300000,glassBlur:false,
     pixelBudget:1400000,msaa:0,nearModels:32,farDetail:0,midModels:true},
   medium:{surfaceDetail:true,maxDpr:1.5,shadowSize:2048,ambientOcclusion:false,treeDetail:1,textureSize:1024,landmarkDetail:1,landmarkAhead:8,triangleBudget:950000,glassBlur:true,
     pixelBudget:1900000,msaa:2,nearModels:32,farDetail:1},

@@ -488,9 +488,17 @@ vec3 warmSky(vec3 n){
   float facing=dot(n.xz,normalize(envSun.xz+vec2(1e-4)));
   return envGlow*(.65*max(0.,n.y)+1.4*max(0.,facing));
 }
-// Low tier: the original single-hemisphere model (sky + sun, four shadow taps, snow, wet
-// darkening, lamps, haze) — no occlusion, specular, sheen or tone curve.
-vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools){
+// Sky above, sunlit ground below, for every tier. Masonry walls also see the sunlit ground and
+// neighbouring facades; display-space photos of shaded 青砖 and brick hold ~0.6 of the sunlit value,
+// so vertical faces get extra fill. Foliage passes fill 0: its shaded flanks should stay deep.
+vec3 ambientLight(vec3 normal,float fill){
+  return mix(envGround,envSky,.5+.5*normal.y)*(1.+fill*(1.-abs(normal.y))*(1.-envDark));
+}
+// Low tier: ambient and sun as on the other tiers, four shadow taps, snow, wet darkening, lamps,
+// haze — no occlusion, specular, sheen or tone curve. (Its ambient was the sky alone at .80 on
+// walls, without ground bounce or fill: shaded walls held .65 of the high tier's light and sunlit
+// ones .8, so whole campuses read as dark blue-grey blocks; roofs were right.)
+vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools,float fill){
   float slope=clamp(normal.y,0.,1.);
   if(envWeather.z>0. && snowCover>0.){
     float shelter=.74*snowPatch(p.xz*.069)+.26*snowPatch(p.xz*.23);
@@ -502,7 +510,7 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
   float soak=smoothstep(0.,.62,envWeather.y)*wet*(.18+.36*slope);
   ink*=1.-soak;
   float sun=max(0.,dot(normal,envSun));
-  vec3 illumination=envSky*(.80+.20*slope)+warmSky(normal)+envBeam*sun*(sun>0.?lightAt(p+shadowLift(normal)):1.);
+  vec3 illumination=ambientLight(normal,fill)+warmSky(normal)+envBeam*sun*(sun>0.?lightAt(p+shadowLift(normal)):1.);
   illumination+=envSky*envWeather.y*wet*smoothstep(.55,1.,slope)*.16;
   float skyFace=.5+.5*dot(normal,vec3(-.56,.65,.51));
   illumination+=envSky*(skyFace-.45)*(.10*envWeather.x+NIGHT_MOON*envDark);
@@ -520,7 +528,7 @@ vec3 lowTierLight(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float po
 float facadeSkyShade=1.,facadeSunShade=1.;
 vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,float pools,float rough,float f0,float fill,bool rich){
   if(envPhysical<.5)return ink;
-  if(envTier<.5)return lowTierLight(ink,p,normal,snowCover,wet,pools);
+  if(envTier<.5)return lowTierLight(ink,p,normal,snowCover,wet,pools,fill);
   float slope=clamp(normal.y,0.,1.);
   if(envWeather.z>0. && snowCover>0.){
     // Broad, continuous patches follow the surface in world space as the camera moves.
@@ -561,10 +569,7 @@ vec3 surfaceLightFill(vec3 ink,vec3 p,vec3 normal,float snowCover,float wet,floa
   // The shadow only scales the sun terms (diffuse and specular), both zero facing away from the
   // sun: those pixels skip the map taps (same output, a third of the walls in most views).
   float shadow=nDotL>0.?shadowTaps(p+shadowLift(normal),rich)*facadeSunShade:1.,ao=(rich?skyOcclusion(p,normal):1.)*facadeSkyShade;
-  // Masonry walls also see the sunlit ground and neighbouring facades; display-space photos
-  // of shaded 青砖 and brick hold ~0.6 of the sunlit value, so vertical faces get extra fill.
-  // Foliage passes fill 0: its shaded flanks should stay deep.
-  vec3 ambient=mix(envGround,envSky,.5+.5*normal.y)*ao*(1.+fill*(1.-abs(normal.y))*(1.-envDark))+warmSky(normal)*ao;
+  vec3 ambient=(ambientLight(normal,fill)+warmSky(normal))*ao;
   vec3 illumination=ambient+envBeam*max(0.,nDotL)*shadow;
   // Horizon glow: within an hour of sunrise/sunset the sky around the sun is bright and warm,
   // and vertical faces turned towards it pick that up even where a building further along
