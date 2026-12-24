@@ -5,6 +5,7 @@ import {warm,OCCLUDERS} from '../orbit-warm.js';
 import {fadeClock,framesSlow} from '../fade-clock.js';
 import {boxOf} from '../geometry-bounds.js';
 import {record,replay} from './recorder.js';
+import {buildBytes,freeGpu,toFree} from './budget.js';
 import {settle as settleFootings} from './lib/settle.js';
 
 /*
@@ -795,7 +796,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     // switching now dropped the voxels at once and the bake popped in a batch rebuild later.
     if(to==='far' && !ready && from===null && !entry.hidden){if(cut)refresh();return;}
     if(from===null && ready && voxelFade(entry,to))return;
-    entry.shown=to;
+    onGpu(entry);entry.shown=to;onGpu(entry);
     // Without the shared fade the models go at once, here: the last of voxelFade's tries can come from
     // its own timer, and with the look already shown no later update() took them away. 紫荆's 13
     // dormitories then kept their blurry overview brick through the rebuilt fronts.
@@ -831,7 +832,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     const duration=FADE_MS;
     if(entry.spec.clip)entry.clipAfter=true;
     else{for(const id of entry.spec.replaces)arch.replace(id,true,duration);entry.hidden=true;}
-    entry.shown=to;
+    entry.shown=to;onGpu(entry);
     shadowsChanged();
     startFade(entry,{from:null,to,start:performance.now(),duration,voxels});
     return true;
@@ -1087,6 +1088,28 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // first, once the view moves on and more than that many are kept.
   const aheadSet=new Set();let aheadDone=false,aheadTurn=false;
   const axis=new T.Ray(),centre=new T.Vector3();
+  // Close-up builds that were on screen keep their GPU copy up to the tier's landmarkMemory; past it
+  // the longest unseen give theirs up (budget.js) before the frame that uploads the new one, so a
+  // jump never holds two places' worth. Geometry and canvases stay in memory, and three uploads them
+  // again on the next draw: coming back shows the same build at once, no rebuild, no far look first.
+  let trimming=false;
+  function onGpu(entry){
+    const data=entry.built.get(entry.shown)?.userData;
+    if(!data)return;
+    data.used=performance.now();
+    if(data.gpu)return;
+    data.gpu=true;
+    if(!trimming){trimming=true;queueMicrotask(trimGpu);}
+  }
+  function trimGpu(){
+    trimming=false;
+    const builds=[];
+    for(const entry of entries)for(const [key,object] of entry.built){
+      const data=object.userData;
+      if(data.gpu)builds.push({object,bytes:data.bytes??=buildBytes(object),used:data.used,keep:object.visible || entry.shown===key || Boolean(entry.fade)});
+    }
+    for(const {object} of toFree(builds,qualityFlags().landmarkMemory*1e6)){freeGpu(object);object.userData.gpu=false;}
+  }
   function ahead(){
     if(aheadDone || !last || painting)return false;
     const flags=qualityFlags(),size=flags.textureSize,cap=flags.landmarkAhead??0,level=Math.min(flags.landmarkDetail,1);
@@ -1146,6 +1169,7 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   }
   function hide(entry){
     if(entry.shown===null)return;
+    onGpu(entry);
     entry.target=null;
     let changed=fading.delete(entry);entry.fade=null;
     for(const built of entry.built.values()){changed||=built.visible;built.visible=false;built.userData.fade?.value.set(0,1);}
@@ -1213,7 +1237,8 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
         if(!seen.has(o.geometry)){seen.add(o.geometry);for(const a of Object.values(o.geometry.attributes))bytes+=a.array.byteLength;bytes+=o.geometry.index?.array.byteLength||0;}
         const map=o.material.uniforms?.map?.value;if(map?.image && !seen.has(map)){seen.add(map);bytes+=map.image.width*map.image.height*4;}
       });list.push(entry.spec.id+':'+((bytes-before)/1e6).toFixed(1));}
-      return {done:aheadDone,ahead:aheadSet.size,aheadMB:+(bytes/1e6).toFixed(1),list:list.join(' '),prebaked:entries.filter(e=>e.prebaked).length,baked:entries.filter(e=>e.baked).length,total:entries.length,queued:queue.size,painting:Boolean(painting)};},
+      let kept=0,keptMB=0;for(const e of entries)for(const o of e.built.values())if(o.userData.gpu){kept++;keptMB+=(o.userData.bytes??=buildBytes(o))/1e6;}
+      return {done:aheadDone,kept,keptMB:Math.round(keptMB),ahead:aheadSet.size,aheadMB:+(bytes/1e6).toFixed(1),list:list.join(' '),prebaked:entries.filter(e=>e.prebaked).length,baked:entries.filter(e=>e.baked).length,total:entries.length,queued:queue.size,painting:Boolean(painting)};},
     state(){
       const view=last;if(!view)return [];
       return entries.filter(e=>frustum.intersectsBox(e.box)).map(e=>({id:e.spec.id,shown:e.shown,pixels:Math.round(e.size*view[1].clientHeight/view[2]),queued:queue.has(e),built:[...e.built.keys()],painting:painting?.entry===e,hidden:e.hidden,batch:hiddenData[e.slot],fade:e.fade&&[e.fade.from,e.fade.to,e.fade.voxels||''].join('>'),levels:e.spec.replaces.map(id=>e.region.architecture.level?.(id)).join(','),target:e.target,prebaked:Boolean(e.prebaked)}));

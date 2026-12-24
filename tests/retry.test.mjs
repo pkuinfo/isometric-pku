@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {backoff,transient,retry,fetchRetry,contextGuard} from '../src/orbit/orbit-retry.js';
+import {backoff,transient,retry,fetchRetry,contextGuard,lastReload,takeReload,reloadOnce,RELOAD_GAP} from '../src/orbit/orbit-retry.js';
 
 const instant={sleep:async()=>{}};
 
@@ -80,4 +80,57 @@ test('a context that never comes back escalates once',()=>{
   assert.equal(guard.lost,true);
   guard.restore();
   assert.equal(guard.lost,false);
+});
+
+test('a hidden map waits for its return before it gives up',()=>{
+  const clock=fakeTimers(),events=[];let hidden=false;
+  const guard=contextGuard({...clock,watching:()=>!hidden,onGiveUp:()=>events.push('give up')});
+  guard.wake();assert.equal(clock.timers.size,0);   // nothing lost, nothing to wait for
+  guard.lose();hidden=true;guard.sleep();clock.fire();
+  assert.deepEqual(events,[]);
+  hidden=false;guard.wake();guard.wake();
+  assert.equal(clock.timers.size,1);
+  clock.fire();
+  assert.deepEqual(events,['give up']);
+  // Hidden without a visibility event (another view on top): the wait ends silently, wake() restarts it.
+  guard.lose();hidden=true;clock.fire();hidden=false;
+  assert.equal(events.length,1);
+  guard.wake();clock.fire();
+  assert.equal(events.length,2);
+});
+
+const memoryStore=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v))};};
+
+test('a context that never returns reloads the page once per incident, then shows the card',async()=>{
+  const box=memoryStore(),log=[];let now=1e6;
+  const run=()=>reloadOnce({store:()=>box,state:{tier:'medium',layers:[true,'2']},probe:()=>true,reload:()=>log.push('reload'),card:()=>log.push('card'),now:()=>now,...instant});
+  assert.equal(await run(),'reload');
+  assert.deepEqual(lastReload(()=>box,now),{tier:'medium',layers:[true,'2'],at:1e6});
+  // The new page takes the state once; the time and the tier keep guarding.
+  assert.deepEqual(takeReload(()=>box,now).layers,[true,'2']);
+  assert.deepEqual(takeReload(()=>box,now),{tier:'medium',at:1e6});
+  now+=RELOAD_GAP-1;
+  assert.equal(await run(),'spent');
+  assert.deepEqual(log,['reload','card']);
+  now+=1;
+  assert.equal(lastReload(()=>box,now),null);
+  assert.equal(await run(),'reload');
+});
+
+test('no reload without a context to reload into, nor without a note to stop a loop',async()=>{
+  const log=[],box=memoryStore();let free=3;
+  const settings={reload:()=>log.push('reload'),card:()=>log.push('card'),...instant};
+  assert.equal(await reloadOnce({...settings,store:()=>box,probe:()=>--free<0}),'reload');
+  assert.deepEqual(log,['reload']);
+  log.length=0;
+  assert.equal(await reloadOnce({...settings,store:memoryStore,probe:()=>false}),'blocked');
+  assert.deepEqual(log,['card']);
+  log.length=0;
+  const denied=()=>{throw new Error('denied');};
+  assert.equal(await reloadOnce({...settings,store:denied,probe:()=>true}),'untracked');
+  assert.equal(await reloadOnce({...settings,store:()=>({getItem:()=>null,setItem(){}}),probe:()=>true}),'untracked');
+  assert.deepEqual(log,['card','card']);
+  log.length=0;
+  assert.equal(await reloadOnce({...settings,store:memoryStore,probe:()=>true,stopped:()=>true}),'stopped');
+  assert.deepEqual(log,[]);
 });

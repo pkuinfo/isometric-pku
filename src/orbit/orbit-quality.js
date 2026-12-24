@@ -23,11 +23,11 @@ const FLAGS={
   // motion render at the same resolution as frames at rest (no dynamic resolution: it read as blur
   // and mosaic during zoom).
   low:{surfaceDetail:false,maxDpr:1,shadowSize:2048,ambientOcclusion:false,treeDetail:0,textureSize:512,landmarkDetail:1,landmarkAhead:4,triangleBudget:1300000,glassBlur:false,
-    pixelBudget:1400000,msaa:0,nearModels:32,farDetail:0,midModels:true},
+    pixelBudget:1400000,msaa:0,nearModels:32,farDetail:0,midModels:true,landmarkMemory:40},
   medium:{surfaceDetail:true,maxDpr:1.5,shadowSize:2048,ambientOcclusion:false,treeDetail:1,textureSize:1024,landmarkDetail:1,landmarkAhead:8,triangleBudget:950000,glassBlur:true,
-    pixelBudget:1900000,msaa:2,nearModels:32,farDetail:1},
+    pixelBudget:1900000,msaa:2,nearModels:32,farDetail:1,landmarkMemory:60},
   high:{surfaceDetail:true,maxDpr:2,shadowSize:3072,ambientOcclusion:true,treeDetail:2,textureSize:2048,landmarkDetail:2,landmarkAhead:40,triangleBudget:950000,glassBlur:true,
-    pixelBudget:2700000,msaa:4,nearModels:32,farDetail:2},
+    pixelBudget:2700000,msaa:4,nearModels:32,farDetail:2,landmarkMemory:60},
 };
 
 // Low-tier phones, and any device reporting 2 GB of memory or less: the geometry and shadow budget
@@ -41,6 +41,8 @@ const listeners=new Set();
 // landmarkAhead = how many landmarks near the view keep their first close-up level built ahead
 // of a zoom-in (landmarks/index.js ahead()): ~3-6 MB of canvas and geometry each, so phones
 // (medium) keep 8, desktops 40.
+// landmarkMemory = MB of GPU memory for close-up landmark builds that were on screen: over it the
+// longest unseen are taken off the GPU (landmarks/budget.js).
 // surfaceDetail = the per-pixel material extras (atlas + normal maps, occlusion, specular,
 // soft penumbrae, ground octaves, edge smoothing, water mirror). `lean` switches them off
 // within the current tier; only `#…&detail=lean` sets it (A/B runs), never the running map.

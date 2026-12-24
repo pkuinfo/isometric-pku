@@ -40,20 +40,53 @@ export function fetchRetry(url,{read='json',options,fetcher=globalThis.fetch,...
 
 // WebGL context loss bookkeeping. While lost, nothing may be reported as drawn: frames
 // painted into a lost context are blank. Gives up (onGiveUp) if the browser never restores.
-export function contextGuard({onLost,onRestored,onGiveUp,timeout=15000,setTimer=setTimeout,clearTimer=clearTimeout}={}){
+// watching(): false while the map is hidden. Phones take the context from a background tab and give
+// it back on return, so the wait only runs in view: sleep() when it is hidden, wake() when it is back.
+export function contextGuard({onLost,onRestored,onGiveUp,timeout=15000,watching=()=>true,setTimer=setTimeout,clearTimer=clearTimeout}={}){
   let lost=false,timer=null;
+  const wait=()=>{clearTimer(timer);timer=setTimer(()=>{timer=null;if(lost && watching())onGiveUp?.();},timeout);};
   return {
     get lost(){return lost;},
-    lose(){
-      clearTimer(timer);lost=true;onLost?.();
-      timer=setTimer(()=>{timer=null;if(lost)onGiveUp?.();},timeout);
-    },
+    lose(){lost=true;onLost?.();wait();},
     restore(){
       clearTimer(timer);timer=null;
       if(!lost)return;
       lost=false;onRestored?.();
     },
+    sleep(){clearTimer(timer);timer=null;},
+    wake(){if(lost && timer===null)wait();},
     // A frame may be presented (and count as the first frame) only with a live context.
     canDraw(gl){return !lost && !gl?.isContextLost?.();},
   };
+}
+
+// The browser never gave the context back: reload the page, once. The reload is noted in session
+// storage before it happens; a second loss within RELOAD_GAP, or storage that does not hold the
+// note, ends at the recovery card, so this can never loop. probe() asks whether a new page would get
+// a context at all: Chromium refuses a page that ran the GPU out of memory ("blocked", over 110 s and
+// under 170 s measured), and a reload by script meanwhile fails too. Until it would work, the question
+// is asked again under the "recovering" card. `state` travels with the note.
+const RELOAD_KEY='cloud-campus:context';
+export const RELOAD_GAP=600000;
+export function lastReload(store,now=Date.now()){
+  try{const note=JSON.parse(store().getItem(RELOAD_KEY));return note && now-note.at<RELOAD_GAP?note:null;}catch{return null;}
+}
+// The note on the page after the reload: its state is taken once (a later reload by hand starts
+// clean), the time and the tier stay until RELOAD_GAP is over.
+export function takeReload(store,now=Date.now()){
+  const note=lastReload(store,now);
+  if(note)try{store().setItem(RELOAD_KEY,JSON.stringify({at:note.at,tier:note.tier}));}catch{}
+  return note;
+}
+export async function reloadOnce({store,state={},probe,reload,card,stopped=()=>false,sleep=pause,now=Date.now,waits=[0,5000,15000,30000,45000,15000,45000]}={}){
+  if(lastReload(store,now())){card();return 'spent';}
+  for(const wait of waits){
+    if(wait)await sleep(wait);
+    if(stopped())return 'stopped';
+    if(!probe())continue;
+    try{store().setItem(RELOAD_KEY,JSON.stringify({...state,at:now()}));}catch{}
+    if(!lastReload(store,now())){card();return 'untracked';}
+    reload();return 'reload';
+  }
+  card();return 'blocked';
 }
