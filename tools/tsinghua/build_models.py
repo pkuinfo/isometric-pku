@@ -38,6 +38,9 @@ CONTROL={
     '北体育馆':(17.75,'校方公布建筑高度','https://www.tsinghua.org.cn/__local/4/7F/DB/08342DE525951C126CEC697A74B_E599FA3D_3C87CA.pdf'),
     '新清华学堂':(32.6,'校方公布局部台塔标高','https://www.tsinghua.org.cn/info/1954/15001.htm'),
     '大礼堂':(27,'修缮项目公布建筑高度',AUDITORIUM),
+    # 双清苑 slabs: see SOURCES.md (CNBH reads 27–29 m for blocks the photo shows with 18 storeys).
+    **{i:(52.2,'百科照片数得 18 层 × 2.9 米估算（照片中两栋相接板楼，五单元与六单元）','https://baike.baidu.com/item/双清苑二期/23072362') for i in ('way/852490437','way/852490438')},
+    **{i:(49.3,'与 9、10 号楼同式，影像立面倾斜长度为其 0.96 倍，折 17 层 × 2.9 米估算','https://baike.baidu.com/item/双清苑二期/23072362') for i in ('way/852490440','way/852490441')},
     # Beside 二校门 CNBH (3 pixels) reads the cedar canopy as a 21–24 m roof; see SOURCES.md.
     'way/937833951':(5,ERMEN_LOW,ERMEN_PHOTO),
     'way/937833952':(5,ERMEN_LOW,ERMEN_PHOTO),
@@ -119,7 +122,7 @@ def build(cache,base):
         centre=np.round((lo+hi)/2,3);key=ident.replace('/','-');offset=len(far);far.extend(far_mesh.pack(centre))
         (OUT/'models'/(key+'.bin.gz')).write_bytes(gzip.compress(near_mesh.pack(centre),compresslevel=5,mtime=0))
         catalog.append(dict(id=ident,file=key,origin=centre.tolist(),bounds=[*lo.tolist(),*hi.tolist()],offset=offset,count=len(far_mesh.tris),detail=len(near_mesh.tris)))
-        library={'way/937482182':'建华楼（清华经管新楼）','relation/20779764':'清华图书馆西馆（逸夫馆）','relation/20779765':'清华图书馆老馆','way/852646108':'清华图书馆北馆（李文正馆）'}
+        library={'way/162966747':'蓝旗营社区','way/937482182':'建华楼（清华经管新楼）','relation/20779764':'清华图书馆西馆（逸夫馆）','relation/20779765':'清华图书馆老馆','way/852646108':'清华图书馆北馆（李文正馆）'}
         display=library.get(ident) or name or '未命名建筑 '+ident.split('/')[1]
         # The middle of a U-shaped bounding box may land on the next building.
         # Keep that centre for framing, but place the name inside its own footprint.
@@ -157,6 +160,7 @@ def build(cache,base):
         original_name=name
         if ident=='relation/1260420':name='近春园荷塘'
         if ident=='node/380418396':name='清华西门'
+        if ident=='node/13239886792':name=original_name='蓝旗营'   # OSM says 正蓝旗; the gate sign reads 蓝旗营社区 (Commons photo 2021)
         if ident=='node/1363454895':name='清华东门'   # the main gate facing 中关村东路 (主楼 axis); OSM names it 东南门
         pt=g.representative_point();cat={'water':'水系','channel':'水系','road':'道路交通','zone':'园区'}.get(kind,'清华地点')
         places.append(dict(id=ident,name=name,point=[round(pt.x,2),round(pt.y,2)],major=name in LANDMARKS,district=cat,aliases=[original_name,'清华大学'+original_name]+(['东门','清华大学东门','主校门','正门'] if ident=='node/1363454895' else []),source=t.get('cityUrl') or 'https://www.openstreetmap.org/'+ident,guide=GUIDE))

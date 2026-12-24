@@ -48,7 +48,7 @@ export function makeLabels(places,models,featured,terrain,onSelect,host,surface,
     if(!Number.isFinite(pt.x)||!Number.isFinite(pt.z))continue;
     const rank=categoryOrder.indexOf(p.district);
     indexed.set(p.id,{id:p.id,name:p.name,short:SHORT[p.id],district:p.district,pt,rank:(featured.has(p.id)||p.major)?-1:rank<0?6:rank,
-      known:!['未命名','待核','未核名','地图单体'].some(t=>p.name.includes(t)),source:p.source,title:[p.name,...(p.aliases||[])].join(' · ')});
+      known:!p.unlisted && !['未命名','待核','未核名','地图单体'].some(t=>p.name.includes(t)),source:p.source,title:[p.name,...(p.aliases||[])].join(' · ')});
   }
   // The same place often has several names nearby (OSM gate node "北京大学西门" beside the gate
   // building "西门"): names that contain one another within 30 m are twins, and only one shows.

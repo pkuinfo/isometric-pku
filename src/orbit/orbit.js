@@ -3,6 +3,7 @@ import {bindTouchCamera} from './touch-camera.js';
 import {createWaterPass} from './orbit-water.js';
 import {environmentUniforms} from './orbit-shadow.js';
 import {buildingAliases,applyPlaceFixes,createPlaceSearch,displayAliases,PLACE_REDIRECTS} from '../shared/campus-place-aliases.js';
+import {UNNAMED,placeSummary,quarterOf} from '../shared/place-names.js';
 import {persistentMapPanel} from '../ui/compact-sheet.js';
 import {showGlassPanel} from '../ui/liquid-glass.js';
 import {placeGlyph} from '../ui/place-glyph.js';
@@ -143,12 +144,12 @@ function unavailable(reason){
     if(rows?.length)p.bounds=[0,1,2].map(k=>Math.min(...rows.map(r=>r.bounds[k]))).concat([3,4,5].map(k=>Math.max(...rows.map(r=>r.bounds[k]))));
   }
   for(const m of catalog.models){
-    if(!places.has(m.id))places.set(m.id,{id:m.id,name:'未命名建筑 '+m.id.split('/').pop(),district:'未命名建筑'});
+    if(!places.has(m.id))places.set(m.id,{id:m.id,name:UNNAMED,district:'建筑',unlisted:true});
   }
   const placeNames=new Intl.Collator('zh-CN',{numeric:true});
   const featured=new Set(fixed.places.map(p=>p.id));
   const groups=new Map();
-  for(const p of [...places.values()].sort((a,b)=>placeNames.compare(a.name,b.name))){
+  for(const p of [...places.values()].filter(p=>!p.unlisted).sort((a,b)=>placeNames.compare(a.name,b.name))){
     const group=featured.has(p.id)?'校园地标':p.district || '建筑';
     if(!groups.has(group)){const g=document.createElement('optgroup');g.label=group;groups.set(group,g);}
     groups.get(group).append(new Option(p.name,p.id));
@@ -176,19 +177,20 @@ function unavailable(reason){
     const group=featured.has(p.id)?'校园地标':(p.district || '建筑');
     el('place-kicker').textContent=group.includes('清华') || group.includes('北大') || group==='校园地标'?group+' · '+campus:campus+' · '+group;
     el('place-name').textContent=p.name;
-    // One line from the data itself: the surveyed height, else the names it is also known by.
-    const others=displayAliases(p.name,p.aliases);
-    const note=p.heightNote?'高度 '+p.heightNote:others.length?'又称 '+others.join(' · '):'';
+    // What it is, how high, what else it is called; where the figure comes from is in panel().
+    const note=placeSummary(p,displayAliases(p.name,p.aliases));
     const noteNode=el('place-note');noteNode.textContent=note;noteNode.hidden=!note;
     const [lat,lon]=toLonLat(...placePoint(id));
     card.dataset.coords=lat.toFixed(5)+', '+lon.toFixed(5);
     const copy=el('place-copy');copy.lastChild.textContent='复制坐标';copy.title=card.dataset.coords;
     card.hidden=false;
   }
+  // An unnamed building has no entry in the browse list: the select falls back to its first line.
+  function showOption(id){place.value=id;if(place.selectedIndex<0)place.value='';}
   function setSelected(id){
     if(id===selected && (card.hidden===!id))return;
-    selected=id;place.value=id;fillCard(id);
-    if(id)rememberPlace(id);
+    selected=id;showOption(id);fillCard(id);
+    if(id && !places.get(id)?.unlisted)rememberPlace(id);
   }
   // Recent places (newest first, five at most) for the empty search field. Storage may be blocked
   // (private mode, previews): every access is guarded and the list is simply empty then.
@@ -551,12 +553,15 @@ function unavailable(reason){
       // beside the door (they frame every photo) stay.
       const withTrees=occlusion(field,box,azimuth,pitch,true,frame.entrance);
       // A low forecourt frame looks through every crown on its axis (六教: the lower 40 % was trees).
-      if(low || withTrees-occlusion(field,box,azimuth,pitch,false,frame.entrance)>.05){
+      // A landmark's front is also cleared of single tall trees far off (over 12 m), whose bare winter
+      // twigs reach above the crown heights the test knows; low planting there stays.
+      const hidden=low || withTrees-occlusion(field,box,azimuth,pitch,false,frame.entrance)>.05;
+      if(hidden || preferred){
         const a=rad(azimuth);
         // Low frames clear the whole width of the frame's foreground, but nothing behind the front.
         treeCut={id,x:frame.entrance[0],z:frame.entrance[1],dx:Math.sin(a),dz:Math.cos(a),
           r:low?clamp(.45*frame.extent*view.clientWidth/view.clientHeight,4,40):clamp(.3*frame.width,4,14),
-          tx:frame.target[0],tz:frame.target[2],...(low?{back:6}:{}),length:clamp((low?20:16)/Math.tan(rad(pitch)),25,low?80:60)};
+          tx:frame.target[0],tz:frame.target[2],tan:Math.tan(rad(pitch)),...(low?{back:6}:hidden?{}:{back:-12}),length:hidden?clamp((low?20:16)/Math.tan(rad(pitch)),25,low?80:60):0};
         trees.cut(treeCut);
       }
     }
@@ -838,7 +843,9 @@ function unavailable(reason){
     {landmark:isLandmark,featured:p=>featured.has(p.id) || !!p.major,locate:p=>{const m=byId.get(p.id),a=m?m.origin:pins.anchor(p);return m?[a[0],a[2]]:[a.x,a.z];}});
   // The campus in view: inside the Tsinghua hull, else 燕园 (critique 7 #8: 图书馆 typed over PKU listed six Tsinghua libraries).
   const inHull=(hull,x,z)=>{let inside=false;for(let i=0,j=hull.length-1;i<hull.length;j=i++){const [xi,zi]=hull[i],[xj,zj]=hull[j];if((zi>z)!==(zj>z) && x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside;}return inside;};
-  const searchContext=()=>{const {x,z}=controls.target;return {campus:inHull(THU_HULL,x,z)?'thu':'pku',at:[x,z]};};
+  // The overview shows both: 燕园's west side and Tsinghua's east side are on screen together.
+  const onScreen=(x,z)=>{const p=new T.Vector3(x,0,z).project(camera);return Math.abs(p.x)<1 && Math.abs(p.y)<1;};
+  const searchContext=()=>{const {x,z}=controls.target;if(onScreen(-450,150) && onScreen(2100,-1100))return {campus:null};return {campus:inHull(THU_HULL,x,z)?'thu':'pku',at:[x,z]};};
   const CAMPUS_TAG={thu:'清华',pku:'北大'};
   const compactSearch=matchMedia('(max-width:730px) and ((min-height:501px) or (orientation:portrait))');
   const matches=el('place-matches');
@@ -877,11 +884,13 @@ function unavailable(reason){
         for(const option of options){
           // A glyph, then the name (wrapping to a second line when long, never cut mid-name).
           const result=document.createElement('button');
-          result.type='button';result.title=option.textContent;result.setAttribute('aria-label',option.textContent+'，'+label);
+          result.type='button';
           const glyph=document.createElement('i'),text=document.createElement('span'),name=document.createElement('b');
           glyph.className='match-glyph';glyph.setAttribute('aria-hidden','true');
           glyph.innerHTML=placeGlyph(option.textContent,groupFor.get(option).label);
-          name.textContent=option.textContent;text.append(name);result.append(glyph,text);
+          // 1号楼 stands in several quarters: say which.
+          const p=places.get(option.value),quarter=quarterOf(p||{name:''})?.name;
+          name.textContent=option.textContent+(quarter && !p.name.includes(quarter)?' · '+quarter:'');text.append(name);result.append(glyph,text);result.title=name.textContent;result.setAttribute('aria-label',name.textContent+'，'+label);
           result.onclick=()=>selectMatch(option);matches.append(result);
         }
       }
@@ -902,7 +911,7 @@ function unavailable(reason){
       }
       listFiltered=!!term&&!compactSearch.matches;
       place.options[0].textContent=term&&!hits.length?'没有匹配的地点':'浏览校园';
-      place.value=listFiltered?'':selected;
+      showOption(listFiltered?'':selected);
     }
     return hits[0];
   }

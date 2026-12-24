@@ -1,3 +1,5 @@
+import {CARRIAGEWAY, CAMPUS_ROAD} from './road-markings.js';
+
 // Each corridor has a sequence of measured cross-sections and explicit openings.
 // Lanes are continuous in road coordinates even on bends and through width transitions.
 export function municipalStreets(corridors,draw){
@@ -12,7 +14,7 @@ export function municipalStreets(corridors,draw){
     };
     for(const link of road.links){
       const walk=link.kind==='footway',bike=link.kind==='cycleway';
-      draw.link(link.points,walk?2.2:bike?3.3:link.kind==='service'?4.2:6,walk?'#b9b2a2':bike?'#93958d':'#777a76',walk?2:1);
+      draw.link(link.points,walk?2.2:bike?3.3:link.kind==='service'?4.2:6,walk?'#b9b2a2':CAMPUS_ROAD,walk?2:1);
     }
     const sideOpen=(index,s)=>road.shoulderOpenings[index].some(([a,b])=>s>=a && s<=b);
     let runs=new Map();
@@ -31,7 +33,7 @@ export function municipalStreets(corridors,draw){
       if(i){
         const [prev,A,L,R,B]=rows[i-1],mid=(s+prev)/2;
         const ribbon=(aa,bb,cc,dd,color,lift,kind)=>band(xy(prev,aa),xy(prev,bb),xy(s,cc),xy(s,dd),color,lift,kind);
-        ribbon(A,B,b,a,'#757775',.09,1);
+        ribbon(A,B,b,a,CARRIAGEWAY,.09,1);
         {
           // 颐和园路's median is planted (turf, hedges and trees in photos and imagery): lawn, not
           // the asphalt-shaded pale swatch it was; 成府路's is a paved island.
