@@ -366,6 +366,16 @@ export function landmarkMaterial(opts={}){
       ${shadowGLSL}
       uniform sampler2D map;uniform float hasMap,snowCover,wetness,alphaCut,glow,fillAmount,groundLevel,planSide;uniform vec3 tintColor;uniform vec3 flood;
       varying vec3 world,vNormal,vColor,vLocal;varying vec2 vUv;varying float vGlow;
+      // Seasonal parts: set by the material up close, by the glow code in the batch (see bake()).
+      #ifdef LAWN
+      const float plant=1.;
+      #elif defined(VINE)
+      const float plant=2.;
+      #elif defined(BATCH)
+      #define plant floor(vGlow*255.+.5)
+      #else
+      const float plant=0.;
+      #endif
       uniform vec2 landmarkFade;uniform vec4 fineTo;
       #ifdef BATCH
       varying float vHide;
@@ -393,28 +403,29 @@ export function landmarkMaterial(opts={}){
         #ifndef ROOF_TILES
         if(hasMap>.5){vec4 t=texture2D(map,vUv);if(alphaCut>0. && t.a<alphaCut)discard;ink*=t.rgb;lit=1.-t.a;}
         #endif
-        #ifdef LAWN
+        #if defined(LAWN) || defined(BATCH)
         // Turf and earth mounds (opts.lawn): green parts take the campus lawns' seasons
         // (orbit-geography.js meadow tint): lime in spring, warm in autumn, dry straw in winter.
-        if(envPhysical>.5 && ink.g>ink.r+.04 && ink.g>ink.b+.04){
+        if(plant==1. && envPhysical>.5 && ink.g>ink.r+.04 && ink.g>ink.b+.04){
           vec3 meadow=ink*mix(vec3(.96,1.03,.99),vec3(1.10,1.07,.94),envPhenology.y);
           meadow=mix(meadow,ink*vec3(1.19,.99,.79),envPhenology.z);
           ink=mix(meadow,vec3(.68,.64,.50)*(.82+.20*ink.g),envPhenology.w*.72);
         }
         #endif
-        #ifdef VINE
+        #if defined(VINE) || defined(BATCH)
         // Deciduous climbers (opts.vine): leaf-green parts (g clearly above r and b) and wisteria
         // purple parts (b above g, r above g) follow the shared phenology. Bloom when the leaf-out
         // is nearly done while the spring flush is still on: ≈ 20 Apr – 10 May in Beijing.
-        // Leaves May–Oct, yellow in autumn; bare otherwise. Other colours (posts, trellis) stay.
-        {
+        // Leaves May–Oct, yellow in October (like the trees, not from the first days of September);
+        // bare otherwise. Other colours (posts, trellis) stay.
+        if(plant==2.){
           float x=envPhenology.x,bloom=smoothstep(.85,.97,x)*smoothstep(.12,.25,envPhenology.y),leaf=envPhenology.z>.05?smoothstep(.40,.50,x):smoothstep(.93,.99,x);   // autumn: hold until ≈ 1 Nov
           bool green=ink.g>ink.r+.04 && ink.g>ink.b+.04,purple=ink.b>ink.g+.04 && ink.r>ink.g;
           if(purple && bloom<.5){
             if(leaf<.5 || dot(ink,vec3(.3,.59,.11))>.6)discard;   // racemes (pale) go with the bloom
             ink=vec3(.36,.50,.23);green=true;
           }
-          if(green){if(leaf<.5)discard;ink=mix(ink,vec3(.60,.55,.29),.85*envPhenology.z);}
+          if(green){if(leaf<.5)discard;ink=mix(ink,vec3(.60,.55,.29),.85*smoothstep(.55,1.,envPhenology.z));}
         }
         #endif
         #ifdef FLAT
@@ -567,6 +578,9 @@ function bake(object,slot){
     const P=g.attributes.position,C=g.attributes.color,UV=g.attributes.uv;
     const map=u.hasMap?.value>.5?u.map.value:null,avg=map?textureAverager(map):null;
     const tint=u.tintColor?.value||{x:1,y:1,z:1},gl=u.glow?.value||0,flood=u.flood?.value;
+    // Turf and climbers follow the seasons in the batch too: they glow by a code no eye can see
+    // (1 lawn, 2 vine, in 255ths), and nothing else glows that little.
+    const seasonal=mesh.material.defines?.LAWN?1:mesh.material.defines?.VINE?2:0;
     for(let i=0;i+2<P.count;i+=3){
       let t=[1,1,1,1];
       if(avg&&UV){
@@ -579,7 +593,7 @@ function bake(object,slot){
         col.push(r*tint.x*t[0],gg*tint.y*t[1],b*tint.z*t[2]);
         // Floodlit landmarks keep their uplight in the overview batch, as glow (warm, additive).
         const wash=flood?.x>0?flood.x*Math.exp(-Math.max(0,p.y-flood.y)/flood.z)*(.3*r*tint.x*t[0]+.59*gg*tint.y*t[1]+.11*b*tint.z*t[2])*1.1:0;
-        glow.push(gl*(1-t[3])+wash);slots.push(slot);
+        const shine=gl*(1-t[3])+wash;glow.push(shine>=.012?shine:seasonal/255);slots.push(slot);
       }
     }
   });
