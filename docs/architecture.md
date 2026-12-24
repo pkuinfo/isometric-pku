@@ -32,14 +32,14 @@ bunx bun@1.3.9 tools/detail/landmark_looks.mjs
 
 ## 等距瓦片烘焙
 
-等距模式的瓦片由三维视图渲染：`index.html?pixel=1&bake=1` 把三维引擎锁定在等距图的投影上（方位 45°、俯角 30°、正交、每米 3 个地图像素），并让画面内的所有近景模型与树冠都取全细节、水面静止，相邻画幅才能无缝拼接。`tools/pixel_bake/bake.mjs` 用无头 Chromium 在真实 GPU 上逐幅截取 2048 像素见方的画面（北大在第 8 级，即每米 24 像素；清华在第 4 级），`tools/pixel_bake/tiles.py` 再切成 512 像素的 WebP 瓦片：烘焙级直接裁切，其余各级是上一级 2×2 的盒式缩小，因此各级都是同一次渲染的超采样。只写已发布清单（`art/detail/tiles.js`、`art/tsinghua/pixel.js`）中的瓦片，校园岛边缘的透明度沿用被替换的瓦片，城市底图仍从边缘透出。光照固定为 2026 年 9 月 23 日上午 10 点晴天。
+等距模式的瓦片由三维视图渲染：`index.html?pixel=1&bake=1` 把三维引擎锁定在等距图的投影上（方位 45°、俯角 30°、正交、每米 3 个地图像素），并让画面内的所有近景模型与树冠都取全细节、水面静止，相邻画幅才能无缝拼接。随画面纵深变化的效果（湖面映天、霾、日落辉光）在烘焙时取固定值（`envAlong`=0），否则两幅相接处的水面会有一道横线。`tools/pixel_bake/bake.mjs` 用无头 Chromium 在真实 GPU 上逐幅截取 2048 像素见方的画面（北大在第 8 级，即每米 24 像素；清华在第 4 级），`tools/pixel_bake/tiles.py` 再切成 512 像素的 WebP 瓦片：烘焙级直接裁切，其余各级是上一级 2×2 的盒式缩小，因此各级都是同一次渲染的超采样。只写已发布清单（`art/detail/tiles.js`、`art/tsinghua/pixel.js`）中的瓦片，校园岛边缘的透明度沿用被替换的瓦片，城市底图仍从边缘透出。光照固定为 2026 年 9 月 23 日上午 10 点晴天。
 
 ```sh
 bun run dev   # 另开终端；bake.mjs 默认读取 http://127.0.0.1:8764/
 nice -n 19 bun tools/pixel_bake/bake.mjs --campus pku --limit 60   # 重复运行直到提示 0 to render
 nice -n 19 bun tools/pixel_bake/bake.mjs --campus thu --limit 60
 python tools/pixel_bake/tiles.py pku && python tools/pixel_bake/tiles.py pku --extras
-python tools/pixel_bake/tiles.py thu && python tools/pixel_bake/tiles.py thu --extras
+python tools/pixel_bake/tiles.py thu && python tools/pixel_bake/tiles.py thu --extras   # 需要 numpy、Pillow、scipy
 ```
 
 成本（2026-12-11，GTX 750 Ti、机器同时跑其他任务）：北大 288 幅、清华 768 幅（较粗各级要求完整覆盖，所以远多于第 1 级的 278 块）；每幅 7–20 秒，浏览器内存峰值约 1.9 GB（`--limit 40` 下不再增长），PNG 画幅约 1.3–2.3 MB 一幅。北大全量约 1 小时，清华约 2–4 小时；切瓦片（WebP method 6）北大约 40 分钟。清华的岛屿透明度不再原样沿用：`tiles.py` 用当前 `geography.webp` 的覆盖度与 `data/edge-buildings.json` 的边缘楼栋（不透明棱柱）把它扩大，并把原先很宽的羽化边缘切在半覆盖等值线上（三维视图中校园地面与城市相接处），否则三维城市图层的楼块和行道树会在羽化带里变成半透明的虚影。城市图层本身不进入等距图：岛外仍是 `art/environment/city-pixel.webp` 道路底图。
