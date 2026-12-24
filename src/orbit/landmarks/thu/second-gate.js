@@ -37,11 +37,16 @@ import {sphere} from '../lib/geometry.js';
 // The two 招生办公室 either side are single-storey grey courtyard houses (OSM footprints; the roof
 // form is an estimate). The hedge strips and flower beds drawn here before stood where the photos
 // show paving and carriageway and are gone.
-const WHITE=0xa8a7a2,WHITE_SHADE=0x9a9994,GRANITE=0x8e8c86,GRANITE_PANEL=0x7c7a75,BRICK_FLAT=0x5d5f62;
+const WHITE=0xa8a7a2,WHITE_SHADE=0x9a9994,LID=0xe2e0d9,GRANITE=0x8e8c86,GRANITE_PANEL=0x7c7a75,BRICK_FLAT=0x5d5f62;
 // Footprints of the two houses, world metres (catalog bounds), and the gate's centre.
 const GATE=[1218.5,-856.3];
 const HOUSES=[[1171.5,-870.5,1207.9,-842.7],[1232.5,-877.6,1256.6,-852.5]];
 
+// Upward caps of the cornice, attic and copings. The shared shader paints plain grey flats above the
+// base as roof membrane (luma .2–.86): the stone's tone qualified and the tops came out as grey
+// speckled lids. A cap above that band stays plain stone; it only receives sun and sky, no bounce,
+// so it renders the same white as the sunlit fronts.
+const lid=(parts,i=parts.length-1)=>{parts[i]={...parts[i],color:LID};return parts;};
 const rect=(x0,x1,z0,z1)=>[[Math.min(x0,x1),z0],[Math.max(x0,x1),z0],[Math.max(x0,x1),z1],[Math.min(x0,x1),z1]];
 
 export default {
@@ -108,16 +113,16 @@ export default {
     // ---- Cornice: one swept profile round the broken plan (bed mouldings, soffit, corona, cyma).
     const plan=[[-XE,-ZB],[-XA,-ZB],[-XA,-ZC],[XA,-ZC],[XA,-ZB],[XE,-ZB],
       [XE,ZP],[3.3,ZP],[3.3,ZR],[1.9,ZR],[1.9,ZP],[XA,ZP],[XA,ZC],[-XA,ZC],[-XA,ZP],[-1.9,ZP],[-1.9,ZR],[-3.3,ZR],[-3.3,ZP],[-XE,ZP]];
-    stone.push(...moulding(plan,[[.03,FRZ],[.03,FRZ+.06],[.07,FRZ+.08,1],[.13,FRZ+.15,1],[.16,FRZ+.2],[.42,FRZ+.22],[.42,FRZ+.42],
-      [.46,FRZ+.46,1],[.52,FRZ+.56,1],[.54,FRZ+.6],[.54,COR]],WHITE));
+    stone.push(...lid(moulding(plan,[[.03,FRZ],[.03,FRZ+.06],[.07,FRZ+.08,1],[.13,FRZ+.15,1],[.16,FRZ+.2],[.42,FRZ+.22],[.42,FRZ+.42],
+      [.46,FRZ+.46,1],[.52,FRZ+.56,1],[.54,FRZ+.6],[.54,COR]],WHITE)));
     // ---- Attic: a low wall between two taller blocks over the column pairs, stepped tablets
     // under the flagpole, a lower step outside each block.
-    stone.push(...moulding(rect(-1.95,1.95,-.62,.72),[[.04,COR],[.04,COR+.1],[0,COR+.13],[0,ATT-.1],[.04,ATT-.07,1],[.06,ATT]],WHITE));
-    stone.push(...moulding(rect(-1.5,1.5,-.5,.6),[[0,ATT],[0,ATT+.14],[.03,ATT+.17]],WHITE));
-    stone.push(...moulding(rect(-.75,.75,-.42,.52),[[0,ATT+.17],[0,ATT+.3],[.03,ATT+.33]],WHITE));
+    stone.push(...lid(moulding(rect(-1.95,1.95,-.62,.72),[[.04,COR],[.04,COR+.1],[0,COR+.13],[0,ATT-.1],[.04,ATT-.07,1],[.06,ATT]],WHITE)));
+    stone.push(...lid(moulding(rect(-1.5,1.5,-.5,.6),[[0,ATT],[0,ATT+.14],[.03,ATT+.17]],WHITE)));
+    stone.push(...lid(moulding(rect(-.75,.75,-.42,.52),[[0,ATT+.17],[0,ATT+.3],[.03,ATT+.33]],WHITE)));
     for(const s of [-1,1]){
-      stone.push(...moulding(rect(s*1.95,s*3.3,-.86,1.3),[[.05,COR],[.05,COR+.12],[0,COR+.16],[0,TOP-.32],[.05,TOP-.28,1],[.08,TOP-.22],[.08,TOP-.14],[-.08,TOP-.12],[-.08,TOP]],WHITE));
-      stone.push(...moulding(rect(s*3.3,s*3.58,-.6,.9),[[0,COR],[0,COR+.5],[.03,COR+.55]],WHITE));
+      stone.push(...lid(moulding(rect(s*1.95,s*3.3,-.86,1.3),[[.05,COR],[.05,COR+.12],[0,COR+.16],[0,TOP-.32],[.05,TOP-.28,1],[.08,TOP-.22],[.08,TOP-.14],[-.08,TOP-.12],[-.08,TOP]],WHITE)));
+      stone.push(...lid(moulding(rect(s*3.3,s*3.58,-.6,.9),[[0,COR],[0,COR+.5],[.03,COR+.55]],WHITE)));
       if(detail>0)for(const f of [-1,1])stone.push(box(.7,.5,.03,WHITE_SHADE,s*2.625,COR+.34,f>0?1.3:-.86));
     }
     // Thin flagpole, ≈ 3.6 m (2003 and 2019 photos); pale grey, not a mast.
@@ -133,7 +138,7 @@ export default {
         stone.push(ring(.5,.7,.07,s*4.22,2.07,f*WD));
         if(detail>0)stone.push(box(.2,.42,.14,WHITE,s*4.22,2.5,f*WD));
       }
-      stone.push(...moulding(rect(s*XE,s*(WE+.02),-.6,.6),[[0,WH],[.03,WH+.02],[.03,WH+.09],[.08,WH+.12,1],[.1,WH+.19],[.1,WT]],WHITE,{bottom:true}));
+      stone.push(...lid(moulding(rect(s*XE,s*(WE+.02),-.6,.6),[[0,WH],[.03,WH+.02],[.03,WH+.09],[.08,WH+.12,1],[.1,WH+.19],[.1,WT]],WHITE,{bottom:true}),1));
       granite.push(box(.81,.78,1.2,GRANITE,s*(WX+WE)/2,0,0));
       brick.push(box(WE-WX,WH-.78,1.1,0xffffff,s*(WX+WE)/2,.78,0));
       if(detail>0)for(const f of [-1,1]){
