@@ -19,14 +19,14 @@ export function freeGpu(object){
   object.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.uniforms?.map?.value?.dispose();}});
 }
 
-// builds: [{bytes, used (ms, last on screen), keep}]. The one to free next: the longest unseen that
-// may go, while the total is over budget; null when it fits. Builds seen within `grace` ms stay
-// even over budget: turning back at once uploads nothing.
-export function nextToFree(builds,budget,now,grace=20000){
-  let total=0,oldest=null;
-  for(const b of builds){
-    total+=b.bytes;
-    if(!b.keep && now-b.used>=grace && (!oldest || b.used<oldest.used))oldest=b;
+// builds: [{bytes, used (ms, last on screen), keep}]. The ones to free until the rest fits the
+// budget: longest unseen first, never one that must stay.
+export function toFree(builds,budget){
+  let total=builds.reduce((sum,b)=>sum+b.bytes,0);
+  const out=[];
+  for(const b of builds.filter(b=>!b.keep).sort((a,b)=>a.used-b.used)){
+    if(total<=budget)break;
+    out.push(b);total-=b.bytes;
   }
-  return total>budget?oldest:null;
+  return out;
 }

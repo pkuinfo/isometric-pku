@@ -5,7 +5,7 @@ import {warm,OCCLUDERS} from '../orbit-warm.js';
 import {fadeClock,framesSlow} from '../fade-clock.js';
 import {boxOf} from '../geometry-bounds.js';
 import {record,replay} from './recorder.js';
-import {buildBytes,freeGpu,nextToFree} from './budget.js';
+import {buildBytes,freeGpu,toFree} from './budget.js';
 import {settle as settleFootings} from './lib/settle.js';
 
 /*
@@ -1076,21 +1076,27 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
   // first, once the view moves on and more than that many are kept.
   const aheadSet=new Set();let aheadDone=false,aheadTurn=false;
   const axis=new T.Ray(),centre=new T.Vector3();
-  // Close-up builds that were on screen keep their GPU copy up to the tier's landmarkMemory; over it
-  // the longest unseen gives it up, one per idle slice with the camera at rest (budget.js). Geometry
-  // and canvases stay in memory, and three uploads them again on the next draw, so coming back shows
-  // the same build at once: no rebuild, no far look first.
-  function onGpu(entry){const object=entry.built.get(entry.shown);if(object){object.userData.gpu=true;object.userData.used=performance.now();}}
-  function freeUnseen(budget){
+  // Close-up builds that were on screen keep their GPU copy up to the tier's landmarkMemory; past it
+  // the longest unseen give theirs up (budget.js) before the frame that uploads the new one, so a
+  // jump never holds two places' worth. Geometry and canvases stay in memory, and three uploads them
+  // again on the next draw: coming back shows the same build at once, no rebuild, no far look first.
+  let trimming=false;
+  function onGpu(entry){
+    const data=entry.built.get(entry.shown)?.userData;
+    if(!data)return;
+    data.used=performance.now();
+    if(data.gpu)return;
+    data.gpu=true;
+    if(!trimming){trimming=true;queueMicrotask(trimGpu);}
+  }
+  function trimGpu(){
+    trimming=false;
     const builds=[];
     for(const entry of entries)for(const [key,object] of entry.built){
       const data=object.userData;
       if(data.gpu)builds.push({object,bytes:data.bytes??=buildBytes(object),used:data.used,keep:object.visible || entry.shown===key || Boolean(entry.fade)});
     }
-    const next=nextToFree(builds,budget,performance.now());
-    if(!next)return false;
-    freeGpu(next.object);next.object.userData.gpu=false;
-    return true;
+    for(const {object} of toFree(builds,qualityFlags().landmarkMemory*1e6)){freeGpu(object);object.userData.gpu=false;}
   }
   function ahead(){
     if(aheadDone || !last || painting)return false;
@@ -1116,7 +1122,6 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
         drop.ahead=undefined;aheadSet.delete(drop);
       }
     }
-    if(freeUnseen(flags.landmarkMemory*1e6))return true;
     // One of each in turn while both have work left.
     const far=order.find(e=>e.baked?.textureSize!==size && e.prebaked?.textureSize!==size);
     const close=near.find(e=>!e.built.has(level) && !e.pending.has(level));

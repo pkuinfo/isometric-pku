@@ -22,9 +22,9 @@ const FLAGS={
   low:{surfaceDetail:false,maxDpr:1,shadowSize:2048,ambientOcclusion:false,treeDetail:0,textureSize:512,landmarkDetail:0,landmarkAhead:4,triangleBudget:1300000,glassBlur:false,
     pixelBudget:1400000,msaa:0,nearModels:32,farDetail:0,midModels:true,landmarkMemory:40},
   medium:{surfaceDetail:true,maxDpr:1.5,shadowSize:2048,ambientOcclusion:false,treeDetail:1,textureSize:1024,landmarkDetail:1,landmarkAhead:8,triangleBudget:950000,glassBlur:true,
-    pixelBudget:1900000,msaa:2,nearModels:32,farDetail:1,landmarkMemory:80},
+    pixelBudget:1900000,msaa:2,nearModels:32,farDetail:1,landmarkMemory:60},
   high:{surfaceDetail:true,maxDpr:2,shadowSize:3072,ambientOcclusion:true,treeDetail:2,textureSize:2048,landmarkDetail:2,landmarkAhead:40,triangleBudget:950000,glassBlur:true,
-    pixelBudget:2700000,msaa:4,nearModels:32,farDetail:2,landmarkMemory:80},
+    pixelBudget:2700000,msaa:4,nearModels:32,farDetail:2,landmarkMemory:60},
 };
 
 // Low-tier phones, and any device reporting 2 GB of memory or less: the geometry and shadow budget

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {buildBytes,freeGpu,nextToFree} from '../src/orbit/landmarks/budget.js';
+import {buildBytes,freeGpu,toFree} from '../src/orbit/landmarks/budget.js';
 import {TIERS,qualityFlags} from '../src/orbit/orbit-quality.js';
 
 test('a build counts its buffers and its mipmapped textures, shared ones once',()=>{
@@ -10,13 +10,13 @@ test('a build counts its buffers and its mipmapped textures, shared ones once',(
   assert.equal(buildBytes(object),1200+100+Math.round(512*256*4*4/3));
 });
 
-test('over budget the longest unseen build goes, never one that is needed or just left',()=>{
-  const now=100000,b=(id,bytes,age,keep=false)=>({id,bytes,used:now-age,keep});
-  const builds=[b('shown',40,90000,true),b('old',30,60000),b('older',30,80000),b('recent',30,5000)];
-  assert.equal(nextToFree(builds,130,now),null);
-  assert.equal(nextToFree(builds,129,now).id,'older');
-  assert.equal(nextToFree(builds.filter(x=>x.id!=='older'),90,now).id,'old');
-  assert.equal(nextToFree([builds[0],builds[3]],10,now),null);
+test('over budget the longest unseen builds go until the rest fits, never one that must stay',()=>{
+  const b=(id,bytes,used,keep=false)=>({id,bytes,used,keep}),ids=list=>list.map(x=>x.id);
+  const builds=[b('shown',40,1,true),b('old',30,20),b('older',30,10),b('recent',30,30)];
+  assert.deepEqual(ids(toFree(builds,130)),[]);
+  assert.deepEqual(ids(toFree(builds,129)),['older']);
+  assert.deepEqual(ids(toFree(builds,71)),['older','old']);
+  assert.deepEqual(ids(toFree(builds,10)),['older','old','recent']);
 });
 
 test('every tier has a landmark memory budget, the low tier the smallest',()=>{
