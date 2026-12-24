@@ -1,1 +1,0 @@
-import{u as e}from"./app-pxp7900t.js";import"./app-9c29yv4p.js";import"./app-vcb4nssn.js";import"./app-pb1v5gd5.js";import"./app-nh0d96m0.js";import"./app-0nxv05q9.js";import"./app-vt66ywr0.js";import"./app-0339bg10.js";var r=e({id:"pku-zhexue",cx:44.2,cz:262.6,skew:0.03,ridge:17,front:"north",porch:"canopy"});export{r as default};

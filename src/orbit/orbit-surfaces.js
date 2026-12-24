@@ -5,7 +5,7 @@ import {early,secondary,refinements,afterPaint,imageTexture,standIn,upgrades,hea
 import {qualityFlags} from './orbit-quality.js';
 import {tiledMesh} from './orbit-chunks.js';
 import {municipalStreets,campusStreets} from './orbit-road-network.js';
-import {markingStyles, crossingBars, straightCrossing, arrowOutline} from './road-markings.js';
+import {CARRIAGEWAY, CAMPUS_ROAD, markingStyles, crossingBars, straightCrossing, arrowOutline} from './road-markings.js';
 import {shadowGLSL,environmentUniforms} from './orbit-shadow.js';
 import {GROUND_COVER,BACKDROP} from './orbit-warm.js';
 
@@ -16,9 +16,8 @@ function rgb(hex){
   return palette.get(hex);
 }
 // Paving swatches: slabDetail scales them by 0.8 and sun + sky lift a horizontal swatch ~1.33×,
-// so stone lights to ≈ #A29E96 (granite / brick paving in photos #9C9A94) and asphalt to
-// ≈ #8E908B (dry asphalt #8E8B84), instead of the former cream.
-const asphalt='#6b6d6a', stone='#999791';
+// so stone lights to ≈ #A29E96 (granite / brick paving in photos #9C9A94), instead of the former cream.
+const asphalt=CARRIAGEWAY, stone='#999791';
 
 // Street and district outlines and the city map arrive with the first frame (the terrain shader
 // takes its detail mask from the city map's green channel); paving and bridge decks download
@@ -43,7 +42,9 @@ export async function loadSurfaceData(){
 // All ground pieces sample the same height function as the camera and contour lines.
 export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,context:firstContext,heavy},regional){
   let context=firstContext;
-  const {height}=terrain,roads=new T.Group(),sports=new T.Group(),guide=new T.Group(),buffers=new Map();
+  // The ground under a piece: PKU's grid, or past its edge Tsinghua's. PKU's own height() repeats its
+  // last row there, and at 四通桥 the ground rose through the avenue as a pale band (z 772–775).
+  const height=contextHeight,roads=new T.Group(),sports=new T.Group(),guide=new T.Group(),buffers=new Map();
   scene.add(roads,sports);guide.visible=false;roads.add(guide);
   // The city backdrop is part of the first frame. The road and sports groups exist from the start
   // (layer toggles set their visibility); their meshes follow it.
@@ -138,8 +139,10 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
       vec3 color=ink;
       float px=max(length(dFdx(p.xz)),length(dFdy(p.xz)));
       bool asphalt=k>.5 && k<1.5;
-      // Granite/asphalt tones are close-range; overviews keep the former light map swatches.
-      if(k>.5 && k<4.5)color*=mix(asphalt?vec3(1.11):vec3(1.20,1.17,1.10),vec3(1.),groundNear());
+      // Granite and campus-road tones are close-range; overviews keep the former light map swatches.
+      // The city carriageways (CARRIAGEWAY, darker) keep one tone at every zoom, like the streets
+      // they continue.
+      if(k>.5 && k<4.5 && !(asphalt && ink.g<.40))color*=mix(asphalt?vec3(1.11):vec3(1.20,1.17,1.10),vec3(1.),groundNear());
       if(asphalt)color=asphaltDetail(color,p.xz,px);
       else if(k>1.5 && k<4.5)color=slabDetail(color,p.xz,vec2(.60,.30),.012,px,.5);
       // Planted medians (kind 5): turf and low shrubs like the campus lawns, not a flat swatch.
@@ -228,14 +231,26 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   for(let at=0;at<raw.byteLength;at+=14){
     const slot=raw.getUint16(at+12,true);
     const pts=[0,4,8].map(d=>flat(raw.getInt16(at+d,true)/16,raw.getInt16(at+d+2,true)/16,.032));
-    tri(roads,...pts,rgb(slot===1?asphalt:slot===4?'#a09b90':stone),slot);
+    tri(roads,...pts,rgb(slot===1?CAMPUS_ROAD:slot===4?'#a09b90':stone),slot);
   }
   // The overpasses below own their separate stair and railing geometry.
+  // The avenue's lanes run unbroken over the river bridge: the side faces of its two decks, which
+  // stand inside the carriageway, showed as dark grooves and a pale seam across the lanes.
+  const rows=avenue.sections,span=[rows[0][0]-4,rows.at(-1)[0]+4];
+  const underLanes=(x,z)=>{
+    if(z<span[0] || z>span[1])return false;
+    const row=rows[Math.max(0,Math.min(rows.length-1,Math.round((z-rows[0][0])/2)))];
+    return x>row[1]+.6 && x<row[3]-.6;
+  };
   const decks=new DataView(deckBuffer);
   for(let at=0;at<decks.byteLength;at+=40){
     if(decks.getUint8(at+39))continue;
     const points=[0,12,24].map(d=>[0,4,8].map(k=>decks.getFloat32(at+d+k,true)));
-    tri(roads,...points,[36,37,38].map(k=>decks.getUint8(at+k)/255));
+    // Road decks (bridge_decks.py ASPHALT) take the asphalt of the road they carry: the avenue's and
+    // Tsinghua's east of x = 380, PKU's own west of it.
+    const ink=[36,37,38].map(k=>decks.getUint8(at+k)),road=ink[0]===119 && ink[1]===122 && ink[2]===118;
+    if(!road && points.every(([x,,z])=>underLanes(x,z)))continue;
+    tri(roads,...points,road?rgb(points[0][0]>380?CARRIAGEWAY:CAMPUS_ROAD):ink.map(v=>v/255),road?1:0);
   }
   function atDistance(path,d){
     let i=1;while(i<path.length-1 && path[i].d<d)i++;
@@ -256,6 +271,8 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   }
   const section=avenue.sections;
   const opening=z=>avenue.openings.some(([a,b])=>z>=a && z<=b);
+  // The divider and each kerb line have their own gaps (tools/detail/avenue_smooth.py).
+  const gap=(runs,z)=>(runs??avenue.openings).some(([a,b])=>z>=a && z<=b);
   function sectionPoint(x,z,dy){return flat(x,z,dy);}
   function inAvenue(x,z){
     if(z<section[0][0] || z>section.at(-1)[0])return false;
@@ -292,7 +309,7 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
   for(const side of avenue.sides){
     const points=surveyed(side.points);if(points.length<2)continue;
     const p=profile(points,1.7),walk=side.kind==='footway',cycle=side.kind==='cycleway';
-    strip(roads,p,0,walk?2.45:cycle?3.1:4.4,walk?'#9c968c':cycle?'#878883':asphalt,.067,walk?2:1);
+    strip(roads,p,0,walk?2.45:cycle?3.1:4.4,walk?'#9c968c':asphalt,.067,walk?2:1);
   }
   for(let i=1;i<section.length;i++){
     const [z,w,m,e]=section[i-1],[zz,ww,mm,ee]=section[i];
@@ -304,12 +321,11 @@ export function createSurfaces(scene,terrain,refresh,contextHeight,{data,avenue,
           sectionPoint(d+(c-d)*right,zz,dy),sectionPoint(d+(c-d)*left,zz,dy),rgb(color),kind);
       }
     };
-    piece(w,m,mm,ww,.09,'#767875',1);piece(m,e,ee,mm,.09,'#777975',1);
-    if(!opening((z+zz)/2)){
-      piece(m-.22,m+.22,mm+.22,mm-.22,.16,'#c2baa1',0);
-      piece(w-.16,w+.10,ww+.10,ww-.16,.12,'#a8a596',0);
-      piece(e-.10,e+.16,ee+.16,ee-.10,.12,'#a8a596',0);
-    }
+    piece(w,m,mm,ww,.09,asphalt,1);piece(m,e,ee,mm,.09,asphalt,1);
+    const at=(z+zz)/2;
+    if(!gap(avenue.medianGaps,at))piece(m-.22,m+.22,mm+.22,mm-.22,.16,'#c2baa1',0);
+    if(!gap(avenue.kerbOpenings?.west,at))piece(w-.16,w+.10,ww+.10,ww-.16,.12,'#a8a596',0);
+    if(!gap(avenue.kerbOpenings?.east,at))piece(e-.10,e+.16,ee+.16,ee-.10,.12,'#a8a596',0);
     if(i%28===0 && !opening(z)){
       for(const [center,sign] of [[(w+m)/2,1],[(m+e)/2,-1]]){
         const a=(along,across)=>flat(center+across,z+sign*along,.18),color=rgb('#afd6d9');

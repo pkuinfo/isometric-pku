@@ -10,6 +10,7 @@
 // and the single-storey service blocks outside 圆明园南门 to the north-west (OSM ways
 // 171504586–89, grey, storey count estimated). The railing stops at the junction and the gate
 // crossing; lamp spacing (35 m) is the usual arterial pitch.
+import {dividerLine} from '../../avenue-divider.js';
 import {box} from '../lib/geometry.js';
 import {bikeRow} from '../lib/forecourt.js';
 import {trafficLight,railing,busShelter,streetLamp,pavement,blockTexture,cityBlock} from '../lib/street.js';
@@ -25,10 +26,11 @@ export default {
     const group=new T.Group(),plain=[],wall=[];
     for(const b of BLOCKS){const r=cityBlock(ctx,b.pts,{levels:b.levels,storey:3.4,style:'office',roof:0x5c5a56,parapet:0xa8a49c});wall.push(...r.wall);plain.push(...r.plain);}
     if(wall.length)group.add(ctx.merge(wall,ctx.material({map:blockTexture(ctx,'office',detail),flat:true,snow:.4,glow:.6,fill:.5})));
-    // Centre railing between the carriageways (x ≈ 432), broken at the junction and the gate.
-    railing(plain,ctx,[432,-700],[432,-722],detail);
-    railing(plain,ctx,[432,-748],[432,-800],detail);
-    railing(plain,ctx,[432,-660],[432,-690],detail);
+    // Centre railing on the measured divider; none from the river bridge to the north stop line.
+    for(const [from,to] of [[-800,-757],[-690,-660]]){
+      const line=dividerLine(from,to);
+      for(let i=1;i<line.length;i++)railing(plain,ctx,line[i-1],line[i],detail);
+    }
     // Signals: the four OSM nodes of the 清华西路 junction; arms over the carriageway they face.
     trafficLight(plain,ctx,438.6,-719.0,Math.PI,detail);
     trafficLight(plain,ctx,426.7,-754.3,0,detail);

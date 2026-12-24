@@ -15,7 +15,17 @@ three things on the avenue that no source shows. This tool applies the rules to 
    carriageway: campus paths and side streets are clipped at its kerbs. Their triangles lie 2 to
    10 cm above it, so 三山五园绿道 showed as a paving strip across the lanes at z ≈ -700.
 
-Idempotent. Re-run after any streets.py / bridge_ground.py / main_forecourt_paving.py run, then
+4. The divider between z ≈ -978 and 清华西门, and at 四通桥, stands where the imagery has it
+   (DIVIDER). streets.py put it at the midpoint of OSM's paired carriageways: 3 to 4 m too far east
+   in the north, 5 to 7 m too far west in the south. The imagery is in this frame (the surveyed
+   avenue fits it within 0.5 m), so this is no image offset. Lane dashes keep their share of each
+   carriageway; kerbs stay. Dashes on the turn-lane island south of 四通桥 are dropped.
+5. 清华西门's two zebra crossings and stop lines, as the imagery shows them (PAINT).
+
+6. data/avenue-divider.json: the resulting divider as z, x pairs, which the street scenes' centre
+   railings stand on (src/orbit/avenue-divider.js).
+
+Idempotent (street-sections.json marks step 4 as done). Re-run after any streets.py / bridge_ground.py / main_forecourt_paving.py run, then
 tools/build-ui.mjs. Needs numpy and shapely ≥ 2.1.
 
 Usage: python3 tools/tsinghua/avenue_junctions.py
@@ -35,6 +45,15 @@ LON, LAT, MX, MZ = 116.304, 39.992, 85403.82, 111034.48   # local metres, as bak
 MOUTH = 45      # longest side-street mouth, m: longer runs are parallel service lanes
 STUB = 10       # m
 STOP = 1.5      # the stop line lies this far before its signal node
+
+
+DIVIDER = [     # z, x of the divider's bright ridge, z19
+    [(-978.5, 430.6), (-970, 430.4), (-950, 430.28), (-920, 430.25), (-912, 430.0), (-900, 429.6), (-885, 429.45),
+     (-870, 429.55), (-850, 429.74), (-830, 429.75), (-800, 429.72), (-756, 429.6)],
+    [(775, 526.14), (785, 526.8), (795, 527.35), (836, 529.4)]]
+ISLAND = (775, 800, 515.7, 520.6)               # z0, z1, x0, x1
+ZEBRAS = [(413.6, 438.3, -751.2, 4.6), (413.2, 438.3, -723.7, 4.6)]    # x0, x1, z, depth
+STOPS = [(413.0, 425.8, -756.4), (427.0, 438.3, -719.0)]               # x0, x1, z
 
 
 def signals():
@@ -100,17 +119,62 @@ def main():
         i, s, o = station(tri[j].mean(0))
         kerb = next((c for c in (5, 6) if kind[j] == 5 and abs(o - rows[i, c]) < .6), None)
         drop[j] = any(a < s < b for a, b in (mouths[kerb] if kerb else openings))
+        # A stroke that jumps sideways between two stations (where the bus median starts or ends).
+        edges = np.roll(tri[j], -1, 0) - tri[j]
+        long = edges[np.argmax(np.hypot(*edges.T))]
+        drop[j] |= kind[j] > 4 and kerb is None and abs(long @ normal[i]) > .35 * np.hypot(*long)
     print('openings', [tuple(round(v, 1) for v in o) for o in openings],
           'mouths', {k: len(v) for k, v in mouths.items()}, 'paint triangles dropped', int(drop.sum()))
+
+    # 4. and 5.
+    done = 'dividerFrom' in info
+    paint = []
+    tri = tri.copy()
+    if not done:
+        for j in np.where((kind >= 5) & ~drop)[0]:
+            for part in DIVIDER:
+                pz, px = np.array(part, float).T
+                if tri[j][:, 1].min() < pz[0] - .5 or tri[j][:, 1].max() > pz[-1] + .5:
+                    continue
+                for v in tri[j]:
+                    i, s, o = station(v)
+                    if rows[i, 7]:
+                        break
+                    move = float(np.interp(v[1], pz, px) - np.interp(v[1], centre[:, 1], centre[:, 0]))
+                    side = rows[i, 5] if o < 0 else rows[i, 6]
+                    if abs(o) < .5:
+                        share = 1.          # the divider keeps its width
+                    else:
+                        share = max(0., 1 - o / side)
+                    v += normal[i] * move * share
+            z0, z1, x0, x1 = ISLAND
+            mx, mz = tri[j].mean(0)
+            if kind[j] == 6 and z0 <= mz <= z1 and x0 < mx < x1:
+                drop[j] = True
+        rec = rec.copy()
+        rec[:, :6] = np.rint(tri.reshape(-1, 6) * 100)
+        info['dividerFrom'] = 'World Imagery z19 (avenue_junctions.py DIVIDER)'
+        (ROOT / 'art/tsinghua/street-sections.json').write_text(json.dumps(info, ensure_ascii=False, separators=(',', ':')))
+
+    # Laid on every run: step 1 has just cleared the opening, these marks included.
+    def quad(x0, x1, z0, z1):
+        for a in (((x0, z0), (x1, z0), (x1, z1)), ((x0, z0), (x1, z1), (x0, z1))):
+            paint.append([*np.rint(np.array(a).ravel() * 100).astype(int), 6])
+    for x0, x1, z, depth in ZEBRAS:
+        for x in np.arange(x0, x1 - .3, 1.):
+            quad(x, x + .4, z - depth / 2, z + depth / 2)
+    for x0, x1, z in STOPS:
+        quad(x0, x1, z - .2, z + .2)
 
     # 3. Clip campus ground at the surveyed carriageway.
     survey = json.loads((ROOT / 'data/zhongguancun-avenue.json').read_bytes())['sections']
     lanes = Polygon([(r[1], r[0]) for r in survey] + [(r[3], r[0]) for r in reversed(survey)])
+    inner = lanes.buffer(-.03)     # clipped edges are rounded to 1 cm
     shapes = polygons(tri)
     ground = np.where(kind <= 3)[0]
     added = []
     for j in ground[STRtree(shapes[ground]).query(lanes, predicate='intersects')]:
-        if shapes[j].intersection(lanes).area < .02:
+        if shapes[j].intersection(inner).area < .02:
             continue
         drop[j] = True
         rest = shapes[j].difference(lanes)
@@ -118,9 +182,15 @@ def main():
             if face.area > .02:
                 added.append([*np.rint(np.array(face.exterior.coords)[:3].ravel() * 100).astype(int), kind[j]])
     print('ground triangles clipped', len(added))
-    if not drop.any():
-        return
+    added += paint
+    # 6. One divider for the drawn line and the railings.
+    north, south = (dict(part) for part in DIVIDER)
+    line = {**{z: x for z, x in north.items() if z < survey[0][0]},
+            **{r[0]: r[2] for r in survey[4::5]}, **{z: x for z, x in south.items() if z > survey[-1][0]}}
+    (ROOT / 'data/avenue-divider.json').write_text(json.dumps(sorted(line.items())) + '\n')
     out = np.concatenate([rec[~drop], np.array(added, '<i4').reshape(-1, 7)]).astype('<i4')
+    if np.array_equal(out, rec):
+        return
     MESH.write_bytes(gzip.compress(out.tobytes(), compresslevel=9, mtime=0))
     print('triangles', len(rec), '->', len(out))
 
