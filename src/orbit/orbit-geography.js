@@ -600,7 +600,7 @@ export async function loadGeography(folder='art/3d/'){
         // single angle, so the grazing gradient follows depth into the frame (as the haze does):
         // farther water mirrors more sky. Clear skies keep more of their blue, cloud greys it.
         float facing=clamp(-envEye.y,0.,1.);
-        float away=clamp(.45+dot(ground-envFocus,envEye)/max(90.,envSpan*.8),0.,1.);
+        float away=clamp(.45+envAlong*dot(ground-envFocus,envEye)/max(90.,envSpan*.8),0.,1.);
         float reflectance=.44+.46*pow(1.-facing,5.)+.26*away*away;
         // Near water mirrors the high sky (a deeper blue than the hemisphere's mean), far water the
         // pale sky over the horizon.

@@ -10,7 +10,7 @@
 // so an interrupted bake resumes. Run it niced, one Chromium at a time: see docs/architecture.md
 // (等距瓦片烘焙).
 import {chromium} from 'playwright-core';
-import {mkdir, readFile, stat} from 'node:fs/promises';
+import {mkdir, readFile, stat, writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {tilesFor} from './tiles.mjs';
 
@@ -119,7 +119,15 @@ for (const [fx, fy] of missing.slice(0, limit)) {
   const [x, z] = ground((fx + .5) * F * SIDE / level, (fy + .5) * F * SIDE / level);
   await page.evaluate(([x, z, e]) => window.__bake.look(x, z, e), [x, z, extent]);
   const settled = await settle();
-  await page.screenshot({path: out + fx + '_' + fy + '.png', clip: {x: 0, y: 0, width: W, height: W}});
+  const png = await page.screenshot({clip: {x: 0, y: 0, width: W, height: W}});
+  // A lost WebGL context leaves a blank canvas, and later the page reloads itself: never keep that
+  // frame. Exit code 3: run the bake again, it goes on from here.
+  if (!await page.evaluate(() => Boolean(window.__bake?.ready())).catch(() => false)) {
+    console.log(`${fx}_${fy} dropped: the 3D view lost its context`);
+    await browser.close();
+    process.exit(3);
+  }
+  await writeFile(out + fx + '_' + fy + '.png', png);
   done++;
   const per = (Date.now() - started) / done / 1000;
   console.log(`${fx}_${fy} ${settled ? '' : '(timed out waiting for idle) '}${done}/${Math.min(limit, missing.length)} of ${missing.length}, ${per.toFixed(1)} s/frame, ` +

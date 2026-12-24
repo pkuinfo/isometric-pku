@@ -140,6 +140,7 @@ function unavailable(reason){
   // under ~4 px at the bake scale (24 px per metre).
   if(baking)for(const tier of TIERS)Object.assign(qualityFlags(tier),{nearModels:400,triangleBudget:8e6,treeDetail:3,shadowSize:8192});
   if(baking)setQualityTier('high','override');
+  if(baking)environmentUniforms.envAlong.value=0;
   // Reading back shader logs after every link forces each compile to finish on the spot (the
   // biggest mid-drag hitch). Shaders are fixed in the bundle, so only debug sessions check them.
   renderer.debug.checkShaderErrors=/(?:^|[#&?])debug\b/.test(location.hash+location.search);

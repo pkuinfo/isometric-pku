@@ -10,6 +10,9 @@ export const environmentUniforms={
   envCityMap:{value:null},envLandMap:{value:null},envLampMap:{value:null},envLampBounds:{value:new T.Vector4(-1704,-3168,5124,4512)},
   envWind:{value:new T.Vector3(.86,.51,2.5)},envIce:{value:0},envWeather:{value:new T.Vector4()},envPhenology:{value:new T.Vector4(1,0,0,0)},envDark:{value:0},
   envHaze:{value:new T.Vector3()},envGlow:{value:new T.Vector3()},envFocus:{value:new T.Vector3()},envEye:{value:new T.Vector3(0,0,1)},
+  // 1 in the live view. 0 while baking pixel tiles: depth into the frame (haze, glow, the lake's mirrored
+  // sky) then counts as the frame's middle everywhere, so neighbouring frames meet without a step.
+  envAlong:{value:1},
   envSpan:{value:320},envShadowOn:{value:0},envPhysical:{value:1},
   // World size of one shadow-map texel (orbit-environment.js), for the normal offset.
   envShadowTexel:{value:1},
@@ -184,7 +187,7 @@ vec3 campusInk(vec3 c,bool roads){
 }
 uniform mat4 envShadowMatrix,envTopMatrix;
 uniform vec4 envWeather,envPhenology,envLampBounds,envTopInfo;
-uniform vec3 envSun,envBeam,envSky,envGround,envHaze,envGlow,envFocus,envEye;
+uniform vec3 envSun,envBeam,envSky,envGround,envHaze,envGlow,envFocus,envEye;uniform float envAlong;
 uniform float envShadowOn,envMapSize,envPhysical,envTier,envAO,envHeightMask;
 // Frame alpha of an upright surface (buildings, landmarks, trees) while the water pass
 // captures the scene: world height −12…68 m encoded as .96 → .66 (≈ 1 m steps), between
@@ -474,13 +477,13 @@ vec3 lampLight(float light){
 // Aerial perspective: distance and weather haze toward the haze colour, plus (golden hour
 // only, envGlow > 0) warm light scattered toward the viewer on the side of the low sun.
 vec3 airLight(vec3 color,vec3 p){
-  float away=clamp(.30+dot(p-envFocus,envEye)/max(170.,envSpan*1.35),0.,1.);
+  float away=clamp(.30+envAlong*dot(p-envFocus,envEye)/max(170.,envSpan*1.35),0.,1.);
   // No span-driven aerial haze: it whitened the overview (up to 23 % toward envHaze) and made
   // every colour shift with zoom. Weather haze below remains.
   float aerial=0.;
   // Fog and haze thicken with depth even in a close view (the far bank of the moat whitens
   // behind 西门), not only with the map extent.
-  float depth=clamp(.40+dot(p-envFocus,envEye)/max(120.,envSpan*.9),0.,1.);
+  float depth=clamp(.40+envAlong*dot(p-envFocus,envEye)/max(120.,envSpan*.9),0.,1.);
   color=mix(color,envHaze,envWeather.w*(.08+.30*away+.42*depth*depth)+aerial);
   if(envGlow.r>0.){
     float toward=.5+.5*dot(normalize(envEye.xz+vec2(1e-4)),normalize(envSun.xz+vec2(1e-4)));
