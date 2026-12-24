@@ -796,6 +796,10 @@ export function createLandmarks(scene,regions,ground,refresh,reshadow=()=>{}){
     if(to==='far' && !ready && from===null && !entry.hidden){if(cut)refresh();return;}
     if(from===null && ready && voxelFade(entry,to))return;
     entry.shown=to;
+    // Without the shared fade the models go at once, here: the last of voxelFade's tries can come from
+    // its own timer, and with the look already shown no later update() took them away. 紫荆's 13
+    // dormitories then kept their blurry overview brick through the rebuilt fronts.
+    if(ready)replaceVoxels(entry);
     // Nothing to fade: refresh only if the drawn look changed (re-entering the view as the same
     // far bake changes nothing, and a forced redraw there cost a full frame mid-pan).
     if(from===to || !ready || !visible){if(settle(entry) || cut)refresh();return;}
