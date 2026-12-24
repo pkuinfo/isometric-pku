@@ -312,7 +312,7 @@ A fresh look at the live map (desktop and phone, both tiers, four times of day).
 | X3 | 二校门 blown out and blocky, bare branch across the arch | Rebuilt from dated photos; searched landmarks clear tall trees in front of them | Done |
 | X4 | 3D view dies on a long visit at high (2 GB card) | GPU out of memory: landmarks never left it. Budget 40/60/60 MB; after a loss the page reloads itself once to the same view | Done: two tours of 31 stops. About 50 MB to spare at high on that card; Chromium blocks a new context for about 2 min |
 | X5 | Replaced models stay visible through a landmark (紫荆 dorms, seen once in a tour) | The takeover's last try could come from a timer that removed nothing; also on the previous release | Fixed and unit-tested; the one bad frame was not reproduced |
-| X6 | Buildings change after a zoom stops (同方部, 工字厅) | The generic stand-in shows until the landmark loads | Open: far looks of all landmarks in one file, next release |
+| X6 | Buildings change after a zoom stops (同方部, 工字厅) | The generic stand-in shows until the landmark loads | Done (release 7): `art/3d/landmarks-far.bin.gz` holds every landmark's own far look; last zoom frame against settled 16.6 → 1.0 % at 大礼堂, 1.4–11.2 → 0.1–3.5 % at four more places. Rebake with `tools/detail/landmark_looks.mjs` |
 | X7 | Search: 紫操, 文图, 综体, 36楼 not found; junk names; provenance on the card | Sourced aliases, dorm numbers, main place first, junk hidden by rule | Done. 康博思, 博实, 33楼 are not on the map |
 | X8 | Intel laptops: 100–180 ms pauses while zooming | Three or four 35–50 ms frames queued at once; at most two now (`gpu-queue.js`) | Done |
 | X9 | Stepped banks: 万泉河, 水木清华, 荷塘 streams | – | Open |
