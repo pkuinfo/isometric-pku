@@ -162,11 +162,16 @@ float skyOcclusion(vec3 p,vec3 n){
   vec3 uv=q.xyz*.5+.5;
   if(any(lessThan(uv.xy,vec2(.02)))||any(greaterThan(uv.xy,vec2(.98))))return 1.;
   // Two taps at graded radii (the high tier renders at DPR 2, so each tap is costly);
-  // walls look outward along their face, ground looks along two fixed diagonals.
-  vec2 face=n.xz;bool wall=abs(n.y)<.5;
-  vec2 d0=wall?normalize(face+vec2(.35,-.35)):vec2(.71,.71),d1=wall?normalize(face-vec2(.35,-.35)):vec2(-.71,-.71);
-  float far0=unpackRGBAToDepth(texture2D(envTop,uv.xy+d0*1.5/envTopInfo.x));
-  float far1=unpackRGBAToDepth(texture2D(envTop,uv.xy+d1*3.0/envTopInfo.x));
+  // walls look outward either side of their normal, ground looks along two fixed diagonals.
+  vec2 face=n.xz,side=.5*vec2(-face.y,face.x);bool wall=abs(n.y)<.5;
+  vec2 d0=wall?normalize(face+side):vec2(.71,.71),d1=wall?normalize(face-side):vec2(-.71,-.71);
+  // The map looks down with north up: its v runs against world z. Without the flip a south or north
+  // wall tapped into its own building, found its own roof overhead and lost up to 70 % of its
+  // skylight (sunlit fronts a third darker at 70 m than at 600 m, where envAO has faded out).
+  // A wall's taps also clear the texel its own roof edge may fill (2.5 m in the widest region).
+  vec2 toMap=vec2(1.,-1.)/envTopInfo.x;float clear=wall?1.2*envTopInfo.x/float(textureSize(envTop,0).x):0.;
+  float far0=unpackRGBAToDepth(texture2D(envTop,uv.xy+d0*max(1.5,clear)*toMap));
+  float far1=unpackRGBAToDepth(texture2D(envTop,uv.xy+d1*max(3.,clear)*toMap));
   // Columns less than 0.6 m higher (the next voxel step, neighbouring leaves) do not count.
   // Lower columns (or empty sky, depth 1) must not count; a negative rise would flip the ratio.
   float rise0=max(0.,(uv.z-far0)*envTopInfo.y-.6),rise1=max(0.,(uv.z-far1)*envTopInfo.y-.6);
