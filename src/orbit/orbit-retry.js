@@ -90,3 +90,15 @@ export async function reloadOnce({store,state={},probe,reload,card,stopped=()=>f
   }
   card();return 'blocked';
 }
+
+// The browser keeps a page that was left whole for the Back button, several visits deep: 200–300 MB
+// per map, and on a 4 GB phone Android killed the tab at the fifth to seventh visit. A kept page
+// that is sent a message is dropped, so each map that opens clears the copies left behind it. Maps
+// open in other tabs ignore the message, and Back stays instant until another map is opened.
+export function dropOldCopies(Channel=globalThis.BroadcastChannel){
+  if(!Channel)return null;
+  const channel=new Channel('campus-map-opened');
+  channel.onmessage=()=>{};   // only a page that listens is dropped
+  channel.postMessage('opened');
+  return channel;
+}

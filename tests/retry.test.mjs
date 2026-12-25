@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {backoff,transient,retry,fetchRetry,contextGuard,lastReload,takeReload,reloadOnce,RELOAD_GAP} from '../src/orbit/orbit-retry.js';
+import {backoff,transient,retry,fetchRetry,contextGuard,lastReload,takeReload,reloadOnce,RELOAD_GAP,dropOldCopies} from '../src/orbit/orbit-retry.js';
 
 const instant={sleep:async()=>{}};
 
@@ -133,4 +133,13 @@ test('no reload without a context to reload into, nor without a note to stop a l
   log.length=0;
   assert.equal(await reloadOnce({...settings,store:memoryStore,probe:()=>true,stopped:()=>true}),'stopped');
   assert.deepEqual(log,[]);
+});
+
+test('a map that opens calls the copies left behind it, and listens to be called itself',()=>{
+  const sent=[];
+  class Channel{constructor(name){this.name=name;}postMessage(message){assert.equal(typeof this.onmessage,'function');sent.push([this.name,message]);}}
+  const channel=dropOldCopies(Channel);
+  assert.deepEqual(sent,[['campus-map-opened','opened']]);
+  assert.equal(channel.name,'campus-map-opened');
+  assert.equal(dropOldCopies(null),null);
 });

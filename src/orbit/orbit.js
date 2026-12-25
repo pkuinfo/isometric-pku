@@ -26,9 +26,11 @@ import farFile from '../../art/3d/landmarks-far.json';
 import {heightField,clearView,occlusion,frontFrame,FOCUS_MAX_PITCH,FOCUS_MIN_PITCH,FOCUS_LOW_PITCH,FRONT_PITCH} from './orbit-focus.js';
 import {createStreetLife} from './orbit-street-life.js';
 import {TIERS,quality,qualityFlags,setQualityTier,setQualityLean,onQualityChange,initQuality,qualityOverride} from './orbit-quality.js';
-import {retry,fetchRetry,contextGuard,takeReload,reloadOnce} from './orbit-retry.js';
+import {retry,fetchRetry,contextGuard,takeReload,reloadOnce,dropOldCopies} from './orbit-retry.js';
 import {setWarmCompiler} from './orbit-warm.js';
 import {framePace,framesSlow,gpuSlow,SLOW_MS} from './fade-clock.js';
+
+export const openMaps=dropOldCopies();   // held for the life of the page
 
 export async function mountOrbit(root,urlChanged,onFirstFrame,progress){
 const active=()=>root.isConnected;
